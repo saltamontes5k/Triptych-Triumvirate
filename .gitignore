@@ -92,3 +92,8 @@ Release-NMS-Client/*.log
 /*.patch
 Release-NMS-Client/ClientFiles/Resources/*.txt
 
+
+# --- Local-only personal folders / client backups (never commit) ---
+/local-content/
+/local-plugin/
+Release-NMS-Client/ClientFiles/*.bak-*
