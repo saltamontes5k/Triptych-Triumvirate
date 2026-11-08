@@ -3,7 +3,13 @@ sub EVENT_SAY {
     if (plugin::CustomEventSayEntry()) {
         return;
     }
-    
+
+    # Every mercenary liaison (class 71) sells additional owned-contract slots
+    # for Triune of Fate. The plugin no-ops on a binary without the 362 API.
+    if ($npc->GetClass() == 71 && plugin::MercSlotVendorSay($client, $text)) {
+        return;
+    }
+
     if (plugin::MultiClassingEnabled() && $npc->GetClass() >= 20 && $npc->GetClass() <= 35) {
         my $classes = $client->GetClassesBitmask();
         my $player_class_id = $npc->GetClass() - 19;

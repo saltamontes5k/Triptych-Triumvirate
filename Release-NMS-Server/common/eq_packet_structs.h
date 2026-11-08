@@ -6599,6 +6599,30 @@ struct SuspendMercenary_Struct {
 /*0001*/
 };
 
+// [OPCode: 0x1b37 (RoF2)] [Client->Server] [Size: 4]
+// Native Manage window "Switch" button. The value is a packed UI index into
+// the owned-merc vector in the order the server transmitted it, not a DB slot.
+struct SwitchMercenary_Struct {
+/*0000*/	uint32	MercIndex;
+/*0004*/
+};
+
+// [OPCode: 0x5df8/0x4333 (RoF2)] [Both directions] [Size: 28]
+// Native mercenary owner-transfer invitation and result envelope.
+// Request (client->server): source/target runtime spawn IDs identify the two
+// players; the server recomputes everything else. Response: Result 0 = accept,
+// 1 = decline, 2/3/5/7/8 = server rejection reasons.
+struct MercenaryTransfer_Struct {
+/*0000*/	uint32	SourceSpawnID;
+/*0004*/	uint32	TargetSpawnID;
+/*0008*/	uint32	Gold;
+/*0012*/	uint32	Unk12;
+/*0016*/	uint32	Unk16;
+/*0020*/	uint32	Unk20;
+/*0024*/	uint32	Result;
+/*0028*/
+};
+
 // [OPCode: 0x2528] On Live as of April 2 2012 [Server->Client] [Size: 4]
 // Response to suspend merc with timestamp
 struct SuspendMercenaryResponse_Struct {

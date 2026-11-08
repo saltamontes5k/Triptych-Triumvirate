@@ -257,6 +257,8 @@ RULE_BOOL(Mercs, AllowMercSuspendInCombat, true, "Allow merc suspend in combat")
 RULE_BOOL(Mercs, MercsIgnoreLevelBasedHasteCaps, false, "Ignores hard coded level based haste caps.")
 RULE_INT(Mercs, MercsHasteCap, 100, "Haste cap for non-v3(over haste) haste")
 RULE_INT(Mercs, MercsHastev3Cap, 25, "Haste cap for v3(over haste) haste")
+RULE_INT(Mercs, BaseMercenaries, 3, "Owned mercenary contract slots granted before purchases (RoF2 only).")
+RULE_INT(Mercs, MaxMercenaries, 11, "Maximum owned mercenary contracts per character after purchases (RoF2 only; clamped to compiled roster capacity). One active at a time.")
 RULE_CATEGORY_END()
 
 RULE_CATEGORY(Guild)

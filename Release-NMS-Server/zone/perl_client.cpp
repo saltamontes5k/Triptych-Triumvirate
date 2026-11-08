@@ -1959,6 +1959,16 @@ void Perl_Client_SendWebLink(Client* self, const char* url) // @categories Scrip
 	self->SendWebLink(url);
 }
 
+uint32 Perl_Client_GetMercenaryCapacity(Client* self) // @categories Mercenaries
+{
+	return self->GetMercenaryCapacity();
+}
+
+void Perl_Client_SendMercenaryInfo(Client* self) // @categories Mercenaries
+{
+	self->SendMercPersonalInfo();
+}
+
 int Perl_Client_GetInstanceID(Client* self) // @categories Adventures and Expeditions
 {
 	return self->GetInstanceID();
@@ -4035,6 +4045,7 @@ void perl_register_client()
 	package.add("GetAggroCount", &Perl_Client_GetAggroCount);
 	package.add("GetAllMoney", &Perl_Client_GetAllMoney);
 	package.add("GetAlternateCurrencyValue", &Perl_Client_GetAlternateCurrencyValue);
+	package.add("GetMercenaryCapacity", &Perl_Client_GetMercenaryCapacity);
 	package.add("GetAnon", &Perl_Client_GetAnon);
 	package.add("GetAugmentAt", &Perl_Client_GetAugmentAt);
 	package.add("GetAugmentIDAt", &Perl_Client_GetAugmentIDAt);
@@ -4355,6 +4366,7 @@ void perl_register_client()
 	package.add("SendToGuildHall", &Perl_Client_SendToGuildHall);
 	package.add("SendToInstance", &Perl_Client_SendToInstance);
 	package.add("SendWebLink", &Perl_Client_SendWebLink);
+	package.add("SendMercenaryInfo", &Perl_Client_SendMercenaryInfo);
 	package.add("SendZoneFlagInfo", &Perl_Client_SendZoneFlagInfo);
 	package.add("SetAAEXPModifier", (void(*)(Client*, float))&Perl_Client_SetAAEXPModifier);
 	package.add("SetAAEXPModifier", (void(*)(Client*, uint32, float))&Perl_Client_SetAAEXPModifier);

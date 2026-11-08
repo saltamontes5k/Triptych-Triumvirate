@@ -1180,7 +1180,7 @@ bool Client::Save(uint8 iCommitNow, bool update_achievements) {
 	}
 
 	if (dead || (!GetMerc() && !GetMercInfo().IsSuspended)) {
-		memset(&m_mercinfo, 0, sizeof(struct MercInfo));
+		memset(m_mercinfo, 0, sizeof(m_mercinfo));
 	}
 
 	m_pp.lastlogin = time(nullptr);
@@ -9699,114 +9699,195 @@ void Client::SendWebLink(const char *website)
 	}
 }
 
+uint8 Client::GetMercenaryCapacity()
+{
+	if (ClientVersion() < EQ::versions::ClientVersion::RoF2) {
+		return 1;
+	}
+
+	// Base slots are free. Each purchased slot is stored on the character bucket
+	// so it survives zoning and relogging; the compiled MAXMERCS is the ceiling.
+	int base = RuleI(Mercs, BaseMercenaries);
+	int maximum = RuleI(Mercs, MaxMercenaries);
+	if (base < 1) {
+		base = 1;
+	}
+	if (maximum < base) {
+		maximum = base;
+	}
+	if (maximum > MAXMERCS) {
+		maximum = MAXMERCS;
+	}
+
+	int purchased = Strings::ToInt(GetBucket("eqemu.mercenary.extra_slots"), 0);
+	if (purchased < 0) {
+		purchased = 0;
+	}
+
+	int capacity = base + purchased;
+	if (capacity > maximum) {
+		capacity = maximum;
+	}
+
+	return static_cast<uint8>(capacity);
+}
+
+int Client::GetFirstFreeMercSlot()
+{
+	const int capacity = GetMercenaryCapacity();
+	for (int slot_id = 0; slot_id < capacity; slot_id++) {
+		if (m_mercinfo[slot_id].mercid == 0) {
+			return slot_id;
+		}
+	}
+
+	return -1;
+}
+
 void Client::SendMercPersonalInfo()
 {
-	uint32 mercTypeCount = 1;
-	uint32 mercCount = 1; //TODO: Un-hardcode this and support multiple mercs like in later clients than SoD.
-	uint32 i = 0;
-	uint32 altCurrentType = 19; //TODO: Implement alternate currency purchases involving mercs!
+	// Refresh the active contract's remaining upkeep before advertising it.
+	if (GetMerc() && !GetMercInfo().IsSuspended) {
+		GetMercInfo().MercTimerRemaining = GetMercTimer()->GetRemainingTime();
+	}
 
-	MercTemplate *mercData = &zone->merc_templates[GetMercInfo().MercTemplateID];
+	const bool multiple = ClientVersion() >= EQ::versions::ClientVersion::RoF2;
+	uint8 slots[MAXMERCS] = {};
+	uint32 count = 0;
+	int32 selected = -1;
 
-	int stancecount = 0;
-	stancecount += zone->merc_stance_list[GetMercInfo().MercTemplateID].size();
-	if(stancecount > MAX_MERC_STANCES || mercCount > MAX_MERC || mercTypeCount > MAX_MERC_GRADES)
-	{
-		Log(Logs::General, Logs::Mercenaries, "SendMercPersonalInfo canceled: (%i) (%i) (%i) for %s", stancecount, mercCount, mercTypeCount, GetName());
-		SendMercMerchantResponsePacket(0);
+	const int capacity = GetMercenaryCapacity();
+	for (int slot = 0; slot < capacity; ++slot) {
+		if (!multiple && slot != GetMercSlot()) {
+			continue;
+		}
+		const auto& info = GetMercInfo(slot);
+		if (!info.mercid) {
+			continue;
+		}
+		if (zone->merc_templates.find(info.MercTemplateID) == zone->merc_templates.end()) {
+			continue;
+		}
+		if (zone->merc_stance_list[info.MercTemplateID].size() > MAX_MERC_STANCES) {
+			Log(Logs::General, Logs::Mercenaries, "SendMercPersonalInfo canceled: stance count too high for slot %u of %s", slot, GetName());
+			return;
+		}
+		if (slot == GetMercSlot()) {
+			selected = count;
+		}
+		slots[count++] = static_cast<uint8>(slot);
+	}
+
+	if (!count) {
+		SendClearMercInfo();
 		return;
 	}
+
+	// The selected index must address an emitted row. If the old active slot
+	// was just emptied (dismiss/transfer), fall back to the first owned row.
+	if (selected < 0) {
+		SetMercSlot(slots[0]);
+		selected = 0;
+	}
+
+	// The native roster row carries a command/state word at offset 41 and the
+	// selected stance INDEX at offset 45. Neither is the storage slot number.
+	auto fill_roster_entry = [this](MercenaryListEntry_Struct& entry, const MercInfo& info) {
+		const auto* data = zone->GetMercTemplate(info.MercTemplateID);
+		if (!data) {
+			return;
+		}
+		entry.MercID            = data->MercTemplateID;
+		entry.MercType          = data->MercType;
+		entry.MercSubType       = data->MercSubType;
+		entry.PurchaseCost      = RuleB(Mercs, ChargeMercPurchaseCost) ? Merc::CalcPurchaseCost(data->MercTemplateID, GetLevel(), 0) : 0;
+		entry.UpkeepCost        = RuleB(Mercs, ChargeMercUpkeepCost) ? Merc::CalcUpkeepCost(data->MercTemplateID, GetLevel(), 0) : 0;
+		entry.Status            = 0;
+		entry.AltCurrencyCost   = RuleB(Mercs, ChargeMercPurchaseCost) ? Merc::CalcPurchaseCost(data->MercTemplateID, GetLevel(), 19) : 0;
+		entry.AltCurrencyUpkeep = RuleB(Mercs, ChargeMercUpkeepCost) ? Merc::CalcUpkeepCost(data->MercTemplateID, GetLevel(), 19) : 0;
+		entry.AltCurrencyType   = 19;
+		entry.MercUnk01         = 0;
+		entry.TimeLeft          = info.MercTimerRemaining;
+		entry.MerchantSlot      = info.IsSuspended ? 0 : 5;
+		entry.MercUnk02         = 0;
+		entry.StanceCount       = 0;
+		entry.MercUnk03         = 0;
+		entry.MercUnk04         = 1;
+		strn0cpy(entry.MercName, info.merc_name, sizeof(entry.MercName));
+
+		uint32 index = 0;
+		for (const auto& stance : zone->merc_stance_list[data->MercTemplateID]) {
+			entry.Stances[index].StanceIndex = index;
+			entry.Stances[index].Stance      = stance.StanceID;
+			if (stance.StanceID == info.Stance) {
+				entry.MercUnk02 = index;
+			}
+			++index;
+		}
+		entry.StanceCount = index;
+	};
+
+	auto fill_data_entry = [this](MercenaryData_Struct& entry, const MercInfo& info) {
+		const auto* data = zone->GetMercTemplate(info.MercTemplateID);
+		if (!data) {
+			return;
+		}
+		entry.MercID            = data->MercTemplateID;
+		entry.MercType          = data->MercType;
+		entry.MercSubType       = data->MercSubType;
+		entry.PurchaseCost      = RuleB(Mercs, ChargeMercPurchaseCost) ? Merc::CalcPurchaseCost(data->MercTemplateID, GetLevel(), 0) : 0;
+		entry.UpkeepCost        = RuleB(Mercs, ChargeMercUpkeepCost) ? Merc::CalcUpkeepCost(data->MercTemplateID, GetLevel(), 0) : 0;
+		entry.Status            = 0;
+		entry.AltCurrencyCost   = RuleB(Mercs, ChargeMercPurchaseCost) ? Merc::CalcPurchaseCost(data->MercTemplateID, GetLevel(), 19) : 0;
+		entry.AltCurrencyUpkeep = RuleB(Mercs, ChargeMercUpkeepCost) ? Merc::CalcUpkeepCost(data->MercTemplateID, GetLevel(), 19) : 0;
+		entry.AltCurrencyType   = 19;
+		entry.MercUnk01         = 0;
+		entry.TimeLeft          = info.MercTimerRemaining;
+		entry.MerchantSlot      = info.IsSuspended ? 0 : 5;
+		entry.MercUnk02         = 0;
+		entry.StanceCount       = 0;
+		entry.MercUnk03         = 0;
+		entry.MercUnk04         = 1;
+		strn0cpy(entry.MercName, info.merc_name, sizeof(entry.MercName));
+
+		uint32 index = 0;
+		for (const auto& stance : zone->merc_stance_list[data->MercTemplateID]) {
+			entry.Stances[index].StanceIndex = index;
+			entry.Stances[index].Stance      = stance.StanceID;
+			if (stance.StanceID == info.Stance) {
+				entry.MercUnk02 = index;
+			}
+			++index;
+		}
+		entry.StanceCount = index;
+	};
 
 	if (ClientVersion() >= EQ::versions::ClientVersion::RoF) {
 		auto outapp = new EQApplicationPacket(OP_MercenaryDataUpdate, sizeof(MercenaryDataUpdate_Struct));
-		auto mdus   = (MercenaryDataUpdate_Struct *) outapp->pBuffer;
+		auto mdus   = (MercenaryDataUpdate_Struct*)outapp->pBuffer;
+		memset(mdus, 0, sizeof(MercenaryDataUpdate_Struct));
 
-		mdus->MercStatus                    = 0;
-		mdus->MercCount                     = mercCount;
-		mdus->MercData[i].MercID            = mercData->MercTemplateID;
-		mdus->MercData[i].MercType          = mercData->MercType;
-		mdus->MercData[i].MercSubType       = mercData->MercSubType;
-		mdus->MercData[i].PurchaseCost      = Merc::CalcPurchaseCost(mercData->MercTemplateID, GetLevel(), 0);
-		mdus->MercData[i].UpkeepCost        = Merc::CalcUpkeepCost(mercData->MercTemplateID, GetLevel(), 0);
-		mdus->MercData[i].Status            = 0;
-		mdus->MercData[i].AltCurrencyCost   = Merc::CalcPurchaseCost(
-			mercData->MercTemplateID,
-			GetLevel(),
-			altCurrentType
-		);
-		mdus->MercData[i].AltCurrencyUpkeep = Merc::CalcPurchaseCost(
-			mercData->MercTemplateID,
-			GetLevel(),
-			altCurrentType
-		);
-		mdus->MercData[i].AltCurrencyType   = altCurrentType;
-		mdus->MercData[i].MercUnk01         = 0;
-		mdus->MercData[i].TimeLeft          = GetMercInfo().MercTimerRemaining;    //GetMercTimer().GetRemainingTime();
-		mdus->MercData[i].MerchantSlot      = i + 1;
-		mdus->MercData[i].MercUnk02         = 1;
-		mdus->MercData[i].StanceCount       = zone->merc_stance_list[mercData->MercTemplateID].size();
-		mdus->MercData[i].MercUnk03         = 0;
-		mdus->MercData[i].MercUnk04         = 1;
-
-		strn0cpy(mdus->MercData[i].MercName, GetMercInfo().merc_name, sizeof(mdus->MercData[i].MercName));
-
-		uint32 stanceindex = 0;
-		if (mdus->MercData[i].StanceCount != 0) {
-			auto iter = zone->merc_stance_list[mercData->MercTemplateID].begin();
-			while (iter != zone->merc_stance_list[mercData->MercTemplateID].end()) {
-				mdus->MercData[i].Stances[stanceindex].StanceIndex = stanceindex;
-				mdus->MercData[i].Stances[stanceindex].Stance      = (iter->StanceID);
-				stanceindex++;
-				++iter;
-			}
+		mdus->MercStatus = selected;
+		mdus->MercCount  = count;
+		for (uint32 row = 0; row < count; ++row) {
+			fill_data_entry(mdus->MercData[row], GetMercInfo(slots[row]));
 		}
-
-		mdus->MercData[i].MercUnk05 = 1;
+		// RoF2 carries available capacity once, after the complete row array.
+		mdus->MercData[0].MercUnk05 = GetMercenaryCapacity();
 		FastQueuePacket(&outapp);
-		safe_delete(outapp);
-		return;
-	} else {
-		auto outapp = new EQApplicationPacket(OP_MercenaryDataResponse, sizeof(MercenaryMerchantList_Struct));
-		auto mml    = (MercenaryMerchantList_Struct *) outapp->pBuffer;
-
-		mml->MercTypeCount = mercTypeCount; //We should only have one merc entry.
-		mml->MercGrades[i] = 1;
-
-		mml->MercCount                  = mercCount;
-		mml->Mercs[i].MercID            = mercData->MercTemplateID;
-		mml->Mercs[i].MercType          = mercData->MercType;
-		mml->Mercs[i].MercSubType       = mercData->MercSubType;
-		mml->Mercs[i].PurchaseCost      = RuleB(Mercs, ChargeMercPurchaseCost) ? Merc::CalcPurchaseCost(mercData->MercTemplateID, GetLevel(), 0) : 0;
-		mml->Mercs[i].UpkeepCost        = RuleB(Mercs, ChargeMercUpkeepCost) ? Merc::CalcUpkeepCost(mercData->MercTemplateID, GetLevel(), 0) : 0;
-		mml->Mercs[i].Status            = 0;
-		mml->Mercs[i].AltCurrencyCost   = RuleB(Mercs, ChargeMercPurchaseCost) ? Merc::CalcPurchaseCost(mercData->MercTemplateID, GetLevel(), altCurrentType) : 0;
-		mml->Mercs[i].AltCurrencyUpkeep = RuleB(Mercs, ChargeMercUpkeepCost) ? Merc::CalcUpkeepCost(mercData->MercTemplateID, GetLevel(), altCurrentType) : 0;
-		mml->Mercs[i].AltCurrencyType   = altCurrentType;
-		mml->Mercs[i].MercUnk01         = 0;
-		mml->Mercs[i].TimeLeft          = GetMercInfo().MercTimerRemaining;
-		mml->Mercs[i].MerchantSlot      = i + 1;
-		mml->Mercs[i].MercUnk02         = 1;
-		mml->Mercs[i].StanceCount       = zone->merc_stance_list[mercData->MercTemplateID].size();
-		mml->Mercs[i].MercUnk03         = 0;
-		mml->Mercs[i].MercUnk04         = 1;
-
-		strn0cpy(mml->Mercs[i].MercName, GetMercInfo().merc_name, sizeof(mml->Mercs[i].MercName));
-
-		int stanceindex = 0;
-		if (mml->Mercs[i].StanceCount != 0) {
-			auto iter = zone->merc_stance_list[mercData->MercTemplateID].begin();
-			while (iter != zone->merc_stance_list[mercData->MercTemplateID].end()) {
-				mml->Mercs[i].Stances[stanceindex].StanceIndex = stanceindex;
-				mml->Mercs[i].Stances[stanceindex].Stance      = (iter->StanceID);
-				stanceindex++;
-				++iter;
-			}
-		}
-
-		FastQueuePacket(&outapp);
-		safe_delete(outapp);
 		return;
 	}
+
+	// SoD and earlier: one contract only.
+	auto outapp = new EQApplicationPacket(OP_MercenaryDataResponse, sizeof(MercenaryMerchantList_Struct));
+	auto mml    = (MercenaryMerchantList_Struct*)outapp->pBuffer;
+	memset(mml, 0, sizeof(MercenaryMerchantList_Struct));
+	const auto& only = GetMercInfo(slots[0]);
+	mml->MercTypeCount = 1;
+	mml->MercGrades[0] = (only.MercTemplateID && zone->GetMercTemplate(only.MercTemplateID)) ? zone->GetMercTemplate(only.MercTemplateID)->MercType : 0;
+	mml->MercCount     = 1;
+	fill_roster_entry(mml->Mercs[0], only);
+	FastQueuePacket(&outapp);
 }
 
 void Client::SendClearMercInfo()

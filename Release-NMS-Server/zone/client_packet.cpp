@@ -24,8 +24,10 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 
 #include <iomanip>
 #include <iostream>
+#include <map>
 #include <math.h>
 #include <set>
+#include <ctime>
 #include <stdio.h>
 #include <string.h>
 #include <zlib.h>
@@ -91,6 +93,41 @@ extern WorldServer worldserver;
 extern EntityList entity_list;
 typedef void (Client::*ClientPacketProc)(const EQApplicationPacket *app);
 
+// Native RoF2 mercenary owner-transfer offers. Zone packet dispatch is single
+// threaded, so no lock is needed; entries are keyed by the RECEIVER's character
+// id (one pending invitation per receiver) and expire after 60 seconds.
+struct MercTransferOffer {
+	uint32 source_character_id = 0;
+	uint32 target_character_id = 0;
+	uint32 source_spawn_id     = 0;
+	uint32 target_spawn_id     = 0;
+	uint32 merc_id             = 0;
+	uint32 template_id         = 0;
+	uint32 stance              = 0;
+	int    source_slot         = -1;
+	time_t expires             = 0;
+};
+static std::map<uint32, MercTransferOffer> g_merc_transfer_offers;
+
+static void SendMercTransferResult(Client* to, const MercTransferOffer& offer, uint32 result)
+{
+	if (!to) {
+		return;
+	}
+
+	auto outapp = new EQApplicationPacket(OP_MercenaryTransferResponse, sizeof(MercenaryTransfer_Struct));
+	auto* envelope = reinterpret_cast<MercenaryTransfer_Struct*>(outapp->pBuffer);
+	envelope->SourceSpawnID = offer.source_spawn_id;
+	envelope->TargetSpawnID = offer.target_spawn_id;
+	envelope->Gold          = 0;
+	envelope->Unk12         = 0;
+	envelope->Unk16         = 0;
+	envelope->Unk20         = 0;
+	envelope->Result        = result;
+	to->QueuePacket(outapp);
+	safe_delete(outapp);
+}
+
 //Use a map for connecting opcodes since it dosent get used a lot and is sparse
 std::map<uint32, ClientPacketProc> ConnectingOpcodes;
 //Use a static array for connected, for speed
@@ -146,9 +183,6 @@ static const LogOnlyOpcode k_log_only_rof2[] = {
 	NMS_LOG_ONLY(OP_GuildTrophyOptIn)
 	NMS_LOG_ONLY(OP_MercenaryAutoAssist)
 	NMS_LOG_ONLY(OP_MercenaryAssist)
-	NMS_LOG_ONLY(OP_MercenarySwitch)
-	NMS_LOG_ONLY(OP_MercenaryTransferRequest)
-	NMS_LOG_ONLY(OP_MercenaryTransferResponse)
 	NMS_LOG_ONLY(OP_MercenaryUnshroud)
 	NMS_LOG_ONLY(OP_MercenaryUnshroudResponse)
 	NMS_LOG_ONLY(OP_MercenaryDead)
@@ -424,6 +458,9 @@ void MapOpcodes()
 	ConnectedOpcodes[OP_MercenaryDismiss] = &Client::Handle_OP_MercenaryDismiss;
 	ConnectedOpcodes[OP_MercenaryHire] = &Client::Handle_OP_MercenaryHire;
 	ConnectedOpcodes[OP_MercenarySuspendRequest] = &Client::Handle_OP_MercenarySuspendRequest;
+	ConnectedOpcodes[OP_MercenarySwitch] = &Client::Handle_OP_MercenarySwitch;
+	ConnectedOpcodes[OP_MercenaryTransferRequest] = &Client::Handle_OP_MercenaryTransferRequest;
+	ConnectedOpcodes[OP_MercenaryTransferResponse] = &Client::Handle_OP_MercenaryTransferResponse;
 	ConnectedOpcodes[OP_MercenaryTimerRequest] = &Client::Handle_OP_MercenaryTimerRequest;
 	ConnectedOpcodes[OP_MoveCoin] = &Client::Handle_OP_MoveCoin;
 	ConnectedOpcodes[OP_MoveItem] = &Client::Handle_OP_MoveItem;
@@ -11436,14 +11473,14 @@ void Client::Handle_OP_MercenaryDataRequest(const EQApplicationPacket *app)
 	if (merchant_id == 0) {
 
 		//send info about your current merc(s)
-		if (GetMercInfo().mercid)
+		if (GetNumberOfMercenaries() > 0)
 		{
 			Log(Logs::General, Logs::Mercenaries, "SendMercPersonalInfo Request for %s.", GetName());
 			SendMercPersonalInfo();
 		}
 		else
 		{
-			Log(Logs::General, Logs::Mercenaries, "SendMercPersonalInfo Not Sent - MercID (%i) for %s.", GetMercInfo().mercid, GetName());
+			Log(Logs::General, Logs::Mercenaries, "SendMercPersonalInfo Not Sent - no mercs owned for %s.", GetName());
 		}
 	}
 
@@ -11627,6 +11664,21 @@ void Client::Handle_OP_MercenaryHire(const EQApplicationPacket *app)
 			return;
 		}
 
+		// Put the active contract to sleep before moving to a free storage slot.
+		Merc* current_merc = GetMerc();
+		if (current_merc) {
+			current_merc->Suspend();
+			current_merc->SetOwnerID(0);
+			SetMercID(0);
+		}
+
+		const int free_slot = GetFirstFreeMercSlot();
+		if (free_slot < 0) {
+			SendMercResponsePackets(6);
+			return;
+		}
+		SetMercSlot(static_cast<uint8>(free_slot));
+
 		// Set time remaining to max on Hire
 		GetMercInfo().MercTimerRemaining = RuleI(Mercs, UpkeepIntervalMS);
 
@@ -11646,6 +11698,10 @@ void Client::Handle_OP_MercenaryHire(const EQApplicationPacket *app)
 
 			// approved hire request
 			SendMercMerchantResponsePacket(0);
+
+			// Refresh the Manage tab's owned-contract list and status timer.
+			SendMercPersonalInfo();
+			SendMercTimer(merc);
 		}
 		else
 		{
@@ -11680,6 +11736,250 @@ void Client::Handle_OP_MercenarySuspendRequest(const EQApplicationPacket *app)
 
 	// Check if the merc is suspended and if so, unsuspend, otherwise suspend it
 	SuspendMercCommand();
+}
+
+void Client::Handle_OP_MercenarySwitch(const EQApplicationPacket *app)
+{
+	if (app->size != sizeof(SwitchMercenary_Struct)) {
+		LogDebug("Size mismatch in OP_MercenarySwitch expected [{}] got [{}]", sizeof(SwitchMercenary_Struct), app->size);
+		DumpPacket(app);
+		return;
+	}
+
+	if (!RuleB(Mercs, AllowMercs)) {
+		return;
+	}
+
+	const uint32 merc_ui_index = reinterpret_cast<const SwitchMercenary_Struct*>(app->pBuffer)->MercIndex;
+	const int capacity = GetMercenaryCapacity();
+
+	// Packed UI index: owned rows in the order SendMercPersonalInfo transmits
+	// them (storage slot ascending, empty slots omitted).
+	int target_slot = -1;
+	uint32 ui_position = 0;
+	for (int slot = 0; slot < capacity; slot++) {
+		if (GetMercInfo(slot).mercid == 0) {
+			continue;
+		}
+		if (ui_position == merc_ui_index) {
+			target_slot = slot;
+			break;
+		}
+		ui_position++;
+	}
+
+	if (target_slot < 0) {
+		Log(Logs::General, Logs::Mercenaries, "Switch request denied - UI index %u has no owned merc for %s.", merc_ui_index, GetName());
+		SendMercResponsePackets(0);
+		return;
+	}
+
+	if (target_slot == GetMercSlot()) {
+		return;
+	}
+
+	// Suspend the current contract while GetMercSlot() still points at it.
+	Merc* current_merc = GetMerc();
+	if (current_merc) {
+		current_merc->Suspend();
+		current_merc->SetOwnerID(0);
+		SetMercID(0);
+	}
+
+	// The suspend cooldown guards rapid suspend/unsuspend of the SAME contract,
+	// not switching between two owned contracts.
+	if (!GetPTimers().Expired(&database, pTimerMercSuspend, false)) {
+		GetPTimers().Clear(&database, pTimerMercSuspend);
+	}
+
+	SetMercSlot(static_cast<uint8>(target_slot));
+	Log(Logs::General, Logs::Mercenaries, "Switched active merc slot to %i (UI index %u) for %s.", target_slot, merc_ui_index, GetName());
+
+	SuspendMercCommand();
+}
+
+void Client::Handle_OP_MercenaryTransferRequest(const EQApplicationPacket *app)
+{
+	if (!RuleB(Mercs, AllowMercs) || ClientVersion() < EQ::versions::ClientVersion::RoF2) {
+		return;
+	}
+
+	if (app->size != sizeof(MercenaryTransfer_Struct)) {
+		LogDebug("Size mismatch in OP_MercenaryTransferRequest expected [{}] got [{}]", sizeof(MercenaryTransfer_Struct), app->size);
+		DumpPacket(app);
+		return;
+	}
+
+	auto* request = reinterpret_cast<const MercenaryTransfer_Struct*>(app->pBuffer);
+
+	if (GetMercInfo().mercid == 0) {
+		return;
+	}
+
+	Client* target = (GetTarget() && GetTarget()->IsClient()) ? GetTarget()->CastToClient() : nullptr;
+	if (!target || target == this) {
+		return;
+	}
+
+	if (request->SourceSpawnID != GetID() || request->TargetSpawnID != target->GetID()) {
+		return;
+	}
+
+	MercTransferOffer offer;
+	offer.source_character_id = CharacterID();
+	offer.target_character_id = target->CharacterID();
+	offer.source_spawn_id     = GetID();
+	offer.target_spawn_id     = target->GetID();
+	offer.merc_id             = GetMercInfo().mercid;
+	offer.template_id         = GetMercInfo().MercTemplateID;
+	offer.source_slot         = GetMercSlot();
+	offer.stance              = GetMercInfo().Stance;
+	offer.expires             = time(nullptr) + 60;
+
+	auto fail = [&](uint32 result) {
+		SendMercTransferResult(this, offer, result);
+		Log(Logs::General, Logs::Mercenaries, "Mercenary transfer request denied (%u) %s -> %s.", result, GetName(), target->GetName());
+	};
+
+	if (IsDead() || target->IsDead() || GetAggroCount() > 0 || target->GetAggroCount() > 0) {
+		fail(7);
+		return;
+	}
+
+	if (Merc* merc = GetMerc(); merc && merc->IsEngaged()) {
+		fail(7);
+		return;
+	}
+
+	if (target->GetFirstFreeMercSlot() < 0) {
+		fail(3);
+		return;
+	}
+
+	for (auto it = g_merc_transfer_offers.begin(); it != g_merc_transfer_offers.end();) {
+		if (it->second.expires <= time(nullptr)) {
+			it = g_merc_transfer_offers.erase(it);
+			continue;
+		}
+		if (it->second.target_character_id == offer.target_character_id ||
+		    it->second.source_character_id == offer.source_character_id) {
+			fail(4);
+			return;
+		}
+		++it;
+	}
+
+	g_merc_transfer_offers[offer.target_character_id] = offer;
+
+	auto outapp = new EQApplicationPacket(OP_MercenaryTransferRequest, sizeof(MercenaryTransfer_Struct));
+	auto* invitation = reinterpret_cast<MercenaryTransfer_Struct*>(outapp->pBuffer);
+	invitation->SourceSpawnID = offer.source_spawn_id;
+	invitation->TargetSpawnID = offer.target_spawn_id;
+	invitation->Gold          = 0;
+	invitation->Unk12         = 0;
+	invitation->Unk16         = 0;
+	invitation->Unk20         = 0;
+	invitation->Result        = 0;
+	target->QueuePacket(outapp);
+	safe_delete(outapp);
+
+	Log(Logs::General, Logs::Mercenaries, "Mercenary transfer invitation sent from %s to %s (merc %u).", GetName(), target->GetName(), offer.merc_id);
+}
+
+void Client::Handle_OP_MercenaryTransferResponse(const EQApplicationPacket *app)
+{
+	if (!RuleB(Mercs, AllowMercs) || ClientVersion() < EQ::versions::ClientVersion::RoF2) {
+		return;
+	}
+
+	if (app->size != sizeof(MercenaryTransfer_Struct)) {
+		return;
+	}
+
+	auto* response = reinterpret_cast<const MercenaryTransfer_Struct*>(app->pBuffer);
+
+	auto it = g_merc_transfer_offers.find(CharacterID());
+	if (it == g_merc_transfer_offers.end()) {
+		return;
+	}
+
+	MercTransferOffer offer = it->second;
+	g_merc_transfer_offers.erase(it);
+
+	if (response->SourceSpawnID != offer.source_spawn_id || response->TargetSpawnID != offer.target_spawn_id) {
+		return;
+	}
+
+	Client* source = entity_list.GetClientByCharID(offer.source_character_id);
+	if (!source) {
+		SendMercTransferResult(this, offer, 8);
+		return;
+	}
+
+	if (response->Result != 0) {
+		SendMercTransferResult(source, offer, 1);
+		SendMercTransferResult(this, offer, 1);
+		Log(Logs::General, Logs::Mercenaries, "Mercenary transfer declined by %s (source %s).", GetName(), source->GetName());
+		return;
+	}
+
+	auto fail = [&](uint32 result) {
+		SendMercTransferResult(source, offer, result);
+		SendMercTransferResult(this, offer, result);
+	};
+
+	// Re-validate against the source's roster at acceptance time.
+	if (offer.source_slot < 0 || offer.source_slot >= MAXMERCS ||
+	    source->GetMercInfo(offer.source_slot).mercid != offer.merc_id ||
+	    source->GetMercInfo(offer.source_slot).MercTemplateID != offer.template_id) {
+		fail(8);
+		return;
+	}
+
+	if (source->GetAggroCount() > 0 || GetAggroCount() > 0) {
+		fail(7);
+		return;
+	}
+
+	const int free_slot = GetFirstFreeMercSlot();
+	if (free_slot < 0) {
+		fail(3);
+		return;
+	}
+
+	const auto update = database.QueryDatabase(fmt::format(
+		"UPDATE mercs SET OwnerCharacterID = {}, Slot = {}, IsSuspended = 1, SuspendedTime = 0 "
+		"WHERE MercID = {} AND OwnerCharacterID = {} AND Slot = {}",
+		CharacterID(), free_slot, offer.merc_id, source->CharacterID(), offer.source_slot));
+
+	if (!update.Success() || update.RowsAffected() != 1) {
+		fail(8);
+		return;
+	}
+
+	MercInfo moved = source->GetMercInfo(offer.source_slot);
+	moved.slot = static_cast<uint8>(free_slot);
+	moved.IsSuspended = true;
+	moved.SuspendedTime = 0;
+	moved.State = MERC_STATE_SUSPENDED;
+	moved.myTemplate = zone->GetMercTemplate(moved.MercTemplateID);
+
+	if (Merc* source_merc = source->GetMerc()) {
+		source_merc->Depop();
+		source_merc->SetOwnerID(0);
+	}
+
+	source->SetMercID(0);
+	source->GetMercInfo(offer.source_slot) = MercInfo();
+	GetMercInfo(free_slot) = moved;
+
+	SendMercTransferResult(source, offer, 0);
+	SendMercTransferResult(this, offer, 0);
+
+	source->SendMercPersonalInfo();
+	SendMercPersonalInfo();
+
+	Log(Logs::General, Logs::Mercenaries, "Mercenary %u transferred from %s to %s (slot %i).", offer.merc_id, source->GetName(), GetName(), free_slot);
 }
 
 void Client::Handle_OP_MercenaryTimerRequest(const EQApplicationPacket *app)
