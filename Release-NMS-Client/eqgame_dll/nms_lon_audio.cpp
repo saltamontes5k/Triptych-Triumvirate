@@ -18,12 +18,22 @@
 //   the one-shot finishes                 -> lobby loop
 //   card game closes                      -> everything stops
 //
-// THREADING: MusicPulse() runs every frame on eqgame's render thread, while the frame
-// sniffer that reports game begin/end runs on the relay's worker thread (nms_lon_link.cpp
-// PumpThread). Every entry point is therefore a request, not an action: GameMusicBegin/
-// GameMusicEnd post an interlocked flag and SfxPlay queues a name under a critical
-// section, and only MusicPulse touches the archive, the decoders or waveOut. That keeps
-// the whole engine single-threaded.
+// The close has two independent signals, and both are needed. The DLL unload (the pulse
+// passing a null module) is the stock one; but a close can leave LegendsOfNorrath.dll
+// mapped -- seen after playing a skirmish -- and then that edge never fires and the last
+// track would loop forever, through zones, until EQ exits. The second signal is the card
+// game's relay connection ending, which always happens when its network service shuts
+// down. It also opens the soundtrack: on a mapped leftover the module-gain edge is dead
+// too (the next open reuses the same handle), so the session's connection is the only
+// "the card game is back" signal left.
+//
+// THREADING: MusicPulse() runs every frame on eqgame's render thread, while the relay's
+// worker thread (nms_lon_link.cpp PumpThread) posts the game begin/end reports and the
+// session open/gone signals. Every entry point is therefore a request, not an action:
+// GameMusicBegin/GameMusicEnd and CardGameSessionOpen/CardGameSessionGone post an
+// interlocked flag and SfxPlay queues a name under a critical section, and only
+// MusicPulse touches the archive, the decoders or waveOut. That keeps the whole engine
+// single-threaded.
 
 #include <windows.h>
 #include <mmsystem.h>
@@ -394,8 +404,11 @@ namespace {
 	std::vector<std::unique_ptr<Stream> > g_sfx;
 	bool                    g_jingleActive = false;   // the one-shot hands back to the lobby
 	bool                    g_inGame = false;
+	bool                    g_session = false;        // a card game is open (module edge or relay accept)
 
 	// cross-thread requests (relay worker -> render thread)
+	volatile LONG           g_reqOpen = 0;
+	volatile LONG           g_reqGone = 0;
 	volatile LONG           g_reqBegin = 0;
 	volatile LONG           g_reqEnd = 0;        // result + 1; 0 = none
 	std::vector<std::string> g_sfxPending;       // under SfxLock
@@ -452,7 +465,10 @@ namespace {
 
 	void OpenCardGame()
 	{
-		if (g_inGame) return;   // a game report beat the load transition; leave it alone
+		// Already open: the relay's accept can arrive after the module edge opened the
+		// session, and a game report can beat either (see DoGameBegin).
+		if (g_session || g_inGame) return;
+		g_session = true;
 		LogInfo("card game opened");
 		// The client opened on its startup theme and only then handed over to the lobby
 		// loop; reproduce that, falling back to the lobby if the track is unavailable.
@@ -485,6 +501,26 @@ namespace {
 		if (s) g_sfx.push_back(std::move(s));
 	}
 
+	// Everything stops and the session resets. Idempotent: a close arrives from two
+	// signals (the DLL unload edge and the card game's session connection ending), in
+	// either order, and either can fire alone.
+	void CloseCardGame(bool dllStillMapped)
+	{
+		g_session = false;
+		g_inGame = false;
+		g_jingleActive = false;
+		if (g_jingle) { g_jingle->Close(); g_jingle.reset(); }
+		StopMusic();
+		for (size_t i = 0; i < g_sfx.size(); ++i) g_sfx[i]->Close();
+		g_sfx.clear();
+		// On a normal close the DLL unloads within a frame or two of the card game
+		// quitting, well before the session connection is seen ending, so the module is
+		// already gone here and no line is written. A close that leaves the DLL mapped
+		// (seen after a skirmish) is exactly the state where nothing else would ever
+		// stop the music -- that is the one worth a log line.
+		if (dllStillMapped) LogWarn("card game session ended while LegendsOfNorrath.dll is still mapped -- audio stopped");
+	}
+
 	void DrainSfx()
 	{
 		for (;;) {
@@ -508,6 +544,16 @@ namespace NMSLoN {
 		HMODULE lon = (HMODULE) lonModule;
 
 		// Requests came from the relay thread; everything below runs on the render thread.
+		// A session that both opened and ended inside one frame gets consumed as a close:
+		// there is no soundtrack for a connection nobody used, and the next real accept
+		// posts its own open.
+		const bool goneReq = InterlockedExchange(&g_reqGone, 0) != 0;
+		bool openReq = InterlockedExchange(&g_reqOpen, 0) != 0;
+		if (goneReq) {
+			openReq = false;
+			CloseCardGame(lon != nullptr);
+		}
+		if (openReq) OpenCardGame();
 		const bool begin = InterlockedExchange(&g_reqBegin, 0) != 0;
 		const LONG endReq = InterlockedExchange(&g_reqEnd, 0);
 		if (begin) DoGameBegin();
@@ -542,15 +588,21 @@ namespace NMSLoN {
 		if (lon == g_cardGame) return;
 		g_cardGame = lon;
 		if (lon) {
-			OpenCardGame();
+			OpenCardGame();   // guarded: the relay's accept may have opened the session already
 		} else {
-			g_inGame = false;
-			if (g_jingle) { g_jingle->Close(); g_jingle.reset(); }
-			g_jingleActive = false;
-			StopMusic();
-			for (size_t i = 0; i < g_sfx.size(); ++i) g_sfx[i]->Close();
-			g_sfx.clear();
+			CloseCardGame(false);
 		}
+	}
+
+	// Called from the relay's worker thread: post, do not touch the engine.
+	void CardGameSessionOpen()
+	{
+		InterlockedExchange(&g_reqOpen, 1);
+	}
+
+	void CardGameSessionGone()
+	{
+		InterlockedExchange(&g_reqGone, 1);
 	}
 
 	// Called from the relay's worker thread: post, do not touch the engine.

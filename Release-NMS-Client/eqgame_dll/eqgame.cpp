@@ -1307,10 +1307,12 @@ void __fastcall LoNLoginResult_Detour(void *dialog, void *edx, void *event) {
 }
 
 // Called every frame (MQ2Pulse.cpp). LegendsOfNorrath.dll only loads when the
-// player opens the card game, and closing it UNLOADS it (Qt too); the next open
-// loads a fresh copy, usually at another address. So the hook goes in on every
-// load -- hooking only the first one left the box stuck on every later open until
-// EQ was restarted. Only if the handler's first bytes are the
+// player opens the card game, and closing it normally UNLOADS it (Qt too); the
+// next open loads a fresh copy, usually at another address. (A close after a
+// skirmish can leave the DLL mapped -- nms_lon_audio.cpp keys the soundtrack's
+// close off the relay session for exactly that reason.) So the hook goes in on
+// every load -- hooking only the first one left the box stuck on every later
+// open until EQ was restarted. Only if the handler's first bytes are the
 // build this was written against.
 //
 // DetourFunction builds a fresh trampoline per hook and keeps no list, so a hook

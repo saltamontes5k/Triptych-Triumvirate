@@ -20,6 +20,15 @@ namespace NMSLoN {
 	void GameMusicBegin();
 	void GameMusicEnd(unsigned result);
 
+	// The relay's worker thread accepted a card-game connection (a session is starting)
+	// and saw it end again (the card game's network service went away -- what quitting
+	// the card game does). The session ending is the close signal that always fires: a
+	// close can leave LegendsOfNorrath.dll mapped (seen after a skirmish), and then the
+	// unload edge in MusicPulse never fires. Both only post a request; MusicPulse
+	// performs them on the render thread.
+	void CardGameSessionOpen();
+	void CardGameSessionGone();
+
 	// A one-shot effect by its name in sounds.rcc, e.g. "snd_button.ogg" -- for the
 	// EmitSound hook once the LoN.dll side is mapped. Safe to call from any thread (the
 	// name is queued); overlapping effects are mixed and extras beyond a small cap drop.
