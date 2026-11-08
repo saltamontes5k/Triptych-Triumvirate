@@ -389,8 +389,12 @@ bool ParseArchetype(const uint8_t *p, size_t n, uint32_t &arch, CardInfo &out)
 	return !r.bad;
 }
 
-// A deck file's 50 card ids: varint 50 followed by 50 (card, 0) pairs, found by scanning
-// the file as a stream of varints (the same way the Python prototype proved it).
+// A deck file's cards: the draw deck (a count followed by that many (card, 0) pairs), then
+// the deck's avatar (one card) and its quest pile (four). All of them belong to the deck --
+// the client's Validation -> Ownership checks every card in it -- so a starter deck that
+// granted only the draw deck left its own deck unplayable ("You do not own the following
+// cards"), and no game could be started with it, skirmish included. The .eqd is a serialised
+// EQDeck (0x11172); the avatar and the quests follow the draw deck in every shipped file.
 std::vector<uint32_t> DeckCards(const std::vector<uint8_t> &deck)
 {
 	std::vector<uint32_t> v;
@@ -400,20 +404,55 @@ std::vector<uint32_t> DeckCards(const std::vector<uint8_t> &deck)
 		if (r.bad) break;
 		v.push_back(x);
 	}
-	for (size_t i = 0; i < v.size(); ++i) {
-		const uint32_t cnt = v[i];
-		if (cnt < 30 || cnt > 80 || i + 2 * cnt >= v.size()) continue;
-		bool ok = true;
-		std::vector<uint32_t> cards;
-		for (uint32_t j = 0; j < cnt && ok; ++j) {
-			const uint32_t c = v[i + 1 + 2 * j];
-			const uint32_t z = v[i + 2 + 2 * j];
-			if (c < 99000000 || z != 0) ok = false;
-			cards.push_back(c);
+
+	// Is there a run of cnt (card, 0) pairs at i?
+	auto pairs_at = [&v](size_t i, uint32_t cnt) -> bool {
+		if (cnt == 0 || cnt > 80 || i + 2 * cnt >= v.size()) return false;
+		for (uint32_t j = 0; j < cnt; ++j) {
+			if (v[i + 1 + 2 * j] < 99000000 || v[i + 2 + 2 * j] != 0) return false;
 		}
-		if (ok) return cards;
+		return true;
+	};
+
+	// A card group at i -- a count and its pairs (a one-card avatar in the v8 decks) or a
+	// single bare (card, 0) pair (the tagged avatar object in v9/v10). Returns the index just
+	// past it, or 0 when there is no group here.
+	auto group_at = [&v, &pairs_at](size_t i, std::vector<uint32_t> *out) -> size_t {
+		if (i >= v.size()) return 0;
+		const uint32_t c = v[i];
+		if (c >= 1 && c <= 10 && pairs_at(i, c)) {
+			if (out) for (uint32_t j = 0; j < c; ++j) out->push_back(v[i + 1 + 2 * j]);
+			return i + 1 + 2 * c;
+		}
+		if (c >= 99000000 && i + 1 < v.size() && v[i + 1] == 0) {
+			if (out) out->push_back(c);
+			return i + 2;
+		}
+		return 0;
+	};
+
+	// The draw deck first (50 cards, 55 in the tournament decks): the first 30-80 card run.
+	std::vector<uint32_t> cards;
+	size_t at    = 0;
+	bool   found = false;
+	for (size_t i = 0; i < v.size() && !found; ++i) {
+		const uint32_t cnt = v[i];
+		if (cnt < 30 || cnt > 80 || !pairs_at(i, cnt)) continue;
+		for (uint32_t j = 0; j < cnt; ++j) cards.push_back(v[i + 1 + 2 * j]);
+		at    = i + 1 + 2 * cnt;
+		found = true;
 	}
-	return {};
+	if (!found) return {};
+
+	// Then the avatar and the quest pile (1 and 4 cards in every shipped deck).
+	for (int extra = 0; extra < 2; ++extra) {
+		size_t i = at, next = 0;
+		while (i < v.size() && (next = group_at(i, nullptr)) == 0) ++i;
+		if (next == 0) break;
+		group_at(i, &cards);
+		at = next;
+	}
+	return cards;
 }
 
 std::string DeckName(const std::vector<uint8_t> &deck, std::string *id = nullptr)
@@ -623,11 +662,17 @@ bool LoadData(const std::string &root)
 	}
 	// The Oathbound starter decks the Bazaar card dealer sells. A deck file that does not
 	// parse leaves OpenProduct() empty, so the product the dealer granted cannot be opened:
-	// say so once at startup instead of failing a purchase in silence.
-	LogInfo("[LoN] starter decks: [{}] parsed -- Oathbound Fighter [1900002] {}, Priest [1900004] {}",
+	// say so once at startup instead of failing a purchase in silence. The card count is the
+	// whole deck (draw deck + avatar + 4 quests): 55, or 60 for a 55-card draw deck. A 50 here
+	// means only the draw deck was read -- the bug behind "You do not own the following cards".
+	auto deck_size = [](uint32_t product) -> size_t {
+		auto it = g_data.product_cards.find(product);
+		return it == g_data.product_cards.end() ? 0 : it->second.size();
+	};
+	LogInfo("[LoN] starter decks: [{}] parsed -- Oathbound Fighter [1900002] {} [{} cards], Priest [1900004] {} [{} cards]",
 		g_data.product_cards.size(),
-		g_data.product_cards.count(1900002) ? "ok" : "MISSING",
-		g_data.product_cards.count(1900004) ? "ok" : "MISSING");
+		g_data.product_cards.count(1900002) ? "ok" : "MISSING", deck_size(1900002),
+		g_data.product_cards.count(1900004) ? "ok" : "MISSING", deck_size(1900004));
 
 	// Scenarios and their rewards (campaign.dat: count, then Campaign objects 0x1C5 v4
 	// holding CampaignScenario objects 0x1C6 v7 -- research/eqlib_LoN/LoN_campaigns.txt).
