@@ -680,6 +680,175 @@ matching the operator's observation exactly.
 
 
 
+## 12. Lot-marker popup — ROOT-CAUSED 2026-11-07 (wrong opcode; relink owed)
+
+Clicking a lot marker sends `OP_ClickDoor`; `Client::HousingDoorClick` (called from
+`zone/client_packet.cpp:5402`) answers with the single-plot inspection record. The body was proven
+correct all along — the **opcode it rode on was wrong**.
+
+### The decode (IDA, eqgame.i64, imagebase 0x400000)
+
+- The client only ever **sends** 0x796c (`sub_74C110`, reached through vtable slot 0x9F8F30 in the
+  PlotSearch class — the "PlotSearch selected-row path in inspection mode"). It has **no incoming
+  dispatch case for 0x796c anywhere** — not in the real-estate handler `sub_5B2500` (full switch
+  enumerated: 0x351, 0x87f, 0x1cef, 0x21ea, 0x21ec, 0x2691, 0x2698, 0x2aa6, 0x2aa7, 0x2cf7, 0x3968,
+  0x3e00, 0x45be, 0x485d, 0x4f09, 0x58c7, 0x5a63, 0x63fd, 0x66bf, 0x66df, 0x68ba, 0x6fd0, 0x76c6,
+  0x7d28) and no push site outside the sender. Every packet we ever sent on 0x796c was dropped on
+  the floor — matching the "no flicker, panel never created" observation exactly.
+- The marker popup is **`RealEstatePurchaseWnd`** (singleton `dword_D1FCC8`, `new 0x280`, ctor
+  `sub_74CA70`, created in `sub_4973F0` alongside Manage/PlotSearch; widgets `REPW_*`, XML
+  `EQUI_RealEstatePurchaseWnd.xml`). It is filled only by `sub_74DCB0` and **shown only from the
+  0x2691 inspection-record branch** of `sub_5B0F80`.
+- `sub_5B0F80` (the 0x2691 response parser) branches on the first byte after a skipped u32:
+  4 or 8 (estate kinds, per `sub_7F6030`) → single estate record; anything else → plot-search mode
+  routed to PlotSearch (4/5) or the neighborhood window. The record branch registers/updates the
+  estate, then at 0x5B12C0: **`show_byte != 0 && u16_word > 0 && popup != null` → `sub_74DCB0(record)`
+  then `Show(popup, 1, 1, 1)`**.
+- Record layout (ctor `sub_7FE1E0`): estate_id→+0x14, parent→+0x1C, **definition→+0x20**,
+  **guild→+0x24**, fellowship→+0x28, **string 3→+0x30, string 4→+0x2C (refcounted string)**,
+  **string 2→+0x38 = the window title**. String 1 is read and discarded. `sub_74DCB0` renders:
+  title from +0x38, Owner row from +0x2C (guild plots use the +0x24 guild-id lookup instead),
+  Price/Upkeep/Capacity from the **definition record** (def dwords 8/9/10/11/16/18 — the 0x2698
+  cost schemes we already ship, including the Doubloons currency lookup), button enables from
+  `sub_5B41D0(record)` — the same Manage predicate.
+- This also explains §8.8.4's cosmetic side effect: `estate+0x2C`, the "owner record" the kind-4
+  branch of the Manage predicate wants, is simply **string 4 of this record**. A personal plot sent
+  with a non-empty owner string now satisfies `sub_5B41D0`'s type-4 branch; switching definitions
+  back to `kRealEstateKindHouse` for personal plots (and dropping the guild-0 workaround) is on the
+  table once the popup is verified — not done in this change.
+
+### The fix (nms_housing.cpp, built, relink owed)
+
+`SendRealEstateInspection` now emits the same body on **`OP_RealEstateNeighborhood` (0x2691)**
+instead of `OP_RealEstateInspect` (0x796c), with the string order corrected to the client's
+consumption: context (discarded), **display name = "<context>, <address>"** (was address only),
+owner name, **owner handle = the owner's name** (was empty — the popup's Owner row reads this
+slot). All three callers flow through the one builder: the door-click reply (show=1 → popup), the
+C2S 0x796c reply (show=1), and the zone-in seed (show=0 → silent registration, which also un-breaks
+the seed that was being dropped on 0x796c). The C2S dispatch stays on `OP_RealEstateInspect`
+(client_packet.cpp:472) — the client does send 0x796c.
+
+Cross-checked against the public reconstruction (nightstalker6669/eqemu-rof2-housing): its
+STRUCTS.md likewise documents 0x796c as C2S-only and names the record strings "context, display
+name, owner name, owner handle".
+
+Build: `rebuild_server.bat` — nms_housing.cpp compiles clean; the final link hit **LNK1104
+(cannot open zone.exe)** because the live server holds the binary. **Owed: zone.exe relink +
+zone restart (needs explicit go-ahead), then in-game click test on an owned and a vacant marker.**
+Expected: the retail purchase panel (title "Willow Circle Lake, 101 Bazaar Street" style, Owner,
+Price/Upkeep from the definitions tariff, Capacity, Manage/Items/Move Out/Transfer).
+
+---
+## 12a. Guild flagging + plot 19 restore (2026-11-07, live)
+
+With the popup working, two follow-ups shipped in the 13:49 boot:
+
+**Move-out undo.** The operator clicked Move Out on plot 19 from the live popup — no purchase
+path exists yet to buy it back. Recovered the exact prior row from the 2026-11-01 release dump
+(`nms_plot` row 19: owner_char_id 3 = Judy, house 2, `phinterior1a1`, item 61874, purchased
+2026-10-17, upkeep until 2026-11-16). Restored by: house_item_id SQL first (the lot draws the
+building from this field alone — the item was consumed at placement), then `#housing claim 19`
+(re-claim through the game's own flow, since the claim refuses owned lots and the deleted house
+row's dynamic instance no longer existed — binlog off, no instance rows for zone 9043), then SQL
+reconcile of the original timestamps. Plot 19 is Judy's again under house #3 with a fresh live
+instance. The old house row 2 is gone; nothing pointed at it but the deleted row.
+
+**Guild estates from the map.** `maps/neighborhood_1.txt` carries exactly four `(Guild)` labels:
+*200 Brimming Way, 200 Vanward Heights, 200 Terminus Heights, 200 Guild Way* — retail's four guild
+halls. They had no plots/markers/doors in our data (76 `OBP_LOTSQUARE` doors = exactly the 76
+house plots; the halls are pure zone geometry). Map→world convention verified against the five
+Guild Way house labels: **map = (−world_x, −world_y)**, labels ~112 units off their markers.
+Shipped: marker doors 199–202 (OBP_LOTSQUARE clones at the label positions), `nms_plot` rows with
+`plot_type = 1`, real addresses in `nms_plot_address`, and `SendRealEstateDefinitions` now derives
+each plot's kind from `plot_type` (guild rows → kind 8, all other plots → kind 4 "Player"). The
+kind-4 Manage branch (`sub_5B41D0` type 4) is satisfiable now that inspection records deliver the
+owner string to `estate+0x2C` — the guild-0 presentation workaround is only needed for the vacant
+guild halls. Claims on `plot_type = 1` lots stay guild-only through the existing `TryClaimPlot`
+refusal. The earlier "the walk needs a kind-8 estate" comment is WRONG: the underfoot walk mask
+(`sub_7F62B0`) is 0x88 = kinds 4 and 8.
+
+Watch-items for the next playtest: a vacant guild hall's popup (Owner row blank, Guild label),
+a personal plot presenting as "Player" in `REPW_TypeVal`, and the four new hall markers rendering
+at ground level (label z used as door z).
+
+---
+### Prior state of this section (superseded by the root cause above)
+
+Clicking a lot marker sends `OP_ClickDoor`; `Client::HousingDoorClick` (called from
+`zone/client_packet.cpp:5402`) answers with the single-plot inspection (`0x796c`, show=1). That part
+is proven working — the log shows the click and the 95-byte reply on every attempt, for owned and
+vacant lots alike.
+
+The reply body has now been diffed field-for-field against the reference encoder
+(`housing/estate_wire.h EncodeInspection`) and matches: request id, type byte (4), zero word,
+1/0 pair, five ids (estate, parent, definition, guild, fellowship), four strings, four opaque
+words, show byte. The trailing request-id guess (echoing the estate id vs 0) was tried and made no
+difference.
+
+What is NOT working: the client renders nothing, and shows no flicker, so the panel is never
+created rather than created-and-closed. That rules out the double-toggle class of bug that hit
+Manage and Plot Search.
+
+Remaining hypotheses, in order:
+
+1. **Opcode direction.** We send S2C with the same value the client uses for its C2S inspect
+   (`0x796c`). If the client's S2C table has a different value, the packet is discarded before any
+   handler runs — which is indistinguishable from "no reply" and matches every observation.
+2. **The popup is client-driven** and needs a trigger we don't produce (a window class with its own
+   Show condition), with the inspection only supplying its data.
+
+Next experiment for (1): confirm the S2C opcode value from the patch table and, if it differs, add
+the proper S2C entry. For (2): locate the popup's window class in the client and find what shows it.
+
+(Hypothesis 1 confirmed; hypothesis 2 moot — the popup is server-driven through the 0x2691 record.)
+
+## 11a. Plot Search — SOLVED 2026-11-06 14:18 (double toggle)
+
+Traced live with `tools/trace_all_hides2.ps1` filtered by the PlotSearch class (`off_9F8EA8`):
+
+```
+HIDE self=0x4AEA52A0 a2=0 caller=0x00BC4F3E static=0x004E4F3E
+```
+
+`self` is the Plot Search window; the caller is inside `sub_4E4E60`, whose `plot` branch is
+`Show(dword_D1FCC4[406] == 0, 1, 1)` — a **toggle**. The menu click had already shown the window,
+so the server's `0x2b35` reply with **mode 1** toggled it straight back off, one frame later. Same
+shape as the Manage double-activation, different trigger.
+
+Fix: `Handle_OP_RealEstateNeighborhood` now replies with **mode 0** (seed the rows, do not touch
+visibility). The `#housing plotsearch [mode]` GM command still passes an explicit mode.
+
+Also shipped in the same build: `LoadOwnedPlots` no longer filters to owned lots, so Plot Search
+returns every plot in the neighbourhood (measured: 76 rows, 2837 bytes) with vacant lots published
+as owner type 4 and a blank owner name.
+
+## 11. Plot Search — open problem (2026-11-06)
+
+Plot Search opens in the bazaar and closes within a frame in a neighbourhood, so like Manage it is
+housing-gated. Static work so far rules out the obvious slots on the PlotSearch class
+(vtable `off_9F8EA8`):
+
+- `vt+220` (`0x74BB00`) is its CanShow: it requires `sub_7F5F70(RealEstate[+144])` (the estate
+  kind) and emits eqstr 8078 otherwise. It passes — the window does open.
+- `vt+224` (`0x74B8C0`) is `return 1`.
+- `vt+196` is the shared base `0x865F20`, which is only fade/blink/hover bookkeeping and calls no
+  `Show`.
+
+So the close is not in those. The next step is a live trace filtered by **class** (vtable
+`off_9F8EA8`) rather than by the `dword_D1FCC4` singleton — the window that actually closes may be
+a per-open instance, which is also why forcing the singleton visible earlier produced a window that
+would not close.
+
+`tools/trace_all_hides2.ps1` is that tracer. **It patches `sub_865290` in the live client and only
+restores it when it exits normally** — killing it leaves the patch in place, which is what happened
+during this session. `<dev-tree>\tmp\restore.ps1` verifies and restores every site the probes touch
+(`0x865290`, `0x7409D0`, `0x740940`, `0x864120`); run it after any interrupted trace.
+
+Also measured, for the record: two clients standing on the same lot had identical plot maps and
+identical area sets, but resolved differently (`plot=19` vs `plot=-1`) because their world Z values
+differed by ~287 units while the region box is only 160 tall. That comparison was invalid, not a
+permission difference.
+
 ## 10. Neighbourhood-wide visibility (2026-11-06, after the §9 deployment)
 
 Three owner filters had the same shape and all three broke the same way — a client only ever learned
