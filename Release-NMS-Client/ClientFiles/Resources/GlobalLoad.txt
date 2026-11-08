@@ -20,6 +20,7 @@
 2,0,TFFFE,gatesequip,Loading Character Equipment Files
 3,0,TFFFC,sca_chr,Loading Scarecrow
 3,0,TFFFC,wof_v2_chr,Loading New Chokidai
+3,0,TFFFC,sir_chr,Loading Siren
 3,0,TFFFC,hohonorb_chr,Loading Characters
 3,0,TFFFC,poair_chr,Loading Characters
 3,0,TFFFC,rap_chr,Loading Characters
