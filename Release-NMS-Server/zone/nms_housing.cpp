@@ -1491,7 +1491,7 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 			"JOIN nms_plot p ON p.door_id = h.door_id "
 			"JOIN nms_neighborhood nb ON nb.id = p.neighborhood_id "
 			"SET h.pos_x = {}, h.pos_y = {}, h.pos_z = {}, h.heading = {}, h.pitch = {}, "
-			"    h.roll = {}, h.scale = {} "
+			"    h.roll = {}, h.scale = {}, h.stowed = 0 "
 			"WHERE nb.zone = '{}' AND h.door_id = {} AND h.id = {} "
 			"  AND (p.owner_char_id = {} OR (p.owner_guild_id > 0 AND p.owner_guild_id = {}))",
 			pos_x, pos_y, pos_z, heading, pitch, roll, scale > 0.0f ? scale : 1.0f,
@@ -1755,6 +1755,126 @@ void Client::Handle_OP_RealEstateItemQuery(const EQApplicationPacket *app)
 	SendRealEstateItemList(this, estate_id);
 }
 
+// 0x3424 C2S item operation: Source(44 bytes) plus a destination action word at 44 -- 2 =
+// Closet (house storage), 3 = Shed (yard storage), 6 = Crate. This is the client's DEPOSIT:
+// an inventory item moves into the estate's storage, the item list shows it unplaced, and the
+// item menu's Move places it (Begin/Commit). The crate container has no server model here, so
+// action 6 is refused with the native no-container result.
+void Client::Handle_OP_RealEstateItemOperation(const EQApplicationPacket *app)
+{
+	LogHousingOpcode(this, app, "OP_RealEstateItemOperation");
+
+	if (!zone || app->size != 48) {
+		return;
+	}
+
+	const uint32_t loc0 = ReadU32(app, 20);
+	const uint32_t loc1 = ReadU32(app, 24);
+	const uint32_t loc2 = ReadU32(app, 28);
+	const uint32_t action = ReadU32(app, 44);
+
+	// The deposit profile: a personal inventory slot with the estate/item sentinels.
+	if (loc0 != 0 || (loc1 & 0xFFFF0000u) != 0xFFFF0000u || (loc2 & 0xFFFFu) != 0xFFFFu) {
+		LogInfo("[Housing] item operation from [{}]: unsupported source location", GetName());
+		SendRealEstateOperationResult(this, 9);
+		return;
+	}
+
+	if (action != 2 && action != 3) {
+		LogInfo(
+			"[Housing] item operation from [{}]: action [{}] has no server model (crate not implemented)",
+			GetName(), action
+		);
+		SendRealEstateOperationResult(this, action == 6 ? 22 : 9);
+		return;
+	}
+
+	const uint32_t slot = loc1 & 0xFFFFu;
+	if (slot < 23 || slot > 33) {
+		LogInfo("[Housing] item operation from [{}]: slot [{}] out of range", GetName(), slot);
+		SendRealEstateOperationResult(this, 9);
+		return;
+	}
+
+	auto *inst = GetInv().GetItem(static_cast<int16_t>(slot));
+	if (!inst || !inst->GetUnscaledItem()) {
+		LogInfo("[Housing] item operation from [{}]: slot [{}] is empty", GetName(), slot);
+		SendRealEstateOperationResult(this, 9);
+		return;
+	}
+
+	const auto  *data    = inst->GetUnscaledItem();
+	const uint32_t item_id = data->ID;
+
+	if (!IsPlaceableHousingItem(item_id)) {
+		LogInfo(
+			"[Housing] item operation from [{}]: item [{}] is not on the placeable allowlist",
+			GetName(), item_id
+		);
+		SendRealEstateOperationResult(this, 9);
+		return;
+	}
+
+	const std::string model = (data->IDFile && *data->IDFile)
+		? std::string(data->IDFile)
+		: (data->Name ? std::string(data->Name) : std::string());
+
+	// A deposit the window could not later render is worse than a refusal: no model, no row.
+	if (model.empty()) {
+		LogInfo("[Housing] item operation from [{}]: item [{}] has no model", GetName(), item_id);
+		SendRealEstateOperationResult(this, 9);
+		return;
+	}
+
+	uint32_t door_id = 0;
+
+	if (action == 3) {
+		// Shed: the estate's yard storage. The lot underfoot, ownership fail-closed.
+		const auto plot = FindNearestPlot(zone->GetShortName(), GetX(), GetY());
+		if (!plot.found || !(plot.owner_char_id == CharacterID() ||
+		                     (plot.owner_guild_id && plot.owner_guild_id == GuildID()))) {
+			LogInfo("[Housing] item operation from [{}]: no owned lot underfoot", GetName());
+			SendRealEstateOperationResult(this, 23);
+			return;
+		}
+		door_id = plot.door_id;
+	} else {
+		// Closet: the house's storage. Only from inside the character's own interior.
+		uint32_t nb_id = 0;
+		if (!ResolveOwnedInterior(this, door_id, nb_id)) {
+			LogInfo("[Housing] item operation from [{}]: closet needs their interior", GetName());
+			SendRealEstateOperationResult(this, 23);
+			return;
+		}
+	}
+
+	auto insert = database.QueryDatabase(fmt::format(
+		"INSERT INTO nms_house_item "
+		"(door_id, item_id, charges, pos_x, pos_y, pos_z, heading, pitch, roll, scale, placement_type, stowed, placed_by, placed_at) "
+		"VALUES ({}, {}, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, {}, NOW())",
+		door_id, item_id, CharacterID()
+	));
+
+	if (!insert.Success()) {
+		LogInfo("[Housing] item operation from [{}]: insert failed for item [{}]", GetName(), item_id);
+		SendRealEstateOperationResult(this, 1);
+		return;
+	}
+
+	// Custody moved to the estate: consume only once the row exists.
+	RemoveItem(item_id, 1);
+
+	// Refresh the window's list and close the operation.
+	SendRealEstateItemList(this, door_id);
+	SendRealEstateOperationResult(this, 0);
+
+	LogInfo(
+		"[Housing] item operation from [{}]: item [{}] stored into [{}] of lot [{}] as row [{}]",
+		GetName(), item_id, action == 3 ? "shed" : "closet", door_id,
+		static_cast<uint32_t>(insert.LastInsertedID())
+	);
+}
+
 
 void Client::Handle_OP_RealEstateNeighborhood(const EQApplicationPacket *app)
 {
@@ -1919,10 +2039,11 @@ void Client::Handle_OP_RealEstatePlacementBegin(const EQApplicationPacket *app)
 		}
 
 		// Estate source: a listed row being re-placed (the item menu's Move). The ghost spawns
-		// at the row's current pose; the commit updates that row.
+		// at the row's current pose -- or at the player for a deposited (stowed) row that has
+		// no pose yet; the commit updates that row and clears the stored flag.
 		auto furn = database.QueryDatabase(fmt::format(
 			"SELECT h.item_id, h.pos_x, h.pos_y, h.pos_z, h.heading, h.pitch, h.roll, h.scale, "
-			"       p.owner_char_id, p.owner_guild_id, nb.id, COALESCE(it.idfile, ''), COALESCE(it.Name, '') "
+			"       p.owner_char_id, p.owner_guild_id, nb.id, COALESCE(it.idfile, ''), COALESCE(it.Name, ''), h.stowed "
 			"FROM nms_house_item h "
 			"JOIN nms_plot p ON p.door_id = h.door_id "
 			"JOIN nms_neighborhood nb ON nb.id = p.neighborhood_id "
@@ -1990,6 +2111,18 @@ void Client::Handle_OP_RealEstatePlacementBegin(const EQApplicationPacket *app)
 			return;
 		}
 
+		const bool stowed = Strings::ToUnsignedInt(f[13] ? f[13] : "0") != 0;
+
+		if (stowed) {
+			// Deposited but never placed: the ghost spawns where the player stands.
+			SendRealEstateFurniturePreview(
+				this, estate_id, item_id, item_id, model, zone->GetZoneID(),
+				Strings::ToUnsignedInt(f[10] ? f[10] : "0"),
+				GetX(), GetY(), GetZ(), GetHeading(), 0.0f, 0.0f, 1.0f
+			);
+			return;
+		}
+
 		SendRealEstateFurniturePreview(
 			this, estate_id, item_id, item_id, model, zone->GetZoneID(),
 			Strings::ToUnsignedInt(f[10] ? f[10] : "0"),
@@ -2054,10 +2187,11 @@ void Client::Handle_OP_RealEstatePlacementBegin(const EQApplicationPacket *app)
 		return;
 	}
 
-	// Estate source inside the interior: re-place a listed row at its current pose.
+	// Estate source inside the interior: re-place a listed row at its current pose -- or at
+	// the player when the row is a deposited (stowed) item that has no pose yet.
 	auto furn = database.QueryDatabase(fmt::format(
 		"SELECT h.item_id, h.pos_x, h.pos_y, h.pos_z, h.heading, h.pitch, h.roll, h.scale, "
-		"       COALESCE(it.idfile, ''), COALESCE(it.Name, '') "
+		"       COALESCE(it.idfile, ''), COALESCE(it.Name, ''), h.stowed "
 		"FROM nms_house_item h "
 		"JOIN items it ON it.id = h.item_id "
 		"WHERE h.door_id = {} AND h.id = {} LIMIT 1",
@@ -2089,6 +2223,18 @@ void Client::Handle_OP_RealEstatePlacementBegin(const EQApplicationPacket *app)
 	}
 
 	auto f = furn.begin();
+
+	const bool stowed = Strings::ToUnsignedInt(f[10] ? f[10] : "0") != 0;
+
+	if (stowed) {
+		SendRealEstateFurniturePreview(
+			this, door_id, item_id, item_id,
+			(f[8] && *f[8]) ? f[8] : (f[9] ? f[9] : ""),
+			zone->GetZoneID(), nb_id,
+			GetX(), GetY(), GetZ(), GetHeading(), 0.0f, 0.0f, 1.0f
+		);
+		return;
+	}
 
 	SendRealEstateFurniturePreview(
 		this, door_id, item_id, item_id,
@@ -3084,7 +3230,7 @@ void SendRealEstateItemList(Client *c, uint32_t estate_id)
 	if (owner) {
 		auto rows = database.QueryDatabase(fmt::format(
 			"SELECT h.id, h.item_id, h.charges, h.heading, h.pitch, h.roll, h.scale, "
-			"       h.pos_x, h.pos_y, h.pos_z, COALESCE(cd.name, '') "
+			"       h.pos_x, h.pos_y, h.pos_z, COALESCE(cd.name, ''), h.stowed "
 			"FROM nms_house_item h "
 			"LEFT JOIN character_data cd ON cd.id = h.placed_by "
 			"WHERE h.door_id = {} "
@@ -3126,7 +3272,7 @@ void SendRealEstateItemList(Client *c, uint32_t estate_id)
 
 				w.U32(estate_id);
 				w.U32(row_id);
-				w.U8(1);              // placed (stowed=0)
+				w.U8(Strings::ToUnsignedInt(row[11] ? row[11] : "0") ? 0 : 1);   // placed (0 = deposited/stored)
 				w.U32(0);             // expired
 				w.Float(Strings::ToFloat(row[3] ? row[3] : "0"));   // heading
 				w.Float(Strings::ToFloat(row[4] ? row[4] : "0"));   // pitch

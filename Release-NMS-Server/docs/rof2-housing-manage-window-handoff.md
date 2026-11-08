@@ -987,3 +987,30 @@ paints, option 2 is proven and option 1 can be evaluated afterwards on its merit
 
 
 
+
+---
+## 12b. Estate item flow — deposit 0x3424 + storage (2026-11-08, live)
+
+The client-UI furniture loop's missing first half: **the client deposits before it places**.
+Clicking an inventory/cursor item in the estate sends `OP_RealEstateItemOperation` (0x3424,
+48 bytes) = PlacementWire::Source(44) + a destination action word at 44 — 2 = Closet (house
+storage), 3 = Shed (yard storage), 6 = Crate. With the opcode unimplemented both live attempts
+(bear statue on the lawn, bed inside) died silently: no deposit, empty Items window, nothing to
+place. The Begin/Commit wiring from §12a was the second half of a flow whose first half never ran.
+
+Shipped (migration v366 + zone code, live since the 15:26 boot):
+
+- `nms_house_item.stowed` (TINYINT, default 0): a deposited item is a row with stowed = 1, no
+  pose, and no world actor. The deposit consumes the item (custody to the estate).
+- `Handle_OP_RealEstateItemOperation`: inventory-source profile only (slot 23–33, estate/item
+  sentinels); action 3 → owned lot underfoot, action 2 → owned interior; placeable-allowlist +
+  model gates; crate refused with the native result 22 (no container model). Replies with the
+  refreshed 0x1cef list + result 0.
+- The item list marks deposited rows placed-byte 0; the item menu's Move on a deposited row
+  previews the ghost at the player (no pose yet); the move commit clears stowed and broadcasts
+  the world actor. Pick Up returns the item to inventory as before.
+
+Gotcha re-confirmed: the manifest is #included by database_update.cpp, and MSVC's incremental
+build does NOT recompile on manifest edits alone — the 15:24 relink shipped without v366
+(binaries lacked it; custom_version stayed 365). Touch database_update.cpp (or clear its obj)
+before any build that must carry manifest changes.

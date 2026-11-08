@@ -143,7 +143,6 @@ struct LogOnlyOpcode {
 // opcode name instead of dropping it as unknown; it grants no behaviour.
 #define NMS_LOG_ONLY(op) { op, #op },
 static const LogOnlyOpcode k_log_only_rof2[] = {
-	NMS_LOG_ONLY(OP_RealEstateItemOperation)
 	NMS_LOG_ONLY(OP_RealEstateHouseSwap)
 	NMS_LOG_ONLY(OP_RealEstateEscrow)
 	NMS_LOG_ONLY(OP_RealEstateTextRequest)
@@ -505,6 +504,7 @@ void MapOpcodes()
 	ConnectedOpcodes[OP_RealEstatePlacementCommit] = &Client::Handle_OP_RealEstatePlacementCommit;
 	ConnectedOpcodes[OP_RealEstatePurchase] = &Client::Handle_OP_RealEstatePurchase;
 	ConnectedOpcodes[OP_RealEstateItemMenu] = &Client::Handle_OP_RealEstateItemMenu;
+	ConnectedOpcodes[OP_RealEstateItemOperation] = &Client::Handle_OP_RealEstateItemOperation;
 	ConnectedOpcodes[OP_RealEstateItemInspect] = &Client::Handle_OP_RealEstateItemInspect;
 	ConnectedOpcodes[OP_RealEstateInspect] = &Client::Handle_OP_RealEstateInspect;
 	ConnectedOpcodes[OP_RealEstateSale] = &Client::Handle_OP_RealEstateSale;

@@ -55639,4 +55639,29 @@ WHERE NOT EXISTS (
 )LONSTARTER365",
 		.content_schema_update = false,
 	},
+
+	// ------------------------------------------------------------------
+	// 366: nms_house_item.stowed -- estate storage for the client's deposit
+	// flow. The Items window deposits an inventory item into the estate
+	// (0x3424: closet 2 = house storage, shed 3 = yard storage) before the
+	// item menu's Move places it. A deposited item is a row with stowed = 1
+	// and no world actor; the move commit clears the flag. The check fires
+	// only while the column is missing, so a re-run is a no-op.
+	// Twin: utils/sql/20261108_housing_stowed_v366.sql (keep in sync).
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 366,
+		.description = "20261108_housing_stowed",
+		.check = "SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'nms_house_item' AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'nms_house_item' AND column_name = 'stowed') LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"HOUSINGSTOWED366(
+-- 366: nms_house_item.stowed -- estate storage for the client's deposit flow
+-- (0x3424 closet/shed deposit, item-menu Move places, move commit clears).
+-- Twin: common/database/database_update_manifest_custom.cpp v366 (keep in sync).
+ALTER TABLE `nms_house_item`
+	ADD COLUMN `stowed` TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER `placement_type`;
+)HOUSINGSTOWED366",
+		.content_schema_update = false,
+	},
 };
