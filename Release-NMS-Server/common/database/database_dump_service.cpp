@@ -600,6 +600,11 @@ void DatabaseDumpService::BuildCredentialsFile()
 			out << "port=" << config->DatabasePort << std::endl;
 			out << "default-character-set=utf8" << std::endl;
 		}
+		// A client new enough to negotiate TLS by default (MariaDB 11.4+/12.x) fails
+		// against a server without certificates -- "TLS/SSL error: no credentials.
+		// Error 0x8009030E(SEC_E_NO_CREDENTIALS)" -- and the pre-migration backup
+		// aborts world startup. The dump is a local admin read; keep it off TLS.
+		out << "ssl=0" << std::endl;
 		out.close();
 	}
 	else {
