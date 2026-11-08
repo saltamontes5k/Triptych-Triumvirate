@@ -1,12 +1,19 @@
 --[[
 	Xebuxoruk, The Forsaken (1120001288) -- an evil time-manipulated clone of
-	Zebuxoruk. Activates in potimea at (125, 3, 182) once Quarm has fallen and
-	the post-Quarm Druzzil Ro dialogue completes (world qglobal
-	"xebuxoruk_unlock", set by potimeb/Druzzil_Ro.lua). His spawn point
-	(respawntime 600s) always spawns him; while locked or on cooldown he depops
-	himself here on every tick, so activation lands within ~10 minutes of the
-	unlock and repop follows the same cadence once the 72h defeat cooldown
-	("xebuxoruk_cooldown", set below on death) expires.
+	Zebuxoruk. He spawns only in potimea version-9 instances (the "Forsaken
+	Hourglass" expeditions created by the clocktower door in potimea/player.lua
+	or by Zebuxoruk's [send you] hail in potimeb/Zebuxoruk.lua) at (125, 3, 182)
+	once Quarm has fallen and the post-Quarm Druzzil Ro dialogue completes
+	(world qglobal "xebuxoruk_unlock", set by potimeb/Druzzil_Ro.lua). His
+	spawn point (respawntime 600s) always spawns him; while the server-wide
+	unlock is not yet set he depops himself on every tick, so activation lands
+	within ~10 minutes of the unlock.
+
+	Defeat applies a 72h expedition lockout ("Xebuxoruk the Forsaken" -- the
+	literals in potimea/player.lua and potimeb/Zebuxoruk.lua must match) to the
+	killing expedition's members, replacing the retired world-shared
+	"xebuxoruk_cooldown" qglobal: instances are per-raid, so each raid fights
+	its own Xeb and wipes cost nothing.
 
 	Phase 1 (100-70%): every 5% an echo of a classic-era raid boss tears loose
 	and joins the fight (stats overridden to level 75 / 1M hp).
@@ -125,8 +132,10 @@ local function new_state()
 end
 
 local function is_unlocked()
+	-- Per-instance cooldowns replaced the world-shared "xebuxoruk_cooldown"
+	-- qglobal: defeat applies an expedition lockout instead (see the header).
 	local qglobals = eq.get_qglobals();
-	return qglobals.xebuxoruk_unlock == "1" and qglobals.xebuxoruk_cooldown == nil
+	return qglobals.xebuxoruk_unlock == "1"
 end
 
 local function find_add(add)
@@ -211,9 +220,17 @@ local function spawn_near(self, npc_type_id, min_dist, max_dist)
 end
 
 function evt_xeb_spawn(e)
+	-- Belt and suspenders: his spawn row is version 9 only, so he should
+	-- never exist in the shared zone -- but if a future data change puts him
+	-- back there, refuse to wake up outside an instance.
+	if eq.get_zone_instance_id() == 0 then
+		e.self:Depop()
+		return
+	end
+
 	if not is_unlocked() then
-		-- Still locked, or the 72h defeat cooldown is running: go back to
-		-- sleep until the next respawn tick.
+		-- Still locked server-wide: go back to sleep until the next
+		-- respawn tick.
 		e.self:Depop()
 		return
 	end
@@ -397,9 +414,15 @@ function evt_xeb_death_complete(e)
 	despawn_adds()
 	show_end_line(KILL_LINES)
 
-	-- World-shared 72h defeat cooldown; qglobal expires on its own, so his
-	-- next spawn tick after expiry (600s respawn) reactivates him.
-	eq.target_global("xebuxoruk_cooldown", "1", "H72", 0, 0, 0)
+	-- 72h defeat lockout on the killing expedition's members. Literals must
+	-- match XEB_EXPEDITION / XEB_LOCKOUT_EVENT in potimea/player.lua (the
+	-- door and Zebuxoruk's hail check it before creating a fresh
+	-- expedition). Each raid runs its own instance, so the lockout is
+	-- per-raid -- no world-shared cooldown anymore.
+	local expedition = eq.get_expedition()
+	if expedition.valid then
+		expedition:AddLockout("Xebuxoruk the Forsaken", 72 * 60 * 60)
+	end
 end
 
 function event_encounter_load(e)
