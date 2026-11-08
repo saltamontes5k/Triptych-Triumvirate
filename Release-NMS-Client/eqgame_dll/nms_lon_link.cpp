@@ -8,9 +8,6 @@
 #include <shellapi.h>
 
 #include "nms_lon_link.h"
-#include "nms_lon_audio.h"   // CardGameSessionOpen / CardGameSessionGone: the relay
-                             // connection is the card-game-open signal that works even
-                             // when closing leaves LegendsOfNorrath.dll mapped
 
 #include <cstdarg>
 #include <cstdio>
@@ -384,10 +381,8 @@ namespace {
 			if (!slot) { slot = &pump; break; }   // full (16 connections): this one carries no reports
 		}
 		LeaveCriticalSection(&g_lock);
-		NMSLoN::CardGameSessionOpen();   // the card game just connected: (re)open its soundtrack
 		FrameTrack track;   // the client -> world direction
 		char buf[16384];
-		bool clientGone = false;   // the card game's side of the connection ended
 		for (;;) {
 			fd_set rd;
 			FD_ZERO(&rd);
@@ -406,11 +401,9 @@ namespace {
 			SOCKET to   = from == client ? up : client;
 			const int got = recv(from, buf, sizeof(buf), 0);
 			if (got <= 0) {
-				clientGone = (from == client);
 				break;
 			}
 			if (!SendAll(to, buf, got)) {
-				clientGone = (to == client);
 				break;
 			}
 			if (from == client) {
@@ -425,10 +418,6 @@ namespace {
 		LeaveCriticalSection(&g_lock);
 		closesocket(up);
 		closesocket(client);
-		// The card game's network service went away -- what quitting the card game does.
-		// Only the card game's side counts: the card service being unreachable says
-		// nothing about the card game and must not stop its soundtrack.
-		if (clientGone) NMSLoN::CardGameSessionGone();
 		return 0;
 	}
 
