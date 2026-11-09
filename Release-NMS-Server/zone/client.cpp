@@ -9285,6 +9285,13 @@ void Client::AddAutoXTarget(Mob *m, bool send)
 	for (int i = 0; i < GetMaxXTargets(); ++i) {
 		if (XTargets[i].Type == Auto && XTargets[i].ID == 0) {
 			XTargets[i].ID = m->GetID();
+			// Keep the server-side name in sync with the slot. SendXTargetPacket()
+			// carries m->GetCleanName(), but SendXTargetUpdates() (the bulk reorder
+			// path) writes XTargets[i].Name — leaving it empty here meant any later
+			// bulk update for this slot pushed a blank name and the client rendered
+			// the row with no name and no bar, i.e. the target silently disappeared
+			// from the Extended Target window while it was still on us.
+			strn0cpy(XTargets[i].Name, m->GetCleanName(), 64);
 
 			if (send) { // if we don't send we're bulk sending updates later on
 				SendXTargetPacket(i, m);
@@ -9560,6 +9567,10 @@ void Client::ProcessXTargetAutoHaters()
 
 		if (XTargets[i].ID != 0 && !GetXTargetAutoMgr()->contains_mob(XTargets[i].ID)) {
 			XTargets[i].ID = 0;
+			// Clear the cached name too. SendXTargetUpdates() writes XTargets[i].Name
+			// for dirty slots, so a prune that left the old name behind shipped an
+			// ID-less entry with a live-looking name to the client.
+			XTargets[i].Name[0] = 0;
 			XTargets[i].dirty = true;
 		}
 
@@ -9611,6 +9622,26 @@ void Client::ProcessXTargetAutoHaters()
 			if (empty_slots.empty())
 				break;
 		}
+	}
+
+	// A slot that is still empty after the manager pass means the shared auto-hater
+	// list has nothing mapped to it. That happens whenever a mob already had us on its
+	// hate list before the slot was cleared (group/raid join, death, the prune above):
+	// Mob::AddToHateList() only calls AddAutoXTarget() on the *first* hate add, so the
+	// mob never re-enters the manager and the window stays short of what is actually
+	// on us -- the "group AoEs five mobs but one client's Extended Target window shows
+	// one" case. Re-adopt every mob that still has us on its hate list (or feign
+	// memory) and re-seed the manager from it.
+	bool has_empty_auto_slot = false;
+	for (int i = 0; i < GetMaxXTargets(); ++i) {
+		if (XTargets[i].Type == Auto && XTargets[i].ID == 0) {
+			has_empty_auto_slot = true;
+			break;
+		}
+	}
+
+	if (has_empty_auto_slot && XTargetAutoAddHaters) {
+		entity_list.RefreshAutoXTargets(this);
 	}
 
 	m_dirtyautohaters = false;
