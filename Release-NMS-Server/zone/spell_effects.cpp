@@ -681,6 +681,27 @@ bool Mob::SpellEffect(Mob* caster, uint16 spell_id, float partial, int level_ove
 					efstr, x, y, z, heading, target_zone ? target_zone : "same zone"
 				);
 #endif
+				// A hostile NPC teleport must not eject a client from an instanced encounter: banish
+				// them to this zone's safe point instead of zoning them out of their expedition.
+				// Trakanon's Touch / Banishing Touch name their home zone (sebilis), which drops the
+				// whole raid when he is spawned as an echo outside Sebilis by custom encounters.
+				if (target_zone && caster && caster->IsNPC() && zone->GetInstanceID() != 0 &&
+					strcmp(target_zone, zone->GetShortName()) != 0 && spell.good_effect == DETRIMENTAL_EFFECT) {
+					glm::vec4 safe_point = zone->GetSafePoint();
+					x                   = safe_point.x;
+					y                   = safe_point.y;
+					z                   = safe_point.z;
+					heading             = safe_point.w;
+					target_zone         = nullptr;
+					LogSpells(
+						"NPC banish spell [{}] retargeted to the safe point of zone [{}] instance [{}] for [{}]",
+						spell_id,
+						zone->GetShortName(),
+						zone->GetInstanceID(),
+						GetName()
+					);
+				}
+
 				if(IsClient())
 				{
 					if(!target_zone)
