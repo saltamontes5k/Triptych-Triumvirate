@@ -55761,4 +55761,36 @@ UPDATE `items`
 )CHARMSOCK369",
 		.content_schema_update = true,
 	},
+	// ------------------------------------------------------------------
+	// 370: Seru "Fragment of Truth" augs (36 rows: 9536-9545/9547/9548 +
+	// 1M/2M tier bands; 9546 = Glamour ornament, excluded) carried
+	// augtype = 8 (type-4 only), so they missed Elite weapons whose first
+	// sockets are type 2 (6,015 hosts with the 2/2/4/20 layout; weapon
+	// sockets across the DB are types 2/4/7/20). Universal augtype
+	// (1073741823, the soul-aug precedent) makes a fragment fit any socket
+	// on any weapon. Scope stays weapons-only via the unchanged
+	// slots = 26624 (Range/Primary/Secondary) and augrestrict = 2
+	// (AugRestrictionWeapons accepts all weapon itemtypes incl. bows,
+	// zone/inventory.cpp:5639). Sentinel row: base fragment 9536.
+	// Twin: utils/sql/20261109_seru_aug_universal_weapon_sockets_v370.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 370,
+		.description = "20261109_seru_aug_universal_weapon_sockets",
+		.check = "SELECT `augtype` FROM `items` WHERE `id` = 9536",
+		.condition = "match",
+		.match = "8",
+		.sql = R"SERU370(
+-- 370: see the manifest entry for the full trail; guarded on the old
+-- value (augtype = 8) so a re-run is a no-op.
+UPDATE `items`
+   SET `augtype` = 1073741823
+ WHERE (`id` BETWEEN 9536 AND 9548
+     OR `id` BETWEEN 1009536 AND 1009548
+     OR `id` BETWEEN 2009536 AND 2009548)
+   AND `id` NOT IN (9546, 1009546, 2009546)
+   AND `augtype` = 8;
+)SERU370",
+		.content_schema_update = true,
+	},
 };
