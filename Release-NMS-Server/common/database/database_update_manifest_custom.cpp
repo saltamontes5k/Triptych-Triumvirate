@@ -55695,4 +55695,70 @@ UPDATE `spells_new`
 )RUNESCALE367",
 		.content_schema_update = true,
 	},
+	// ------------------------------------------------------------------
+	// 368: Soul augs (160000-160749) fit every wear slot except Primary/
+	// Secondary: slots was 2072575 (no weapon bits), so the wear-slot
+	// overlap check (EQ::ItemInstance::AvailableWearSlot,
+	// common/item_instance.cpp:338, from zone/tradeskills.cpp:146) rejected
+	// weapon hosts even with universal augtype 1073741823. Adds
+	// Primary(8192)+Secondary(16384) -> 2097151; Charm was already set.
+	// Sentinel row: item 160000 carries the family-wide template value.
+	// The generator template (utils/scripts/generators/aug_generator) is
+	// patched to 2097151 in the same change so regeneration cannot regress.
+	// Twin: utils/sql/20261109_soul_aug_slots_charm_sockets_v368.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 368,
+		.description = "20261109_soul_aug_slots",
+		.check = "SELECT `slots` FROM `items` WHERE `id` = 160000",
+		.condition = "match",
+		.match = "2072575",
+		.sql = R"SOULSLOTS368(
+-- 368: see the manifest entry for the full trail; guarded on the old
+-- value so a re-run is a no-op.
+UPDATE `items`
+   SET `slots` = `slots` | 24576
+ WHERE `id` BETWEEN 160000 AND 160749
+   AND `augtype` > 0
+   AND (`slots` & 24576) <> 24576;
+)SOULSLOTS368",
+		.content_schema_update = true,
+	},
+	// ------------------------------------------------------------------
+	// 369: Only the five Age charms (121850-121854, v97) and 49 charm+range
+	// brooches had aug sockets, so a charm-slot aug had almost nowhere to
+	// go. Every socketless charm-slot item (2,895 rows at authoring: 1,485
+	// itemtype 11, 1,242 type 52, 168 type 10; the augtype = 0 guard
+	// excludes augment rows) gets the standard house layout (types 1/2/21
+	// visible, distiller 0). None of the 2,895 ids are referenced by any
+	// quest script, so no hand-in can consume an augmented charm.
+	// Sentinel row: Serpent Seeker's Charm of Lore (53505).
+	// Twin: utils/sql/20261109_soul_aug_slots_charm_sockets_v368.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 369,
+		.description = "20261109_charm_aug_sockets",
+		.check = "SELECT `augslot1type` FROM `items` WHERE `id` = 53505",
+		.condition = "match",
+		.match = "0",
+		.sql = R"CHARMSOCK369(
+-- 369: see the manifest entry for the full trail; guarded on the
+-- pre-state (all six socket types zero) so a re-run is a no-op.
+UPDATE `items`
+   SET `augtype` = 0,
+       `augdistiller` = 0,
+       `augslot1type` = 1, `augslot1visible` = 1,
+       `augslot2type` = 2, `augslot2visible` = 1,
+       `augslot3type` = 0, `augslot3visible` = 0,
+       `augslot4type` = 0, `augslot4visible` = 0,
+       `augslot5type` = 0, `augslot5visible` = 0,
+       `augslot6type` = 21, `augslot6visible` = 1
+ WHERE (`slots` & 1)
+   AND `augtype` = 0
+   AND `augslot1type` = 0 AND `augslot2type` = 0
+   AND `augslot3type` = 0 AND `augslot4type` = 0
+   AND `augslot5type` = 0 AND `augslot6type` = 0;
+)CHARMSOCK369",
+		.content_schema_update = true,
+	},
 };
