@@ -850,6 +850,24 @@ bool Mob::SpellEffect(Mob* caster, uint16 spell_id, float partial, int level_ove
 
 					SetPetType(petCharmed);
 
+					// NMS: a charmed pet comes up in the owner's saved Hold/GHold state for
+					// its class, which is what a summoned pet already gets from
+					// NPC::ConfigureInitialCommands(). Without this a charm always started
+					// bare while the same player's magician/necromancer pets came up held,
+					// so /pet ghold (and hold) had to be re-issued on every charm. Only the
+					// two hold states transfer; taunt, focus, spellhold and assist stay
+					// per-pet. Silent on purpose -- charming should not narrate orders.
+					if (caster->IsClient()) {
+						Client* charm_owner = caster->CastToClient();
+						const uint8 charm_class = static_cast<uint8>(CastToNPC()->GetPetOriginClass());
+
+						if (charm_owner->GetSavedPetCommand(charm_class, PET_GHOLD)) {
+							SetGHeld(true);
+						} else if (charm_owner->GetSavedPetCommand(charm_class, PET_HOLD)) {
+							SetHeld(true);
+						}
+					}
+
 					// This was done in AddBuff, but we were not a pet yet, so
 					// the target windows didn't get updated.
 					EQApplicationPacket *outapp = MakeBuffsPacket();
