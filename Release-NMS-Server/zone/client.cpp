@@ -7974,14 +7974,24 @@ void Client::SetSavedPetCommand(uint8 class_id, uint8 command_id, bool new_state
 
     switch (command_id) {
         case CUSTOM_PET_ASSIST: states.assist = new_state; break;
-        case PET_HOLD: states.hold = new_state; break;
-        case PET_GHOLD: states.ghold = new_state; break;
+        case PET_HOLD: states.hold = new_state; if (new_state) { states.ghold = false; } break;
+        case PET_GHOLD: states.ghold = new_state; if (new_state) { states.hold = false; } break;
         case PET_FOCUS: states.focus = new_state; break;
         case PET_SPELLHOLD: states.spellhold = new_state; break;
         case PET_TAUNT: states.taunt = new_state; break;
     }
 
     CharacterPetCommandStatesRepository::SetCommandState(database, CharacterID(), class_id, command_id, new_state ? 1 : 0);
+
+    // Hold and GHold are mutually exclusive in memory (Mob::SetHeld / Mob::SetGHold
+    // clear the other), but the clear used to stay in memory only, so both rows
+    // could read 1. ConfigureInitialCommands() replays them in a fixed order
+    // (hold, then ghold), which silently resurrected the older setting -- a pet
+    // whose last order was "hold" came back GHeld. Persist the clear too.
+    if (new_state && (command_id == PET_HOLD || command_id == PET_GHOLD)) {
+        const uint8 other_command = (command_id == PET_HOLD) ? PET_GHOLD : PET_HOLD;
+        CharacterPetCommandStatesRepository::SetCommandState(database, CharacterID(), class_id, other_command, 0);
+    }
 }
 
 void Client::SuspendMinion(int value)
