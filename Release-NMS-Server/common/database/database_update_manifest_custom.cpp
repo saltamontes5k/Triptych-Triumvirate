@@ -55664,4 +55664,35 @@ ALTER TABLE `nms_house_item`
 )HOUSINGSTOWED366",
 		.content_schema_update = false,
 	},
+	// ------------------------------------------------------------------
+	// 367: Rune of the Scale (spell 6739) asked for 255 Peridots.
+	// spells_new.component_counts1 was -1. Client::CastSpell passes
+	// component_count straight into EQ::InventoryProfile::HasItem(...,
+	// uint8 quantity, ...): -1 wraps to 255, so a full 100 stack still read
+	// as "You are missing Peridot" (zone/spells.cpp MISSING_SPELL_COMP /
+	// MISSING_SPELL_COMP_ITEM) and the cast was interrupted. The sibling
+	// rune in the line (Rune of Rikkukin, 6671) carries 2, and 6739's
+	// description says "Consumes two peridots when cast": the intended
+	// count is 2. The client spells_us.txt component-count fields carry the
+	// same value and are re-exported from this row.
+	// Twin: utils/sql/20261108_rune_of_the_scale_component_count_v367.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 367,
+		.description = "20261108_rune_of_the_scale_component_count",
+		.check = "SELECT component_counts1 FROM `spells_new` WHERE `id` = 6739",
+		.condition = "match",
+		.match = "-1",
+		.sql = R"RUNESCALE367(
+-- 367: Rune of the Scale (6739) asked for 255 Peridots because
+-- component_counts1 was -1; see the manifest entry for the full trail.
+UPDATE `spells_new`
+   SET `component_counts1` = 2,
+       `component_counts2` = 1,
+       `component_counts3` = 1,
+       `component_counts4` = 1
+ WHERE `id` = 6739 AND `component_counts1` = -1;
+)RUNESCALE367",
+		.content_schema_update = true,
+	},
 };
