@@ -11297,10 +11297,32 @@ void Client::ProcessAggroMeter()
 		app->WriteUInt8(i);
 		app->WriteUInt16(m_aggrometer.get_pct(i));
 	};
+
+	// One definition of "how much of the top hater's aggro is <with>". The reference is
+	// the hater's current target when that target really is on its hate list, and the
+	// actual top hate entry otherwise: an AI target can be a pet that already dropped
+	// off the list, a corpse, or a stale pointer, and GetHateRatio() answers its 999
+	// sentinel in that case -- which is where rows could show a nonsense percentage.
+	auto hate_ratio = [](Mob *hater, Mob *with) -> int {
+		if (!hater || !with || !hater->CheckAggro(with)) {
+			return 0;
+		}
+
+		Mob *top = hater->GetTarget();
+		if (!top || !hater->CheckAggro(top)) {
+			top = hater->GetHateTop();
+		}
+
+		if (!top || !hater->CheckAggro(top)) {
+			return 0;
+		}
+
+		return hater->GetHateRatio(top, with);
+	};
 	// TODO: Player entry should either be lock or yourself, ignoring lock for now
 	// player, secondary, and group depend on your target/lock
 	if (cur_tar) {
-		if (m_aggrometer.set_pct(AggroMeter::AT_Player, cur_tar->GetHateRatio(cur_tar->GetTarget(), this)))
+		if (m_aggrometer.set_pct(AggroMeter::AT_Player, hate_ratio(cur_tar, this)))
 			add_entry(AggroMeter::AT_Player);
 
 		if (m_aggrometer.set_pct(AggroMeter::AT_Secondary, has_aggro ? cur_tar->GetHateRatio(this, secondary) : secondary ? 100 : 0))
@@ -11314,7 +11336,7 @@ void Client::ProcessAggroMeter()
 					int at_id = AggroMeter::AT_Group1;
 					for (const auto& m : raid->members) {
 						if (m.member && m.member != this && m.group_number == gid) {
-							if (m_aggrometer.set_pct(static_cast<AggroMeter::AggroTypes>(at_id), cur_tar->GetHateRatio(cur_tar->GetTarget(), m.member)))
+							if (m_aggrometer.set_pct(static_cast<AggroMeter::AggroTypes>(at_id), hate_ratio(cur_tar, m.member)))
 								add_entry(static_cast<AggroMeter::AggroTypes>(at_id));
 							at_id++;
 							if (at_id > AggroMeter::AT_Group5)
@@ -11329,7 +11351,7 @@ void Client::ProcessAggroMeter()
 				int at_id = AggroMeter::AT_Group1;
 				for (int i = 0; i < MAX_GROUP_MEMBERS; ++i) {
 					if (group->members[i] && group->members[i] != this) {
-						if (m_aggrometer.set_pct(static_cast<AggroMeter::AggroTypes>(at_id), cur_tar->GetHateRatio(cur_tar->GetTarget(), group->members[i])))
+						if (m_aggrometer.set_pct(static_cast<AggroMeter::AggroTypes>(at_id), hate_ratio(cur_tar, group->members[i])))
 							add_entry(static_cast<AggroMeter::AggroTypes>(at_id));
 						at_id++;
 					}
@@ -11357,17 +11379,30 @@ void Client::ProcessAggroMeter()
 	// if the entry is an NPC it's our hate relative to the NPCs current tank
 	// if it's a PC, it's their hate relative to our current target
 	for (int i = 0; i < GetMaxXTargets(); ++i) {
-		if (XTargets[i].ID) {
-			auto mob = entity_list.GetMob(XTargets[i].ID);
-			if (mob) {
-				int ratio = 0;
-				if (mob->IsNPC())
-					ratio = mob->GetHateRatio(mob->GetTarget(), this);
-				else if (cur_tar)
-					ratio = cur_tar->GetHateRatio(cur_tar->GetTarget(), mob);
-				if (m_aggrometer.set_pct(static_cast<AggroMeter::AggroTypes>(AggroMeter::AT_XTarget1 + i), ratio))
-					add_entry(static_cast<AggroMeter::AggroTypes>(AggroMeter::AT_XTarget1 + i));
+		auto at = static_cast<AggroMeter::AggroTypes>(AggroMeter::AT_XTarget1 + i);
+		auto *mob = XTargets[i].ID ? entity_list.GetMob(XTargets[i].ID) : nullptr;
+
+		if (!mob) {
+			// Row emptied (target cleared, spawn gone): blank the cached spawn id and
+			// clear the percentage instead of leaving the last value on screen.
+			m_aggrometer.set_xtarget_id(i, 0);
+			if (m_aggrometer.set_pct(at, 0)) {
+				add_entry(at);
 			}
+			continue;
+		}
+
+		// A fill, a reorder out of ProcessXTargetAutoHaters(), or a respawn changes
+		// which spawn this row points at. The meter only transmits percentages that
+		// changed, so the value cached for the row would otherwise stay the previous
+		// occupant's number -- force this row's percentage out on the next change.
+		if (m_aggrometer.set_xtarget_id(i, mob->GetID())) {
+			m_aggrometer.force_pct(at);
+		}
+
+		int ratio = mob->IsNPC() ? hate_ratio(mob, this) : hate_ratio(cur_tar, mob);
+		if (m_aggrometer.set_pct(at, ratio)) {
+			add_entry(at);
 		}
 	}
 
