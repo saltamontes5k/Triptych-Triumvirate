@@ -788,16 +788,14 @@ bool Client::Process() {
 				m_last_seen_wearchange.clear();
 			}
 
-			if (GetPet()) {
-				for(int i = 0; i < petids.size(); i++) {
-					auto pet = entity_list.GetMob(petids[i]);
-					if (pet && !IsXTarget(pet)) {
-						XTargets[19-i].ID = pet->GetID();
-						XTargets[19-i].Type = CurrentTargetNPC;
-						SendXTargetPacket(19-i, pet);
-					}
-				}
-			}
+			// Pets used to be written into XTarget slots 19, 18, 17... here so the
+			// client could draw secondary pet HP bars out of the extended-target label
+			// cache. They are not targets: every pet ate a row of the Extended Target
+			// window (the blue name rows at the bottom), and above 5 slots they
+			// hijacked real auto-hater slots that the window fill owns. The Pet Info
+			// window takes pet HP straight from the spawn now (OP_PetList + spawn
+			// HP), so nothing needs this. Do not reintroduce it -- pets must never
+			// occupy extended-target slots.
 
 			if (RuleB(Custom, ServerAuthStats) && InZone() && !CAuthorized) {
 				if (CUnauth_tics > 1) {
