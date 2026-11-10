@@ -106,5 +106,15 @@ Release-NMS-Client/ClientFiles/*.bak-*
 /Release-NMS-Server/docs/quest-audit-*.md
 /Release-NMS-Server/docs/sod-progression.md
 
+# --- Local scratch / research bundles (session artifacts, never publish) ---
+/tmp_*.png
+/tmp-shots/
+/tmp_shots/
+/Temp/
+/scenario-hailtest.json
+/Release-NMS-Server/<client-folder>
+/local-plugin/
+/LoN_bundle/
+
 # Python scratch
 __pycache__/
