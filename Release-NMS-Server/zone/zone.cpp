@@ -279,9 +279,14 @@ bool Zone::LoadZoneObjects()
 		position.z = data.z;
 
 		// NMS: curio triggers must keep the exact WLD placement; FindBestZ would
-		// drop a floating prop to the map floor.
+		// drop a floating prop to the map floor. Other objects keep their stored z
+		// where the map has no floor under them (BEST_Z_INVALID) — e.g. the Bazaar
+		// bank tradeskill stations, whose map is the newer Bazaar layout.
 		if (zone->HasMap() && e.type != ObjectTypes::CurioTrigger) {
-			data.z = zone->zonemap->FindBestZ(position, nullptr);
+			const float best_z = zone->zonemap->FindBestZ(position, nullptr);
+			if (best_z != BEST_Z_INVALID) {
+				data.z = best_z;
+			}
 		}
 
 		EQ::ItemInstance *inst = nullptr;

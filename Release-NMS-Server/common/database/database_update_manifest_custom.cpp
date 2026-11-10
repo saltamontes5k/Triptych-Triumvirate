@@ -56235,4 +56235,194 @@ WHERE type IN ('LyricalDG1','LyricalDG2','LyricalDG3','LyricalDG4')
 		.content_schema_update = false,
 	},
 
+	// /nmsloot personal loot offers (mukluk4/Modular-Options loot-offers, post voidforged
+	// 939a7501): one row per item offered to a character until decided or expired. The zone
+	// code checks the table shape (corpse_serial/instance_id/passed/passed_from) at first
+	// use and disables offers with a log line if it is missing, so the table must exist
+	// before Custom:NmsLootOffers is turned on.
+	// Twin: utils/sql/20261110_character_nms_loot_offers_v375.sql (keep in sync).
+	ManifestEntry{
+		.version = 375,
+		.description = "20261110_character_nms_loot_offers_v375",
+		.check = "SHOW TABLES LIKE 'character_nms_loot_offers'",
+		.condition = "empty",
+		.match = "",
+		.sql = R"LP375(
+CREATE TABLE IF NOT EXISTS character_nms_loot_offers (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    character_id INT UNSIGNED NOT NULL,
+    zone_id INT UNSIGNED NOT NULL DEFAULT 0,
+    instance_id INT UNSIGNED NOT NULL DEFAULT 0,
+    corpse_id INT UNSIGNED NOT NULL DEFAULT 0,
+    corpse_serial BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    item_id INT UNSIGNED NOT NULL,
+    icon INT UNSIGNED NOT NULL DEFAULT 0,
+    charges SMALLINT NOT NULL DEFAULT 1,
+    bonus TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    name VARCHAR(64) NOT NULL DEFAULT '',
+    aug1 INT UNSIGNED NOT NULL DEFAULT 0,
+    aug2 INT UNSIGNED NOT NULL DEFAULT 0,
+    aug3 INT UNSIGNED NOT NULL DEFAULT 0,
+    aug4 INT UNSIGNED NOT NULL DEFAULT 0,
+    aug5 INT UNSIGNED NOT NULL DEFAULT 0,
+    aug6 INT UNSIGNED NOT NULL DEFAULT 0,
+    passed TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    passed_from VARCHAR(64) NOT NULL DEFAULT '',
+    expires_at TIMESTAMP NOT NULL,
+    PRIMARY KEY (id),
+    KEY idx_character_nms_loot_offers_char (character_id, zone_id, expires_at)
+);
+)LP375",
+		.content_schema_update = false,
+	},
+
+	// v376 — Berserker Decapitation ranks 2-6 (voidforged 763f511).
+	//
+	// AA 133 (first_rank 14200) becomes a Frenzy execute like Headshot: each rank
+	// raises the victim level cap by 2 (60..70) and Mob::TryDecapitation reads the
+	// rank with GetAA(aaDecapitation). The damage/level table lives in code, so the
+	// ranks only need to exist and chain.
+	//
+	// Rank 1 (14200) previously carried a 50,000-damage clicky (spell 32336, no
+	// references anywhere else) — stripped; Decapitation is now a Frenzy proc. Its
+	// old next_id (14201) pointed at a row that does not exist in this DB, so the
+	// relink repairs a dangling chain as well.
+	//
+	// The client needs the re-titled db_str 14200 (type 1/type 4) in dbstr_us.txt.
+	// AA data loads at server start: restart after applying.
+	// Twin: utils/sql/20261110_decapitation_ranks_v376.sql (keep in sync).
+	ManifestEntry{
+		.version = 376,
+		.description = "20261110_decapitation_ranks_v376",
+		.check = "SELECT 1 FROM aa_ranks WHERE id = 19563",
+		.condition = "empty",
+		.match = "",
+		.sql = R"DCRP376(
+INSERT INTO aa_ranks (id, upper_hotkey_sid, lower_hotkey_sid, title_sid, desc_sid, cost, level_req, spell, spell_type,
+	recast_time, expansion, prev_id, next_id) VALUES
+	(19563, -1, -1, 14200, 14200, 5, 50, -1, 0, 0, 0, 14200, 19564),
+	(19564, -1, -1, 14200, 14200, 5, 50, -1, 0, 0, 0, 19563, 19565),
+	(19565, -1, -1, 14200, 14200, 7, 50, -1, 0, 0, 0, 19564, 19566),
+	(19566, -1, -1, 14200, 14200, 9, 50, -1, 0, 0, 0, 19565, 19567),
+	(19567, -1, -1, 14200, 14200, 12, 50, -1, 0, 0, 0, 19566, -1);
+UPDATE aa_ranks SET next_id = 19563 WHERE id = 14200;
+UPDATE aa_ranks SET spell = -1 WHERE id = 14200;
+UPDATE db_str SET value = 'Decapitation' WHERE id = 14200 AND type = 1;
+UPDATE db_str SET value = 'Your Frenzy attacks inflict significantly more damage whenever they critically hit, and you become increasingly likely to land critical hits when using Frenzy. Your Frenzy attacks can also decapitate a humanoid target for massive damage. Rank 1 works on targets up to level 60, and each further rank raises that by 2 levels, to 70 at rank 6.' WHERE id = 14200 AND type = 4;
+)DCRP376",
+		.content_schema_update = false,
+	},
+
+	// v377 — Dire Charm II: level-70 top end on every Dire Charm line
+	// (voidforged 763f511, extended to the Ascendant cross-class lines here).
+	//
+	// Rank 2 on each class line — Enchanter 46 (rank 145), Druid animals 317
+	// (rank 960), Necromancer undead 318 (rank 961) — charms up to level 70. Rank 1
+	// is untouched (ENC 66, DRU/NEC 46-or-light-blue) and remains the stepping
+	// stone. The Ascendant cross-class AAs 31084/31085/31086 (ranks 41500/41501/
+	// 41502) move onto the same level-70 spells, replacing 43990 (66) and the
+	// 2760/2759 46-or-light-blue pair.
+	//
+	// The new spells are copies of 2759/2760/2761 with max1 = 70 under NEW ids:
+	// spells.cpp IsImmuneToSpell hard-codes 2759/2760/2761 to the 46-or-light-blue
+	// bypass, while a fresh id takes the generic SE_Charm max_value check — which
+	// is exactly the level-70 gate wanted here. voidforged used 44030-44032; those
+	// ids are taken in this DB (44030 Blessing: Grace, 44031 Karanite Rainfall,
+	// 44032 Kiln Growth), so this port shifts the block to 44037-44039.
+	//
+	// Rank-2 rows get their own db_str descriptions (the rank-1 strings still say
+	// 66 / "46 or below or light blue"); db_str 960/961 stay shared with the class
+	// rank-1 rows and are left alone. 54016 is only referenced by Ascendant
+	// Enchanter 41500, so it is updated in place.
+	//
+	// New spells must reach the client via spells_us.txt (44037-44039) and the zone
+	// processes via the shared segment: a shared-memory rebuild plus restart is
+	// required after applying.
+	// Twin: utils/sql/20261110_dire_charm_ii_70_v377.sql (keep in sync).
+	ManifestEntry{
+		.version = 377,
+		.description = "20261110_dire_charm_ii_70_v377",
+		.check = "SELECT 1 FROM aa_ranks WHERE id = 19560",
+		.condition = "empty",
+		.match = "",
+		.sql = R"DCII377(
+CREATE TEMPORARY TABLE dire_charm_spells SELECT * FROM spells_new WHERE id IN (2759, 2760, 2761);
+UPDATE dire_charm_spells SET id = 44037 WHERE id = 2761; -- Enchanter
+UPDATE dire_charm_spells SET id = 44038 WHERE id = 2760; -- Druid, animals
+UPDATE dire_charm_spells SET id = 44039 WHERE id = 2759; -- Necromancer, undead
+UPDATE dire_charm_spells SET name = 'Dire Charm II', max1 = 70;
+INSERT INTO spells_new SELECT * FROM dire_charm_spells;
+DROP TEMPORARY TABLE dire_charm_spells;
+
+CREATE TEMPORARY TABLE dire_charm_ranks SELECT * FROM aa_ranks WHERE id IN (145, 960, 961);
+UPDATE dire_charm_ranks SET prev_id = id, next_id = -1;
+UPDATE dire_charm_ranks SET id = 19560, spell = 44037, desc_sid = 54020 WHERE id = 145; -- Enchanter
+UPDATE dire_charm_ranks SET id = 19561, spell = 44038, desc_sid = 54021 WHERE id = 960; -- Druid, animals
+UPDATE dire_charm_ranks SET id = 19562, spell = 44039, desc_sid = 54022 WHERE id = 961; -- Necromancer, undead
+INSERT INTO aa_ranks SELECT * FROM dire_charm_ranks;
+DROP TEMPORARY TABLE dire_charm_ranks;
+UPDATE aa_ranks SET next_id = 19560 WHERE id = 145;
+UPDATE aa_ranks SET next_id = 19561 WHERE id = 960;
+UPDATE aa_ranks SET next_id = 19562 WHERE id = 961;
+
+UPDATE aa_ranks SET spell = 44037 WHERE id = 41500; -- Ascendant Enchanter
+UPDATE aa_ranks SET spell = 44038, desc_sid = 54023 WHERE id = 41501; -- Ascendant Druid
+UPDATE aa_ranks SET spell = 44039, desc_sid = 54024 WHERE id = 41502; -- Ascendant Necromancer
+
+UPDATE db_str SET value = 'Permanently charms a single NPC up to level 70. The charm is unresistable, lasts until it breaks, the target dies, or you zone, and cannot be used while an animation is active. 4 minute 20 second reuse. /alt activate 31084' WHERE id = 54016 AND type = 4;
+
+INSERT INTO db_str (id, type, value) VALUES
+  (54020, 4, 'Permanently charms a single NPC up to level 70. The charm is unresistable, lasts until it breaks, the target dies, or you zone, and cannot be used while an animation is active. 15 minute reuse.'),
+  (54021, 4, 'Permanently charms a single animal up to level 70. The charm is unresistable, lasts until it breaks, the target dies, or you zone, and cannot be used while another druid pet is active.'),
+  (54022, 4, 'Permanently charms a single undead up to level 70. The charm is unresistable, lasts until it breaks, the target dies, or you zone, and cannot be used while another necromancer pet is active.'),
+  (54023, 4, 'Permanently charms a single animal up to level 70. The charm is unresistable, lasts until it breaks, the target dies, or you zone, and cannot be used while another druid pet is active. /alt activate 31085'),
+  (54024, 4, 'Permanently charms a single undead up to level 70. The charm is unresistable, lasts until it breaks, the target dies, or you zone, and cannot be used while another necromancer pet is active. /alt activate 31086')
+ON DUPLICATE KEY UPDATE `value`=VALUES(`value`);
+)DCII377",
+		.content_schema_update = false,
+	},
+
+	// v378 — Bazaar tradeskill stations by the banks (voidforged 763f511).
+	//
+	// Two rows of six stations (forge, oven, brew barrel, loom, pottery wheel,
+	// kiln), each a copy of an existing working station; zpos 0 is the floor there.
+	// The server's bazaar.map is the newer Bazaar layout with no floor under these
+	// spots, so Zone::LoadZoneObjects now keeps the stored z when FindBestZ returns
+	// BEST_Z_INVALID instead of landing the object at -99999 (same commit).
+	//
+	// Objects load at zone boot: restart or #repop the Bazaar after applying.
+	// Twin: utils/sql/20261110_bazaar_bank_tradeskills_v378.sql (keep in sync).
+	ManifestEntry{
+		.version = 378,
+		.description = "20261110_bazaar_bank_tradeskills_v378",
+		.check = "SELECT 1 FROM object WHERE zoneid = 151 AND xpos = -4.42 AND ypos = -837.16 AND zpos = 0",
+		.condition = "empty",
+		.match = "",
+		.sql = R"BZBT378(
+CREATE TEMPORARY TABLE bazaar_stations SELECT * FROM object WHERE id IN (69129, 69132, 69130, 227867, 69128, 69134);
+UPDATE bazaar_stations SET xpos =   -4.42, ypos = -837.16 WHERE id = 69129;  -- forge
+UPDATE bazaar_stations SET xpos =  -27.20, ypos = -837.54 WHERE id = 69132;  -- oven
+UPDATE bazaar_stations SET xpos =  -50.00, ypos = -837.92 WHERE id = 69130;  -- brew barrel
+UPDATE bazaar_stations SET xpos =  -72.77, ypos = -838.30 WHERE id = 227867; -- loom
+UPDATE bazaar_stations SET xpos =  -95.56, ypos = -838.68 WHERE id = 69128;  -- pottery wheel
+UPDATE bazaar_stations SET xpos = -118.34, ypos = -839.06 WHERE id = 69134;  -- kiln
+UPDATE bazaar_stations SET id = 0, zoneid = 151, version = 0, zpos = 0, heading = 256;
+INSERT INTO object SELECT * FROM bazaar_stations;
+DROP TEMPORARY TABLE bazaar_stations;
+
+-- Second row, from 148.44, -763.82 to 150.30, -674.23
+CREATE TEMPORARY TABLE bazaar_stations SELECT * FROM object WHERE id IN (69129, 69132, 69130, 227867, 69128, 69134);
+UPDATE bazaar_stations SET xpos = 148.44, ypos = -763.82 WHERE id = 69129;  -- forge
+UPDATE bazaar_stations SET xpos = 148.81, ypos = -745.90 WHERE id = 69132;  -- oven
+UPDATE bazaar_stations SET xpos = 149.18, ypos = -727.98 WHERE id = 69130;  -- brew barrel
+UPDATE bazaar_stations SET xpos = 149.56, ypos = -710.07 WHERE id = 227867; -- loom
+UPDATE bazaar_stations SET xpos = 149.93, ypos = -692.15 WHERE id = 69128;  -- pottery wheel
+UPDATE bazaar_stations SET xpos = 150.30, ypos = -674.23 WHERE id = 69134;  -- kiln
+UPDATE bazaar_stations SET id = 0, zoneid = 151, version = 0, zpos = 0, heading = 128;
+INSERT INTO object SELECT * FROM bazaar_stations;
+DROP TEMPORARY TABLE bazaar_stations;
+)BZBT378",
+		.content_schema_update = false,
+	},
+
 };
