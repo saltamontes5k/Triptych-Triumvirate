@@ -56456,4 +56456,44 @@ WHERE `id` = 1120001288
 		.content_schema_update = false,
 	},
 
+	// v380 — PoP charm restore: strip CharmImmunity (special_abilities 14,1)
+	// from 55 non-raid trash rows across the Planes of Power (poair, pofire,
+	// powater, postorms, ponightmare, poeartha). Ability 14 is the only
+	// mob-side charm block the code consults (Mob::IsImmuneToSpell, spells.cpp
+	// SE_Charm branch); spell caps (Dire Charm II max1=70, Beckon 76, Command
+	// of Druzzil 80) were never the gate. The user-designated exceptions keep
+	// the flag untouched: Monstrous Sea Turtle, Babnoxis the Spider Queen,
+	// Fiery Spirit Equine Overlord, Flame Overlord, Jopal Flame Protector,
+	// Obsidian Tree Spider Queen, A Nilborien Scholar and Servant, A Korascian
+	// Warlord, An Enormous Frog, plus the named 69-70 tier (Doomfire_* 70s,
+	// Flame_Wilder, Jopal_Crafter/Seer/Chieftain/Tracker,
+	// #a_dark_magus_of_flame, #a_chaos_healer_of_flame, a_rage_reaver_of_flame,
+	// A_Djinn_Temple_Scholar) and every raid_target=1 row.
+	//
+	// npc_types loads at zone boot: zone restarts apply the change.
+	// Twin: utils/sql/20261110_pop_charm_immunity_strip_v380.sql (keep in sync).
+	// Rollback: utils/sql/20261110_pop_charm_immunity_strip_v380_rollback.sql.
+	ManifestEntry{
+		.version = 380,
+		.description = "20261110_pop_charm_immunity_strip_v380",
+		.check = "SELECT id FROM npc_types WHERE id = 215038 AND special_abilities LIKE '%14,1%' LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"POPCHARM380(
+UPDATE npc_types
+SET special_abilities = TRIM(LEADING '^' FROM TRIM(TRAILING '^' FROM
+        REGEXP_REPLACE(CONCAT('^', special_abilities, '^'), '14,1\\^', '')))
+WHERE id IN (
+        215006,215007,215008,215015,215016,215017,215018,215021,215025,215026,
+        215028,215029,215031,215033,215035,215038,215041,215058,215059,215062,
+        217000,217001,217004,217006,217008,217009,217010,217021,217023,217029,
+        217031,217033,217034,217037,217038,217040,217041,217074,217106,
+        216001,216002,216012,216017,216026,216032,216051,216098,216105,
+        210097,204093,
+        218004,218012,218025,218047,218048)
+  AND CONCAT('^', special_abilities, '^') REGEXP '(^|\\^)14,1\\^';
+)POPCHARM380",
+		.content_schema_update = false,
+	},
+
 };
