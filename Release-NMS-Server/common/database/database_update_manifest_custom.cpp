@@ -56195,4 +56195,44 @@ INSERT IGNORE INTO doors (doorid, zone, version, name, pos_x, pos_y, pos_z, head
 		.content_schema_update = false,
 	},
 
+	// v374 — Lyrical Prankster summons decoys, not pets.
+	//
+	// The bard AA (stock 8204, cross-class copy 28204; both share the spell
+	// chain) summoned its 2-5 pranksters through SE_TemporaryPets: they attack
+	// the target but never touch its hate list, so the aggro the AA exists to
+	// soak stays on the bard. Switch the spells to SE_Doppelganger, which
+	// spawns clones of the caster that out-hate the target, are AllowedToTank,
+	// copy the caster's buffs, and re-pull on every owner swing
+	// (Spells:DoppelgangerRetargetOnOwnerAttack).
+	//
+	//   base_value1 stays the pet count (2..5); max1 stays the duration in
+	//   seconds (75..105) — both are what Client::Doppelganger() reads.
+	//   resisttype/ResistDiff are already 0, so the landing can't be resisted.
+	//   pets LyricalDG1..4 repoint from the Ascendant sprite npcs (1414-1417,
+	//   3-4.5k hp) to the proven SwarmPetDG3 tank template (npc 684) — the
+	//   doppelganger handler overwrites every look/stat from the caster, so
+	//   the template only contributes hp and special_abilities. Same choice
+	//   manifest 165 made for the rest of the doppelganger family.
+	//
+	// Spells load through the shared segment: a shared-memory rebuild is
+	// required before zones see the new effect.
+	// Twin: utils/sql/20261110_lyrical_prankster_doppelganger_v374.sql (keep in sync).
+	ManifestEntry{
+		.version = 374,
+		.description = "20261110_lyrical_prankster_doppelganger_v374",
+		.check = "SELECT id FROM spells_new WHERE id = 16788 AND effectid1 = 300 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"LP374(
+UPDATE spells_new SET effectid1 = 300
+WHERE id IN (16788,16789,16790,23647,23648,23649,40894,40895,40896)
+  AND effectid1 = 152;
+
+UPDATE pets SET npcID = 684
+WHERE type IN ('LyricalDG1','LyricalDG2','LyricalDG3','LyricalDG4')
+  AND npcID IN (1414,1415,1416,1417);
+)LP374",
+		.content_schema_update = false,
+	},
+
 };
