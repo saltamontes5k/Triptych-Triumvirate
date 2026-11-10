@@ -1,3 +1,7 @@
+sub EVENT_SPAWN {
+quest::shout("None expect the Inquisition. I am the Inquisition. Kneel, heretics -- the flesh was merely your first confession.");
+}
+
 sub EVENT_AGGRO {
 
 quest::stoptimer(1);

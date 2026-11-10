@@ -56425,4 +56425,35 @@ DROP TEMPORARY TABLE bazaar_stations;
 		.content_schema_update = false,
 	},
 
+	// v379 — Xebuxoruk, The Forsaken (1120001288) renders as his good twin.
+	//
+	// The Zebuxoruk model (race 295, client model code "zeb") never rendered on
+	// the RoF2 client: zeb_chr.s3d ships in the client root, but nothing ever
+	// loaded it globally — no GlobalLoad_chr.txt entry, and potimeb_chr.txt does
+	// not map zeb either (only the SoD-era thevoid*/kaesora per-zone chr files
+	// do) — so race-295 NPCs fell back to a plain human render. The client half
+	// of this fix is the "zeb,zeb_chr" GlobalLoad_chr.txt registration (+
+	// Resources/GlobalLoad.txt line) shipped in Release-NMS-Client/ClientFiles
+	// and applied to the live client. No DB race change was needed: both twins
+	// are already race 295 / texture 1 / helm 1. This migration aligns the one
+	// remaining appearance difference — Xeb spawned at size 30 while his twin
+	// (223212) is size 12; matching the twin completes the mirror.
+	//
+	// NPC rows load at zone boot: restart potimea after applying; the render
+	// itself additionally needs the client-side registration + client restart.
+	// Twin: utils/sql/20261110_xeb_zeb_model_v379.sql (keep in sync).
+	ManifestEntry{
+		.version = 379,
+		.description = "20261110_xeb_zeb_model_v379",
+		.check = "SELECT id FROM npc_types WHERE id = 1120001288 AND size = 30 LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"TABZE379(
+UPDATE `npc_types` SET `size` = 12
+WHERE `id` = 1120001288
+  AND `size` = 30;
+)TABZE379",
+		.content_schema_update = false,
+	},
+
 };

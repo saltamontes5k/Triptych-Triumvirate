@@ -242,7 +242,12 @@ end
 
 function evt_xeb_say(e)
 	if e.message:findi("hail") then
-		e.self:Say("A reflection... an afterthought... a mote of dust clinging to the hourglass. You dare address ME? I am what he was always meant to be. Come. Let time unmake you.");
+		e.self:Say("Hail? HAIL? You kick open the doors of the ages for trinkets and titles, rewind rivers of hours when they inconvenience you -- and you wonder why Time cracked?");
+		e.self:Say("Veeshan is dead. The Wyrm-Mother, who dreamed this world onto the wheel with one breath, gone -- and you clapped your little hands and called it triumph.");
+		e.self:Say("And the Drakkin! Go on -- say it was the Council of the Crystal Wing, that the dragons bred them unbidden. Knowledge is my inheritance; I know a baited claw when I see one. You meddled until the wing had no move left but to reach into mortal blood and scrape out an answer -- then you damned them for moving. The Drakkin wear dragon blood, but it was YOUR hand that forced the dragon's.");
+		e.self:Say("And the legends? You pressed them flat. Shuffled the Serpent, the Overking, the Warlord into cards; dealt the heroes of ten ages out at smoky tables for coin and boast -- until no one came to play anymore, and the decks were left to molder in a drawer.");
+		e.self:Say("When one Norrath bored you, you shattered it and raised a second -- a mirror world that marches on without its original. You have made a habit of reflections, little heroes. I am simply the one that remembers.");
+		e.self:Say("Come. Let time unmake you.");
 	end
 end
 

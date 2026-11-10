@@ -40,7 +40,7 @@ function event_say(e)
 			if (e.other:HasExpeditionLockout("The Forsaken Hourglass", "Xebuxoruk the Forsaken")) then
 				e.self:Say("You have already unmade the one who wears my face -- for now. Time must gather itself before his malice can pool again. Return in three days' turn.");
 			else
-				e.self:Say("So you have felt it too -- the ripple in the hours. Something wearing my face festers in the outer wastes of this plane, twisted by the moment of my intended death. I cannot face it; my hands are too recently freed. But yours... Are you ready for me to [" .. eq.say_link("send you") .. "] to it?");
+				e.self:Say("So you have felt it too -- the ripple in the hours. The gods chained me in Time's own heart, and when the moment of my intended execution came, Druzzil turned the hourglass rather than let it fall. But the ages you and yours had already pried open would not close cleanly -- the hourglass cracked, and in some timelines the execution still found me. That severed moment festers still, in the outer wastes of this plane: a reflection cut from my face, stranded on the wrong side of the glass, blooming with every seed of destruction your meddling planted. I cannot face it; my hands are too recently freed. But yours... Are you ready for me to [" .. eq.say_link("send you") .. "] to it?");
 			end
 		else
 			e.self:Say("I am myself again, thanks to Druzzil and to you. But the hours still feel... wrong. As if something is missing from its proper place.");
