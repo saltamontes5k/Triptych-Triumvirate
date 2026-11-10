@@ -1,17 +1,17 @@
-# Plane of Air - "The Hoard Remembers" curio click-traps (migration v316).
-# ONLY our curio props react, nothing else in the zone:
-#   - floating crystals: doors 601-608 (POTRANQROCK505, size 40) on the
-#     doomseeker/Nilborien island clusters
-#   - bookcases: doors 609-611 (POAFLYBK502, the flying book) - these really
-#     do file you back to the Plane of Knowledge, landing in the library next
-#     to Grand Librarian Maelin
-# Deliberately NOT trapped (stock, load-bearing): door 1 = the Xegony rainbow
-# (keyed, handled above), door 2 = the flying book EXIT porter to
-# potranquility (dest_zone set - never trap a working exit), door 21 = the
-# tranquility rock pad.
-# Crystal clicks roll the terrible things: doomseeker adds, Color Cloud AOE
-# paralyze, a buff wipe, the Drunken Stupor brew spell, or the divine rage of
-# Xegony.
+# Plane of Air - "The Hoard Remembers" curio click-traps (v372: objects).
+#
+# The door route is retired. The client/server door id is a uint8, PoA has 309
+# named props but only 251 free door ids, so the old 601-909 door rows could
+# never load as themselves. Every named prop now has a duplicate OBJECT at its
+# exact WLD placement (migration v372, object type CurioTrigger), and clicking
+# it raises EVENT_CLICK_OBJECT. The duplicate is invisible because it shares
+# the prop's model, position, heading and scale.
+#
+# Crystals, goblets and scrolls roll the terrible-things table. Bookcases and
+# flying books file you into the Plane of Knowledge library (the rumour, made
+# true). Stock door 1 (the keyed rainbow), 2 (the potranquility exit book) and
+# 21 (the tranquility pad) are untouched.
+#
 # Gate: Custom:CurioTraps; per-char 120s cooldown; GMs get the wink.
 
 sub EVENT_CLICKDOOR {
@@ -19,55 +19,67 @@ sub EVENT_CLICKDOOR {
     if($entity_list->FindDoor(1)->GetLockPick() != 0) {
       if(plugin::check_hasitem($client, 28638) || $client->KeyRingCheck(28638)) {
         $entity_list->FindDoor(1)->SetLockPick(0); #unlock the rainbow for 5 minutes
-		    $entity_list->FindDoor(1)->SetKeyItem(0); #remove the key item so no one sees the message that door is locked.
+        $entity_list->FindDoor(1)->SetKeyItem(0); #remove the key item so no one sees the message that door is locked.
         $client->KeyRingAdd(28638);
         quest::settimer("XegDoorOpen",300);
       }
     }
   }
-
-  &curio_click($doorid);
 }
 
 sub EVENT_TIMER {
   if($timer eq "XegDoorOpen") {
     quest::stoptimer("XegDoorOpen");
-	  $entity_list->FindDoor(1)->SetLockPick(-1); #lock the rainbow again
-	  $entity_list->FindDoor(1)->SetKeyItem(28638); #put the key back on.
+    $entity_list->FindDoor(1)->SetLockPick(-1); #lock the rainbow again
+    $entity_list->FindDoor(1)->SetKeyItem(28638); #put the key back on.
   }
 }
 
-sub curio_click {
-  # Guard: the whitelist IS the trap. Doors 1, 2 and 21 (rainbow, exit book,
-  # tranquility pad) are stock and never react here. Migration v361 placed
-  # one door on EVERY named curio prop, extracted from the zone file:
-  #   601-793  clockgem crystals (POACRYS500/502)
-  #   794-863  bookcases (POABKSHF501/502)
-  #   864-887  flying books (POAFLYBK500/502)
-  #   888-898  goblets (POAGBLT500)
-  #   899-909  scrolls (POASCROLL500)
-  # Crystals, goblets and scrolls roll the terrible-things table; bookcases
-  # AND books file you back to the Plane of Knowledge (the rumor, made true).
-  return unless ($doorid >= 601 && $doorid <= 909);
-  return if (quest::get_rule("Custom:CurioTraps") ne "true");
+sub EVENT_CLICK_OBJECT {
+  return unless $object;
+
+  my $model = $object->GetModelName();
   if ($client->GetGM()) {
-    $client->Message(15, "The hoard respects its makers. Door $doorid felt your touch and spared you.");
-    return;
+    $client->Message(15, "Curio object hit: " . $model);
+  }
+  return unless $model =~ /^POA(?:CRYS|GBLT|SCROLL|BKSHF|FLYBK)/;
+
+  my $dx = $client->GetX() - $object->GetX();
+  my $dy = $client->GetY() - $object->GetY();
+  my $dz = $client->GetZ() - $object->GetZ();
+  return if (($dx * $dx + $dy * $dy + $dz * $dz) > 3600); # 60 units
+
+  return if &curio_poa_guard();
+
+  if ($model =~ /^POA(?:BKSHF|FLYBK)/) {
+    &curio_poa_book();
+  }
+  else {
+    &curio_poa_crystal();
+  }
+}
+
+sub curio_poa_guard {
+  return 1 if (quest::get_rule("Custom:CurioTraps") ne "true");
+
+  if ($client->GetGM()) {
+    $client->Message(15, "The hoard respects its makers. This curio felt your touch and spared you.");
+    return 1;
   }
 
   my $cd_key = "curio_cd_" . $client->CharacterID();
-  if (quest::get_data($cd_key)) { return; }
+  return 1 if (quest::get_data($cd_key));
   quest::set_data($cd_key, 1, 120);
+  return 0;
+}
 
-  # Bookcases and books: the rumor, made true. Every single time.
-  if ($doorid >= 794 && $doorid <= 887) {
-    quest::ze(15, "The bookcase accepts " . $client->GetName() . ". Overdue.");
-    $client->Message(15, "The bookcase swallows you whole and files you under 'Returned'.");
-    quest::movepc(202, 1016, 16, 390.7, 130);
-    return;
-  }
+sub curio_poa_book {
+  quest::ze(15, "The bookcase accepts " . $client->GetName() . ". Overdue.");
+  $client->Message(15, "The bookcase swallows you whole and files you under 'Returned'.");
+  quest::movepc(202, 1016, 16, 390.7, 130);
+}
 
-  # Floating crystals (601-608).
+sub curio_poa_crystal {
   my $roll = int(rand(100));
   my $name = $client->GetName();
   if ($roll < 15) {

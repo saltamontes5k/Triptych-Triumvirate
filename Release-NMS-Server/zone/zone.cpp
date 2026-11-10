@@ -278,7 +278,9 @@ bool Zone::LoadZoneObjects()
 		position.y = data.y;
 		position.z = data.z;
 
-		if (zone->HasMap()) {
+		// NMS: curio triggers must keep the exact WLD placement; FindBestZ would
+		// drop a floating prop to the map floor.
+		if (zone->HasMap() && e.type != ObjectTypes::CurioTrigger) {
 			data.z = zone->zonemap->FindBestZ(position, nullptr);
 		}
 

@@ -5,11 +5,12 @@
 #   - Phara Dar's hoard, the STOCK clickable props: doors 162-184 (VECOINS/
 #     VEJEWL coin and jewel piles), 195-204 (VEBOX boxes), 205-206 (VEDRSTAT
 #     dragon statues by the pit).
-#   - Added lair props (v316): odd doors 601,603,605,607,609,611 = treasure
-#     piles (VECOINS101), even doors 602,604,606,608,610,612 = dragon statues
-#     (VEDRSTAT101) in the other five lairs.
-#   - Throne triggers (v331): doors 621-626 (VEBRAZ101 royal braziers, one
-#     per lair) and 630 = Phara Dar's Queen Throne (Vlad's Throne homage).
+#   - Added lair props (v373): doors 1-6 = treasure piles (VECOINS101), 7-12
+#     = dragon statues (VEDRSTAT101), one per lair.
+#   - Throne triggers (v373): doors 13-18 (VEBRAZ101 royal braziers, one per
+#     lair) and 19 = Phara Dar's Queen Throne (Vlad's Throne homage).
+#   Door ids are a uint8; the old 601-630 rows truncated to 89-118 and aliased
+#   stock doors, so they were retired and renumbered under 255.
 # Treasure clicks roll the wide table; statues 50/50 guardians/paralyze;
 # thrones roll the NetHack table (NO wishes - the throne only threatens).
 # The stock Phara Dar seal (doors 56/57) below is untouched.
@@ -55,15 +56,16 @@ my @curio_lairs = (
   [1208.9, 1336.4, 763.0],   # Xygoz
   [-1313.5, -1155.2, 280.5], # Phara Dar
 );
-my %curio_lair_of = (601=>0, 621=>0, 603=>1, 622=>1, 605=>2, 623=>2,
-                     607=>3, 624=>3, 609=>4, 625=>4, 611=>5, 612=>5, 626=>5, 630=>5);
+my %curio_lair_of = (1=>0, 7=>0, 2=>1, 8=>1, 3=>2, 9=>2,
+                     4=>3, 10=>3, 5=>4, 11=>4, 6=>5, 12=>5,
+                     13=>0, 14=>1, 15=>2, 16=>3, 17=>4, 18=>5, 19=>5);
 
 sub curio_click {
   # Guard: the whitelist IS the trap. Every other doorid in the zone falls
   # through untouched.
-  my %is_treasure = map { $_ => 1 } (162..184, 195..204, 601, 603, 605, 607, 609, 611);
-  my %is_statue   = map { $_ => 1 } (205, 206, 602, 604, 606, 608, 610, 612);
-  my %is_throne   = map { $_ => 1 } (621..626, 630);
+  my %is_treasure = map { $_ => 1 } (162..184, 195..204, 1..6);
+  my %is_statue   = map { $_ => 1 } (205, 206, 7..12);
+  my %is_throne   = map { $_ => 1 } (13..19);
   return unless ($is_treasure{$doorid} || $is_statue{$doorid} || $is_throne{$doorid});
   return if (quest::get_rule("Custom:CurioTraps") ne "true");
   if ($client->GetGM()) {
@@ -130,10 +132,10 @@ sub curio_click {
 # --- Throne of the First Brood (v331): the NetHack throne table, adapted ---
 # 2/3 nothing ("out of place", or "very comfortable" once crowned), 1/3 one
 # fate from the adapted table. NO wishes, NO genocide: the throne only ever
-# threatens. Door 630 is the Queen Throne (Vlad's Throne homage) and skips
+# threatens. Door 19 is the Queen Throne (Vlad's Throne homage) and skips
 # straight to the curse table.
 sub curio_throne {
-  if ($doorid == 630) {
+  if ($doorid == 19) {
     &queen_throne();
     return;
   }
@@ -239,7 +241,7 @@ sub curio_throne {
   }
 }
 
-# --- The Queen Throne (door 630): Vlad's Throne homage. Pure curses; the ---
+# --- The Queen Throne (door 19): Vlad's Throne homage. Pure curses; the ---
 # Queen of the First Brood does not grant wishes to things that sit on her.
 sub queen_throne {
   my $name = $client->GetName();
@@ -268,7 +270,7 @@ sub queen_throne {
     # The Queen's court answers.
     quest::ze(15, "The Queen's court answers " . $name . ". It is hungry.");
     $client->Message(15, "Thy audience hath been summoned, Sire. Her Majesty's court is hungry.");
-    &curio_guardians(630);
+    &curio_guardians(19);
   }
   elsif ($roll == 4) {
     # Random bless/curse.
@@ -301,14 +303,14 @@ sub curio_guardians {
                199=>108019, 200=>108019, 201=>108019, 202=>108019,
                203=>108019, 204=>108019,                           # Phara Dar's boxes
                205=>108042, 206=>108042,                           # pit statues: Guardians of Veeshan
-               601=>108016, 602=>108016,                           # Druushk
-               603=>108017, 604=>108017,                           # Hoshkar
-               605=>108018, 606=>108018,                           # Nexona
-               607=>108042, 608=>108042,                           # Silverwing: two Guardians of Veeshan
-               609=>108020, 610=>108020,                           # Xygoz
-               611=>108019, 612=>108019,                           # Phara Dar
-               621=>108016, 622=>108017, 623=>108018,              # throne triggers (v331)
-               624=>108042, 625=>108020, 626=>108019, 630=>108019);
+               1=>108016, 7=>108016,                               # Druushk
+               2=>108017, 8=>108017,                               # Hoshkar
+               3=>108018, 9=>108018,                               # Nexona
+               4=>108042, 10=>108042,                              # Silverwing: two Guardians of Veeshan
+               5=>108020, 11=>108020,                              # Xygoz
+               6=>108019, 12=>108019,                              # Phara Dar
+               13=>108016, 14=>108017, 15=>108018,                 # throne triggers (v373)
+               16=>108042, 17=>108020, 18=>108019, 19=>108019);
   my $lair = $guard{$trapped};
   return unless $lair;
   my $x = $client->GetX();

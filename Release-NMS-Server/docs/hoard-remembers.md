@@ -7,6 +7,14 @@
 > the client/server door id is a byte. The stock Phara Dar hoard doors (162–206)
 > can still react; the new traps cannot. This document is the design record and
 > the post-mortem, not a "shipped and verified" note.
+>
+> **Update, 2026-11-10: the object route is implemented but not yet live-tested.**
+> Plane of Air's 309 props are now `object` rows of type `CurioTrigger` at the
+> exact WLD placements (v372), with `EVENT_CLICK_OBJECT` in `poair/player.pl`.
+> Veeshan's Peak's 19 authored doors were renumbered from 601–630 to 1–19
+> (v373), which fits the uint8 band and stops the stock-door aliasing. Both
+> migrations are applied, `zone.exe`/`world.exe` build, and the handlers are
+> synced; the remaining step is a live zone boot/click test.
 
 ## What this is
 

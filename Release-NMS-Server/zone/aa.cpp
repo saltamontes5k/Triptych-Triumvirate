@@ -115,6 +115,31 @@ void Mob::TemporaryPets(uint16 spell_id, Mob *targ, const char *name_override, u
 		npc_type = made_npc;
 	}
 
+	// Warder swarms (pets.petnaming == 2, e.g. Attack of the Warders) take their
+	// appearance from the beastlord warder chart for the caster's race, same as the
+	// permanent warder in MakePet.
+	if (record.petnaming == 2) {
+		auto warder = content_db.GetBeastlordPetData(GetBaseRace());
+		// chart miss returns the Wolf default; only restyle when we actually matched
+		if (warder.race_id != Race::Wolf || GetBaseRace() == Race::Wolf) {
+			if (made_npc == nullptr) {
+				made_npc = new NPCType;
+				memcpy(made_npc, npc_type, sizeof(NPCType));
+				npc_type = made_npc;
+			}
+
+			made_npc->race        = warder.race_id;
+			made_npc->texture     = warder.texture;
+			made_npc->helmtexture = warder.helm_texture;
+			made_npc->gender      = warder.gender;
+			made_npc->luclinface  = warder.face;
+			// permanent warder templates are race-0 shells at size 6 whose whole
+			// look comes from this chart; size the swarm warders off that same
+			// base instead of the template the chart is overriding
+			made_npc->size        = 6.0f * warder.size_modifier;
+		}
+	}
+
 	int summon_count = 0;
 	summon_count = pet.count;
 
