@@ -1886,17 +1886,27 @@ bool Mob::SpellEffect(Mob* caster, uint16 spell_id, float partial, int level_ove
 				snprintf(effect_desc, _EDLEN, "Model Size: %d%%", effect_value);
 #endif
 				if (effect_value && effect_value != 100) {
-					// Only allow 2 size changes from Base Size
 					float modifyAmount = (static_cast<float>(effect_value) / 100.0f);
-					float maxModAmount = GetBaseSize() * modifyAmount * modifyAmount;
-					LogDebug("SE_ModelSize: modifyAmount: {}, maxModAmount: {}, GetSize: {}, GetBaseSize: {}", modifyAmount, maxModAmount, GetSize(), GetBaseSize());
-					if ((GetSize() <= GetBaseSize() && GetSize() > maxModAmount) ||
-						(GetSize() >= GetBaseSize() && GetSize() < maxModAmount) ||
-						(GetSize() <= GetBaseSize() && maxModAmount > 1.0f) ||
-						(GetSize() >= GetBaseSize() && maxModAmount < 1.0f))
-					{
-						LogDebug("SE_ModelSize: Setting size to {}", GetSize() * modifyAmount);
+					if (IsPet()) {
+						// Live-like repeatable shrink/grow for pets (regular, stable, and charm
+						// pets). The 2-changes-from-base guard below is direction-blind: once
+						// size > base (Grow is sticky and persists on the pet), all four
+						// conditions are false and every shrink silently no-ops.
+						LogDebug("SE_ModelSize: pet target, modifyAmount: {}, GetSize: {}", modifyAmount, GetSize());
 						ChangeSize(GetSize() * modifyAmount);
+					}
+					else {
+						// Only allow 2 size changes from Base Size
+						float maxModAmount = GetBaseSize() * modifyAmount * modifyAmount;
+						LogDebug("SE_ModelSize: modifyAmount: {}, maxModAmount: {}, GetSize: {}, GetBaseSize: {}", modifyAmount, maxModAmount, GetSize(), GetBaseSize());
+						if ((GetSize() <= GetBaseSize() && GetSize() > maxModAmount) ||
+							(GetSize() >= GetBaseSize() && GetSize() < maxModAmount) ||
+							(GetSize() <= GetBaseSize() && maxModAmount > 1.0f) ||
+							(GetSize() >= GetBaseSize() && maxModAmount < 1.0f))
+						{
+							LogDebug("SE_ModelSize: Setting size to {}", GetSize() * modifyAmount);
+							ChangeSize(GetSize() * modifyAmount);
+						}
 					}
 				}
 				//Only applies to SPA 89, max value also likely does something, but unknown.
@@ -7433,50 +7443,6 @@ int64 Mob::GetFocusEffect(focusType type, uint16 spell_id, Mob *caster, bool fro
 
 		if (UsedItem && rand_effectiveness && focus_max_real != 0) {
 			realTotal = CalcFocusEffect(type, UsedFocusID, spell_id);
-		}
-
-		if ((rand_effectiveness && UsedItem) || (realTotal != 0 && UsedItem)) {
-			// there are a crap ton more of these, I was able to verify these ones though
-			// the RNG effective ones appear to have a different message for failing to focus
-			uint32 string_id = BEGINS_TO_GLOW; // this is really just clicky message ...
-			switch (type) {
-			case focusSpellHaste:
-				string_id = SHIMMERS_BRIEFLY;
-				break;
-			case focusManaCost: // this might be GROWS_DIM for fail
-				string_id = FLICKERS_PALE_LIGHT;
-				break;
-			case focusSpellDuration:
-				string_id = SPARKLES;
-				break;
-			case focusImprovedDamage:
-			case focusImprovedDamage2:
-				if (realTotal)
-					string_id = ALIVE_WITH_POWER;
-				else
-					string_id = SEEMS_DRAINED;
-				break;
-			case focusRange:
-				string_id = PULSES_WITH_LIGHT;
-				break;
-			case focusSpellHateMod: // GLOWS_RED for increasing hate
-				string_id = GLOWS_BLUE;
-				break;
-			case focusImprovedHeal:
-				if (realTotal)
-					string_id = FEEDS_WITH_POWER;
-				else
-					string_id = POWER_DRAIN_INTO;
-				break;
-			case focusReagentCost: // this might be GROWS_DIM for fail as well ...
-				string_id = BEGINS_TO_SHINE;
-				break;
-			default:
-				break;
-			}
-			if (!from_buff_tic) {
-				MessageString(Chat::FocusEffect, string_id, UsedItem->Name);
-			}
 		}
 	}
 
