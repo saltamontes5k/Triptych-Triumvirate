@@ -182,6 +182,9 @@ public:
 	bool Clear(int window_id);   // drop all widgets, reset indexes/layout
 	bool IsOpen(int window_id) const;
 	bool IsSupported() const;
+	// The dll announced itself (HELLO), independent of the window rule - this is what
+	// /nmsloot offer capability keys on, not whether script windows are enabled.
+	bool IsCapable() const { return m_capable; }
 	bool Capable() const { return m_capable; }
 	uint16_t DllVersion() const { return m_dll_version; }
 	bool Send(int window_id);    // false = rate limited, changes stay queued
@@ -268,5 +271,9 @@ void NmsWindowOnClientDestroy(Client* c);
 // OP_NMSWindowEvent 0x140B entry point (hello + input events), called from
 // the opcode dispatcher in client_packet.cpp.
 void NmsWindowHandlePacket(Client* c, const EQApplicationPacket* app);
+
+// True when this client's dll has announced itself (HELLO) - looked up without creating a
+// manager, so probing a plain client is free. /nmsloot offer capability keys on this.
+bool NmsWindowClientCapable(Client* c);
 
 } // namespace EQ::NMS

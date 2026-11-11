@@ -41,6 +41,7 @@
 
 #include "dynamic_zone.h"
 #include "guild_mgr.h"
+#include "nms_loot_offers.h"
 #include "map.h"
 #include "npc.h"
 #include "object.h"
@@ -1140,6 +1141,10 @@ Zone::Zone(uint32 in_zoneid, uint32 in_instanceid, const char* in_short_name)
 	mMovementManager = &MobMovementManager::Get();
 
 	SetQuestHotReloadQueued(false);
+
+	// /nmsloot: reclaim offers that expired while their owner was offline or elsewhere (in-zone
+	// expiry delivers instead of deleting; this boot sweep only catches the undeliverable ones)
+	NmsLootOfferSweepExpired();
 }
 
 Zone::~Zone() {

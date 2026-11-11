@@ -21,6 +21,7 @@ GNU General Public License for more details.
 //#define DEBUG_TRY 1
 #include "MQ2Main.h"
 #include "waypoint_window.h"
+#include "loot_window.h"
 #include "vault_window.h"
 #include "pet_window.h"
 
@@ -54,6 +55,7 @@ char *OurCaption = "Edge is loading...";
 static void NMS_DestroyCustomWindows()
 {
     WaypointsWnd::Shutdown();
+    LootWnd::Shutdown();
     VaultWnd::Shutdown();
 
     if (PetWindow* pw = PetWindow::GetInstance()) {

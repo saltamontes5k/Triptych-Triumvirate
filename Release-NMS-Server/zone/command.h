@@ -203,6 +203,7 @@ void command_vault_bank(Client *c, const Seperator *sep);
 void command_vault_merchant(Client *c, const Seperator *sep);
 void command_vault_deposit_bagitem_specific(Client *c, const Seperator *sep);
 void command_vault_withdraw_bagitem(Client *c, const Seperator *sep);
+void command_nmsloot_decide(Client *c, const Seperator *sep);
 void command_undye(Client *c, const Seperator *sep);
 void command_unmemspell(Client *c, const Seperator *sep);
 void command_unmemspells(Client *c, const Seperator *sep);

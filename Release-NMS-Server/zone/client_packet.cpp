@@ -69,6 +69,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 #include "gm_commands/object_manipulation.h"
 #include "client.h"
 #include "nms_vault.h"
+#include "nms_loot_offers.h"
 #include "nms_lon_session.h"
 #include "nms_window.h"
 #include "../common/repositories/account_repository.h"
@@ -600,6 +601,9 @@ void MapOpcodes()
 	ConnectedOpcodes[OP_ResetAA] = &Client::Handle_OP_ResetAA;
 	ConnectedOpcodes[OP_UnderWorld] = &Client::Handle_OP_UnderWorld;
 	ConnectedOpcodes[OP_WaypointRequest] = &Client::Handle_OP_WaypointRequest;
+	ConnectedOpcodes[OP_NmsLootDecision] = &Client::Handle_OP_NmsLootDecision;
+	ConnectedOpcodes[OP_PersonalLootAction] = &Client::Handle_OP_PersonalLootAction;
+	ConnectedOpcodes[OP_ClientReport] = &Client::Handle_OP_ClientReport;
 	ConnectedOpcodes[OP_NMSWindowEvent] = &Client::Handle_OP_NMSWindowEvent;
 
 	// shared tasks
@@ -1005,6 +1009,7 @@ void Client::CompleteConnect()
 	}
 
 	NmsVaultOnZoneIn(this);
+	NmsLootOfferRestoreOnZoneIn(this);
 
 	DeleteEntityVariable(SEE_BUFFS_FLAG);
 
@@ -11292,6 +11297,7 @@ void Client::Handle_OP_LootRequest(const EQApplicationPacket *app)
 		SetLooting(ent->GetID()); //store the entity we are looting
 
 		ent->CastToCorpse()->MakeLootRequestPackets(this, app);
+		NmsLootOfferOnCorpseOpen(this, ent->CastToCorpse());
 		return;
 	}
 	else {
@@ -18178,6 +18184,30 @@ void Client::Handle_OP_EvolveItem(const EQApplicationPacket *app)
 		default: {
 		}
 	}
+}
+
+void Client::Handle_OP_NmsLootDecision(const EQApplicationPacket *app)
+{
+	NmsLootOfferHandleDecision(this, app);
+}
+
+void Client::Handle_OP_PersonalLootAction(const EQApplicationPacket *app)
+{
+	NmsLootOfferHandlePersonalLootAction(this, app);
+}
+
+void Client::Handle_OP_ClientReport(const EQApplicationPacket *app)
+{
+	// hailstone-nms 0x140f (ClientReport): the add-on sends a 34-byte report {u16 opcode,
+	// u32 magic 0x5ab3e769, u32 flags, 24 zero bytes} once after the class mask arrives
+	// (hailstone-nms nms_packets.h). Any server reply says this server knows the NMS patch,
+	// which mutes the add-on's "non multiclass server" warning; the add-on swallows the
+	// reply. No state is kept, the payload is not validated beyond the opcode routing.
+	(app);
+	auto outapp = new EQApplicationPacket(OP_ClientReport, 4);
+	memset(outapp->pBuffer, 0, outapp->size);
+	QueuePacket(outapp);
+	safe_delete(outapp);
 }
 
 void Client::Handle_OP_WaypointRequest(const EQApplicationPacket *app)

@@ -21,6 +21,7 @@ GNU General Public License for more details.
 
 #include "MQ2Main.h"
 #include "waypoint_window.h"
+#include "loot_window.h"
 #include "vault_window.h"
 #include <map>
 #include <string>
@@ -211,6 +212,7 @@ void InitializeMQ2Windows()
     int i;
     DebugSpew("Initializing MQ2 Windows");
     WaypointsWnd::Initialize();
+    LootWnd::Initialize();
     VaultWnd::Initialize();
     // NOTE: do not AddXMLFile("NMS_ArcadeWnd.xml") here - at startup the queued
     // file is parsed by the LOGIN screen UI load, before the theme's draw
@@ -312,6 +314,7 @@ void ShutdownMQ2Windows()
 {
     DebugSpew("Shutting down MQ2 Windows");
     WaypointsWnd::Shutdown();
+    LootWnd::Shutdown();
 #ifndef ISXEQ
     RemoveCommand("/windows");
     RemoveCommand("/notify");

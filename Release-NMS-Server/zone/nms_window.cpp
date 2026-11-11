@@ -1281,6 +1281,16 @@ WindowManager& GetWindows(Client* c)
 	return *entry;
 }
 
+bool NmsWindowClientCapable(Client* c)
+{
+	if (!c) {
+		return false;
+	}
+	auto& map = Registry();
+	auto it = map.find(c);
+	return it != map.end() && it->second && it->second->IsCapable();
+}
+
 void NmsWindowOnClientDestroy(Client* c)
 {
 	// Client destructor hook: tell scripts their windows are going away

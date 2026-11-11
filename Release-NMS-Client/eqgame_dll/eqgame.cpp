@@ -9,6 +9,7 @@
 #include "pet_window.h"
 #include "xorstr.h"
 #include "waypoint_window.h"
+#include "loot_window.h"
 #include "who_multiclass.h"
 #include "nms_window.h"
 #include "core_log.h"
@@ -1557,6 +1558,10 @@ unsigned char __fastcall HandleWorldMessage_Detour(DWORD *con, DWORD edx,
       break;
   case 0x1402: // OP_WaypointList
       WaypointsWnd::OnIncomingPacket(opcode, buf, size);
+      return 1; // Suppress from native client
+      break;
+  case 0x140C: // OP_NmsLootOffer -- /nmsloot personal loot offers (our window's protocol)
+      LootWnd::OnIncomingPacket(opcode, buf, size);
       return 1; // Suppress from native client
       break;
   case 0x141C: // OP_NMSLoNSession -- the card game's login token + where to relay it

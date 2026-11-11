@@ -1279,6 +1279,16 @@ RULE_INT(Custom, 	PowerSourceTickMs, 					6000, "Tick interval, in milliseconds,
 RULE_BOOL(Custom, 	NautilusVault,						true, "Enable the Nautilus Vault (#vault_*) storage, Proc Locker, clicky autoload, vault bank/merchant, and the Nautilus Vault inventory key. Off = no vault commands, grant, or combat hooks.")
 RULE_BOOL(Custom, 	ProcLockerStacks,					true, "When true, the Nautilus Vault Proc Locker procs independently of the held weapon and its augs (all can proc in one swing). When false, the locker item replaces the held weapon's proc and suppresses its aug procs (reference behavior).")
 RULE_BOOL(Custom, 	ProcLockerModSlots,					true, "When true, Nautilus Vault slots 84-87 (the Foci/Skill Mod placeholders on the Proc Locker page) lend their item's skill mods, instrument mods, and focus effects - never stats or procs. Free-form: any non-container item can be parked, which is how a bard parks a second instrument.")
+
+// /nmsloot personal loot offers (mukluk4/Modular-Options loot-offers). Needs the table from
+// migration v375 and a loot-capable client (our dinput8 window or the Hailstone add-on); a
+// client without either sees nothing, so keep NmsLootOffers off until the dll has shipped.
+// Corpse emptying also requires EVERY recipient to be offer-capable (mixed groups keep their
+// corpse loot), so enabling the emptying rules below can never delete loot someone cannot see.
+RULE_BOOL(Custom, 	NmsLootOffers,						false, "/nmsloot: on an NPC's death, roll its loot again for the killer and each group or raid member in the zone and send it to their personal loot window. Keep/Sell/Tribute/Bank/Vault/Destroy/Pass from anywhere in the zone; expired offers are delivered to bags when possible. Off = corpse loot only")
+RULE_INT(Custom, 	NmsLootOfferExpireSeconds,			300, "Seconds before an unclaimed /nmsloot offer expires (the client countdown)")
+RULE_BOOL(Custom, 	NmsLootEmptyGroupCorpse,			false, "With /nmsloot offers going to 2 or more offer-capable players, the corpse's loot table items are removed (quest-added items stay) and an emptied corpse decays at once. Deliberately shipped off: flip on after the dll rollout and a GM pass")
+RULE_BOOL(Custom, 	NmsLootEmptySoloCorpse,				false, "With /nmsloot offers going to a lone offer-capable player, the corpse's loot table items are removed too, so only the personal roll remains (quest-added items stay). Note: off means a solo player gets BOTH the corpse loot and the personal roll - a deliberate double-loot window, not a bug")
 RULE_REAL(Custom, 	PowerSourceDrainMultiplier, 		1.0000000000000, "Global multiplier applied to Power Source drain rate (set below 1.0 to slow drain).")
 
 // Level-based zone version routing

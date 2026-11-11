@@ -1110,6 +1110,11 @@ public:
 	inline void SetNmsVaultMerchant(bool value) { m_nms_vault_merchant = value; }
 	inline uint32 GetNmsVaultMerchantId() const { return m_nms_vault_merchant_id; }
 	inline void SetNmsVaultMerchantId(uint32 value) { m_nms_vault_merchant_id = value; }
+	// /nmsloot: the CAuth handshake passed (Handle_OP_CAuth); offer capability requires it
+	inline bool IsClientDllAuthorized() const { return CAuthorized; }
+	// /nmsloot: the client said the Hailstone personal-loot Hello (action 20) in this zone
+	inline bool GetNmsPersonalLootWindow() const { return m_nms_personal_loot_window; }
+	inline void SetNmsPersonalLootWindow(bool value) { m_nms_personal_loot_window = value; }
 
 	uint16 MaxSkill(EQ::skills::SkillType skill_id, uint16 class_id, uint8 level) const;
 	uint16 MaxSkillOriginal(EQ::skills::SkillType skill_id, uint16 class_id, uint16 level) const;
@@ -2552,6 +2557,7 @@ private:
 	bool m_nms_vault_bank = false;
 	bool m_nms_vault_merchant = false;
 	uint32 m_nms_vault_merchant_id = 0;
+	bool m_nms_personal_loot_window = false; // said Hello in this zone: Hailstone's loot window, not OP_NmsLootOffer
 public:
 	bool IsLockSavePosition() const;
 	void SetLockSavePosition(bool lock_save_position);
