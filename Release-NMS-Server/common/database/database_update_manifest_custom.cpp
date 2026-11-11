@@ -56957,4 +56957,775 @@ CREATE TABLE IF NOT EXISTS `nms_house_container_anchor` (
 		.content_schema_update = false,
 	},
 
+
+	// ------------------------------------------------------------------
+	// Fabled FRoK/FSoV item pass: items 900109-900136 and the Fabled Memory
+	// augs 900202-900206 (each base + Enchanted +1,000,000 + Legendary
+	// +2,000,000 per reference/NMS Legendary and Tier.md; charmfile
+	// CHRMFabled / CHRMFabledWeapon inherited) plus authored spells 44037
+	// Trakanon`s Toxin and 44038 Ancient Venom. All values from
+	// reference/Fabled-Loot-Design.xlsx Items/Augments sheets. Serves the
+	// Fabled Lady Vox + four Kunark dragon encounters.
+	// Idempotent: runs only while 900109 is absent.
+	// Twin: utils/sql/20261111_fabled_frok_fsov_items_v386.sql (keep in sync).
+
+
+	// ------------------------------------------------------------------
+	// Fabled FRoK/FSoV item pass: items 900109-900136 and the Fabled Memory
+	// augs 900202-900206 (each base + Enchanted +1,000,000 + Legendary
+	// +2,000,000 per reference/NMS Legendary and Tier.md; charmfile
+	// CHRMFabled / CHRMFabledWeapon inherited) plus authored spells 44037
+	// Trakanon`s Toxin and 44038 Ancient Venom. All values from
+	// reference/Fabled-Loot-Design.xlsx Items/Augments sheets. Serves the
+	// Fabled Lady Vox + four Kunark dragon encounters.
+	// Idempotent: runs only while 900109 is absent.
+	// Twin: utils/sql/20261111_fabled_frok_fsov_items_v386.sql (keep in sync).
+
+
+	// ------------------------------------------------------------------
+	// Fabled FRoK/FSoV item pass: items 900109-900136 and the Fabled Memory
+	// augs 900202-900206 (each base + Enchanted +1,000,000 + Legendary
+	// +2,000,000 per reference/NMS Legendary and Tier.md; charmfile
+	// CHRMFabled / CHRMFabledWeapon inherited) plus authored spells 44037
+	// Trakanon`s Toxin and 44038 Ancient Venom. All values from
+	// reference/Fabled-Loot-Design.xlsx Items/Augments sheets. Serves the
+	// Fabled Lady Vox + four Kunark dragon encounters.
+	// Idempotent: runs only while 900109 is absent.
+	// Twin: utils/sql/20261111_fabled_frok_fsov_items_v386.sql (keep in sync).
+
+
+	// ------------------------------------------------------------------
+	// Fabled FRoK/FSoV item pass: items 900109-900136 and the Fabled Memory
+	// augs 900202-900206 (each base + Enchanted +1,000,000 + Legendary
+	// +2,000,000 per reference/NMS Legendary and Tier.md; charmfile
+	// CHRMFabled / CHRMFabledWeapon inherited) plus authored spells 44037
+	// Trakanon`s Toxin and 44038 Ancient Venom. All values from
+	// reference/Fabled-Loot-Design.xlsx Items/Augments sheets. Serves the
+	// Fabled Lady Vox + four Kunark dragon encounters.
+	// Idempotent: runs only while 900109 is absent.
+	// Twin: utils/sql/20261111_fabled_frok_fsov_items_v386.sql (keep in sync).
+
+
+	// ------------------------------------------------------------------
+	// Fabled FRoK/FSoV item pass: items 900109-900136 and the Fabled Memory
+	// augs 900202-900206 (each base + Enchanted +1,000,000 + Legendary
+	// +2,000,000 per reference/NMS Legendary and Tier.md; charmfile
+	// CHRMFabled / CHRMFabledWeapon inherited) plus authored spells 44037
+	// Trakanon`s Toxin and 44038 Ancient Venom. All values from
+	// reference/Fabled-Loot-Design.xlsx Items/Augments sheets. Serves the
+	// Fabled Lady Vox + four Kunark dragon encounters.
+	// Idempotent: runs only while 900109 is absent.
+	// Twin: utils/sql/20261111_fabled_frok_fsov_items_v386.sql (keep in sync).
+
+
+	// ------------------------------------------------------------------
+	// Fabled FRoK/FSoV item pass: items 900109-900136 and the Fabled Memory
+	// augs 900202-900206 (each base + Enchanted +1,000,000 + Legendary
+	// +2,000,000 per reference/NMS Legendary and Tier.md; charmfile
+	// CHRMFabled / CHRMFabledWeapon inherited) plus authored spells 44037
+	// Trakanon`s Toxin and 44038 Ancient Venom. All values from
+	// reference/Fabled-Loot-Design.xlsx Items/Augments sheets. Serves the
+	// Fabled Lady Vox + four Kunark dragon encounters.
+	// Idempotent: runs only while 900109 is absent.
+	// Twin: utils/sql/20261111_fabled_frok_fsov_items_v386.sql (keep in sync).
+
+
+	// ------------------------------------------------------------------
+	// Fabled FRoK/FSoV item pass: items 900109-900136 and the Fabled Memory
+	// augs 900202-900206 (each base + Enchanted +1,000,000 + Legendary
+	// +2,000,000 per reference/NMS Legendary and Tier.md; charmfile
+	// CHRMFabled / CHRMFabledWeapon inherited) plus authored spells 44037
+	// Trakanon`s Toxin and 44038 Ancient Venom. All values from
+	// reference/Fabled-Loot-Design.xlsx Items/Augments sheets. Serves the
+	// Fabled Lady Vox + four Kunark dragon encounters.
+	// Idempotent: runs only while 900109 is absent.
+	// Twin: utils/sql/20261111_fabled_frok_fsov_items_v386.sql (keep in sync).
+
+
+	// ------------------------------------------------------------------
+	// Fabled FRoK/FSoV item pass: items 900109-900136 and the Fabled Memory
+	// augs 900202-900206 (each base + Enchanted +1,000,000 + Legendary
+	// +2,000,000 per reference/NMS Legendary and Tier.md; charmfile
+	// CHRMFabled / CHRMFabledWeapon inherited) plus authored spells 44037
+	// Trakanon`s Toxin and 44038 Ancient Venom. All values from
+	// reference/Fabled-Loot-Design.xlsx Items/Augments sheets. Serves the
+	// Fabled Lady Vox + four Kunark dragon encounters.
+	// Idempotent: runs only while 900109 is absent.
+	// Twin: utils/sql/20261111_fabled_frok_fsov_items_v386.sql (keep in sync).
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 386,
+		.description = "20261111_fabled_frok_fsov_items_v386",
+		.check = "SELECT id FROM items WHERE id = 900109 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"FABLED386ITEMS(
+-- v386 (2026-11-11) -- Fabled FRoK/FSoV item pass: items 900109-900136
+-- (Vox 8, Trakanon 5, Trakanon's 12-class breastplate pool, Gorenaire 2,
+-- Severilous 1, Talendor 1) and the Fabled Memory augs 900202-900206,
+-- each with Enchanted (+1,000,000) and Legendary (+2,000,000) tier rows
+-- per reference/NMS Legendary and Tier.md (core stats x2 both tiers,
+-- extras E: +5 ATK/SD/heal haste+9, L: +10/+10/+10 +3 heroics haste+18,
+-- charmfile CHRMFabled / CHRMFabledWeapon inherited). Also the two
+-- authored encounter spells 44040 Trakanon`s Toxin and 44041 Ancient
+-- Venom (clones of 436 Envenomed Bolt, spell band 440xx, ceiling 45001).
+-- All stats per reference/Fabled-Loot-Design.xlsx Items/Augments sheets;
+-- clone-source rows keep procs, clickies, worn/focus effects, classes,
+-- races, slots, icon, delay (Design sheet row 25).
+-- Twin of the v386 entry in common/database/database_update_manifest_custom.cpp
+-- (keep in sync).
+
+-- 1) Base items (scale 1.0): clone source rows, override design stats.
+DROP TEMPORARY TABLE IF EXISTS `tmp_fabled_spec`;
+CREATE TEMPORARY TABLE `tmp_fabled_spec` (
+  `src`    INT NOT NULL,
+  `dst`    INT NOT NULL,
+  `ac`     SMALLINT NOT NULL,
+  `hp`     SMALLINT NOT NULL,
+  `mana`   SMALLINT NOT NULL,
+  `st`     SMALLINT NOT NULL,
+  `rs`     SMALLINT NOT NULL,
+  `haste`  SMALLINT NOT NULL,
+  `dmg`    SMALLINT NOT NULL,
+  `instr`  SMALLINT NOT NULL,
+  `as1`    TINYINT  NOT NULL,
+  `as2`    TINYINT  NOT NULL,
+  `as3`    TINYINT  NOT NULL,
+  `cf`     VARCHAR(24) NOT NULL,
+  PRIMARY KEY (`dst`)
+);
+INSERT INTO `tmp_fabled_spec` VALUES
+ (11601, 900109, 60,230,220,15,15,31,  0,  0, 1,2,7, 'CHRMFabled'),
+ (11608, 900110,  0,230,230,15,15, 0,100,  0, 2,2,7, 'CHRMFabledWeapon'),
+ (11611, 900111,  0,230,230,15,15, 0, 78,  0, 2,2,7, 'CHRMFabledWeapon'),
+ (11610, 900112,  0,230,230,15,15, 0, 60,  0, 2,4,7, 'CHRMFabledWeapon'),
+ (11604, 900113,  0,230,230,15,15, 0, 50,  0, 2,4,7, 'CHRMFabledWeapon'),
+ (11606, 900114, 35,230,220,15,15, 0,  0,  0, 1,2,7, 'CHRMFabled'),
+ (11052, 900115, 35,230,220,15,15, 0,  0,  0, 1,2,7, 'CHRMFabled'),
+ (11607, 900116, 35,230,220,15,15, 0,  0, 30, 2,4,7, 'CHRMFabled'),
+ (6631,  900117,  0,230,230,15,15, 0, 80,  0, 2,2,7, 'CHRMFabledWeapon'),
+ (1606,  900118, 60,230,220,15,15, 0,  0,  0, 1,2,7, 'CHRMFabled'),
+ (1627,  900119, 35,230,220,15,15,34,  0,  0, 1,2,7, 'CHRMFabled'),
+ (1626,  900120, 35,230,220,15,15, 0,  0,  0, 1,2,7, 'CHRMFabled'),
+ (7276,  900121,  0,230,230,15,15, 0, 60,  0, 2,4,7, 'CHRMFabledWeapon'),
+ (4516,  900122, 60,230,220,15,15, 0,  0,  0, 1,2,7, 'CHRMFabled'),
+ (4530,  900123, 60,230,220,15,15, 0,  0,  0, 1,2,7, 'CHRMFabled'),
+ (4565,  900124, 60,230,220,15,15, 0,  0,  0, 1,2,7, 'CHRMFabled'),
+ (4537,  900125, 60,230,220,15,15, 0,  0,  0, 1,2,7, 'CHRMFabled'),
+ (4551,  900126, 60,230,220,15,15, 0,  0,  0, 1,2,7, 'CHRMFabled'),
+ (4523,  900127, 60,230,220,15,15, 0,  0,  0, 1,2,7, 'CHRMFabled'),
+ (4544,  900128, 60,230,220,15,15, 0,  0,  0, 1,2,7, 'CHRMFabled'),
+ (4558,  900129, 60,230,220,15,15, 0,  0,  0, 1,2,7, 'CHRMFabled'),
+ (4572,  900130, 60,230,220,15,15, 0,  0,  0, 1,2,7, 'CHRMFabled'),
+ (5461,  900131, 60,230,220,15,15, 0,  0,  0, 1,2,7, 'CHRMFabled'),
+ (55495, 900132, 60,230,220,15,15, 0,  0,  0, 1,2,7, 'CHRMFabled'),
+ (11586, 900133, 65,230,220,15,15, 0,  0,  0, 2,4,7, 'CHRMFabled'),
+ (11584, 900134, 35,230,220,15,15, 0,  0,  0, 1,2,7, 'CHRMFabled'),
+ (11587, 900135, 65,230,220,15,15, 0,  0,  0, 2,4,7, 'CHRMFabled'),
+ (11585, 900136, 65,230,220,15,15, 0,  0,  0, 2,4,7, 'CHRMFabled');
+
+DROP TEMPORARY TABLE IF EXISTS `tmp_fabled_rows`;
+CREATE TEMPORARY TABLE `tmp_fabled_rows` AS
+SELECT s.*, sp.`dst` AS `new_id`
+  FROM `items` s
+  JOIN `tmp_fabled_spec` sp ON sp.`src` = s.`id`;
+
+UPDATE `tmp_fabled_rows` r
+  JOIN `tmp_fabled_spec` sp ON sp.`dst` = r.`new_id`
+   SET r.`id` = r.`new_id`,
+       r.`Name` = CONCAT('Fabled ', r.`Name`),
+       r.`ac` = sp.`ac`, r.`hp` = sp.`hp`, r.`mana` = sp.`mana`,
+       r.`astr` = sp.`st`, r.`asta` = sp.`st`, r.`aagi` = sp.`st`,
+       r.`adex` = sp.`st`, r.`aint` = sp.`st`, r.`awis` = sp.`st`,
+       r.`acha` = sp.`st`,
+       r.`mr` = sp.`rs`, r.`cr` = sp.`rs`, r.`dr` = sp.`rs`,
+       r.`pr` = sp.`rs`, r.`fr` = sp.`rs`,
+       r.`haste` = sp.`haste`, r.`damage` = sp.`dmg`,
+       r.`bardvalue` = sp.`instr`,
+       r.`augslot1type` = sp.`as1`, r.`augslot2type` = sp.`as2`,
+       r.`augslot3type` = sp.`as3`,
+       r.`augslot4type` = 0, r.`augslot5type` = 0, r.`augslot6type` = 0,
+       r.`augslot1visible` = IF(sp.`as1` > 0, 1, 0),
+       r.`augslot2visible` = IF(sp.`as2` > 0, 1, 0),
+       r.`augslot3visible` = IF(sp.`as3` > 0, 1, 0),
+       r.`charmfile` = sp.`cf`, r.`charmfileid` = r.`new_id`,
+       r.`reqlevel` = 0, r.`reclevel` = 0,
+       r.`norent` = 0, r.`nodrop` = 0, r.`notransfer` = 0,
+       r.`attuneable` = 0;
+
+ALTER TABLE `tmp_fabled_rows` DROP COLUMN `new_id`;
+INSERT INTO `items` SELECT * FROM `tmp_fabled_rows`;
+DROP TEMPORARY TABLE IF EXISTS `tmp_fabled_rows`;
+
+-- 2) The Fabled Memory augs (no source rows): type 7/8 augments,
+--    AC 11 / HP 110 / Mana 110 / +2 all stats / +9 all resists, flavour
+--    +5 to one (or two) resists each (Augments sheet). Explicit column
+--    lists rather than a clone of 900201 so v386 never silently no-ops
+--    on an import where 900201 is absent (it ships in v356).
+DROP TEMPORARY TABLE IF EXISTS `tmp_fabled_aug`;
+CREATE TEMPORARY TABLE `tmp_fabled_aug` AS SELECT * FROM `items` WHERE 1 = 0;
+
+INSERT INTO `tmp_fabled_aug`
+  (`id`, `Name`, `itemtype`, `augtype`, `augrestrict`, `stackable`,
+   `ac`, `hp`, `mana`, `astr`, `asta`, `aagi`, `adex`, `aint`, `awis`,
+   `acha`, `mr`, `cr`, `dr`, `pr`, `fr`, `charmfile`, `charmfileid`,
+   `reqlevel`, `reclevel`, `norent`, `nodrop`, `notransfer`, `attuneable`,
+   `magic`, `icon`, `loregroup`, `weight`, `price`, `favor`,
+   `proceffect`, `clickeffect`, `worneffect`, `focuseffect`, `scrolleffect`,
+   `maxcharges`, `classes`, `races`, `slots`)
+VALUES
+ (900202, 'Fabled Memory of Lady Vox', 54, 192, 0, 0,
+  11, 110, 110, 2, 2, 2, 2, 2, 2, 2, 9, 14, 9, 9, 9,
+  'CHRMFabled', 900202, 0, 0, 0, 0, 0, 0, 1, 973, 0, 0, 0, 0,
+  -1, -1, -1, -1, -1, -1, 65535, 65535, 0),
+ (900203, 'Fabled Memory of Trakanon', 54, 192, 0, 0,
+  11, 110, 110, 2, 2, 2, 2, 2, 2, 2, 9, 9, 14, 14, 9,
+  'CHRMFabled', 900203, 0, 0, 0, 0, 0, 0, 1, 973, 0, 0, 0, 0,
+  -1, -1, -1, -1, -1, -1, 65535, 65535, 0),
+ (900204, 'Fabled Memory of Gorenaire', 54, 192, 0, 0,
+  11, 110, 110, 2, 2, 2, 2, 2, 2, 2, 9, 14, 9, 9, 9,
+  'CHRMFabled', 900204, 0, 0, 0, 0, 0, 0, 1, 973, 0, 0, 0, 0,
+  -1, -1, -1, -1, -1, -1, 65535, 65535, 0),
+ (900205, 'Fabled Memory of Severilous', 54, 192, 0, 0,
+  11, 110, 110, 2, 2, 2, 2, 2, 2, 2, 9, 9, 9, 14, 9,
+  'CHRMFabled', 900205, 0, 0, 0, 0, 0, 0, 1, 973, 0, 0, 0, 0,
+  -1, -1, -1, -1, -1, -1, 65535, 65535, 0),
+ (900206, 'Fabled Memory of Talendor', 54, 192, 0, 0,
+  11, 110, 110, 2, 2, 2, 2, 2, 2, 2, 9, 9, 9, 9, 14,
+  'CHRMFabled', 900206, 0, 0, 0, 0, 0, 0, 1, 973, 0, 0, 0, 0,
+  -1, -1, -1, -1, -1, -1, 65535, 65535, 0);
+
+INSERT INTO `items`
+  (`id`, `Name`, `itemtype`, `augtype`, `augrestrict`, `stackable`,
+   `ac`, `hp`, `mana`, `astr`, `asta`, `aagi`, `adex`, `aint`, `awis`,
+   `acha`, `mr`, `cr`, `dr`, `pr`, `fr`, `charmfile`, `charmfileid`,
+   `reqlevel`, `reclevel`, `norent`, `nodrop`, `notransfer`, `attuneable`,
+   `magic`, `icon`, `loregroup`, `weight`, `price`, `favor`,
+   `proceffect`, `clickeffect`, `worneffect`, `focuseffect`, `scrolleffect`,
+   `maxcharges`, `classes`, `races`, `slots`)
+SELECT
+  `id`, `Name`, `itemtype`, `augtype`, `augrestrict`, `stackable`,
+   `ac`, `hp`, `mana`, `astr`, `asta`, `aagi`, `adex`, `aint`, `awis`,
+   `acha`, `mr`, `cr`, `dr`, `pr`, `fr`, `charmfile`, `charmfileid`,
+   `reqlevel`, `reclevel`, `norent`, `nodrop`, `notransfer`, `attuneable`,
+   `magic`, `icon`, `loregroup`, `weight`, `price`, `favor`,
+   `proceffect`, `clickeffect`, `worneffect`, `focuseffect`, `scrolleffect`,
+   `maxcharges`, `classes`, `races`, `slots`
+FROM `tmp_fabled_aug`;
+DROP TEMPORARY TABLE IF EXISTS `tmp_fabled_aug`;
+
+-- 3) Tier rows: Enchanted (+1,000,000) and Legendary (+2,000,000).
+DROP TEMPORARY TABLE IF EXISTS `tmp_fabled_t1`;
+CREATE TEMPORARY TABLE `tmp_fabled_t1` AS
+SELECT *, `id` + 1000000 AS `new_id`
+  FROM `items`
+ WHERE `id` BETWEEN 900109 AND 900136 OR `id` BETWEEN 900202 AND 900206;
+
+UPDATE `tmp_fabled_t1`
+   SET `id` = `new_id`,
+       `Name` = CONCAT(`Name`, ' (Enchanted)'),
+       `ac` = `ac` * 2, `hp` = `hp` * 2, `mana` = `mana` * 2,
+       `astr` = `astr` * 2, `asta` = `asta` * 2, `aagi` = `aagi` * 2,
+       `adex` = `adex` * 2, `aint` = `aint` * 2, `awis` = `awis` * 2,
+       `acha` = `acha` * 2,
+       `mr` = `mr` * 2, `cr` = `cr` * 2, `dr` = `dr` * 2,
+       `pr` = `pr` * 2, `fr` = `fr` * 2,
+       `damage` = `damage` * 2,
+       `attack` = `attack` + 5, `haste` = `haste` + 9,
+       `spelldmg` = `spelldmg` + 5, `healamt` = `healamt` + 5,
+       `charmfileid` = `new_id`;
+
+ALTER TABLE `tmp_fabled_t1` DROP COLUMN `new_id`;
+INSERT INTO `items` SELECT * FROM `tmp_fabled_t1`;
+DROP TEMPORARY TABLE IF EXISTS `tmp_fabled_t1`;
+
+DROP TEMPORARY TABLE IF EXISTS `tmp_fabled_t2`;
+CREATE TEMPORARY TABLE `tmp_fabled_t2` AS
+SELECT *, `id` + 2000000 AS `new_id`
+  FROM `items`
+ WHERE `id` BETWEEN 900109 AND 900136 OR `id` BETWEEN 900202 AND 900206;
+
+UPDATE `tmp_fabled_t2`
+   SET `id` = `new_id`,
+       `Name` = CONCAT(`Name`, ' (Legendary)'),
+       `ac` = `ac` * 2, `hp` = `hp` * 2, `mana` = `mana` * 2,
+       `astr` = `astr` * 2, `asta` = `asta` * 2, `aagi` = `aagi` * 2,
+       `adex` = `adex` * 2, `aint` = `aint` * 2, `awis` = `awis` * 2,
+       `acha` = `acha` * 2,
+       `mr` = `mr` * 2, `cr` = `cr` * 2, `dr` = `dr` * 2,
+       `pr` = `pr` * 2, `fr` = `fr` * 2,
+       `damage` = `damage` * 2,
+       `attack` = `attack` + 10, `haste` = `haste` + 18,
+       `spelldmg` = `spelldmg` + 10, `healamt` = `healamt` + 10,
+       `heroic_str` = 3, `heroic_sta` = 3, `heroic_agi` = 3,
+       `heroic_dex` = 3, `heroic_int` = 3, `heroic_wis` = 3,
+       `heroic_cha` = 3,
+       `charmfileid` = `new_id`;
+
+ALTER TABLE `tmp_fabled_t2` DROP COLUMN `new_id`;
+INSERT INTO `items` SELECT * FROM `tmp_fabled_t2`;
+DROP TEMPORARY TABLE IF EXISTS `tmp_fabled_t2`;
+DROP TEMPORARY TABLE IF EXISTS `tmp_fabled_spec`;
+
+-- 4) Authored encounter spells: clones of 436 Envenomed Bolt
+--    (targettype 5, poison-counter DoT, effectid 36) retuned per the
+--    Mechanics sheet. Band 44040+ is free (44036 = Starvation, v355;
+--    client ceiling 45001; 44030-44039 = Dire Charm II).
+DROP TEMPORARY TABLE IF EXISTS `tmp_fabled_spell`;
+CREATE TEMPORARY TABLE `tmp_fabled_spell` AS SELECT * FROM `spells_new` WHERE `id` = 436;
+UPDATE `tmp_fabled_spell` SET
+    `id` = 44040, `name` = 'Trakanon`s Toxin',
+    `cast_on_you` = 'Your veins seethe with septic venom.',
+    `buffdurationformula` = 1, `buffduration` = 8,
+    `effect_base_value1` = 12;
+INSERT INTO `spells_new` SELECT * FROM `tmp_fabled_spell`;
+UPDATE `tmp_fabled_spell` SET
+    `id` = 44041, `name` = 'Ancient Venom',
+    `cast_on_you` = 'Ancient venom burns in your veins.',
+    `buffdurationformula` = 1, `buffduration` = 12,
+    `effect_base_value1` = 10;
+INSERT INTO `spells_new` SELECT * FROM `tmp_fabled_spell`;
+DROP TEMPORARY TABLE IF EXISTS `tmp_fabled_spell`;
+)FABLED386ITEMS",
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// Fabled FRoK/FSoV encounter pass: boss clones 1120002001-1120002005
+	// (Lady Vox + Trakanon + Gorenaire + Severilous + Talendor per the
+	// Boss Tuning sheet), ice-block add 1120002006, expedition version-2
+	// spawns (spawngroups 1900000500-1900000504, spawn2 1520029000-
+	// 1520029004), and the five loot structures (guaranteed pool
+	// droplimit=1/mindrop=1, 5% second roll, 10% Memory augment).
+	// Idempotent: runs only while spawn2 1520029000 is absent.
+	// Twin: utils/sql/20261111_fabled_frok_fsov_encounters_v387.sql (keep in sync).
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 387,
+		.description = "20261111_fabled_frok_fsov_encounters_v387",
+		.check = "SELECT id FROM spawn2 WHERE id = 1520029000 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"FABLED387ENC(
+-- v387 (2026-11-11) -- Fabled FRoK/FSoV encounter pass: the five boss
+-- npc clones (1120002001-1120002005), Vox's ice-block add (1120002006),
+-- their expedition version-2 spawn points (spawngroups 1900000500-1900000504,
+-- spawn2 1520029000-1520029004), and the five loot structures per the Loot
+-- Tables sheet (guaranteed pool = droplimit 1 / mindrop 1 -> exactly one
+-- item, equal weights; 5% second roll; 10% Fabled Memory augment).
+-- Boss stat blocks per the Boss Tuning sheet: FRoK = L67 / 400k HP /
+-- 250-1000 / AC 520 / regen 250 / mit 0; FSoV = L68 / 1.3M HP / 300-1000
+-- / AC 680 / regen 500 / mit 0. Clone sources keep race/model,
+-- npc_spells_id, special_abilities, ATK, Accuracy, faction.
+-- Twin of the v387 entry in common/database/database_update_manifest_custom.cpp
+-- (keep in sync).
+
+-- 1) Boss npc clones (override id, name, and the FRoK/FSoV stat block;
+--    everything else inherits the regular boss row).
+DROP TEMPORARY TABLE IF EXISTS `tmp_fabled_npc_spec`;
+CREATE TEMPORARY TABLE `tmp_fabled_npc_spec` (
+  `src`   INT NOT NULL,
+  `dst`   INT NOT NULL,
+  `lvl`   TINYINT NOT NULL,
+  `hp`    INT NOT NULL,
+  `ac`    INT NOT NULL,
+  `mind`  INT NOT NULL,
+  `maxd`  INT NOT NULL,
+  `regen` INT NOT NULL,
+  `mit`   INT NOT NULL,
+  `lt`    INT NOT NULL,
+  PRIMARY KEY (`dst`)
+);
+INSERT INTO `tmp_fabled_npc_spec` VALUES
+ (73057,    1120002001, 67,  400000, 520, 250, 1000, 250, 0, 222120),
+ (89154,    1120002002, 68, 1300000, 680, 300, 1000, 500, 0, 222121),
+ (86014,    1120002003, 68, 1300000, 680, 300, 1000, 500, 0, 222122),
+ (94009,    1120002004, 68, 1300000, 680, 300, 1000, 500, 0, 222123),
+ (91093,    1120002005, 68, 1300000, 680, 300, 1000, 500, 0, 222124),
+ (1120001079, 1120002006, 60, 60000, 350, 0, 0, 0, 0, 0);
+
+DROP TEMPORARY TABLE IF EXISTS `tmp_fabled_npcs`;
+CREATE TEMPORARY TABLE `tmp_fabled_npcs` AS
+SELECT s.*, sp.`dst` AS `new_id`
+  FROM `npc_types` s
+  JOIN `tmp_fabled_npc_spec` sp ON sp.`src` = s.`id`;
+
+UPDATE `tmp_fabled_npcs` r
+  JOIN `tmp_fabled_npc_spec` sp ON sp.`dst` = r.`new_id`
+   SET r.`id` = r.`new_id`,
+       r.`Name` = CASE r.`new_id`
+            WHEN 1120002001 THEN 'The_Fabled_Lady_Vox'
+            WHEN 1120002002 THEN 'The_Fabled_Trakanon'
+            WHEN 1120002003 THEN 'The_Fabled_Gorenaire'
+            WHEN 1120002004 THEN 'The_Fabled_Severilous'
+            WHEN 1120002005 THEN 'The_Fabled_Talendor'
+            ELSE 'an_entombed_ice_block' END,
+       r.`level` = sp.`lvl`, r.`hp` = sp.`hp`, r.`AC` = sp.`ac`,
+       r.`mindmg` = sp.`mind`, r.`maxdmg` = sp.`maxd`,
+       r.`hp_regen_rate` = sp.`regen`, r.`slow_mitigation` = sp.`mit`,
+       r.`loottable_id` = sp.`lt`;
+
+ALTER TABLE `tmp_fabled_npcs` DROP COLUMN `new_id`;
+INSERT INTO `npc_types` SELECT * FROM `tmp_fabled_npcs`;
+DROP TEMPORARY TABLE IF EXISTS `tmp_fabled_npcs`;
+DROP TEMPORARY TABLE IF EXISTS `tmp_fabled_npc_spec`;
+
+-- 2) Expedition version-2 spawn points at each regular boss's v0 spot
+--    (7-day respawn, matching Fabled Nagafen's spawn2 2141635).
+INSERT INTO `spawngroup`
+  (`id`, `name`, `spawn_limit`, `dist`, `max_x`, `min_x`, `max_y`, `min_y`,
+   `delay`, `mindelay`, `despawn`, `despawn_timer`, `wp_spawns`)
+VALUES
+ (1900000500, 'permafrost_1900000500', 0, 0, 0, 0, 0, 0, 45000, 15000, 0, 100, 0),
+ (1900000501, 'sebilis_1900000501',    0, 0, 0, 0, 0, 0, 45000, 15000, 0, 100, 0),
+ (1900000502, 'dreadlands_1900000502', 0, 0, 0, 0, 0, 0, 45000, 15000, 0, 100, 0),
+ (1900000503, 'emeraldjungle_1900000503', 0, 0, 0, 0, 0, 0, 45000, 15000, 0, 100, 0),
+ (1900000504, 'skyfire_1900000504',    0, 0, 0, 0, 0, 0, 45000, 15000, 0, 100, 0);
+
+INSERT INTO `spawnentry`
+  (`spawngroupID`, `npcID`, `chance`, `condition_value_filter`,
+   `min_time`, `max_time`, `min_expansion`, `max_expansion`)
+VALUES
+ (1900000500, 1120002001, 100, 1, 0, 0, -1, -1),
+ (1900000501, 1120002002, 100, 1, 0, 0, -1, -1),
+ (1900000502, 1120002003, 100, 1, 0, 0, -1, -1),
+ (1900000503, 1120002004, 100, 1, 0, 0, -1, -1),
+ (1900000504, 1120002005, 100, 1, 0, 0, -1, -1);
+
+DROP TEMPORARY TABLE IF EXISTS `tmp_fabled_spawn2`;
+CREATE TEMPORARY TABLE `tmp_fabled_spawn2` AS
+SELECT s.*, 0 AS `new_id` FROM `spawn2` s WHERE s.`id` = 2141635;
+
+INSERT INTO `tmp_fabled_spawn2` SELECT s.*, 1520029001 FROM `spawn2` s WHERE s.`id` = 2141635;
+INSERT INTO `tmp_fabled_spawn2` SELECT s.*, 1520029002 FROM `spawn2` s WHERE s.`id` = 2141635;
+INSERT INTO `tmp_fabled_spawn2` SELECT s.*, 1520029003 FROM `spawn2` s WHERE s.`id` = 2141635;
+INSERT INTO `tmp_fabled_spawn2` SELECT s.*, 1520029004 FROM `spawn2` s WHERE s.`id` = 2141635;
+UPDATE `tmp_fabled_spawn2` SET `new_id` = 1520029000 WHERE `new_id` = 0;
+
+UPDATE `tmp_fabled_spawn2` t
+   SET t.`id` = t.`new_id`,
+       t.`spawngroupID` = CASE t.`new_id`
+            WHEN 1520029000 THEN 1900000500 WHEN 1520029001 THEN 1900000501
+            WHEN 1520029002 THEN 1900000502 WHEN 1520029003 THEN 1900000503
+            ELSE 1900000504 END,
+       t.`zone` = CASE t.`new_id`
+            WHEN 1520029000 THEN 'permafrost' WHEN 1520029001 THEN 'sebilis'
+            WHEN 1520029002 THEN 'dreadlands' WHEN 1520029003 THEN 'emeraldjungle'
+            ELSE 'skyfire' END,
+       t.`version` = 2,
+       t.`respawnTime` = 604800,
+       t.`x` = CASE t.`new_id`
+            WHEN 1520029000 THEN -262.0 WHEN 1520029001 THEN -679.0
+            WHEN 1520029002 THEN 3876.0 WHEN 1520029003 THEN 2376.63
+            ELSE 1824.88 END,
+       t.`y` = CASE t.`new_id`
+            WHEN 1520029000 THEN 857.0 WHEN 1520029001 THEN -2133.0
+            WHEN 1520029002 THEN 484.88 WHEN 1520029003 THEN 3397.88
+            ELSE 3287.88 END,
+       t.`z` = CASE t.`new_id`
+            WHEN 1520029000 THEN 22.0 WHEN 1520029001 THEN -131.38
+            WHEN 1520029002 THEN 679.3 WHEN 1520029003 THEN -37.5
+            ELSE -127.5 END;
+
+ALTER TABLE `tmp_fabled_spawn2` DROP COLUMN `new_id`;
+INSERT INTO `spawn2` SELECT * FROM `tmp_fabled_spawn2`;
+DROP TEMPORARY TABLE IF EXISTS `tmp_fabled_spawn2`;
+
+-- 3) Loot structures (Loot Tables sheet). Guaranteed pool: droplimit=1
+--    + mindrop=1 -> exactly one item per kill, equal weights.
+INSERT INTO `loottable` (`id`, `name`, `mincash`, `maxcash`, `avgcoin`) VALUES
+ (222120, 'The_Fabled_Lady_Vox', 100, 500, 0),
+ (222121, 'The_Fabled_Trakanon', 100, 500, 0),
+ (222122, 'The_Fabled_Gorenaire', 100, 500, 0),
+ (222123, 'The_Fabled_Severilous', 100, 500, 0),
+ (222124, 'The_Fabled_Talendor', 100, 500, 0)
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`);
+
+INSERT INTO `lootdrop` (`id`, `name`) VALUES
+ (222120, 'Fabled_Vox_Pool'),       (222121, 'Fabled_Vox_Pool_Second'),
+ (222122, 'Fabled_Vox_Memory'),
+ (222123, 'Fabled_Trakanon_Pool'),  (222124, 'Fabled_Trakanon_Breastplates'),
+ (222125, 'Fabled_Trakanon_Memory'),
+ (222126, 'Fabled_Gorenaire_Pool'), (222127, 'Fabled_Gorenaire_Pool_Second'),
+ (222128, 'Fabled_Gorenaire_Memory'),
+ (222129, 'Fabled_Severilous_Pool'),(222130, 'Fabled_Severilous_Pool_Second'),
+ (222131, 'Fabled_Severilous_Memory'),
+ (222132, 'Fabled_Talendor_Pool'),  (222133, 'Fabled_Talendor_Pool_Second'),
+ (222134, 'Fabled_Talendor_Memory')
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`);
+
+-- Vox: 8-item pool @12.5 each (guaranteed + 5% second from same pool).
+INSERT INTO `lootdrop_entries` (`lootdrop_id`, `item_id`, `item_charges`, `chance`)
+SELECT 222120, t.item_id, 1, 12.5 FROM
+ (SELECT 900109 item_id UNION SELECT 900110 UNION SELECT 900111 UNION SELECT 900112
+  UNION SELECT 900113 UNION SELECT 900114 UNION SELECT 900115 UNION SELECT 900116) t;
+INSERT INTO `lootdrop_entries` (`lootdrop_id`, `item_id`, `item_charges`, `chance`)
+SELECT 222121, t.item_id, 1, 12.5 FROM
+ (SELECT 900109 item_id UNION SELECT 900110 UNION SELECT 900111 UNION SELECT 900112
+  UNION SELECT 900113 UNION SELECT 900114 UNION SELECT 900115 UNION SELECT 900116) t;
+INSERT INTO `lootdrop_entries` (`lootdrop_id`, `item_id`, `item_charges`, `chance`)
+VALUES (222122, 900202, 1, 100);
+
+-- Trakanon: 5-item pool @20 (guaranteed) + 12-class breastplate pool
+-- @8.33 for the 5% second roll.
+INSERT INTO `lootdrop_entries` (`lootdrop_id`, `item_id`, `item_charges`, `chance`)
+SELECT 222123, t.item_id, 1, 20.0 FROM
+ (SELECT 900117 item_id UNION SELECT 900118 UNION SELECT 900119
+  UNION SELECT 900120 UNION SELECT 900121) t;
+INSERT INTO `lootdrop_entries` (`lootdrop_id`, `item_id`, `item_charges`, `chance`)
+SELECT 222124, t.item_id, 1, 8.33 FROM
+ (SELECT 900122 item_id UNION SELECT 900123 UNION SELECT 900124 UNION SELECT 900125
+  UNION SELECT 900126 UNION SELECT 900127 UNION SELECT 900128 UNION SELECT 900129
+  UNION SELECT 900130 UNION SELECT 900131 UNION SELECT 900132 UNION SELECT 900118) t;
+INSERT INTO `lootdrop_entries` (`lootdrop_id`, `item_id`, `item_charges`, `chance`)
+VALUES (222125, 900203, 1, 100);
+
+-- Gorenaire: 7-item pool @14.29.
+INSERT INTO `lootdrop_entries` (`lootdrop_id`, `item_id`, `item_charges`, `chance`)
+SELECT 222126, t.item_id, 1, 14.29 FROM
+ (SELECT 900133 item_id UNION SELECT 900134 UNION SELECT 900105 UNION SELECT 900111
+  UNION SELECT 900107 UNION SELECT 900109 UNION SELECT 900116) t;
+INSERT INTO `lootdrop_entries` (`lootdrop_id`, `item_id`, `item_charges`, `chance`)
+SELECT 222127, t.item_id, 1, 14.29 FROM
+ (SELECT 900133 item_id UNION SELECT 900134 UNION SELECT 900105 UNION SELECT 900111
+  UNION SELECT 900107 UNION SELECT 900109 UNION SELECT 900116) t;
+INSERT INTO `lootdrop_entries` (`lootdrop_id`, `item_id`, `item_charges`, `chance`)
+VALUES (222128, 900204, 1, 100);
+
+-- Severilous: 8-item pool @12.5.
+INSERT INTO `lootdrop_entries` (`lootdrop_id`, `item_id`, `item_charges`, `chance`)
+SELECT 222129, t.item_id, 1, 12.5 FROM
+ (SELECT 900135 item_id UNION SELECT 900134 UNION SELECT 900104 UNION SELECT 900101
+  UNION SELECT 900106 UNION SELECT 900103 UNION SELECT 900114 UNION SELECT 900108) t;
+INSERT INTO `lootdrop_entries` (`lootdrop_id`, `item_id`, `item_charges`, `chance`)
+SELECT 222130, t.item_id, 1, 12.5 FROM
+ (SELECT 900135 item_id UNION SELECT 900134 UNION SELECT 900104 UNION SELECT 900101
+  UNION SELECT 900106 UNION SELECT 900103 UNION SELECT 900114 UNION SELECT 900108) t;
+INSERT INTO `lootdrop_entries` (`lootdrop_id`, `item_id`, `item_charges`, `chance`)
+VALUES (222131, 900205, 1, 100);
+
+-- Talendor: 8-item pool @12.5.
+INSERT INTO `lootdrop_entries` (`lootdrop_id`, `item_id`, `item_charges`, `chance`)
+SELECT 222132, t.item_id, 1, 12.5 FROM
+ (SELECT 900136 item_id UNION SELECT 900134 UNION SELECT 900101 UNION SELECT 900107
+  UNION SELECT 900103 UNION SELECT 900109 UNION SELECT 900114 UNION SELECT 900116) t;
+INSERT INTO `lootdrop_entries` (`lootdrop_id`, `item_id`, `item_charges`, `chance`)
+SELECT 222133, t.item_id, 1, 12.5 FROM
+ (SELECT 900136 item_id UNION SELECT 900134 UNION SELECT 900101 UNION SELECT 900107
+  UNION SELECT 900103 UNION SELECT 900109 UNION SELECT 900114 UNION SELECT 900116) t;
+INSERT INTO `lootdrop_entries` (`lootdrop_id`, `item_id`, `item_charges`, `chance`)
+VALUES (222134, 900206, 1, 100);
+
+INSERT INTO `loottable_entries`
+  (`loottable_id`, `lootdrop_id`, `multiplier`, `droplimit`, `mindrop`, `probability`)
+VALUES
+ (222120, 222120, 1, 1, 1, 100), (222120, 222121, 1, 1, 0, 5), (222120, 222122, 1, 0, 0, 10),
+ (222121, 222123, 1, 1, 1, 100), (222121, 222124, 1, 1, 0, 5), (222121, 222125, 1, 0, 0, 10),
+ (222122, 222126, 1, 1, 1, 100), (222122, 222127, 1, 1, 0, 5), (222122, 222128, 1, 0, 0, 10),
+ (222123, 222129, 1, 1, 1, 100), (222123, 222130, 1, 1, 0, 5), (222123, 222131, 1, 0, 0, 10),
+ (222124, 222132, 1, 1, 1, 100), (222124, 222133, 1, 1, 0, 5), (222124, 222134, 1, 0, 0, 10)
+ON DUPLICATE KEY UPDATE `probability` = VALUES(`probability`);
+)FABLED387ENC",
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// potimea Xebuxoruk doors repaired + tower-top shortcut dial. The v357
+	// doorid-44 rows were clobbered in place by a housing migration that
+	// re-seeded neighborhood doors onto their explicit ids (30752054/55);
+	// this re-creates the sundial entry trigger (v0) and the tower exit
+	// dial (v9) with auto-increment ids, and adds a visible doorid-45 v0
+	// dial at the tower top -- the shared-zone twin of the v9 exit dial,
+	// gated in potimea/player.lua on the FNagafen stage (Quarm dead) as a
+	// shortcut into the Forsaken Hourglass.
+	// Idempotent: defensive DELETE + ON DUPLICATE KEY UPDATE; no explicit
+	// ids, so the v357 id-clobber cannot recur.
+	// Twin: utils/sql/20261111_potimea_xeb_dial_v388.sql (keep in sync).
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 388,
+		.description = "20261111_potimea_xeb_dial_v388",
+		.check = "SELECT id FROM doors WHERE zone = 'potimea' AND doorid = 45 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"PTIMEAXEBDIAL388(
+-- v388 (2026-11-11) -- potimea Xebuxoruk doors repaired + tower-top shortcut
+-- dial.
+--
+-- The v357 migration's two doorid-44 rows never survived in the live DB: they
+-- were inserted with explicit primary-key ids (30752054/55) under ON
+-- DUPLICATE KEY UPDATE, and a later housing migration re-seeded neighborhood
+-- doors onto those same ids, rewriting the potimea rows in place. The sundial
+-- entry trigger (v0) and the tower exit dial (v9) have been missing ever
+-- since, leaving the Forsaken Hourglass without a working entry or exit
+-- clicky.
+--
+-- This migration re-creates both rows and adds a third: a visible dial
+-- (doorid 45, version 0) at the tower top -- the shared-zone twin of the v9
+-- exit dial, the same spot the instance's dial occupies beside the arena.
+-- potimea/player.lua answers clicks on it for players past the FNagafen
+-- progression stage (the same Quarm flag Fabled Nagafen's request gate
+-- uses) and sends them into the Forsaken Hourglass -- a shortcut entry for
+-- post-Quarm adventurers.
+--
+-- Idempotent: the defensive DELETE guarantees a clean re-apply at boot
+-- replay, and every INSERT carries ON DUPLICATE KEY UPDATE on the door
+-- content columns (DoorIndex is (zone, doorid, version)). No explicit ids:
+-- the v357 clobber was id-keyed, and auto-increment cannot collide.
+-- Twin of the v388 entry in common/database/database_update_manifest_custom.cpp
+-- (keep in sync).
+-- Rollback: 20261111_potimea_xeb_dial_v388_rollback.sql
+
+DELETE FROM doors WHERE zone = 'potimea' AND doorid IN (44, 45);
+
+-- Invisible entry clicky (shared potimea v0) at the real sundial: expedition
+-- entry + wipe re-entry. v357 row verbatim.
+INSERT INTO doors (doorid, zone, version, name, pos_y, pos_x, pos_z, heading,
+                   opentype, guild, lockpick, keyitem, nokeyring, triggerdoor,
+                   triggertype, disable_timer, doorisopen, door_param, dest_zone,
+                   dest_instance, dest_x, dest_y, dest_z, dest_heading,
+                   invert_state, incline, size, buffer, client_version_mask,
+                   is_ldon_door, close_timer_ms, dz_switch_id, min_expansion,
+                   max_expansion, content_flags, content_flags_disabled)
+VALUES (44, 'potimea', 0, '',
+        919, 298, 8, 0,
+        58,
+        0, 0, 0, 0, 0,
+        0, 0, 0, 0, 'NONE',
+        0, 0, 0, 0, 0,
+        0, 0,
+        6, 100, 4294967295, 0,
+        5000, 0,
+        -1, -1,
+        NULL, NULL)
+ON DUPLICATE KEY UPDATE
+  name = VALUES(name), pos_y = VALUES(pos_y), pos_x = VALUES(pos_x),
+  pos_z = VALUES(pos_z), heading = VALUES(heading), opentype = VALUES(opentype),
+  size = VALUES(size), buffer = VALUES(buffer);
+
+-- Tower-top door (v9 arena only): the way out. v357 row verbatim.
+INSERT INTO doors (doorid, zone, version, name, pos_y, pos_x, pos_z, heading,
+                   opentype, guild, lockpick, keyitem, nokeyring, triggerdoor,
+                   triggertype, disable_timer, doorisopen, door_param, dest_zone,
+                   dest_instance, dest_x, dest_y, dest_z, dest_heading,
+                   invert_state, incline, size, buffer, client_version_mask,
+                   is_ldon_door, close_timer_ms, dz_switch_id, min_expansion,
+                   max_expansion, content_flags, content_flags_disabled)
+VALUES (44, 'potimea', 9, 'TRANQSUND500',
+        3, 100, 182, 0,
+        58,
+        0, 0, 0, 0, 0,
+        0, 0, 0, 0, 'NONE',
+        0, 0, 0, 0, 0,
+        0, 0,
+        6, 100, 4294967295, 0,
+        5000, 0,
+        -1, -1,
+        NULL, NULL)
+ON DUPLICATE KEY UPDATE
+  name = VALUES(name), pos_y = VALUES(pos_y), pos_x = VALUES(pos_x),
+  pos_z = VALUES(pos_z), heading = VALUES(heading), opentype = VALUES(opentype),
+  size = VALUES(size), buffer = VALUES(buffer);
+
+-- Tower-top shortcut dial (shared potimea v0): the v9 exit dial's twin.
+-- potimea/player.lua answers clicks on it for players past the Quarm flag.
+INSERT INTO doors (doorid, zone, version, name, pos_y, pos_x, pos_z, heading,
+                   opentype, guild, lockpick, keyitem, nokeyring, triggerdoor,
+                   triggertype, disable_timer, doorisopen, door_param, dest_zone,
+                   dest_instance, dest_x, dest_y, dest_z, dest_heading,
+                   invert_state, incline, size, buffer, client_version_mask,
+                   is_ldon_door, close_timer_ms, dz_switch_id, min_expansion,
+                   max_expansion, content_flags, content_flags_disabled)
+VALUES (45, 'potimea', 0, 'TRANQSUND500',
+        3, 100, 182, 0,
+        58,
+        0, 0, 0, 0, 0,
+        0, 0, 0, 0, 'NONE',
+        0, 0, 0, 0, 0,
+        0, 0,
+        6, 100, 4294967295, 0,
+        5000, 0,
+        -1, -1,
+        NULL, NULL)
+ON DUPLICATE KEY UPDATE
+  name = VALUES(name), pos_y = VALUES(pos_y), pos_x = VALUES(pos_x),
+  pos_z = VALUES(pos_z), heading = VALUES(heading), opentype = VALUES(opentype),
+  size = VALUES(size), buffer = VALUES(buffer);
+)PTIMEAXEBDIAL388",
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// Herald of the Triune in the potimea v9 instance: wires the shared
+	// fleet herald (Herald_of_the_Triumvirate, npc 111222) into the
+	// Forsaken Hourglass via spawngroup 1900000510, spawnentry, and one
+	// version-9 spawn2 row at (150, 3, 182) on the tower top. No new
+	// npc_types row. Requires the per-zone shadow script
+	// quests/potimea/Herald_of_the_Triumvirate.pl -- the global herald
+	// script depops itself in any instance boot, and v9 is one.
+	// Idempotent: INSERT IGNORE; fresh ids in the v387 bands, verified
+	// free against the live DB (the old fleet bands 1520004xxx/1520005xxx
+	// are interleaved with TBS missions and echoes).
+	// Twin: utils/sql/20261111_potimea_triune_herald_v389.sql (keep in sync).
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 389,
+		.description = "20261111_potimea_triune_herald_v389",
+		.check = "SELECT id FROM spawn2 WHERE id = 1520029010 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"PTIMEAHERALD389(
+-- v389 (2026-11-11) -- Herald of the Triune in the potimea v9 instance.
+--
+-- Wires the shared fleet herald (Herald_of_the_Triumvirate, npc 111222 --
+-- the same npc_types row spawned in almost every zone) into the Forsaken
+-- Hourglass: one spawngroup, one spawnentry, one version-9 spawn2 row on the
+-- clocktower top. No new npc_types row: the fleet shares one, and
+-- quests/global/Herald_of_the_Triumvirate.pl stamps the zone long name onto
+-- the nameplate at spawn.
+--
+-- The per-zone shadow script quests/potimea/Herald_of_the_Triumvirate.pl is
+-- REQUIRED alongside this data: the global herald script depops itself
+-- whenever $instanceversion > 0, and a version-9 boot is an instance boot
+-- (instanceversion = 9). The shadow keeps the herald alive there and offers
+-- the standard personal instance (potimea boots at StaticInstanceVersion 255
+-- / FarmingInstanceVersion 254 and loads template version 0 content, so the
+-- personal instance carries the full shared zone).
+--
+-- Spawn spot: (150, 3, 182) on the tower top -- east side, opposite the exit
+-- dial (100, 3, 182), clear of Xebuxoruk's arena center (125, 3, 182) and of
+-- the zone-in lane (125, -12, 182), inside the r=60 arena with margin.
+--
+-- Idempotent: INSERT IGNORE everywhere. Fresh ids in the v387 bands
+-- (spawngroup 1900000510, spawn2 1520029010) -- verified free against the
+-- live DB; the older fleet bands (1520004xxx / 1520005xxx) are interleaved
+-- with TBS missions and echoes, so the herald does not squeeze into them.
+-- Twin of the v389 entry in common/database/database_update_manifest_custom.cpp
+-- (keep in sync).
+-- Rollback: 20261111_potimea_triune_herald_v389_rollback.sql
+
+INSERT IGNORE INTO spawngroup
+  (`id`, `name`, `spawn_limit`, `dist`, `max_x`, `min_x`, `max_y`, `min_y`,
+   `delay`, `mindelay`, `despawn`, `despawn_timer`, `wp_spawns`)
+VALUES
+ (1900000510, 'potimea_herald_of_the_triune', 0, 0, 0, 0, 0, 0, 0, 15000, 0, 100, 0);
+
+INSERT INTO spawnentry
+  (`spawngroupID`, `npcID`, `chance`, `condition_value_filter`,
+   `min_time`, `max_time`, `min_expansion`, `max_expansion`)
+VALUES
+ (1900000510, 111222, 100, 1, 0, 0, -1, -1);
+
+INSERT IGNORE INTO spawn2
+  (`id`, `spawngroupID`, `zone`, `version`, `x`, `y`, `z`, `heading`,
+   `respawntime`, `variance`, `pathgrid`, `path_when_zone_idle`,
+   `_condition`, `cond_value`, `animation`, `min_expansion`, `max_expansion`,
+   `content_flags`, `content_flags_disabled`)
+VALUES
+ (1520029010, 1900000510, 'potimea', 9, 150.0, 3.0, 182.0, 0.0,
+  600, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL);
+)PTIMEAHERALD389",
+		.content_schema_update = false,
+	},
+
 };

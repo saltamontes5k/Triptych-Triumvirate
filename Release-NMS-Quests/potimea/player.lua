@@ -1,5 +1,7 @@
 -- PoTimeA/B
 
+local prog = require("nms_progression");
+
 local expedition_info = {
     expedition = { name = "The Prison of the Forsaken", min_players = 1, max_players = 72 },
     instance   = { zone = "potimeb", version = 255, duration = 604800 }, -- 7 Days
@@ -25,6 +27,9 @@ local xeb_expedition_info = {
 
 local POTIMEA_ZONEID    = 219
 local XEB_DOORID        = 44
+-- The tower-top dial in shared potimea: the v9 exit dial's twin, and a
+-- shortcut into the event for players past the Quarm flag (doorid 45).
+local XEB_SHORTCUT_DOORID = 45
 local XEB_EXPEDITION    = "The Forsaken Hourglass"
 -- Must match the event string xebuxoruk_clone.lua passes to exp:AddLockout.
 local XEB_LOCKOUT_EVENT = "Xebuxoruk the Forsaken"
@@ -33,6 +38,45 @@ local XEB_TOWER_TOP     = { x = 125, y = -12, z = 182, h = 0 }
 -- The zone's real sundial: the invisible entry door sits here, and exits and
 -- expedition expiry land beside it.
 local XEB_SUNDIAL       = { x = 298, y = 919, z = 8, h = 0 }
+
+-- Shared entry into Xebuxoruk's arena: wipe recovery, lockout check,
+-- expedition creation, and the move to the tower top. Callers gate access
+-- (the sundial's xebuxoruk_unlock qglobal, the shortcut dial's Quarm flag)
+-- before calling this.
+local function enter_xeb_expedition(e)
+    local expedition = e.self:GetExpedition()
+
+    if expedition.valid then
+        if expedition:GetZoneName() == "potimea" then
+            -- Wipe recovery: your hourglass expedition is still running.
+            local instance_id = tonumber(expedition:GetInstanceID()) or 0
+            if instance_id == 0 then
+                e.self:Message(MT.Red, "The tower reaches for you, but the way will not open. Yell at a GM.")
+                return
+            end
+
+            e.self:Message(MT.Yellow, "The hourglass remembers you. The tower raises you back to its summit.")
+            e.self:MovePCInstance(POTIMEA_ZONEID, instance_id, XEB_TOWER_TOP.x, XEB_TOWER_TOP.y, XEB_TOWER_TOP.z, XEB_TOWER_TOP.h)
+        else
+            e.self:Message(MT.Red, "You remain bound to another timeline. Release that claim before the tower will answer you.")
+        end
+        return
+    end
+
+    if e.self:HasExpeditionLockout(XEB_EXPEDITION, XEB_LOCKOUT_EVENT) then
+        e.self:Message(MT.Red, "The hourglass is cold beneath your hand. You have already unmade the one who wears Zebuxoruk's face -- for now.")
+        return
+    end
+
+    expedition = e.self:CreateExpedition(xeb_expedition_info)
+    if not expedition.valid then
+        e.self:Message(MT.Red, "The hourglass will not turn. (Instance creation failed -- tell a GM.)")
+        return
+    end
+
+    e.self:Message(MT.Yellow, "The hourglass inverts. The clocktower rises through stolen time and Xebuxoruk's arena opens beneath you.")
+    e.self:MovePCInstance(POTIMEA_ZONEID, tonumber(expedition:GetInstanceID()) or 0, XEB_TOWER_TOP.x, XEB_TOWER_TOP.y, XEB_TOWER_TOP.z, XEB_TOWER_TOP.h)
+end
 
 -- The Ring of Time -- five dials, one per trial wing. Clicking a dial sends you
 -- to that wing's entrance in your Time B instance; the wing's trial trigger is
@@ -151,44 +195,24 @@ function event_click_door(e)
             return
         end
 
-        local expedition = e.self:GetExpedition()
-
-        if expedition.valid then
-            if expedition:GetZoneName() == "potimea" then
-                -- Wipe recovery: your hourglass expedition is still running.
-                local instance_id = tonumber(expedition:GetInstanceID()) or 0
-                if instance_id == 0 then
-                    e.self:Message(MT.Red, "The tower reaches for you, but the way will not open. Yell at a GM.")
-                    return
-                end
-
-                e.self:Message(MT.Yellow, "The hourglass remembers you. The tower raises you back to its summit.")
-                e.self:MovePCInstance(POTIMEA_ZONEID, instance_id, XEB_TOWER_TOP.x, XEB_TOWER_TOP.y, XEB_TOWER_TOP.z, XEB_TOWER_TOP.h)
-            else
-                e.self:Message(MT.Red, "You remain bound to another timeline. Release that claim before the tower will answer you.")
-            end
-            return
-        end
-
         local qglobals = eq.get_qglobals()
         if qglobals.xebuxoruk_unlock ~= "1" then
             e.self:Message(MT.Red, "The sundial is still. Whatever it guards has not yet slipped its moorings in time.")
             return
         end
 
-        if e.self:HasExpeditionLockout(XEB_EXPEDITION, XEB_LOCKOUT_EVENT) then
-            e.self:Message(MT.Red, "The hourglass is cold beneath your hand. You have already unmade the one who wears Zebuxoruk's face -- for now.")
+        enter_xeb_expedition(e)
+
+    elseif door_id == XEB_SHORTCUT_DOORID then -- the tower-top dial, shared potimea
+        -- The shared-zone twin of the v9 exit dial: a shortcut into the event
+        -- for players who have watched Quarm fall -- the same flag the Fabled
+        -- Encounters requester gates on.
+        if not prog.stage_complete(e.self, "FNagafen") then
+            e.self:Message(MT.Red, "The dial is dead beneath your hand. Only one who has watched Quarm fall may wake it.")
             return
         end
 
-        expedition = e.self:CreateExpedition(xeb_expedition_info)
-        if not expedition.valid then
-            e.self:Message(MT.Red, "The hourglass will not turn. (Instance creation failed -- tell a GM.)")
-            return
-        end
-
-        e.self:Message(MT.Yellow, "The hourglass inverts. The clocktower rises through stolen time and Xebuxoruk's arena opens beneath you.")
-        e.self:MovePCInstance(POTIMEA_ZONEID, tonumber(expedition:GetInstanceID()) or 0, XEB_TOWER_TOP.x, XEB_TOWER_TOP.y, XEB_TOWER_TOP.z, XEB_TOWER_TOP.h)
+        enter_xeb_expedition(e)
 
     elseif door_id == 2 then -- OBJ_VOIDPORTAL: SoD void entry
         e.self:Message(MT.Yellow, "You step through the timeshear rift...")
