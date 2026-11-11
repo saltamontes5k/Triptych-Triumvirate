@@ -1014,3 +1014,40 @@ Gotcha re-confirmed: the manifest is #included by database_update.cpp, and MSVC'
 build does NOT recompile on manifest edits alone — the 15:24 relink shipped without v366
 (binaries lacked it; custom_version stayed 365). Touch database_update.cpp (or clear its obj)
 before any build that must carry manifest changes.
+
+---
+## 12c. Estate tree: the House pane, ungreying, and retail flows (2026-11-10, live)
+
+IDA round 3. The greyed Items window decoded completely:
+
+- The per-second binder **sub_5AFFC0** sets RE[+156] (house) from the plot-underfoot's
+  **children**: a child qualifies when its definition type is **2 or 3** (sub_7F60F0 — the
+  house-interior kinds; 4/8 are plots, 5 neighborhood). RE[+156] was always -1 because our
+  plot snapshots carried no children.
+- The window update **sub_73B7E0** binds +620 (Yard) ← RE[+152], +624 (House) ← RE[+156],
+  +628 (Crate) ← RE[+160], refreshing each pane (sub_730B10) and re-requesting data
+  (sub_5AFF40); the button/label enable chain (sub_731750/sub_7320D0/sub_732BA0) runs off
+  these. The 0x1cef consumer is sub_5B0D00 → sub_5AC050 (entries) → sub_730880 (per-estate
+  recount); the estate must already exist in the map. sub_73F6C0 = the 48-byte 0x3424 frame
+  ctor; the deposit/Begin switch in sub_73CC50: action 2 → Move (0x626E), 3 → Shed (0x3424),
+  4 → Pickup (0x2036).
+
+Shipped (all zone-side, no migration):
+
+1. **Estate tree**: housed plots now carry a child estate (id = kHouseEstateBase + door =
+   600000+door, definition kHouseInteriorDefBase + door = **type 2**, parent = plot) — both a
+   definition entry and a 0x63fd snapshot. This binds RE[+156] → House pane → buttons.
+2. **Normalization**: all C2S handlers (item query/list, menu, Begin, Commit) map estate ids
+   ≥ 600000 back to the door id (NormalizeEstateDoor); house-pane items key the same rows.
+3. **Retail policy**: the deposit (0x3424) accepts ANY carried item (retail estate storage
+   holds everything; the window even filters NonRealEstate); furniture placement no longer
+   consults the GM allowlist (the model-exists gate stays); **house items** (residence/deed
+   word list, same as #housing place) route to the building flow — Begin previews at the lot
+   marker's pose, Commit claims the plot's building slot (house_item_id, requires the lot
+   empty), consumes the deed and re-broadcasts exteriors. This is the non-GM house placement.
+4. The 11-09 "unsupported source location" refusal was the source decode (fixed then); the
+   11-10 refusals were the allowlist — both gone.
+
+Test expectations: House pane shows the interior estate; depositing the bear → Items window
+lists it (Yard pane); Move → ghost → placed. Carrying a house deed → click lot → ghost at the
+marker → commit → building placed (non-GM). Crate pane stays N/A (no moving-crate model).

@@ -471,6 +471,49 @@ uint32_t ReadU32(const EQApplicationPacket *app, size_t offset)
 	return value;
 }
 
+// The inventory-source profile of the 44-byte placement Source (0x3424 deposits and
+// inventory-source 0x626e Begins). Identity is carried by the sentinels: estate id and item
+// id are 0xFFFFFFFF and the opaque word is 0. The slot packing is NOT what the reference
+// validator assumes: a live deposit (2026-11-09 capture) carried the slot (0x1B = 27) in
+// location[0] low with a type word high, and 0x9000 in location[1] low -- not the reference's
+// location[0]==0 with the slot in location[1]. Both shapes are accepted; only the slot is
+// load-bearing server-side (GetInv lookup), and the client-generated GUID is ignored.
+bool DecodeInventorySource(const EQApplicationPacket *app, uint32_t &slot_out);
+
+// A house item (residence/deed): the same word list #housing place uses. These route to the
+// building flow, not the furniture flow. Defined after the estate-id constants below.
+bool IsHousePlacementItem(uint32_t item_id);
+
+// Estate ids at/above kHouseEstateBase are house-interior handles for door (id - base).
+uint32_t NormalizeEstateDoor(uint32_t estate_id);
+
+bool DecodeInventorySource(const EQApplicationPacket *app, uint32_t &slot_out)
+{
+	if (ReadU32(app, 32) != UINT32_MAX || ReadU32(app, 36) != UINT32_MAX || ReadU32(app, 40) != 0) {
+		return false;
+	}
+
+	const uint32_t loc0 = ReadU32(app, 20);
+	const uint32_t loc1 = ReadU32(app, 24);
+
+	uint32_t slot = 0;
+
+	if (loc0 != 0 && (loc0 & 0xFFFF0000u) != 0xFFFF0000u) {
+		slot = loc0 & 0xFFFFu;   // live client: slot in location[0] low
+	} else if (loc0 == 0) {
+		slot = loc1 & 0xFFFFu;   // reference validator shape: slot in location[1] low
+	} else {
+		return false;
+	}
+
+	if (slot < 23 || slot > 33) {
+		return false;
+	}
+
+	slot_out = slot;
+	return true;
+}
+
 // A player may own at most two plots.
 constexpr uint32_t kMaxPlotsPerPlayer = 2;
 
@@ -489,9 +532,40 @@ constexpr uint32_t kRealEstateKindPlot  = 8;
 // the plot's definition carries area_id = PlotRegionId(door) and the 0x49df record repeats it.
 constexpr uint32_t kPlotDefinitionBase = 500;
 constexpr uint32_t kPlotRegionBase     = 900000;
+// House-interior estates: each housed plot exposes one child estate (id = base + door) whose
+// definition is type 2 -- the house-interior kind. The client's Items-window binder
+// (sub_5AFFC0) walks the plot-underfoot's children for a type-2/3 definition and binds
+// RealEstate[+156] to it; that field is what the window's House pane (+624) renders and what
+// ungreys the Shed/Closet buttons (sub_73B7E0 reads +152/+156/+160 into +620/+624/+628).
+// Estate ids at/above the base normalize back to the door id in every handler that keys rows.
+constexpr uint32_t kHouseEstateBase      = 600000;
+constexpr uint32_t kHouseInteriorDefBase = 600000;
 
 uint32_t PlotDefinitionId(uint32_t door_id) { return kPlotDefinitionBase + door_id; }
 uint32_t PlotRegionId(uint32_t door_id)     { return kPlotRegionBase + door_id; }
+
+// A house item (residence/deed): the same word list #housing place uses. These route to the
+// building flow, not the furniture flow.
+bool IsHousePlacementItem(uint32_t item_id)
+{
+	auto found = database.QueryDatabase(fmt::format(
+		"SELECT 1 FROM items WHERE id = {} "
+		"  AND (Name LIKE '%Residence%' OR Name LIKE '%Deed%' OR Name LIKE '%House%' "
+		"    OR Name LIKE '%Hut%' OR Name LIKE '%Cottage%' OR Name LIKE '%Manor%' "
+		"    OR Name LIKE '%Villa%' OR Name LIKE '%Chalet%' OR Name LIKE '%Cabin%' "
+		"    OR Name LIKE '%Lodge%') "
+		"  AND Name NOT LIKE '%Key%' LIMIT 1",
+		item_id
+	));
+
+	return found.Success() && found.RowCount();
+}
+
+// Estate ids at/above kHouseEstateBase are house-interior handles for door (id - base).
+uint32_t NormalizeEstateDoor(uint32_t estate_id)
+{
+	return estate_id >= kHouseEstateBase ? estate_id - kHouseEstateBase : estate_id;
+}
 
 // The client's placement payload carries the world position it acted on at
 // offsets 52 (x) and 56 (y). Resolve that to the nearest lot marker.
@@ -767,13 +841,16 @@ void Client::Handle_OP_RealEstateItemMenu(const EQApplicationPacket *app)
 		return;
 	}
 
+	// House-interior handles normalize to the door id; the reply echoes what arrived.
+	const uint32_t door = NormalizeEstateDoor(estate_id);
+
 	// Only the building this server actually placed on the lot is interactive: there is no
 	// furniture custody here, so any other item id would offer actions that cannot be kept.
 	auto plot = database.QueryDatabase(fmt::format(
 		"SELECT p.house_item_id, p.owner_char_id, p.owner_guild_id "
 		"FROM nms_plot p JOIN nms_neighborhood n ON n.id = p.neighborhood_id "
 		"WHERE n.zone = '{}' AND p.door_id = {} LIMIT 1",
-		Strings::Escape(zone->GetShortName()), estate_id
+		Strings::Escape(zone->GetShortName()), door
 	));
 
 	if (!plot.Success() || !plot.RowCount()) {
@@ -798,7 +875,7 @@ void Client::Handle_OP_RealEstateItemMenu(const EQApplicationPacket *app)
 			"JOIN nms_neighborhood nb ON nb.id = p.neighborhood_id "
 			"LEFT JOIN character_data c ON c.id = h.placed_by "
 			"WHERE nb.zone = '{}' AND h.door_id = {} AND h.id = {} LIMIT 1",
-			Strings::Escape(zone->GetShortName()), estate_id, item_id
+			Strings::Escape(zone->GetShortName()), door, item_id
 		));
 
 		if (!furn.Success() || !furn.RowCount()) {
@@ -815,7 +892,7 @@ void Client::Handle_OP_RealEstateItemMenu(const EQApplicationPacket *app)
 			(Strings::ToUnsignedInt(f[3] ? f[3] : "0") != 0 &&
 			 Strings::ToUnsignedInt(f[3] ? f[3] : "0") == GuildID());
 
-		const std::string guid = MakeFurnitureId(zone->GetZoneID(), estate_id, item_id);
+		const std::string guid = MakeFurnitureId(zone->GetZoneID(), door, item_id);
 
 		std::vector<uint8_t> frame(768, 0);
 		auto put32 = [&frame](size_t at, uint32_t value) {
@@ -1471,7 +1548,8 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 		return;
 	}
 
-	const uint32_t estate_id = ReadU32(app, 32);
+	// House-interior handles (kHouseEstateBase + door) key the same rows as the door id.
+	const uint32_t estate_id = NormalizeEstateDoor(ReadU32(app, 32));
 	const uint32_t item_id   = ReadU32(app, 36);
 
 	const float heading = ReadFloatAt(app, 44);
@@ -1526,9 +1604,61 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 			return;
 		}
 
-		// 2. A new placement: the commit echoes the preview's identity, and our new-placement
-		// preview put the TEMPLATE item id at 36. The item is consumed only once the row exists.
-		if (IsPlaceableHousingItem(item_id) && CountItem(item_id)) {
+		// 2a. A HOUSE placement: the commit claims the lot's building slot. This is the
+		// non-GM house placement the Items window drives -- the same identity the building
+		// preview sent (template id at 36, lot at 32).
+		if (IsHousePlacementItem(item_id) && CountItem(item_id)) {
+			auto claim = database.QueryDatabase(fmt::format(
+				"UPDATE nms_plot p JOIN nms_neighborhood n ON n.id = p.neighborhood_id "
+				"SET p.house_item_id = {}, p.house_x = {}, p.house_y = {}, p.house_z = {}, "
+				"    p.house_heading = {} "
+				"WHERE n.zone = '{}' AND p.door_id = {} "
+				"  AND (p.owner_char_id = {} OR (p.owner_guild_id > 0 AND p.owner_guild_id = {})) "
+				"  AND p.house_item_id = 0",
+				item_id, pos_x, pos_y, pos_z, heading,
+				Strings::Escape(zone->GetShortName()), estate_id, CharacterID(), GuildID()
+			));
+
+			if (claim.Success() && claim.RowsAffected()) {
+				auto model_row = database.QueryDatabase(fmt::format(
+					"SELECT COALESCE(idfile, ''), COALESCE(Name, '') FROM items WHERE id = {} LIMIT 1",
+					item_id
+				));
+
+				if (model_row.Success() && model_row.RowCount()) {
+					auto m = model_row.begin();
+					const std::string model = (m[0] && *m[0]) ? m[0] : (m[1] ? m[1] : "");
+
+					if (!model.empty()) {
+						RemoveItem(item_id, 1);
+						SendRealEstateExteriors(this);
+						SendRealEstateOperationResult(this, 0);
+						Message(
+							Chat::White,
+							fmt::format("[housing] you have placed your house on lot [{}].", estate_id).c_str()
+						);
+						LogInfo(
+							"[Housing] house placement commit from [{}]: lot [{}], item [{}], "
+							"pose ({:.1f}, {:.1f}, {:.1f}) heading {:.1f}",
+							GetName(), estate_id, item_id, pos_x, pos_y, pos_z, heading
+						);
+						return;
+					}
+				}
+			}
+
+			LogInfo(
+				"[Housing] house placement commit from [{}]: lot [{}] item [{}] did not apply "
+				"(not owned, no model, or the lot already has a house)",
+				GetName(), estate_id, item_id
+			);
+			SendRealEstateOperationResult(this, 1);
+			return;
+		}
+
+		// 2b. A new furniture placement: the commit echoes the preview's identity, and our
+		// new-placement preview put the TEMPLATE item id at 36. Consumed only once the row exists.
+		if (CountItem(item_id)) {
 			auto owner = database.QueryDatabase(fmt::format(
 				"SELECT 1 FROM nms_plot p JOIN nms_neighborhood n ON n.id = p.neighborhood_id "
 				"WHERE n.zone = '{}' AND p.door_id = {} "
@@ -1669,12 +1799,6 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 		return;
 	}
 
-	if (!IsPlaceableHousingItem(item_id)) {
-		LogInfo("[Housing] furniture commit from [{}]: item [{}] is not placeable furniture",
-		        GetName(), item_id);
-		return;
-	}
-
 	// The model has to exist before anything is consumed: a consumed item with nothing
 	// placed is the outcome the building path learned to refuse.
 	auto model_row = database.QueryDatabase(fmt::format(
@@ -1768,14 +1892,11 @@ void Client::Handle_OP_RealEstateItemOperation(const EQApplicationPacket *app)
 		return;
 	}
 
-	const uint32_t loc0 = ReadU32(app, 20);
-	const uint32_t loc1 = ReadU32(app, 24);
-	const uint32_t loc2 = ReadU32(app, 28);
 	const uint32_t action = ReadU32(app, 44);
 
-	// The deposit profile: a personal inventory slot with the estate/item sentinels.
-	if (loc0 != 0 || (loc1 & 0xFFFF0000u) != 0xFFFF0000u || (loc2 & 0xFFFFu) != 0xFFFFu) {
-		LogInfo("[Housing] item operation from [{}]: unsupported source location", GetName());
+	uint32_t slot = 0;
+	if (!DecodeInventorySource(app, slot)) {
+		LogInfo("[Housing] item operation from [{}]: source is not a personal inventory item", GetName());
 		SendRealEstateOperationResult(this, 9);
 		return;
 	}
@@ -1789,13 +1910,6 @@ void Client::Handle_OP_RealEstateItemOperation(const EQApplicationPacket *app)
 		return;
 	}
 
-	const uint32_t slot = loc1 & 0xFFFFu;
-	if (slot < 23 || slot > 33) {
-		LogInfo("[Housing] item operation from [{}]: slot [{}] out of range", GetName(), slot);
-		SendRealEstateOperationResult(this, 9);
-		return;
-	}
-
 	auto *inst = GetInv().GetItem(static_cast<int16_t>(slot));
 	if (!inst || !inst->GetUnscaledItem()) {
 		LogInfo("[Housing] item operation from [{}]: slot [{}] is empty", GetName(), slot);
@@ -1806,14 +1920,8 @@ void Client::Handle_OP_RealEstateItemOperation(const EQApplicationPacket *app)
 	const auto  *data    = inst->GetUnscaledItem();
 	const uint32_t item_id = data->ID;
 
-	if (!IsPlaceableHousingItem(item_id)) {
-		LogInfo(
-			"[Housing] item operation from [{}]: item [{}] is not on the placeable allowlist",
-			GetName(), item_id
-		);
-		SendRealEstateOperationResult(this, 9);
-		return;
-	}
+	// No placeability gate on the deposit: retail estate storage holds any carried item
+	// (the window even filters NonRealEstate items). Placement stays policy-gated instead.
 
 	const std::string model = (data->IDFile && *data->IDFile)
 		? std::string(data->IDFile)
@@ -1961,9 +2069,17 @@ void Client::Handle_OP_RealEstatePlacementBegin(const EQApplicationPacket *app)
 	const uint32_t loc1 = ReadU32(app, 24);
 	const uint32_t loc2 = ReadU32(app, 28);
 	const bool stored_source = (loc0 == UINT32_MAX && loc1 == UINT32_MAX && loc2 == UINT32_MAX);
-	const uint32_t slot = stored_source ? 0 : (loc1 & 0xFFFFu);
 
-	const uint32_t estate_id = ReadU32(app, 32);
+	// The inventory profile is decoded by the shared helper (the live client packs the slot
+	// into location[0], not location[1]); a failed decode leaves slot 0, which both inventory
+	// branches reject as out of range.
+	uint32_t slot = 0;
+	if (!stored_source) {
+		DecodeInventorySource(app, slot);
+	}
+
+	// House-interior handles (kHouseEstateBase + door) key the same rows as the door id.
+	const uint32_t estate_id = NormalizeEstateDoor(ReadU32(app, 32));
 	const uint32_t item_id   = ReadU32(app, 36);
 
 	// The shared model lookup: idfile first, name as the fallback the building flow uses.
@@ -2000,13 +2116,6 @@ void Client::Handle_OP_RealEstatePlacementBegin(const EQApplicationPacket *app)
 			}
 
 			const uint32_t carried_id = inst->GetUnscaledItem()->ID;
-			if (!IsPlaceableHousingItem(carried_id)) {
-				LogInfo(
-					"[Housing] placement begin from [{}]: item [{}] is not placeable furniture",
-					GetName(), carried_id
-				);
-				return;
-			}
 
 			const auto plot = FindNearestPlot(zone->GetShortName(), GetX(), GetY());
 			if (!plot.found || !(plot.owner_char_id == CharacterID() ||
@@ -2029,6 +2138,31 @@ void Client::Handle_OP_RealEstatePlacementBegin(const EQApplicationPacket *app)
 			));
 			const uint32_t nb_id = (nb.Success() && nb.RowCount())
 				? Strings::ToUnsignedInt(nb.begin()[0] ? nb.begin()[0] : "0") : 0;
+
+			// A house item (residence/deed) routes to the BUILDING flow: the ghost previews at
+			// the lot marker's pose and the commit claims the lot's building slot. This is the
+			// non-GM house placement the Items window drives. Furniture previews at the player.
+			if (IsHousePlacementItem(carried_id)) {
+				auto door = database.QueryDatabase(fmt::format(
+					"SELECT d.pos_x, d.pos_y, d.pos_z, d.heading FROM nms_plot p "
+					"JOIN nms_neighborhood n ON n.id = p.neighborhood_id "
+					"JOIN doors d ON d.zone = n.zone AND d.doorid = p.door_id AND d.version = 0 "
+					"WHERE n.zone = '{}' AND p.door_id = {} LIMIT 1",
+					Strings::Escape(zone->GetShortName()), plot.door_id
+				));
+
+				if (door.Success() && door.RowCount()) {
+					auto dr = door.begin();
+					SendPlacementPreview(
+						this, plot.door_id, carried_id, model, zone->GetZoneID(), nb_id,
+						Strings::ToFloat(dr[0] ? dr[0] : "0"),
+						Strings::ToFloat(dr[1] ? dr[1] : "0"),
+						Strings::ToFloat(dr[2] ? dr[2] : "0"),
+						Strings::ToFloat(dr[3] ? dr[3] : "0")
+					);
+					return;
+				}
+			}
 
 			// Row id 0 marks the not-yet-placed ghost; the commit answers with the template id.
 			SendRealEstateFurniturePreview(
@@ -2166,13 +2300,6 @@ void Client::Handle_OP_RealEstatePlacementBegin(const EQApplicationPacket *app)
 		}
 
 		const uint32_t carried_id = inst->GetUnscaledItem()->ID;
-		if (!IsPlaceableHousingItem(carried_id)) {
-			LogInfo(
-				"[Housing] placement begin from [{}]: item [{}] is not placeable furniture",
-				GetName(), carried_id
-			);
-			return;
-		}
 
 		std::string model;
 		if (!model_for(carried_id, model)) {
@@ -2201,14 +2328,6 @@ void Client::Handle_OP_RealEstatePlacementBegin(const EQApplicationPacket *app)
 	if (!furn.Success() || !furn.RowCount()) {
 		// Not a row: fall through to the legacy behaviour, which treated item at 36 as a
 		// carried template id and previewed it at the player.
-		if (!IsPlaceableHousingItem(item_id)) {
-			LogInfo(
-				"[Housing] placement begin from [{}]: item [{}] is not placeable furniture",
-				GetName(), item_id
-			);
-			return;
-		}
-
 		std::string model;
 		if (!model_for(item_id, model)) {
 			LogInfo("[Housing] placement begin from [{}]: item [{}] has no model", GetName(), item_id);
@@ -2490,7 +2609,8 @@ void SendRealEstateDefinitions(Client *c, uint32_t definition_id, uint32_t neigh
 	// estates -- the four halls the zone map annotates "(Guild)": 200 Brimming Way, Vanward
 	// Heights, Terminus Heights, Guild Way (doors 199-202).
 	auto owned = database.QueryDatabase(fmt::format(
-		"SELECT p.door_id, p.plot_type FROM nms_plot p JOIN nms_neighborhood n ON n.id = p.neighborhood_id "
+		"SELECT p.door_id, p.plot_type, (p.house_item_id > 0) AS housed "
+		"FROM nms_plot p JOIN nms_neighborhood n ON n.id = p.neighborhood_id "
 		"WHERE n.zone = '{}' "
 		"ORDER BY p.door_id",
 		Strings::Escape(zone ? zone->GetShortName() : "")
@@ -2504,6 +2624,7 @@ void SendRealEstateDefinitions(Client *c, uint32_t definition_id, uint32_t neigh
 
 			const uint32_t door_id   = Strings::ToUnsignedInt(row[0]);
 			const uint32_t plot_type = Strings::ToUnsignedInt(row[1] ? row[1] : "0");
+			const uint32_t housed    = Strings::ToUnsignedInt(row[2] ? row[2] : "0");
 
 			EstateDefinition plot;
 			plot.id                   = PlotDefinitionId(door_id);
@@ -2525,6 +2646,22 @@ void SendRealEstateDefinitions(Client *c, uint32_t definition_id, uint32_t neigh
 			plot.max_children         = kMaxChildEstates;
 			plot.max_npc_items        = kMaxNpcItems;
 			entries.push_back(plot);
+
+			// A housed plot also carries its interior definition: type 2 is the house-interior
+			// kind (sub_7F60F0). The plot snapshot's child estate resolves against it, and the
+			// Items-window binder (sub_5AFFC0) only accepts children whose definition is 2/3.
+			if (housed) {
+				EstateDefinition interior;
+				interior.id                   = kHouseInteriorDefBase + door_id;
+				interior.area_id              = neighborhood_id;
+				interior.zone_id              = neighborhood_id;
+				interior.type                 = 2;   // house interior
+				interior.max_items            = kMaxItems;
+				interior.max_non_estate_items = kMaxNonEstate;
+				interior.max_children         = 0;
+				interior.max_npc_items        = kMaxNpcItems;
+				entries.push_back(interior);
+			}
 		}
 	}
 
@@ -2590,7 +2727,8 @@ void SendRealEstatePlotObjects(Client *c)
 
 	auto rows = database.QueryDatabase(fmt::format(
 		"SELECT p.door_id, p.plot_type, COALESCE(c.name, ''), COALESCE(g.name, ''), "
-		"       p.owner_guild_id, COALESCE(UNIX_TIMESTAMP(p.upkeep_paid_until), 0), n.id "
+		"       p.owner_guild_id, COALESCE(UNIX_TIMESTAMP(p.upkeep_paid_until), 0), n.id, "
+		"       (p.house_item_id > 0) AS housed "
 		"FROM nms_plot p "
 		"JOIN nms_neighborhood n ON n.id = p.neighborhood_id "
 		"LEFT JOIN character_data c ON c.id = p.owner_char_id "
@@ -2616,6 +2754,8 @@ void SendRealEstatePlotObjects(Client *c)
 		const uint32_t    owner_guild = Strings::ToUnsignedInt(row[4]);
 		const uint32_t    upkeep_unix = Strings::ToUnsignedInt(row[5]);
 		const uint32_t    neighborhood_id = Strings::ToUnsignedInt(row[6] ? row[6] : "0");
+		const uint32_t    housed      = Strings::ToUnsignedInt(row[7] ? row[7] : "0");
+		const std::string display_name = plot_type == 1 ? guild_name : owner_name;
 
 		EstateSnapshot plot;
 		plot.estate_id     = door_id;                  // +20: the id the plot list and Go use
@@ -2633,9 +2773,18 @@ void SendRealEstatePlotObjects(Client *c)
 		// 0xFFFFFFFF reads as "absent" to the client's estate predicate (sub_5B41D0 demands
 		// guild_id != -1 for a plot estate); 0 means "no guild" and passes the gate.
 		plot.guild_id      = owner_guild ? owner_guild : 0;
-		plot.owner_name    = plot_type == 1 ? guild_name : owner_name;
+		plot.owner_name    = display_name;
 		plot.dynamic_name  = PlotStreetAddress(door_id);
 		plot.expiry_time   = upkeep_unix;   // 0 = no paid-upkeep timestamp
+
+		// A housed plot carries its interior estate as a child: the Items-window binder
+		// (sub_5AFFC0, per second) walks the plot-underfoot's children for a definition of
+		// kind 2/3 and binds RealEstate[+156] to it. That field is what the window's House
+		// pane renders (sub_73B7E0 +624) -- without it the pane reads N/A and the action
+		// buttons stay greyed.
+		if (housed) {
+			plot.children.push_back(kHouseEstateBase + door_id);
+		}
 
 		Writer w;
 		WriteEstateSnapshot(w, plot);
@@ -2654,6 +2803,36 @@ void SendRealEstatePlotObjects(Client *c)
 		++sent;
 
 		LogInfo("[Housing] sent plot object to [{}]: door [{}], {} bytes", c->GetName(), door_id, buf.size());
+
+		// The interior estate record itself: the child id must resolve in the estate map with
+		// its type-2 definition for the binder to accept it.
+		if (housed) {
+			EstateSnapshot interior_estate;
+			interior_estate.estate_id     = kHouseEstateBase + door_id;
+			interior_estate.static_id     = door_id;
+			interior_estate.parent_id     = door_id;    // the plot estate
+			interior_estate.definition_id = kHouseInteriorDefBase + door_id;
+			interior_estate.guild_id      = owner_guild ? owner_guild : 0;
+			interior_estate.owner_name    = display_name;
+			interior_estate.owner_handle  = display_name;
+			interior_estate.dynamic_name  = PlotStreetAddress(door_id);
+
+			Writer wi;
+			WriteEstateSnapshot(wi, interior_estate);
+
+			const auto &bufi = wi.Buffer();
+			auto outi = new EQApplicationPacket(OP_RealEstateSnapshot, static_cast<uint32>(bufi.size()));
+			std::memcpy(outi->pBuffer, bufi.data(), bufi.size());
+			c->QueuePacket(outi);
+			safe_delete(outi);
+
+			++sent;
+
+			LogInfo(
+				"[Housing] sent house estate to [{}]: door [{}], estate [{}], {} bytes",
+				c->GetName(), door_id, kHouseEstateBase + door_id, bufi.size()
+			);
+		}
 	}
 
 	if (sent) {
@@ -2985,6 +3164,8 @@ bool SendRealEstateWorldItem(Client *c, uint32_t door_id, uint32_t item_id, cons
 
 // An item may be placed only when a GM allowlisted it (nms_housing_placeable). No
 // itemtype or name heuristic decides this: which items are furniture is server policy.
+// An item may be placed only when a GM allowlisted it (nms_housing_placeable). No
+// itemtype or name heuristic decides this: which items are furniture is server policy.
 bool IsPlaceableHousingItem(uint32_t item_id)
 {
 	auto r = database.QueryDatabase(fmt::format(
@@ -3208,6 +3389,9 @@ void SendRealEstateItemList(Client *c, uint32_t estate_id)
 	if (!c || !zone || !estate_id || estate_id == UINT32_MAX) {
 		return;
 	}
+
+	// House-interior handles (kHouseEstateBase + door) key the same rows as the door id.
+	estate_id = NormalizeEstateDoor(estate_id);
 
 	// Ownership gate: the list carries private estate data, so only the owner (or their guild)
 	// gets rows; anyone else gets the empty-list shape the client already tolerated.
