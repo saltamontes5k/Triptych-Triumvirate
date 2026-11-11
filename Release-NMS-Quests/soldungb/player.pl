@@ -20,6 +20,10 @@ sub EVENT_ENTERZONE {
 		return;
 	}
 
+	if ($client->GetGM()) {
+		return;
+	}
+
 	$bind = $client->GetBindZoneID;
 	$bindh = $client->GetBindHeading;
 	$bindx = $client->GetBindX;

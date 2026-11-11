@@ -2,16 +2,19 @@
 -- The Fabled Encounters requester (npc 151062, lastname "Fabled
 -- Encounters", upper floor of the Bazaar). Offers the Fabled expeditions
 -- listed in FABLED_EXPEDITIONS below. Gates use the progression stages
--- from nms_progression (PREREQ map) -- the live gate for Fabled Nagafen
--- is FNagafen (Quarm dead), not the design sheet's tier rows, which only
--- describe future program ordering. Fabled instances run at zone version
--- 2+ (spawn2 2141635 carries the Fabled Nagafen spawn on version 2).
---
--- Only the FRoK entry is enabled this round -- the other 15 Fabled
--- bosses do not exist yet. Add rows (npc, zone, version, gate) as they
--- are built; the menu renders itself.
+-- from nms_progression (PREREQ map) plus optional per-boss subflags
+-- recorded by each Fabled kill under the FNagafen stage:
+--   fabled_nagafen / fabled_vox  -> FRoK complete
+--   fabled_trakanon / fabled_gorenaire / fabled_severilous /
+--   fabled_talendor              -> FSoV complete
+-- The live gate for Fabled Nagafen/Vox is FNagafen (Quarm dead) -- the
+-- design sheet's tier rows only describe future program ordering.
+-- Fabled instances run at zone version 2+ (one expedition version per
+-- zone, requested here and gated in each zone's player.pl).
 
 local prog = require("nms_progression");
+
+local FABLED_STAGE = "FNagafen";
 
 local FABLED_EXPEDITIONS = {
 	{
@@ -25,7 +28,82 @@ local FABLED_EXPEDITIONS = {
 		deny_message = "The Sage shakes his head. The memory of the Fire Lord will not stir for you yet. Only one who has stood in the Plane of Time and watched Quarm fall may wake it.",
 		enabled      = true,
 	},
+	{
+		key          = "vox",
+		saylink      = "Fabled Lady Vox",
+		name         = "The Fabled Lady Vox",
+		zone         = "permafrost",
+		version      = 2,
+		duration     = eq.seconds("14h"),
+		gate_stage   = "FNagafen",
+		deny_message = "The Sage shakes his head. The Ice Queen's memory will not wake for you yet. Only one who has stood in the Plane of Time and watched Quarm fall may rouse her.",
+		enabled      = true,
+	},
+	{
+		key          = "trakanon",
+		saylink      = "Fabled Trakanon",
+		name         = "The Fabled Trakanon",
+		zone         = "sebilis",
+		version      = 2,
+		duration     = eq.seconds("14h"),
+		gate_subflags = { "fabled_nagafen", "fabled_vox" },
+		deny_message = "The Sage shakes his head. The Devourer sleeps until the first memories fall: the Fabled Lord Nagafen and the Fabled Lady Vox must both be laid to rest.",
+		enabled      = true,
+	},
+	{
+		key          = "gorenaire",
+		saylink      = "Fabled Gorenaire",
+		name         = "The Fabled Gorenaire",
+		zone         = "dreadlands",
+		version      = 2,
+		duration     = eq.seconds("14h"),
+		gate_subflags = { "fabled_nagafen", "fabled_vox" },
+		deny_message = "The Sage shakes his head. The Storm Queen sleeps until the first memories fall: the Fabled Lord Nagafen and the Fabled Lady Vox must both be laid to rest.",
+		enabled      = true,
+	},
+	{
+		key          = "severilous",
+		saylink      = "Fabled Severilous",
+		name         = "The Fabled Severilous",
+		zone         = "emeraldjungle",
+		version      = 2,
+		duration     = eq.seconds("14h"),
+		gate_subflags = { "fabled_nagafen", "fabled_vox" },
+		deny_message = "The Sage shakes his head. The Green Scourge sleeps until the first memories fall: the Fabled Lord Nagafen and the Fabled Lady Vox must both be laid to rest.",
+		enabled      = true,
+	},
+	{
+		key          = "talendor",
+		saylink      = "Fabled Talendor",
+		name         = "The Fabled Talendor",
+		zone         = "skyfire",
+		version      = 2,
+		duration     = eq.seconds("14h"),
+		gate_subflags = { "fabled_nagafen", "fabled_vox" },
+		deny_message = "The Sage shakes his head. The Red Terror sleeps until the first memories fall: the Fabled Lord Nagafen and the Fabled Lady Vox must both be laid to rest.",
+		enabled      = true,
+	},
 };
+
+--Gate check: gate_stage via the progression module, gate_subflags via
+--the Fabled subflags recorded under the FNagafen stage. GM bypass.
+local function gate_passes(client, row)
+	if client:GetGM() then
+		return true;
+	end
+	if row.gate_stage and not prog.stage_complete(client, row.gate_stage) then
+		return false;
+	end
+	if row.gate_subflags then
+		local flags = prog.get_stage_progress(client, FABLED_STAGE);
+		for _, sub in ipairs(row.gate_subflags) do
+			if flags[sub] ~= "1" then
+				return false;
+			end
+		end
+	end
+	return true;
+end
 
 local function find_expedition_row(message)
 	for _, row in ipairs(FABLED_EXPEDITIONS) do
@@ -88,7 +166,8 @@ function event_say(e)
 			return;
 		end
 
-		if not prog.gate_stage(e.other, row.gate_stage, row.deny_message) then
+		if not gate_passes(e.other, row) then
+			e.self:Say(row.deny_message);
 			return;
 		end
 

@@ -109,12 +109,12 @@ local ARENA_RADIUS = 60
 local ZONE_EMOTE_COLOR = 15
 
 local WIPE_LINES = {
-	"Xebuxoruk's presence fades as time steadies. Your time is over.",
+	"Xebuxoruk's presence fades as time steadies. Time to end your illusions.",
 }
 
 local KILL_LINES = {
-	"Xebuxoruk falls to his knees as the fabric of time ripples and shakes one last time before stabilizing.",
-	"Xebuxoruk almost seems to smirk as he gasps. 'Time... is an illusion... hero.'",
+	"Xebuxoruk smirks arrogantly as he gasps, 'In other timelines I am well, and you were never even born. So gloat while you can -- this victory exists in exactly one of them.",
+	"Xebuxoruk smirks arrogantly as he gasps 'Not saved -- merged. You have killed the answer to your own question, and the question will devour you by default.'",
 }
 
 local xeb_state
@@ -243,11 +243,11 @@ end
 function evt_xeb_say(e)
 	if e.message:findi("hail") then
 		e.self:Say("Hail? HAIL? You kick open the doors of the ages for trinkets and titles, rewind rivers of hours when they inconvenience you -- and you wonder why Time cracked?");
-		e.self:Say("Veeshan is dead. The Wyrm-Mother, who dreamed this world onto the wheel with one breath, gone -- and you clapped your little hands and called it triumph.");
-		e.self:Say("And the Drakkin! Go on -- say it was the Council of the Crystal Wing, that the dragons bred them unbidden. Knowledge is my inheritance; I know a baited claw when I see one. You meddled until the wing had no move left but to reach into mortal blood and scrape out an answer -- then you damned them for moving. The Drakkin wear dragon blood, but it was YOUR hand that forced the dragon's.");
-		e.self:Say("And the legends? You pressed them flat. Shuffled the Serpent, the Overking, the Warlord into cards; dealt the heroes of ten ages out at smoky tables for coin and boast -- until no one came to play anymore, and the decks were left to molder in a drawer.");
-		e.self:Say("When one Norrath bored you, you shattered it and raised a second -- a mirror world that marches on without its original. You have made a habit of reflections, little heroes. I am simply the one that remembers.");
-		e.self:Say("Come. Let time unmake you.");
+		e.self:Say("Veeshan is dead. The Wyrm-Mother, who dreamed this world onto the wheel with one breath, gone -- and you clapped your little hands and called it triumph and asked for a suit of her scale in a dead world.");
+		e.self:Say("History is Spirit — Geist — unfolding itself through your greed, the cunning of reason! You thought you farmed the loot, slew evil. The loot farmed YOU, and you murder hobos are very the HAND of all EVIL! Mayong would not be a god without your meddling! Every evil you slay you strengthen!");
+		e.self:Say("And the legends? You pressed them flat. Shuffled the brave Fippy, the Chardok King, the Warlords of ages into cards; dealt the heroes of ten ages out at smoky tables for coin, loot, and boast -- until no one came to play anymore, and the decks were left to molder in a drawer.");
+		e.self:Say("When one Norrath bored you, you shattered it and raised a second, a third — mirror worlds, marching on without their original.");
+		e.self:Say("My brother demanded you understand, and the gods caged him for it. Time is aufgehoben — cancelled, preserved, lifted up — into ME!");
 	end
 end
 
