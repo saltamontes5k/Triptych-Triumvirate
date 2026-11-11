@@ -56496,4 +56496,465 @@ WHERE id IN (
 		.content_schema_update = false,
 	},
 
+	// v381 — /nmsloot corpse emptying defaults on. The personal rolls replace the
+	// corpse's loot-table items, so a kill has one loot source instead of two.
+	// EmptiesCorpseFor() still requires every recipient to be offer-capable, so a
+	// mixed group keeps its corpse loot and nothing is removed unseen.
+	//
+	// Rule values load at zone boot (or #rules reload): restart/reload after applying.
+	// Twin: utils/sql/20261111_nmsloot_empty_corpse_v381.sql (keep in sync).
+	ManifestEntry{
+		.version = 381,
+		.description = "20261111_nmsloot_empty_corpse_v381",
+		// A row comes back while either rule is missing or not true, so the payload runs
+		// exactly once. After it runs both rows are true and the check is empty.
+		.check = "SELECT 1 FROM (SELECT 'Custom:NmsLootEmptyGroupCorpse' AS rule_name UNION ALL SELECT 'Custom:NmsLootEmptySoloCorpse') want LEFT JOIN rule_values rv ON rv.ruleset_id = 1 AND rv.rule_name = want.rule_name WHERE rv.rule_name IS NULL OR COALESCE(LOWER(rv.rule_value), '') <> 'true' LIMIT 1",
+		.condition = "not_empty",
+		.sql = R"NMSLOOT381(
+SET NAMES utf8mb4;
+
+INSERT INTO `rule_values` (`ruleset_id`,`rule_name`,`rule_value`,`notes`) VALUES
+ (1,'Custom:NmsLootEmptyGroupCorpse','true','With /nmsloot offers going to 2+ offer-capable players, remove the corpse loot-table items (quest items stay). On by default; a mixed group keeps corpse loot'),
+ (1,'Custom:NmsLootEmptySoloCorpse','true','With /nmsloot offers going to a lone offer-capable player, remove the corpse loot-table items too. On by default; off restores the double-loot window')
+ON DUPLICATE KEY UPDATE `rule_value`=VALUES(`rule_value`), `notes`=VALUES(`notes`);
+)NMSLOOT381",
+		.content_schema_update = false,
+	},
+
+	// v382 — Player housing: the house item decides the interior zone.
+	//
+	// Retail rule: the building on the lot IS the house, and its item names the interior
+	// zone the door opens into. Every lot used to fall back to a hardcoded one-bedroom
+	// (phinterior1a1) because nothing mapped house items to interiors. This seeds the
+	// reviewed RoF2 house-template registry (item -> definition/type/zone/model); the zone
+	// column is zone.zoneidnumber. Placement, purchase and entry now create or re-point the
+	// character's house from the placed item, so a Manor no longer opens a one-bedroom.
+	//
+	// Content data only: no zone boots needed for the table itself, but the first placement
+	// after applying creates an instance (zone processes must be running).
+	// Twin: utils/sql/20261111_housing_house_templates_v382.sql (keep in sync).
+	ManifestEntry{
+		.version = 382,
+		.description = "20261111_housing_house_templates_v382",
+		// The table does not exist yet, so the check has to look in the catalog, not in it.
+		.check = "SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'nms_house_template' LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"HOUSETPL382(
+-- ============================================================================
+-- 2026-11-11 Player housing: the house item decides the interior zone (v382).
+--
+-- Retail rule: what you put on the lot is the house, and the house is the zone your
+-- door opens into. Until now every lot got a hardcoded one-bedroom interior
+-- (phinterior1a1) because there was no item -> zone mapping in this database.
+--
+-- This seeds that mapping from the reviewed RoF2 house-template registry
+-- (definition id, house type, interior zoneidnumber, exterior model). It covers the
+-- personal houses and manors (types 3) and the standard guild halls (type 2). Items
+-- the server does not have are harmless: the lookup simply misses and the caller
+-- falls back to the character's existing interior, then to phinterior1a1.
+--
+-- zone_id is zone.zoneidnumber (the canonical numeric id), not zone.id.
+-- Guild-hall zones 737/738/751 are not in this content set; those items log a
+-- fallback when placed until the zones ship.
+--
+-- Applied by custom migration v382; twin of the manifest entry (keep in sync).
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS `nms_house_template` (
+  `item_id`       int(10) unsigned    NOT NULL,
+  `definition_id` int(10) unsigned    NOT NULL DEFAULT 0,
+  `house_type`    tinyint(3) unsigned NOT NULL DEFAULT 3,
+  `zone_id`       int(10) unsigned    NOT NULL DEFAULT 0,
+  `model`         varchar(32)         NOT NULL DEFAULT '',
+  PRIMARY KEY (`item_id`),
+  KEY `zone_id` (`zone_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT IGNORE INTO `nms_house_template`
+  (`item_id`, `definition_id`, `house_type`, `zone_id`, `model`)
+VALUES
+(54999,30,3,723,'IT20022'),
+(57501,32,3,714,'IT20020'),
+(57502,33,3,716,'IT20020'),
+(57503,34,3,717,'IT20020'),
+(57504,32,3,714,'IT20021'),
+(57505,33,3,716,'IT20021'),
+(57506,34,3,717,'IT20021'),
+(57507,32,3,714,'IT20022'),
+(57508,33,3,716,'IT20022'),
+(57509,34,3,717,'IT20022'),
+(57510,32,3,714,'IT20023'),
+(57511,33,3,716,'IT20023'),
+(57512,34,3,717,'IT20023'),
+(57513,32,3,714,'IT20024'),
+(57514,33,3,716,'IT20024'),
+(57515,34,3,717,'IT20024'),
+(57516,32,3,714,'IT20025'),
+(57517,33,3,716,'IT20025'),
+(57518,34,3,717,'IT20025'),
+(61823,5,3,714,'IT20020'),
+(61824,7,3,716,'IT20020'),
+(61825,8,3,717,'IT20020'),
+(61826,5,3,714,'IT20021'),
+(61827,7,3,716,'IT20021'),
+(61828,8,3,717,'IT20021'),
+(61829,5,3,714,'IT20022'),
+(61830,7,3,716,'IT20022'),
+(61831,8,3,717,'IT20022'),
+(61832,5,3,714,'IT20023'),
+(61833,7,3,716,'IT20023'),
+(61834,8,3,717,'IT20023'),
+(61835,5,3,714,'IT20024'),
+(61836,7,3,716,'IT20024'),
+(61837,8,3,717,'IT20024'),
+(61838,5,3,714,'IT20025'),
+(61839,7,3,716,'IT20025'),
+(61840,8,3,717,'IT20025'),
+(61841,9,3,714,'IT20020'),
+(61842,10,3,716,'IT20020'),
+(61843,11,3,717,'IT20020'),
+(61844,9,3,714,'IT20021'),
+(61845,10,3,716,'IT20021'),
+(61846,11,3,717,'IT20021'),
+(61847,9,3,714,'IT20022'),
+(61848,10,3,716,'IT20022'),
+(61849,11,3,717,'IT20022'),
+(61850,9,3,714,'IT20023'),
+(61851,10,3,716,'IT20023'),
+(61852,11,3,717,'IT20023'),
+(61853,9,3,714,'IT20024'),
+(61854,10,3,716,'IT20024'),
+(61855,11,3,717,'IT20024'),
+(61856,9,3,714,'IT20025'),
+(61857,10,3,716,'IT20025'),
+(61858,11,3,717,'IT20025'),
+(61859,12,3,714,'IT20020'),
+(61860,13,3,716,'IT20020'),
+(61861,14,3,717,'IT20020'),
+(61862,12,3,714,'IT20021'),
+(61863,13,3,716,'IT20021'),
+(61864,14,3,717,'IT20021'),
+(61865,12,3,714,'IT20022'),
+(61866,13,3,716,'IT20022'),
+(61867,14,3,717,'IT20022'),
+(61868,12,3,714,'IT20023'),
+(61869,13,3,716,'IT20023'),
+(61870,14,3,717,'IT20023'),
+(61871,12,3,714,'IT20024'),
+(61872,13,3,716,'IT20024'),
+(61873,14,3,717,'IT20024'),
+(61874,12,3,714,'IT20025'),
+(61875,13,3,716,'IT20025'),
+(61876,14,3,717,'IT20025'),
+(61877,15,3,714,'IT20020'),
+(61878,16,3,716,'IT20020'),
+(61879,17,3,717,'IT20020'),
+(61880,15,3,714,'IT20021'),
+(61881,16,3,716,'IT20021'),
+(61882,17,3,717,'IT20021'),
+(61883,15,3,714,'IT20022'),
+(61884,16,3,716,'IT20022'),
+(61885,17,3,717,'IT20022'),
+(61886,15,3,714,'IT20023'),
+(61887,16,3,716,'IT20023'),
+(61888,17,3,717,'IT20023'),
+(61889,15,3,714,'IT20024'),
+(61890,16,3,716,'IT20024'),
+(61891,17,3,717,'IT20024'),
+(61892,15,3,714,'IT20025'),
+(61893,16,3,716,'IT20025'),
+(61894,17,3,717,'IT20025'),
+(61895,18,3,715,'IT20017'),
+(61896,19,3,718,'IT20017'),
+(61897,20,3,719,'IT20017'),
+(61898,18,3,715,'IT20019'),
+(61899,19,3,718,'IT20019'),
+(61900,20,3,719,'IT20019'),
+(61901,18,3,715,'IT20026'),
+(61902,19,3,718,'IT20026'),
+(61903,20,3,719,'IT20026'),
+(61904,18,3,715,'IT20018'),
+(61905,19,3,718,'IT20018'),
+(61906,20,3,719,'IT20018'),
+(61907,21,3,715,'IT20017'),
+(61908,22,3,718,'IT20017'),
+(61909,23,3,719,'IT20017'),
+(61910,21,3,715,'IT20019'),
+(61911,22,3,718,'IT20019'),
+(61912,23,3,719,'IT20019'),
+(61913,21,3,715,'IT20026'),
+(61914,22,3,718,'IT20026'),
+(61915,23,3,719,'IT20026'),
+(61916,21,3,715,'IT20018'),
+(61917,22,3,718,'IT20018'),
+(61918,23,3,719,'IT20018'),
+(61919,24,3,715,'IT20017'),
+(61920,25,3,718,'IT20017'),
+(61921,26,3,719,'IT20017'),
+(61922,24,3,715,'IT20019'),
+(61923,25,3,718,'IT20019'),
+(61924,26,3,719,'IT20019'),
+(61925,24,3,715,'IT20026'),
+(61926,25,3,718,'IT20026'),
+(61927,26,3,719,'IT20026'),
+(61928,24,3,715,'IT20018'),
+(61929,25,3,718,'IT20018'),
+(61930,26,3,719,'IT20018'),
+(61931,27,3,715,'IT20017'),
+(61932,28,3,718,'IT20017'),
+(61933,29,3,719,'IT20017'),
+(61934,27,3,715,'IT20019'),
+(61935,28,3,718,'IT20019'),
+(61936,29,3,719,'IT20019'),
+(61937,27,3,715,'IT20026'),
+(61938,28,3,718,'IT20026'),
+(61939,29,3,719,'IT20026'),
+(61940,27,3,715,'IT20018'),
+(61941,28,3,718,'IT20018'),
+(61942,29,3,719,'IT20018'),
+(64378,32,3,714,'IT20020'),
+(64379,33,3,716,'IT20020'),
+(64380,34,3,717,'IT20020'),
+(64381,32,3,714,'IT20021'),
+(64382,33,3,716,'IT20021'),
+(64383,34,3,717,'IT20021'),
+(64384,32,3,714,'IT20022'),
+(64385,33,3,716,'IT20022'),
+(64386,34,3,717,'IT20022'),
+(64387,32,3,714,'IT20023'),
+(64388,33,3,716,'IT20023'),
+(64389,34,3,717,'IT20023'),
+(64390,32,3,714,'IT20024'),
+(64391,33,3,716,'IT20024'),
+(64392,34,3,717,'IT20024'),
+(64393,32,3,714,'IT20025'),
+(64394,33,3,716,'IT20025'),
+(64395,34,3,717,'IT20025'),
+(66618,38,2,345,'IT23371'),
+(66619,39,2,738,'IT23372'),
+(66620,40,2,737,'IT23373'),
+(66660,41,2,751,'IT23372'),
+(67078,21,3,715,'IT20026'),
+(77407,42,3,766,'IT23651');
+)HOUSETPL382",
+		.content_schema_update = false,
+	},
+
+	// v383 — Starvation hunger clock: seed the rule family at live values and
+	// retune the pacing. The nine rows below were previously operator-inserted
+	// by hand (the v355 spell migration carried none of them), so installs from
+	// the release zip ran the clock inert at compiled defaults. Pacing is
+	// retuned after the 2026-11-10 live test (chars Hungry/Thirsty, 6h logged
+	// in): the clock armed and accrued (data-bucket proof) but debuff at 2880
+	// EQ minutes / death at 4320 sat past any play session, and the clock only
+	// armed at an absolute-zero counter (~5.1 real hours from full; monks half
+	// speed). The clock now arms at the hungry/thirsty line (<=3000,
+	// nms_starvation.cpp), and these values put the debuff 36 real minutes and
+	// the death touch 72 real minutes after arming.
+	//
+	// Rule values load at zone boot (or #rules reload): restart/reload after applying.
+	// Twin: utils/sql/20261111_starvation_rule_family_v383.sql (keep in sync).
+	ManifestEntry{
+		.version = 383,
+		.description = "20261111_starvation_rule_family_v383",
+		// Re-runs while any family row is missing or drifted from the shipped value;
+		// empty once all nine match, so the payload runs exactly once per drift.
+		.check = "SELECT 1 FROM (SELECT 'Character:EnableFoodRequirement' AS rule_name, 'true' AS want UNION ALL SELECT 'Character:EnableHungerPenalties', 'true' UNION ALL SELECT 'Character:FoodLossPerUpdate', '15' UNION ALL SELECT 'Custom:StarvationDeath', 'true' UNION ALL SELECT 'Custom:StarvationDebuffEQMinutes', '720' UNION ALL SELECT 'Custom:StarvationDeathEQMinutes', '1440' UNION ALL SELECT 'Custom:StarvationDeathMinLevel', '1' UNION ALL SELECT 'Custom:StarvationMaxGraceDeaths', '3' UNION ALL SELECT 'Custom:StarvationResGraceEQMinutes', '1440') want LEFT JOIN rule_values rv ON rv.ruleset_id = 1 AND rv.rule_name = want.rule_name WHERE rv.rule_name IS NULL OR COALESCE(rv.rule_value, '') <> want.want LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"STARV383(
+SET NAMES utf8mb4;
+
+INSERT INTO `rule_values` (`ruleset_id`,`rule_name`,`rule_value`) VALUES
+ (1,'Character:EnableFoodRequirement','true'),
+ (1,'Character:EnableHungerPenalties','true'),
+ (1,'Character:FoodLossPerUpdate','15'),
+ (1,'Custom:StarvationDeath','true'),
+ (1,'Custom:StarvationDebuffEQMinutes','720'),
+ (1,'Custom:StarvationDeathEQMinutes','1440'),
+ (1,'Custom:StarvationDeathMinLevel','1'),
+ (1,'Custom:StarvationMaxGraceDeaths','3'),
+ (1,'Custom:StarvationResGraceEQMinutes','1440')
+ON DUPLICATE KEY UPDATE `rule_value`=VALUES(`rule_value`);
+)STARV383",
+		.content_schema_update = false,
+	},
+
+	// Player feedback pulls the October species-merc expansion for the
+	// season: the four invisible contract brokers (npc 1500200100-103,
+	// spawngroups 60020085-88, spawn2 45020092-95, merchant templates
+	// 28-31) are removed outright, Brog's catalog returns to his original
+	// four lines (Minotaur tank / Siren healer / Scrykin caster / Satyr
+	// melee, 44 entries incl. Master/Legendary), and the peq_halloween
+	// content flag is disabled until next year (authored species data
+	// stays unwired; Hadya's catalog stays wired behind the despawn).
+	// Requires a zone restart to take effect live.
+	// Twin: utils/sql/20261111_merc_broker_pull_halloween_off.sql.
+	ManifestEntry{
+		.version = 384,
+		.description = "20261111_merc_broker_pull_halloween_off",
+		.check = "SELECT COUNT(*) FROM npc_types WHERE id = 1500200100",
+		.condition = "match",
+		.match = "0",
+		.sql = R"MBRO384_0(-- 2026-11-11 merc broker pull + Halloween off (v383).
+-- Player feedback: the October species-merc expansion is pulled for the
+-- season. The four invisible contract brokers are removed outright; Brog's
+-- catalog returns to his original four lines (Minotaur tank, Siren healer,
+-- Scrykin caster, Satyr melee - 44 entries including their Master/Legendary
+-- tiers). The peq_halloween content flag is disabled so the seasonal spawns
+-- (Hadya, the scarecrow liaison, the PoK vendors, Kithicor, ...) stay down
+-- until next year; a zone restart is required for that to take effect.
+-- Authored species data (Swientor/Shissar/Skeleton/etc. catalogs) stays in
+-- the merc tables unwired, and Hadya's group 27 catalog is left wired - she
+-- is despawned by the flag. No client file changes: the kept species' strings
+-- are already in export/dbstr_us.txt.
+-- Rollback: re-run utils/sql/20261029_merc_broker_rewire.sql (v269 twin)
+-- for the brokers/Brog wiring, then set peq_halloween enabled=1.
+
+DELETE FROM `merc_merchant_template_entries`
+ WHERE `merc_merchant_template_id` IN (28, 29, 30, 31);
+DELETE FROM `merc_merchant_entries` WHERE `merchant_id` BETWEEN 1500200100 AND 1500200103;
+DELETE FROM `merc_merchant_templates` WHERE `merc_merchant_template_id` IN (28, 29, 30, 31);
+DELETE FROM `spawn2` WHERE `id` BETWEEN 45020092 AND 45020095;
+DELETE FROM `spawnentry` WHERE `spawngroupID` BETWEEN 60020085 AND 60020088;
+DELETE FROM `spawngroup` WHERE `id` BETWEEN 60020085 AND 60020088;
+DELETE FROM `npc_types` WHERE `id` BETWEEN 1500200100 AND 1500200103;
+
+-- Brog back to the original four lines
+DELETE FROM `merc_merchant_template_entries` WHERE `merc_merchant_template_id` = 25;
+INSERT INTO `merc_merchant_template_entries` (`merc_merchant_template_id`,`merc_template_id`)
+SELECT 25, T.merc_template_id FROM merc_templates T
+ JOIN merc_types MY ON MY.merc_type_id=T.merc_type_id
+ JOIN merc_subtypes MS ON MS.merc_subtype_id=T.merc_subtype_id
+ WHERE (MY.race_id, MS.class_id) IN ((574,1),(564,2),(495,12),(529,9))
+   AND (MY.proficiency_id, MS.tier_id) IN ((1,1),(1,2),(1,3),(1,4),(1,5),(2,1),(2,2),(3,1),(3,2),(4,1),(4,2));
+
+-- Halloween off until next season
+UPDATE `content_flags` SET `enabled` = 0 WHERE `flag_name` = 'peq_halloween';
+
+-- verification
+SELECT 'brokers_npc' k, COUNT(*) c FROM npc_types WHERE id BETWEEN 1500200100 AND 1500200103
+UNION ALL SELECT 'spawn2', COUNT(*) FROM spawn2 WHERE id BETWEEN 45020092 AND 45020095
+UNION ALL SELECT 'sg', COUNT(*) FROM spawngroup WHERE id BETWEEN 60020085 AND 60020088
+UNION ALL SELECT 'mme', COUNT(*) FROM merc_merchant_entries WHERE merchant_id BETWEEN 1500200100 AND 1500200103
+UNION ALL SELECT 'g28_31', COUNT(*) FROM merc_merchant_template_entries WHERE merc_merchant_template_id IN (28,29,30,31)
+UNION ALL SELECT 'g25', COUNT(*) FROM merc_merchant_template_entries WHERE merc_merchant_template_id = 25
+UNION ALL SELECT 'halloween_flag', COUNT(*) FROM content_flags WHERE flag_name = 'peq_halloween' AND enabled = 1;
+SELECT 'g25_races' k, MY.race_id, COUNT(*) c FROM merc_merchant_template_entries E
+ JOIN merc_templates T ON T.merc_template_id=E.merc_template_id
+ JOIN merc_types MY ON MY.merc_type_id=T.merc_type_id
+WHERE E.merc_merchant_template_id=25 GROUP BY MY.race_id;)MBRO384_0",
+		.content_schema_update = false,
+	},
+	// v385 — Player housing: per-house capacity profiles and real storage containers.
+	//
+	// nms_house_capacity carries the reviewed per-definition item totals (500 for a three-room,
+	// 300 for a one-room, 400 Hermit, 600 Evantil, 1500/2000 for the large guild halls). The
+	// subset fields were null in the source and stay 0 here, which the server reads as "no
+	// artificial sub-cap", never a recovered Live limit.
+	//
+	// nms_house_item gains container: -1 placed, 0 closet, 1 shed, 2 crate. Existing stowed rows
+	// become closet rows. nms_house_container_anchor records where a zone's container prop stands
+	// (#housing anchor); the bag/box models are client-side geometry the server cannot move.
+	//
+	// Twin: utils/sql/20261111_housing_capacity_containers_v385.sql (keep in sync).
+	ManifestEntry{
+		.version = 385,
+		.description = "20261111_housing_capacity_containers_v385",
+		// The column is the last thing the payload adds; its presence means the whole payload ran.
+		.check = "SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'nms_house_item' AND column_name = 'container' LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"HOUSECAP385(
+-- ============================================================================
+-- 2026-11-11 Player housing: per-house capacity profiles and real storage containers (v385).
+--
+-- 1. nms_house_capacity: the reviewed per-definition item totals. max_items comes from the
+--    published 2013 class-wide totals (500 for a three-room, 300 for a one-room, 400 Hermit,
+--    600 Evantil, 1500/2000 for the large guild halls). The subset fields were null in the
+--    source (max_non_estate_items / max_npc_items); they stay 0 here, which the server reads
+--    as "no artificial sub-cap", never as a recovered Live limit. max_vault is the closet
+--    slot cap the client UI shows separately (policy default 60 / 100 for guild halls).
+--
+-- 2. nms_house_item.container: -1 = placed in the world, 0 = closet (house), 1 = shed (yard),
+--    2 = crate. The old stowed flag stays in sync (container >= 0) so the placement code that
+--    predates containers keeps working.
+--
+-- 3. nms_house_container_anchor: where each container's physical prop stands in a zone. The
+--    retail bag/box models are client-side zone geometry, so the server cannot move them; the
+--    anchor records the spot so the storage UI and a GM can find it. #housing anchor fills it.
+--
+-- Applied by custom migration v385; twin of the manifest entry (keep in sync).
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS `nms_house_capacity` (
+  `definition_id`         int(10) unsigned NOT NULL,
+  `house_type`            tinyint(3) unsigned NOT NULL DEFAULT 3,
+  `max_items`             int(10) unsigned NOT NULL DEFAULT 0,
+  `max_non_estate_items`  int(10) unsigned NOT NULL DEFAULT 0,
+  `max_npc_items`         int(10) unsigned NOT NULL DEFAULT 0,
+  `max_vault`             int(10) unsigned NOT NULL DEFAULT 0,
+  `label`                 varchar(64) NOT NULL DEFAULT '',
+  PRIMARY KEY (`definition_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT IGNORE INTO `nms_house_capacity`
+  (`definition_id`, `house_type`, `max_items`, `max_non_estate_items`, `max_npc_items`, `max_vault`, `label`)
+VALUES
+(5,3,500,0,0,60,'Zimel Style Stucco House, Stucco interior'),
+(7,3,500,0,0,60,'Zimel Style Stucco House, Wood interior'),
+(8,3,500,0,0,60,'Zimel Style Stucco House, Stone interior'),
+(9,3,500,0,0,60,'Zimel Style Stucco Hut, Stucco interior'),
+(10,3,500,0,0,60,'Zimel Style Stucco Hut, Wood interior'),
+(11,3,500,0,0,60,'Zimel Style Stucco Hut, Stone interior'),
+(12,3,500,0,0,60,'Zimel Style Stucco Residence, Stucco interior'),
+(13,3,500,0,0,60,'Zimel Style Stucco Residence, Wood interior'),
+(14,3,500,0,0,60,'Zimel Style Stucco Residence, Stone interior'),
+(15,3,500,0,0,60,'Zimel Style Stucco Domicile, Stucco interior'),
+(16,3,500,0,0,60,'Zimel Style Stucco Domicile, Wood interior'),
+(17,3,500,0,0,60,'Zimel Style Stucco Domicile, Stone interior'),
+(18,3,300,0,0,60,'Cobbler Style Plaster House, Stucco interior'),
+(19,3,300,0,0,60,'Cobbler Style Plaster House, Wood interior'),
+(20,3,300,0,0,60,'Cobbler Style Plaster House, Stone interior'),
+(21,3,300,0,0,60,'Cobbler Style Plaster Hut, Stucco interior'),
+(22,3,300,0,0,60,'Cobbler Style Plaster Hut, Wood interior'),
+(23,3,300,0,0,60,'Cobbler Style Plaster Hut, Stone interior'),
+(24,3,300,0,0,60,'Cobbler Style Plaster Residence, Stucco interior'),
+(25,3,300,0,0,60,'Cobbler Style Plaster Residence, Wood interior'),
+(26,3,300,0,0,60,'Cobbler Style Plaster Residence, Stone interior'),
+(27,3,300,0,0,60,'Cobbler Style Plaster Domicile, Stucco interior'),
+(28,3,300,0,0,60,'Cobbler Style Plaster Domicile, Wood interior'),
+(29,3,300,0,0,60,'Cobbler Style Plaster Domicile, Stone interior'),
+(30,3,400,0,0,60,'definition 30'),
+(32,3,500,0,0,60,'definition 32'),
+(33,3,500,0,0,60,'definition 33'),
+(34,3,500,0,0,60,'definition 34'),
+(38,2,0,0,0,100,'Standard Guild Hall'),
+(39,2,0,0,0,100,'Grand Guild Hall'),
+(40,2,2000,0,0,100,'Palatial Guild Hall'),
+(41,2,1500,0,0,100,'Modest Guild Hall'),
+(42,3,600,0,0,60,'definition 42');
+
+ALTER TABLE `nms_house_item`
+  ADD COLUMN `container` tinyint(4) NOT NULL DEFAULT -1 AFTER `stowed`;
+
+-- Legacy deposits: the only storage that existed was the house closet.
+UPDATE `nms_house_item` SET `container` = 0 WHERE `stowed` = 1;
+
+CREATE TABLE IF NOT EXISTS `nms_house_container_anchor` (
+  `zone`      varchar(32) NOT NULL,
+  `container` tinyint(4) NOT NULL,
+  `x`         float NOT NULL DEFAULT 0,
+  `y`         float NOT NULL DEFAULT 0,
+  `z`         float NOT NULL DEFAULT 0,
+  `heading`   float NOT NULL DEFAULT 0,
+  `model`     varchar(32) NOT NULL DEFAULT '',
+  `note`      varchar(128) NOT NULL DEFAULT '',
+  PRIMARY KEY (`zone`, `container`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+)HOUSECAP385",
+		.content_schema_update = false,
+	},
+
 };

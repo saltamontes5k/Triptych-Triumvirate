@@ -1284,11 +1284,13 @@ RULE_BOOL(Custom, 	ProcLockerModSlots,					true, "When true, Nautilus Vault slot
 // migration v375 and a loot-capable client (our dinput8 window or the Hailstone add-on); a
 // client without either sees nothing, so keep NmsLootOffers off until the dll has shipped.
 // Corpse emptying also requires EVERY recipient to be offer-capable (mixed groups keep their
-// corpse loot), so enabling the emptying rules below can never delete loot someone cannot see.
+// corpse loot), so the emptying rules below can never delete loot someone cannot see. They
+// default on: the personal rolls replace the corpse's loot-table items, which is what makes
+// the system single-loot. Turning either off restores the older double-loot window.
 RULE_BOOL(Custom, 	NmsLootOffers,						false, "/nmsloot: on an NPC's death, roll its loot again for the killer and each group or raid member in the zone and send it to their personal loot window. Keep/Sell/Tribute/Bank/Vault/Destroy/Pass from anywhere in the zone; expired offers are delivered to bags when possible. Off = corpse loot only")
 RULE_INT(Custom, 	NmsLootOfferExpireSeconds,			300, "Seconds before an unclaimed /nmsloot offer expires (the client countdown)")
-RULE_BOOL(Custom, 	NmsLootEmptyGroupCorpse,			false, "With /nmsloot offers going to 2 or more offer-capable players, the corpse's loot table items are removed (quest-added items stay) and an emptied corpse decays at once. Deliberately shipped off: flip on after the dll rollout and a GM pass")
-RULE_BOOL(Custom, 	NmsLootEmptySoloCorpse,				false, "With /nmsloot offers going to a lone offer-capable player, the corpse's loot table items are removed too, so only the personal roll remains (quest-added items stay). Note: off means a solo player gets BOTH the corpse loot and the personal roll - a deliberate double-loot window, not a bug")
+RULE_BOOL(Custom, 	NmsLootEmptyGroupCorpse,			true, "With /nmsloot offers going to 2 or more offer-capable players, remove the corpse's loot table items (quest-added items stay) and let the emptied corpse decay at once. On by default: the personal rolls are the loot. Off keeps the old corpse loot alongside them. A mixed group (any recipient without an offer window) always keeps corpse loot")
+RULE_BOOL(Custom, 	NmsLootEmptySoloCorpse,				true, "With /nmsloot offers going to a lone offer-capable player, remove the corpse's loot table items too, so only the personal roll remains (quest-added items stay). On by default: a solo kill is one loot source, not two. Off gives BOTH the corpse loot and the personal roll")
 RULE_REAL(Custom, 	PowerSourceDrainMultiplier, 		1.0000000000000, "Global multiplier applied to Power Source drain rate (set below 1.0 to slow drain).")
 
 // Level-based zone version routing
