@@ -57964,4 +57964,82 @@ WHERE d.progression_id BETWEEN 2 AND 9;
 		.content_schema_update = true,
 	},
 
+	// ------------------------------------------------------------------
+	// v392 (2026-11-12) -- potimea Xebuxoruk shortcut dial relocated to the
+	// zone-in sundial.
+	// v388 put the shared-zone shortcut dial (doorid 45, version 0) at the
+	// clocktower top (100, 3, 182) -- the shared twin of the v9 exit dial --
+	// but that spot is unreachable on foot in shared potimea. This moves the
+	// row onto the ground-level dial at (299, 902, 8) beside the zone-in
+	// sundial, as an invisible trigger riding the zone's own dial geometry
+	// (the doorid-44 pattern), 17 units from the 44 entry trigger.
+	// potimea/player.lua's click handler is unchanged (FNagafen gate ->
+	// enter_xeb_expedition).
+	// Idempotent: defensive DELETE + ON DUPLICATE KEY UPDATE; no explicit
+	// ids, so the v357 id-clobber cannot recur.
+	// Twin: utils/sql/20261112_potimea_xeb_dial_relocate_v392.sql (keep in sync).
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 392,
+		.description = "20261112_potimea_xeb_dial_relocate_v392",
+		.check = "SELECT id FROM doors WHERE zone = 'potimea' AND doorid = 45 AND pos_x = 299 AND pos_z = 8 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"PTIMEAXEBDIAL392(
+-- v392 (2026-11-12) -- potimea Xebuxoruk shortcut dial relocated to the
+-- zone-in sundial.
+--
+-- v388 put the shared-zone shortcut dial (doorid 45, version 0) at the
+-- clocktower top (100, 3, 182) -- the shared twin of the v9 exit dial, the
+-- spot the instance's dial occupies beside the arena. That spot is
+-- unreachable on foot in shared potimea, so the dial helped nobody.
+--
+-- This migration moves the row onto the ground-level dial by the zone-in
+-- sundial: (299, 902, 8), seventeen units from the invisible doorid-44 entry
+-- trigger at the sundial itself. The door row goes invisible ('' name) and
+-- rides the zone's own dial geometry, exactly the way the doorid-44 entry
+-- trigger rides the sundial -- there is no doors or object row for that dial;
+-- it is part of the zone mesh. potimea/player.lua's click handler is
+-- unchanged (the FNagafen gate -> enter_xeb_expedition); only the world
+-- position and visibility changed.
+--
+-- Idempotent: the defensive DELETE guarantees a clean re-apply at boot
+-- replay, and the INSERT carries ON DUPLICATE KEY UPDATE on the door
+-- content columns (DoorIndex is (zone, doorid, version)). No explicit ids:
+-- the v357 clobber was id-keyed, and auto-increment cannot collide.
+-- Twin of the v392 entry in common/database/database_update_manifest_custom.cpp
+-- (keep in sync).
+-- Rollback: 20261112_potimea_xeb_dial_relocate_v392_rollback.sql
+
+DELETE FROM doors WHERE zone = 'potimea' AND doorid = 45;
+
+-- Shortcut dial (shared potimea v0): invisible trigger on the ground-level
+-- dial by the zone-in sundial. potimea/player.lua answers clicks on it for
+-- players past the Quarm flag.
+INSERT INTO doors (doorid, zone, version, name, pos_y, pos_x, pos_z, heading,
+                   opentype, guild, lockpick, keyitem, nokeyring, triggerdoor,
+                   triggertype, disable_timer, doorisopen, door_param, dest_zone,
+                   dest_instance, dest_x, dest_y, dest_z, dest_heading,
+                   invert_state, incline, size, buffer, client_version_mask,
+                   is_ldon_door, close_timer_ms, dz_switch_id, min_expansion,
+                   max_expansion, content_flags, content_flags_disabled)
+VALUES (45, 'potimea', 0, '',
+        902, 299, 8, 0,
+        58,
+        0, 0, 0, 0, 0,
+        0, 0, 0, 0, 'NONE',
+        0, 0, 0, 0, 0,
+        0, 0,
+        6, 100, 4294967295, 0,
+        5000, 0,
+        -1, -1,
+        NULL, NULL)
+ON DUPLICATE KEY UPDATE
+  name = VALUES(name), pos_y = VALUES(pos_y), pos_x = VALUES(pos_x),
+  pos_z = VALUES(pos_z), heading = VALUES(heading), opentype = VALUES(opentype),
+  size = VALUES(size), buffer = VALUES(buffer);
+)PTIMEAXEBDIAL392",
+		.content_schema_update = false,
+	},
+
 };

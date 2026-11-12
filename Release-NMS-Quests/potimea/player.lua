@@ -27,8 +27,9 @@ local xeb_expedition_info = {
 
 local POTIMEA_ZONEID    = 219
 local XEB_DOORID        = 44
--- The tower-top dial in shared potimea: the v9 exit dial's twin, and a
--- shortcut into the event for players past the Quarm flag (doorid 45).
+-- The ground-level dial by the zone-in sundial in shared potimea: an
+-- invisible trigger riding the zone's own dial geometry, and a shortcut
+-- into the event for players past the Quarm flag (doorid 45).
 local XEB_SHORTCUT_DOORID = 45
 local XEB_EXPEDITION    = "The Forsaken Hourglass"
 -- Must match the event string xebuxoruk_clone.lua passes to exp:AddLockout.
@@ -203,8 +204,8 @@ function event_click_door(e)
 
         enter_xeb_expedition(e)
 
-    elseif door_id == XEB_SHORTCUT_DOORID then -- the tower-top dial, shared potimea
-        -- The shared-zone twin of the v9 exit dial: a shortcut into the event
+    elseif door_id == XEB_SHORTCUT_DOORID then -- the zone-in dial, shared potimea
+        -- The ground-level dial by the sundial: a shortcut into the event
         -- for players who have watched Quarm fall -- the same flag the Fabled
         -- Encounters requester gates on.
         if not prog.stage_complete(e.self, "FNagafen") then
