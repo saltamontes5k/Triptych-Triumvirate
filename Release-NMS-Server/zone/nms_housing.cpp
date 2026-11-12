@@ -486,7 +486,7 @@ uint32_t ReadU32(const EQApplicationPacket *app, size_t offset)
 // location[0] low with a type word high, and 0x9000 in location[1] low -- not the reference's
 // location[0]==0 with the slot in location[1]. Both shapes are accepted; only the slot is
 // load-bearing server-side (GetInv lookup), and the client-generated GUID is ignored.
-bool DecodeInventorySource(const EQApplicationPacket *app, uint32_t &slot_out);
+bool DecodeInventorySource(const EQApplicationPacket *app, uint32_t &slot_out, uint32_t &sub_out);
 
 // A house item (residence/deed): the same word list #housing place uses. These route to the
 // building flow, not the furniture flow. Defined after the estate-id constants below.
@@ -495,7 +495,7 @@ bool IsHousePlacementItem(uint32_t item_id);
 // Estate ids at/above kHouseEstateBase are house-interior handles for door (id - base).
 uint32_t NormalizeEstateDoor(uint32_t estate_id);
 
-bool DecodeInventorySource(const EQApplicationPacket *app, uint32_t &slot_out)
+bool DecodeInventorySource(const EQApplicationPacket *app, uint32_t &slot_out, uint32_t &sub_out)
 {
 	if (ReadU32(app, 32) != UINT32_MAX || ReadU32(app, 36) != UINT32_MAX || ReadU32(app, 40) != 0) {
 		return false;
@@ -505,11 +505,17 @@ bool DecodeInventorySource(const EQApplicationPacket *app, uint32_t &slot_out)
 	const uint32_t loc1 = ReadU32(app, 24);
 
 	uint32_t slot = 0;
+	uint32_t sub  = 0;
 
+	// Each word packs (sub << 16) | main. sub 0 is a top-level item; a non-zero sub is the
+	// index inside the bag sitting in the main slot -- observed live as 0x0006001A = bag 26,
+	// item 6, which the old decoder read as "take the bag itself".
 	if (loc0 != 0 && (loc0 & 0xFFFF0000u) != 0xFFFF0000u) {
 		slot = loc0 & 0xFFFFu;   // live client: slot in location[0] low
+		sub  = loc0 >> 16;
 	} else if (loc0 == 0) {
 		slot = loc1 & 0xFFFFu;   // reference validator shape: slot in location[1] low
+		sub  = loc1 >> 16;
 	} else {
 		return false;
 	}
@@ -519,6 +525,7 @@ bool DecodeInventorySource(const EQApplicationPacket *app, uint32_t &slot_out)
 	}
 
 	slot_out = slot;
+	sub_out  = sub;
 	return true;
 }
 
@@ -1811,6 +1818,7 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 				}
 			}
 
+			SendRealEstateItemList(this, estate_id);
 			SendRealEstateOperationResult(this, 0);
 			LogInfo(
 				"[Housing] furniture move commit from [{}]: lot [{}], row [{}], pose ({:.1f}, {:.1f}, {:.1f})",
@@ -1851,6 +1859,7 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 					if (!model.empty()) {
 						RemoveItem(item_id, 1);
 						SendRealEstateExteriors(this);
+						SendRealEstateItemList(this, estate_id);
 						SendRealEstateOperationResult(this, 0);
 						Message(
 							Chat::White,
@@ -1913,6 +1922,7 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 								this, estate_id, row_id, item_id, model, zone->GetZoneID(),
 								pos_x, pos_y, pos_z, heading, scale > 0.0f ? scale : 1.0f
 							);
+							SendRealEstateItemList(this, estate_id);
 							SendRealEstateOperationResult(this, 0);
 
 							LogInfo(
@@ -1947,6 +1957,7 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 
 		if (update.Success() && update.RowsAffected()) {
 			SendRealEstateExteriors(this);
+			SendRealEstateItemList(this, estate_id);
 			SendRealEstateOperationResult(this, 0);
 		}
 		return;
@@ -2010,6 +2021,7 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 			}
 		}
 
+		SendRealEstateItemList(this, estate_id);
 		SendRealEstateOperationResult(this, 0);
 		LogInfo(
 			"[Housing] furniture move commit from [{}]: interior lot [{}], row [{}], pose ({:.1f}, {:.1f}, {:.1f})",
@@ -2065,6 +2077,7 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 			scale > 0.0f ? scale : 1.0f
 		);
 
+		SendRealEstateItemList(this, estate_id);
 		SendRealEstateOperationResult(this, 0);
 
 		Message(
@@ -2162,8 +2175,8 @@ void Client::Handle_OP_RealEstateItemOperation(const EQApplicationPacket *app)
 		return;
 	}
 
-	uint32_t slot = 0;
-	if (!DecodeInventorySource(app, slot)) {
+	uint32_t slot = 0, sub = 0;
+	if (!DecodeInventorySource(app, slot, sub)) {
 		LogInfo("[Housing] item operation from [{}]: source is not a personal inventory item", GetName());
 		SendRealEstateOperationResult(this, 9);
 		return;
@@ -2178,7 +2191,44 @@ void Client::Handle_OP_RealEstateItemOperation(const EQApplicationPacket *app)
 		return;
 	}
 
-	auto *inst = GetInv().GetItem(static_cast<int16_t>(slot));
+	auto *top = GetInv().GetItem(static_cast<int16_t>(slot));
+	auto *inst = top;
+	int   bag_index = -1;
+
+	if (sub) {
+		// The player deposited from INSIDE the bag in the main slot. Taking the bag itself was
+		// the live bug (a house deed deposit stored the bag that held it).
+		if (!top || !top->IsClassBag()) {
+			LogInfo(
+				"[Housing] item operation from [{}]: slot [{}] sub [{}] is not a bag",
+				GetName(), slot, sub
+			);
+			SendRealEstateOperationResult(this, 9);
+			return;
+		}
+
+		for (int candidate : { static_cast<int>(sub), static_cast<int>(sub) - 1 }) {
+			if (candidate < 0 || candidate > 255) {
+				continue;
+			}
+			if (top->GetItem(static_cast<uint8_t>(candidate))) {
+				bag_index = candidate;
+				break;
+			}
+		}
+
+		if (bag_index < 0) {
+			LogInfo(
+				"[Housing] item operation from [{}]: bag [{}] has no item at index [{}]",
+				GetName(), slot, sub
+			);
+			SendRealEstateOperationResult(this, 9);
+			return;
+		}
+
+		inst = top->GetItem(static_cast<uint8_t>(bag_index));
+	}
+
 	if (!inst || !inst->GetUnscaledItem()) {
 		LogInfo("[Housing] item operation from [{}]: slot [{}] is empty", GetName(), slot);
 		SendRealEstateOperationResult(this, 9);
@@ -2271,16 +2321,30 @@ void Client::Handle_OP_RealEstateItemOperation(const EQApplicationPacket *app)
 		return;
 	}
 
-	// Custody moved to the estate: consume only once the row exists.
-	RemoveItem(item_id, 1);
+	// Custody moved to the estate: consume only once the row exists. A bag-sourced deposit
+	// takes the item out of the bag, never the bag itself.
+	if (bag_index >= 0) {
+		top->DeleteItem(static_cast<uint8_t>(bag_index));
+	}
+	else {
+		RemoveItem(item_id, 1);
+	}
 
 	// Refresh the window's list and close the operation.
 	SendRealEstateItemList(this, door_id);
 	SendRealEstateOperationResult(this, 0);
 
+	const std::string stored_name = (data->Name && *data->Name) ? std::string(data->Name) : std::to_string(item_id);
+
+	Message(
+		Chat::White,
+		fmt::format("[housing] stored {} into the {}.", stored_name, ContainerName(container)).c_str()
+	);
+
 	LogInfo(
-		"[Housing] item operation from [{}]: item [{}] stored into [{}] of lot [{}] as row [{}]",
-		GetName(), item_id, ContainerName(container), door_id,
+		"[Housing] item operation from [{}]: item [{}] '{}' (slot {}{}) stored into [{}] of lot [{}] as row [{}]",
+		GetName(), item_id, stored_name, slot,
+		bag_index >= 0 ? fmt::format(" bag {}", bag_index) : std::string(), ContainerName(container), door_id,
 		static_cast<uint32_t>(insert.LastInsertedID())
 	);
 }
@@ -2491,9 +2555,9 @@ void Client::Handle_OP_RealEstatePlacementBegin(const EQApplicationPacket *app)
 	// The inventory profile is decoded by the shared helper (the live client packs the slot
 	// into location[0], not location[1]); a failed decode leaves slot 0, which both inventory
 	// branches reject as out of range.
-	uint32_t slot = 0;
+	uint32_t slot = 0, sub = 0;
 	if (!stored_source) {
-		DecodeInventorySource(app, slot);
+		DecodeInventorySource(app, slot, sub);
 	}
 
 	// House-interior handles (kHouseEstateBase + door) key the same rows as the door id.
@@ -3863,7 +3927,7 @@ void SendRealEstateItemList(Client *c, uint32_t estate_id)
 			"LEFT JOIN character_data cd ON cd.id = h.placed_by "
 			"WHERE h.door_id = {}{} "
 			"ORDER BY h.id",
-			estate_id, house_list ? " AND h.container = 0" : " AND h.container <> 0"
+			estate_id, house_list ? " AND h.container = 0" : ""
 		));
 
 		if (rows.Success()) {
@@ -3963,7 +4027,7 @@ void SendRealEstateFurniture(Client *c, uint32_t door_id)
 		"       COALESCE(it.idfile, ''), COALESCE(it.Name, '') "
 		"FROM nms_house_item f "
 		"LEFT JOIN items it ON it.id = f.item_id "
-		"WHERE f.door_id = {} ORDER BY f.id",
+		"WHERE f.door_id = {} AND f.container = -1 ORDER BY f.id",
 		door_id
 	));
 
@@ -4376,11 +4440,12 @@ void Client::SendRealEstateIdentity()
 		house_def.id                   = 2;
 		house_def.area_id              = nb_id;
 		house_def.zone_id              = nb_id;
-		// The client's Manage predicate (sub_5B41D0) validates a kind-4 estate through an owner
-		// record pointer it never fills for us (estate[+0x2C] stays null), so a house-kind estate
-		// is refused and the window is closed every frame. Registered as a plot instead, the same
-		// predicate takes its kind-8 branch, which only requires a guild id -- see guild_id below.
-		house_def.type                 = kRealEstateKindPlot;
+		// The definition kind is the +144 gate inside the interior: sub_7F5F70 accepts ONLY kind 5,
+		// and any other value makes the client answer "You must be in a neighborhood to use that"
+		// (eqstr 8078) for every real-estate action, placement included -- which is why the
+		// placement UI stayed greyed out inside the house. Kind 8 (plot) was the old choice to
+		// satisfy the Manage predicate; that window never rendered anyway, so the gate wins.
+		house_def.type                 = kRealEstateKindNeighborhood;
 		// Per-house capacity profile: the totals the item/definition actually carries
 		// (nms_house_capacity, seeded from the reviewed 2013 class-wide limits).
 		const HouseCapacity capacity = LoadHouseCapacity(PlotHouseDefinition(door_id));
@@ -4389,22 +4454,24 @@ void Client::SendRealEstateIdentity()
 		house_def.max_non_estate_items = capacity.max_non_estate ? capacity.max_non_estate : house_def.max_items;
 		house_def.max_npc_items        = capacity.max_npc ? capacity.max_npc : 5;
 
-		// A second definition for the house-interior estate itself (type 2). The zone context stays
-		// the kind-8 plot object the Manage predicate needs; the Items window binds its House pane
-		// through this child, which is why the closet rows need a house estate to hang from.
-		EstateDefinition interior_def;
-		interior_def.id                   = kHouseInteriorDefBase + door_id;
-		interior_def.area_id              = nb_id;
-		interior_def.zone_id              = nb_id;
-		interior_def.type                 = 2;
-		interior_def.max_items            = house_def.max_items;
-		interior_def.max_non_estate_items = house_def.max_non_estate_items;
-		interior_def.max_npc_items        = house_def.max_npc_items;
+		// The +152 gate ("You must be inside a plot or house to use that", eqstr 727) needs a
+		// kind-4/8 object underfoot. The interior has no neighbourhood regions, so the lot is
+		// registered here as a plot object with its own definition and one region box.
+		EstateDefinition plot_def;
+		plot_def.id                   = PlotDefinitionId(door_id);
+		plot_def.area_id              = PlotRegionId(door_id);
+		plot_def.zone_id              = PlotRegionId(door_id);
+		plot_def.type                 = kRealEstateKindPlot;
+		plot_def.address              = PlotStreetAddress(door_id);
+		plot_def.max_items            = house_def.max_items;
+		plot_def.max_non_estate_items = house_def.max_non_estate_items;
+		plot_def.max_npc_items        = house_def.max_npc_items;
+		plot_def.max_children         = 0;
 
 		Writer defs;
 		defs.U32(2);
 		WriteEstateDefinition(defs, house_def);
-		WriteEstateDefinition(defs, interior_def);
+		WriteEstateDefinition(defs, plot_def);
 		defs.U32(0);
 
 		const auto &def_bytes = defs.Buffer();
@@ -4429,38 +4496,67 @@ void Client::SendRealEstateIdentity()
 		QueuePacket(outapp);
 		safe_delete(outapp);
 
-		// The house estate as a child of the lot: this is what the Items window's House pane
-		// binds to (sub_5AFFC0 walks the plot-underfoot's children for a type-2 definition).
-		EstateSnapshot house_snapshot;
-		house_snapshot.estate_id     = kHouseEstateBase + door_id;
-		house_snapshot.parent_id     = door_id;
-		house_snapshot.definition_id = kHouseInteriorDefBase + door_id;
-		house_snapshot.guild_id      = 0;
-		house_snapshot.owner_name    = GetName();
-		house_snapshot.dynamic_name  = PlotStreetAddress(door_id);
-
-		Writer house_w;
-		WriteEstateSnapshot(house_w, house_snapshot);
-
-		const auto &house_buf = house_w.Buffer();
-		auto house_packet = new EQApplicationPacket(OP_RealEstateSnapshot, static_cast<uint32>(house_buf.size()));
-		std::memcpy(house_packet->pBuffer, house_buf.data(), house_buf.size());
-		QueuePacket(house_packet);
-		safe_delete(house_packet);
-
 		LogInfo(
-			"[Housing] sent house context to [{}] in [{}]: lot [{}], house estate [{}], {} bytes",
-			GetName(), zone->GetShortName(), door_id, kHouseEstateBase + door_id, buf.size()
+			"[Housing] sent house context to [{}] in [{}]: lot [{}], {} bytes",
+			GetName(), zone->GetShortName(), door_id, buf.size()
 		);
+
+		// The lot as a kind-8 object for the spatial walk: this is what sets +152 inside the
+		// interior, which 727 (and the Manage window behind it) tests.
+		EstateSnapshot lot_snapshot;
+		lot_snapshot.estate_id     = door_id;
+		lot_snapshot.parent_id     = nb_id;
+		lot_snapshot.definition_id = PlotDefinitionId(door_id);
+		lot_snapshot.guild_id      = 0;
+		lot_snapshot.owner_name    = GetName();
+		lot_snapshot.dynamic_name  = PlotStreetAddress(door_id);
+
+		Writer lot_w;
+		WriteEstateSnapshot(lot_w, lot_snapshot);
+
+		const auto &lot_buf = lot_w.Buffer();
+		auto lot_packet = new EQApplicationPacket(OP_RealEstateSnapshot, static_cast<uint32>(lot_buf.size()));
+		std::memcpy(lot_packet->pBuffer, lot_buf.data(), lot_buf.size());
+		QueuePacket(lot_packet);
+		safe_delete(lot_packet);
+
+		// One region box centred on the player, generous enough to cover any interior room.
+		{
+			Writer region;
+			region.U32(1);
+			region.U32(PlotRegionId(door_id));
+
+			constexpr float half = 300.0f;
+			const float cx = GetX(), cy = GetY(), cz = GetZ();
+
+			// Same matrix convention as the neighbourhood manifest (extents Y/X, translation Y/X).
+			region.Float(half); region.Float(0.0f); region.Float(0.0f); region.Float(0.0f);
+			region.Float(0.0f); region.Float(half); region.Float(0.0f); region.Float(0.0f);
+			region.Float(0.0f); region.Float(0.0f); region.Float(half); region.Float(0.0f);
+			region.Float(cy); region.Float(cx); region.Float(cz); region.Float(1.0f);
+			region.Float(0.0f); region.Float(0.0f); region.Float(0.0f);
+			region.U32(0xFFFFFFFF); region.U32(0xFFFFFFFF);
+
+			const auto &region_buf = region.Buffer();
+			auto region_packet = new EQApplicationPacket(OP_RealEstateRegions, static_cast<uint32>(region_buf.size()));
+			std::memcpy(region_packet->pBuffer, region_buf.data(), region_buf.size());
+			QueuePacket(region_packet);
+			safe_delete(region_packet);
+
+			LogInfo(
+				"[Housing] sent interior region for lot [{}]: id [{}] at ({:.1f}, {:.1f}, {:.1f})",
+				door_id, PlotRegionId(door_id), cx, cy, cz
+			);
+		}
+
 		SendRealEstateOwnedList(this);
 		SendRealEstateAccessList(this, door_id);
 		// The placed furniture draws the same way the building exteriors do in the
 		// neighborhood: the client keeps no copy, so every identity burst re-sends it.
 		SendRealEstateFurniture(this, door_id);
 		// The Items window (and the item menu behind it) needs the estate's rows; it does not
-		// ask for them on its own. Push the HOUSE estate's list -- closet rows -- so the House
-		// pane has content instead of the yard pane holding everything.
-		SendRealEstateItemList(this, kHouseEstateBase + door_id);
+		// ask for them on its own. Push them with the context.
+		SendRealEstateItemList(this, door_id);
 		return;
 	}
 
