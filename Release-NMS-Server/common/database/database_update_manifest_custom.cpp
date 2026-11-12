@@ -58819,4 +58819,103 @@ INSERT IGNORE INTO `grid_entries` (`gridid`, `zoneid`, `number`, `x`, `y`, `z`, 
 		.content_schema_update = false,
 	},
 
+	// ------------------------------------------------------------------
+	// v395 (2026-11-12) -- start_zones backfill: new characters spawn in the
+	// starting city they pick, not the Crescent Reach fallback.
+	// Downstream report: a new player was seen starting in Crescent Reach.
+	// For SoF+ clients GetStartZone (world/worlddb.cpp:586) matches
+	// start_zones on (zone_id = client-selected city, player_class,
+	// player_deity, player_race); no match -> SetSoFDefaultStartZone
+	// (worlddb.cpp:702) hardcodes Crescent Reach (394). The miss hits the
+	// 160 char_create_combinations rows for Shadow Knight (class 5) and
+	// Necromancer (class 11) on races 2/4/5/7/8/11: their legacy
+	// start_zones rows carry the wrong zone_id (the race 2 / class 5 /
+	// deity 201 row points at Halas 29) while combos offers Qeynos (1) for
+	// SK and the Qeynos Aqueduct System (45) for NEC. All other 4263 combos
+	// are covered 1:1 and every existing start_zones row is
+	// content-filter-neutral (-1/-1/NULL), so nothing else can miss.
+	// One filter-proof row per uncovered combo: player_choice in a
+	// dedicated 100000+ band (composite PK (player_choice, player_class,
+	// player_deity, player_race); authored rows top out at 14 -> never
+	// collides, rollback is one DELETE), zone_id = start_zone = bind_id =
+	// the offered city, coordinates left 0 (worlddb.cpp:669-697 fills spawn
+	// and bind from zone safe points; all 26 combo cities have nonzero
+	// safe points), expansion/flag columns left at their neutral defaults.
+	// Idempotent: NOT EXISTS + INSERT IGNORE + the dedicated band; the
+	// .check skips databases that already carry the band.
+	// Twin: utils/sql/20261112_start_zones_selected_city_backfill_v395.sql (keep in sync).
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 395,
+		.description = "20261112_start_zones_selected_city_backfill_v395",
+		.check = "SELECT player_choice FROM start_zones WHERE player_choice >= 100000 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"STARTZONES395_1(
+-- v395 (2026-11-12) -- start_zones backfill: new characters spawn in the
+-- starting city they pick, not the Crescent Reach fallback.
+--
+-- Downstream report: a new player was seen starting in Crescent Reach.
+-- Creation path (world/client.cpp OPCharCreate -> WorldDatabase::GetStartZone,
+-- world/worlddb.cpp:586): for SoF+ clients the lookup matches start_zones on
+-- (zone_id = client-selected city, player_class, player_deity, player_race);
+-- when no row matches, SetSoFDefaultStartZone (worlddb.cpp:702) hardcodes
+-- Crescent Reach (zone 394). The lookup missed for exactly 160 of the 4423
+-- char_create_combinations rows -- Shadow Knight (class 5) and Necromancer
+-- (class 11) on races 2/4/5/7/8/11. Their legacy start_zones rows carry the
+-- wrong zone_id (e.g. the race 2 / class 5 / deity 201 row points at Halas
+-- 29), while the combos table offers Qeynos (1) for SK and the Qeynos
+-- Aqueduct System (45) for NEC. Every other combo is covered 1:1 and every
+-- existing start_zones row is content-filter-neutral (min_expansion =
+-- max_expansion = -1, content_flags NULL), so nothing else can miss.
+--
+-- This file inserts one filter-proof row per still-uncovered combo:
+--   - player_choice in a dedicated 100000+ band. The primary key is the
+--     composite (player_choice, player_class, player_deity, player_race);
+--     existing rows top out at player_choice 14, so the band never collides
+--     and the rollback is a single DELETE.
+--   - zone_id = start_zone = bind_id = the city the client actually offers,
+--     taken from char_create_combinations so the backfill can never drift
+--     from the creation dropdown.
+--   - x/y/z/heading/bind_x/bind_y/bind_z left at their 0 defaults: the
+--     engine fills spawn and bind coordinates from the zone table safe
+--     points when a row's coordinates are all zero (worlddb.cpp:669-697).
+--     All 26 combo city zones have nonzero safe points (verified live).
+--   - min_expansion / max_expansion / content_flags / content_flags_disabled
+--     left at their -1 / NULL defaults, the same neutral shape every
+--     existing row carries, so the ContentFilterCriteria appended to the
+--     GetStartZone query can never exclude them.
+--
+-- Idempotent: NOT EXISTS skips combos that already have a matching row, and
+-- INSERT IGNORE plus the dedicated player_choice band make re-runs no-ops.
+-- The ROW_NUMBER ordering is the same ORDER BY the world combo loader uses
+-- and the combos primary key makes it total, so re-runs are deterministic.
+-- Twin of the v395 entry in common/database/database_update_manifest_custom.cpp
+-- (keep in sync).
+-- Rollback: 20261112_start_zones_selected_city_backfill_v395_rollback.sql
+
+INSERT IGNORE INTO `start_zones`
+    (`player_choice`, `player_race`, `player_class`, `player_deity`,
+     `zone_id`, `start_zone`, `bind_id`)
+SELECT
+    100000 + ROW_NUMBER() OVER (ORDER BY ccc.race, ccc.class, ccc.deity, ccc.start_zone),
+    ccc.race,
+    ccc.class,
+    ccc.deity,
+    ccc.start_zone,
+    ccc.start_zone,
+    ccc.start_zone
+FROM char_create_combinations AS ccc
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM start_zones AS sz
+    WHERE sz.zone_id     = ccc.start_zone
+      AND sz.player_class = ccc.class
+      AND sz.player_deity = ccc.deity
+      AND sz.player_race  = ccc.race
+);
+)STARTZONES395_1",
+		.content_schema_update = false,
+	},
+
 };
