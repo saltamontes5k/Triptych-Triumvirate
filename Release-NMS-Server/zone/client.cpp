@@ -1004,6 +1004,13 @@ bool Client::SaveAA()
 		return true;
 	}
 
+	// Native Spirit Shroud forms: the in-memory map holds only the form's
+	// monster ranks; the real set lives in the snapshot profile. Purchases
+	// persist through spirit_shroud_allocations instead.
+	if (m_spirit_shroud_template) {
+		return true;
+	}
+
 	std::vector<CharacterAlternateAbilitiesRepository::CharacterAlternateAbilities> v;
 
 	uint32 aa_points_spent = 0;

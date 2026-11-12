@@ -57728,4 +57728,240 @@ VALUES
 		.content_schema_update = false,
 	},
 
+	// ------------------------------------------------------------------
+	// v390 (2026-11-11) -- Native Spirit Shroud storage: character-scoped
+	// tables (player database). Ported from nightstalker6669/EQEmu
+	// rof2-spirit-shrouds (their 001/003/005/014) with the parked
+	// storage-swap engine removed: no shroud_original_* shadow tables, no
+	// session/manifest/mercenary-fee tables, session-keyed ledgers re-keyed
+	// to the character. Character-scoped companions of the content-side
+	// v391 tables; catalog data imports separately via dbq.py.
+	// Twin: utils/sql/20261111_spirit_shrouds_v390.sql (keep in sync).
+	// Rollback: utils/sql/20261111_spirit_shrouds_v390_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 390,
+		.description = "20261111_spirit_shrouds_v390",
+		.check = "SHOW TABLES LIKE 'spirit_shroud_state'",
+		.condition = "empty",
+		.match = "",
+		.sql = R"SPIRITSHROUDS390(
+-- v390 (2026-11-11) -- Native Spirit Shroud storage: character-scoped tables
+-- (player database). Ported from the nightstalker6669/EQEmu rof2-spirit-shrouds
+-- storage (their 001/003/005/014) with the parked storage-swap engine removed:
+-- no shroud_original_* shadow tables, no spirit_shroud_sessions / snapshot
+-- manifest / mercenary-fee tables, and the session-keyed ledgers re-keyed to
+-- the character (one active form per character, matching our snapshot path).
+-- Character-scoped companions of the content-side v391 tables.
+-- Twin of the v390 entry in common/database/database_update_manifest_custom.cpp
+-- (keep in sync).
+-- Rollback: 20261111_spirit_shrouds_v390_rollback.sql
+-- Apply with all users offline before enabling Custom:EnableSpiritShrouds.
+
+CREATE TABLE IF NOT EXISTS spirit_shroud_state (
+ character_id INT UNSIGNED NOT NULL PRIMARY KEY,
+ template_id INT UNSIGNED NOT NULL DEFAULT 0,
+ revision BIGINT UNSIGNED NOT NULL DEFAULT 0
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS spirit_shroud_progress (
+ character_id INT UNSIGNED NOT NULL,
+ progression_id INT UNSIGNED NOT NULL,
+ experience BIGINT UNSIGNED NOT NULL DEFAULT 0,
+ PRIMARY KEY(character_id,progression_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS spirit_shroud_entitlements (
+ character_id INT UNSIGNED NOT NULL,
+ entitlement_key VARCHAR(63) NOT NULL,
+ granted_at BIGINT UNSIGNED NOT NULL,
+ PRIMARY KEY(character_id,entitlement_key)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS spirit_shroud_allocations (
+ character_id INT UNSIGNED NOT NULL,
+ template_id INT UNSIGNED NOT NULL,
+ ability_id INT UNSIGNED NOT NULL,
+ rank_id INT UNSIGNED NOT NULL,
+ paid_points INT UNSIGNED NOT NULL,
+ PRIMARY KEY(character_id,template_id,ability_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS spirit_shroud_experience_state (
+ character_id INT UNSIGNED NOT NULL PRIMARY KEY,
+ normal_exp BIGINT UNSIGNED NOT NULL,
+ aa_exp BIGINT UNSIGNED NOT NULL,
+ aa_points INT UNSIGNED NOT NULL,
+ aa_spent INT UNSIGNED NOT NULL,
+ level INT UNSIGNED NOT NULL,
+ level2 INT UNSIGNED NOT NULL,
+ skill_points INT UNSIGNED NOT NULL,
+ percent_to_aa INT UNSIGNED NOT NULL,
+ aa_unit INT UNSIGNED NOT NULL,
+ max_level INT UNSIGNED NOT NULL,
+ thresholds_json MEDIUMTEXT NOT NULL,
+ settled_at BIGINT UNSIGNED NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS spirit_shroud_experience_events (
+ character_id INT UNSIGNED NOT NULL,
+ event_key BINARY(16) NOT NULL,
+ source INT UNSIGNED NOT NULL,
+ progression_delta BIGINT NOT NULL DEFAULT 0,
+ normal_delta BIGINT NOT NULL DEFAULT 0,
+ aa_delta BIGINT NOT NULL DEFAULT 0,
+ created_at BIGINT UNSIGNED NOT NULL,
+ settled_at BIGINT UNSIGNED NULL,
+ PRIMARY KEY(character_id,event_key)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS spirit_shroud_corpse_state (
+ corpse_id INT UNSIGNED NOT NULL PRIMARY KEY,
+ character_id INT UNSIGNED NOT NULL,
+ applied_loss BIGINT UNSIGNED NOT NULL,
+ refunded_loss BIGINT UNSIGNED NOT NULL DEFAULT 0,
+ provenance_version INT UNSIGNED NOT NULL DEFAULT 1,
+ created_at BIGINT UNSIGNED NULL,
+ rez_claimed_at BIGINT UNSIGNED NULL,
+ rez_spell_id INT UNSIGNED NULL
+) ENGINE=InnoDB;
+
+-- Shroud-bank custody (earned-item retrieval). Minimal wire support in this
+-- pass; full native retrieval stays a follow-up.
+CREATE TABLE IF NOT EXISTS spirit_shroud_bank_inventory LIKE inventory;
+
+-- Native-shroud discriminator for the existing quest-path snapshot marker
+-- (native spirit_shroud_templates ids share no range with quest shroud ids,
+-- but the flag keeps the two systems explicit).
+ALTER TABLE character_shroud_snapshot
+ ADD COLUMN IF NOT EXISTS native_template TINYINT UNSIGNED NOT NULL DEFAULT 0;
+)SPIRITSHROUDS390",
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v391 (2026-11-11) -- Native Spirit Shroud catalog storage (content
+	// database): template / spell / ability / progression definitions from
+	// the same port, full 003 column set folded into the base CREATE, plus
+	// the progression-family seed rows (families 2-9, first branches
+	// unlocked at 0 XP, exact thresholds unmeasured NULL). Feeds the native
+	// window path only -- the quest ApplyShroud catalog (shrouds /
+	// shroud_abilities) is untouched.
+	// Twin: utils/sql/20261111_spirit_shrouds_content_v391.sql (keep in sync).
+	// Rollback: utils/sql/20261111_spirit_shrouds_content_v391_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 391,
+		.description = "20261111_spirit_shrouds_content_v391",
+		.check = "SHOW TABLES LIKE 'spirit_shroud_templates'",
+		.condition = "empty",
+		.match = "",
+		.sql = R"SHROUDSC391(
+-- v391 (2026-11-11) -- Native Spirit Shroud catalog storage (content database):
+-- template / spell / ability / progression definitions, ported from the
+-- nightstalker6669/EQEmu rof2-spirit-shrouds storage (their 001/003/004/014)
+-- with the full 003 column set folded into the base CREATE. Content-side
+-- companions of the character-scoped v390 tables; feeds the native window
+-- path only -- the quest ApplyShroud catalog (shrouds / shroud_abilities) is
+-- untouched and remains its runtime source.
+-- Twin of the v391 entry in common/database/database_update_manifest_custom.cpp
+-- (keep in sync).
+-- Rollback: 20261111_spirit_shrouds_content_v391_rollback.sql
+-- Catalog data (004/009/011) imports separately via dbq.py after this schema.
+
+CREATE TABLE IF NOT EXISTS spirit_shroud_templates (
+ id INT UNSIGNED NOT NULL PRIMARY KEY,
+ progression_id INT UNSIGNED NOT NULL, branch_id INT UNSIGNED NOT NULL,
+ level INT UNSIGNED NOT NULL, race INT UNSIGNED NOT NULL, class_id INT UNSIGNED NOT NULL,
+ gender INT UNSIGNED NOT NULL DEFAULT 2,
+ hp INT UNSIGNED NOT NULL, mana INT UNSIGNED NOT NULL, endurance INT UNSIGNED NOT NULL,
+ base_stat INT UNSIGNED NOT NULL, unlock_xp INT UNSIGNED NOT NULL DEFAULT 0,
+ name VARCHAR(63) NOT NULL, description VARCHAR(2000) NOT NULL,
+ progression_name VARCHAR(63) NOT NULL, branch_name VARCHAR(63) NOT NULL,
+ enabled TINYINT UNSIGNED NOT NULL DEFAULT 1,
+ content_version INT UNSIGNED NOT NULL DEFAULT 1,
+ verified TINYINT UNSIGNED NOT NULL DEFAULT 0,
+ test_only TINYINT UNSIGNED NOT NULL DEFAULT 1,
+ evidence_ref VARCHAR(255) NULL,
+ monster_points INT UNSIGNED NOT NULL DEFAULT 0,
+ entitlement_key VARCHAR(63) NULL,
+ stat_str INT UNSIGNED NULL, stat_sta INT UNSIGNED NULL, stat_cha INT UNSIGNED NULL,
+ stat_dex INT UNSIGNED NULL, stat_int INT UNSIGNED NULL, stat_agi INT UNSIGNED NULL,
+ stat_wis INT UNSIGNED NULL,
+ native_hp INT UNSIGNED NULL, native_mana INT UNSIGNED NULL, native_endurance INT UNSIGNED NULL,
+ native_hp_regen INT UNSIGNED NULL, native_mana_regen_sitting INT UNSIGNED NULL,
+ native_mana_regen_standing INT UNSIGNED NULL, native_endurance_regen INT UNSIGNED NULL,
+ native_cold INT UNSIGNED NULL, native_fire INT UNSIGNED NULL, native_magic INT UNSIGNED NULL,
+ native_disease INT UNSIGNED NULL, native_poison INT UNSIGNED NULL,
+ native_additional_resist INT UNSIGNED NULL, native_corruption INT UNSIGNED NULL,
+ native_ac INT UNSIGNED NULL, native_attack INT UNSIGNED NULL,
+ native_unarmed_damage INT UNSIGNED NULL, native_unarmed_delay INT UNSIGNED NULL,
+ resource_maxima TINYINT UNSIGNED NOT NULL DEFAULT 0,
+ model_size FLOAT NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS spirit_shroud_spells (
+ template_id INT UNSIGNED NOT NULL, slot_id INT UNSIGNED NOT NULL,
+ spell_id INT UNSIGNED NOT NULL, PRIMARY KEY(template_id,slot_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS spirit_shroud_abilities (
+ template_id INT UNSIGNED NOT NULL, rank_id INT UNSIGNED NOT NULL,
+ free_grant TINYINT UNSIGNED NOT NULL DEFAULT 1,
+ display_rank INT UNSIGNED NOT NULL DEFAULT 0,
+ display_max_rank INT UNSIGNED NOT NULL DEFAULT 0,
+ display_total_cost INT NOT NULL DEFAULT -1,
+ PRIMARY KEY(template_id,rank_id)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS spirit_shroud_starter_equipment (
+ template_id INT UNSIGNED NOT NULL,
+ slot_id INT UNSIGNED NOT NULL,
+ item_id INT UNSIGNED NOT NULL,
+ PRIMARY KEY(template_id,slot_id)
+) ENGINE=InnoDB;
+
+-- NULL means unmeasured, not zero and not completed. These rows deliberately
+-- do not estimate Live XP requirements. First branches are observed selectable.
+CREATE TABLE IF NOT EXISTS spirit_shroud_progression_definitions (
+ progression_id INT UNSIGNED NOT NULL PRIMARY KEY,
+ name VARCHAR(64) NOT NULL,
+ completion_xp BIGINT UNSIGNED NULL,
+ branch_count INT UNSIGNED NOT NULL,
+ definition_version BIGINT UNSIGNED NOT NULL,
+ evidence_ref VARCHAR(255) NOT NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS spirit_shroud_branch_progression (
+ progression_id INT UNSIGNED NOT NULL,
+ branch_id INT UNSIGNED NOT NULL,
+ unlock_xp BIGINT UNSIGNED NULL,
+ definition_version BIGINT UNSIGNED NOT NULL,
+ evidence_ref VARCHAR(255) NOT NULL,
+ PRIMARY KEY(progression_id,branch_id)
+) ENGINE=InnoDB;
+
+INSERT IGNORE INTO spirit_shroud_progression_definitions
+(progression_id,name,completion_xp,branch_count,definition_version,evidence_ref) VALUES
+(2,'Aberrations',NULL,5,2026102501,'Live selection catalog; exact completion XP unmeasured'),
+(3,'Animals',NULL,4,2026102501,'Live selection catalog; exact completion XP unmeasured'),
+(4,'Elementals',NULL,4,2026102501,'Live selection catalog; exact completion XP unmeasured'),
+(5,'Goblinoid',NULL,5,2026102501,'Live selection catalog; exact completion XP unmeasured'),
+(6,'Humanoid',NULL,4,2026102501,'Live selection catalog; exact completion XP unmeasured'),
+(7,'Nature Spirits',NULL,5,2026102501,'Live selection catalog; exact completion XP unmeasured'),
+(8,'Reptiles',NULL,3,2026102501,'Live selection catalog; exact completion XP unmeasured'),
+(9,'Undead',NULL,4,2026102501,'Live selection catalog; exact completion XP unmeasured');
+
+INSERT IGNORE INTO spirit_shroud_branch_progression
+(progression_id,branch_id,unlock_xp,definition_version,evidence_ref)
+SELECT d.progression_id,b.branch_id,IF(b.branch_id=1,0,NULL),2026102501,
+ IF(b.branch_id=1,'Live unlocked first-branch inspection','Live selection catalog; exact branch unlock XP unmeasured')
+FROM spirit_shroud_progression_definitions d
+JOIN (SELECT 1 branch_id UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5) b
+ ON b.branch_id<=d.branch_count
+WHERE d.progression_id BETWEEN 2 AND 9;
+)SHROUDSC391",
+		.content_schema_update = true,
+	},
+
 };

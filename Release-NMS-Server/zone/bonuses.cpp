@@ -286,7 +286,10 @@ void Mob::AddItemBonuses(const EQ::ItemInstance* inst, StatBonuses* b, bool is_a
 	}
 
 	if (IsClient() && !is_tribute && !inst->IsEquipable(GetBaseRace(), CastToClient()->GetClassesBits())) {
-		if (item->ItemType != EQ::item::ItemTypeFood && item->ItemType != EQ::item::ItemTypeDrink) {
+		// A native Spirit Shroud form's starter supplies stay functional even
+		// though the form's race/class cannot normally use them.
+		if (!CastToClient()->IsSpiritShroudStarterItem(inst) &&
+			item->ItemType != EQ::item::ItemTypeFood && item->ItemType != EQ::item::ItemTypeDrink) {
 			return;
 		}
 	}
@@ -546,7 +549,8 @@ void Mob::AdditiveWornBonuses(const EQ::ItemInstance* inst, StatBonuses* b, bool
 	const auto* item = inst->GetItem();
 
 	if (IsClient()) {
-		if (!inst->IsEquipable(GetBaseRace(), CastToClient()->GetClassesBits())) {
+		if (!inst->IsEquipable(GetBaseRace(), CastToClient()->GetClassesBits()) &&
+			!CastToClient()->IsSpiritShroudStarterItem(inst)) {
 			return;
 		}
 	}

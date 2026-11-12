@@ -273,6 +273,7 @@
 	void Handle_OP_RandomReq(const EQApplicationPacket* app);
 	void Handle_OP_RealEstateAction5Request(const EQApplicationPacket *app);
 	void Handle_OP_RealEstateEscrow(const EQApplicationPacket *app);
+	void Handle_OP_RealEstateExit(const EQApplicationPacket *app);
 	void Handle_OP_RealEstateGo(const EQApplicationPacket *app);
 	void Handle_OP_RealEstateHouseSwap(const EQApplicationPacket *app);
 	void Handle_OP_RealEstateInspect(const EQApplicationPacket *app);
@@ -325,6 +326,12 @@
 	void Handle_OP_ShroudSelect(const EQApplicationPacket *app);
 	void Handle_OP_ShroudSelectCancel(const EQApplicationPacket *app);
 	void Handle_OP_ShroudRequestStats(const EQApplicationPacket *app);
+	void Handle_OP_SpiritShroudRequest(const EQApplicationPacket *app);
+	void Handle_OP_SpiritShroudSelect(const EQApplicationPacket *app);
+	void Handle_OP_SpiritShroudCancel(const EQApplicationPacket *app);
+	void Handle_OP_SpiritShroudPreview(const EQApplicationPacket *app);
+	void Handle_OP_SpiritShroudComplete(const EQApplicationPacket *app);
+	void Handle_OP_SpiritShroudBank(const EQApplicationPacket *app);
 	void Handle_OP_ShopEnd(const EQApplicationPacket *app);
 	void Handle_OP_ShopPlayerBuy(const EQApplicationPacket *app);
 	void Handle_OP_ShopPlayerSell(const EQApplicationPacket *app);

@@ -91,6 +91,37 @@ void LootWnd::Initialize() {
     AddXMLFile("NMS_LootWnd.xml");
 }
 
+// /nmsloot: ask the server to resend this character's pending offers. The reply comes
+// through OnIncomingPacket -> HandleOfferList, which is the only place that creates
+// the window and fills the list. Do not construct/populate the window here: MacroQuest
+// owns the UI teardown and a window created off the packet path is not MQ-safe.
+void LootWnd::ShowWindow() {
+    if (gGameState != GAMESTATE_INGAME) {
+        WriteChatf("[Loot] Enter the world first.");
+        return;
+    }
+    if (!pSidlMgr || !pSidlMgr->FindScreenPieceTemplate("NMSLootWnd")) {
+        WriteChatf("[Loot] Window template 'NMSLootWnd' not found. Install NMS_LootWnd.xml in uifiles (then /loadskin).");
+        return;
+    }
+
+    if (s_instance) {
+        s_instance->SendDecision(0, 0, ACT_REFRESH, "");
+        ((CXWnd*)s_instance)->Show(true, true);
+        return;
+    }
+
+    Decision d;
+    memset(&d, 0, sizeof(d));
+    d.action = ACT_REFRESH;
+    SendEQMessage(OP_NMS_LOOT_DECISION, &d, (DWORD)sizeof(d));
+    WriteChatf("[Loot] Requested pending loot offers.");
+}
+
+VOID CmdNmsLoot(PSPAWNINFO, PCHAR) {
+    LootWnd::ShowWindow();
+}
+
 void LootWnd::Shutdown() {
     if (s_instance) {
         ((CXWnd*)s_instance)->Show(false, false);

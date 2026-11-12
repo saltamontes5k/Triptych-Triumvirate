@@ -146,7 +146,11 @@ void Client::ProcessStarvation()
 		state = {}; // garbled bucket: start clean rather than guess
 	}
 
-	if (!IsStarved()) {
+	// The clock arms at the hungry/thirsty line (<=3000) — the same point the
+	// client starts warning "You are hungry/thirsty" — not at absolute zero, so
+	// the consequences land within a play session of neglecting food or drink.
+	// True zero still gates the stock regen stop via IsStarved().
+	if (!Hungry() && !Thirsty()) {
 		if (state.phase != NMSStarvation::Phase::Sated) {
 			DeleteBucket(NMSStarvation::BucketKey);
 			BuffFadeBySpellID(NMSStarvation::DebuffSpellId);

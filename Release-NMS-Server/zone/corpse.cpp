@@ -303,7 +303,12 @@ Corpse::Corpse(Client *c, int32 rez_exp, KilledByTypes in_killed_by) : Mob(
 	m_consented_guild_id = c->AutoConsentGuildEnabled() ? c->GuildID() : 0;
 
 	m_is_corpse_changed         = true;
-	m_rezzed_experience         = rez_exp;
+	// A native Spirit Shroud death debits the original-profile ledger (the
+	// record is written once the corpse row exists below); the corpse itself
+	// carries no rez XP and keeps nothing -- the form's items never leave the
+	// player's live inventory, so restoration custody is trivially safe.
+	const bool shroud_death = c->IsSpiritShrouded();
+	m_rezzed_experience         = shroud_death ? 0 : rez_exp;
 	m_is_player_corpse          = true;
 	m_is_locked                 = false;
 	m_being_looted_by_entity_id = 0xFFFFFFFF;
@@ -385,14 +390,16 @@ Corpse::Corpse(Client *c, int32 rez_exp, KilledByTypes in_killed_by) : Mob(
 		// ..then regress and process invslot::EQUIPMENT_BEGIN through invslot::EQUIPMENT_END...
 		// without additional work to database loading of player corpses, this order is not
 		// currently preserved and a re-work of this processing loop is not warranted.
-		for (int i = EQ::invslot::POSSESSIONS_BEGIN; i <= EQ::invslot::POSSESSIONS_END; ++i) {
-			item = c->GetInv().GetItem(i);
-			if (!item) {
-				continue;
-			}
+		if (!shroud_death) {
+			for (int i = EQ::invslot::POSSESSIONS_BEGIN; i <= EQ::invslot::POSSESSIONS_END; ++i) {
+				item = c->GetInv().GetItem(i);
+				if (!item) {
+					continue;
+				}
 
-			if (!c->IsBecomeNPC() || (c->IsBecomeNPC() && !item->GetItem()->NoRent)) {
-				MoveItemToCorpse(c, item, i, removed_list);
+				if (!c->IsBecomeNPC() || (c->IsBecomeNPC() && !item->GetItem()->NoRent)) {
+					MoveItemToCorpse(c, item, i, removed_list);
+				}
 			}
 		}
 
@@ -443,6 +450,7 @@ Corpse::Corpse(Client *c, int32 rez_exp, KilledByTypes in_killed_by) : Mob(
 		UpdateEquipmentLight();
 		UpdateActiveLight();
 
+		RecordShroudDeath(c, rez_exp);
 		return;
 	}
 
@@ -454,6 +462,23 @@ Corpse::Corpse(Client *c, int32 rez_exp, KilledByTypes in_killed_by) : Mob(
 
 	IsRezzed(false);
 	Save();
+
+	RecordShroudDeath(c, rez_exp);
+}
+
+void Corpse::RecordShroudDeath(Client *c, uint32 requested_loss)
+{
+	if (!c || !c->IsSpiritShrouded() || !m_corpse_db_id || !requested_loss) {
+		return;
+	}
+	uint64_t applied_loss = 0;
+	if (!c->RecordSpiritShroudDeath(m_corpse_db_id, requested_loss, applied_loss)) {
+		LogError("Shroud death ledger record failed for character [{}], corpse [{}]",
+			c->GetCleanName(), m_corpse_db_id);
+	} else {
+		LogCorpses("Shroud death recorded: character [{}] corpse [{}] applied loss [{}]",
+			c->GetCleanName(), m_corpse_db_id, applied_loss);
+	}
 }
 
 void Corpse::MoveItemToCorpse(Client *client, EQ::ItemInstance *inst, int16 equipSlot, std::list<uint32> &removedList)

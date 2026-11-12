@@ -26,6 +26,7 @@ enum class NmsLootAction : uint32 {
 	Vault = 5,
 	Destroy = 6,
 	Pass = 7,
+	Refresh = 8, // /nmsloot: resend the pending list, no decision
 	ReturnToPasser = 9
 };
 

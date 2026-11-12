@@ -27,6 +27,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 #include "../common/misc_functions.h"
 #include "../common/events/player_event_logs.h"
 #include "../common/repositories/account_kill_counts_repository.h"
+#include "../common/shroud/native_stats.h"
 #include "queryserv.h"
 #include "dynamic_zone.h"
 #include "quest_parser_collection.h"
@@ -912,7 +913,11 @@ int Mob::GetClassRaceACBonus() {
 //SYNC WITH: tune.cpp, mob.h TuneACSum
 int Mob::ACSum(bool skip_caps)
 {
-	int ac = 0; // this should be base AC whenever shrouds come around
+	// Native Spirit Shroud forms bring their own captured AC baseline; the
+	// item AC still applies on top of it (worn gear is hidden in a form).
+	int ac = IsClient() && CastToClient()->GetPP().shroud_native_stats_valid
+		? int(CastToClient()->GetPP().shroud_native_stats[SpiritShroud::AC])
+		: 0; // this should be base AC whenever shrouds come around
 	ac += itembonuses.AC; // items + food + tribute
 	int shield_ac = 0;
 	if (HasShieldEquipped() && IsOfClientBot()) {
@@ -2996,13 +3001,11 @@ bool NPC::Death(Mob* killer_mob, int64 damage, uint16 spell, EQ::skills::SkillTy
 			}
 		}
 
-		// When the personal rolls replace the corpse's loot-table items, those items are removed unseen, so
-		// upgrading and announcing them promised loot nobody got. The personal rolls get their own upgrade roll.
-		const bool nms_loot_empties_corpse = NmsLootOfferEmptiesCorpse(nms_loot_credit);
-
+		// The corpse's loot-table items are copied to the personal offers now, so upgrade
+		// them once here; the copies carry the same tier to every recipient.
 		if (database.LootBuffEnabled()) {
 			for (LootItem* item : m_loot_items) {
-				if (item != nullptr && !(nms_loot_empties_corpse && item->lootdrop_id)) {
+				if (item != nullptr) {
 					auto old_id = item->item_id;
 					item->item_id = DoUpgradeLoot(item->item_id);
 
@@ -3868,6 +3871,10 @@ int Mob::GetWeaponDamageBonus(const EQ::ItemData *weapon, bool offhand)
 
 int Mob::GetHandToHandDamage(void)
 {
+	if (IsClient() && CastToClient()->GetPP().shroud_native_stats_valid &&
+		CastToClient()->GetPP().shroud_native_stats[SpiritShroud::UnarmedDamage]) {
+		return int(CastToClient()->GetPP().shroud_native_stats[SpiritShroud::UnarmedDamage]);
+	}
 	if (RuleB(Combat, UseRevampHandToHand)) {
 		// everyone uses this in the revamp!
 		int skill = GetSkill(EQ::skills::SkillHandtoHand);
@@ -3910,6 +3917,10 @@ int Mob::GetHandToHandDamage(void)
 
 int Mob::GetHandToHandDelay(void)
 {
+	if (IsClient() && CastToClient()->GetPP().shroud_native_stats_valid &&
+		CastToClient()->GetPP().shroud_native_stats[SpiritShroud::UnarmedDelay]) {
+		return int(CastToClient()->GetPP().shroud_native_stats[SpiritShroud::UnarmedDelay]);
+	}
 	if (RuleB(Combat, UseRevampHandToHand)) {
 		// everyone uses this in the revamp!
 		int skill = GetSkill(EQ::skills::SkillHandtoHand);

@@ -25,6 +25,7 @@ Copyright (C) 2001-2016 EQEMu Development Team (http://eqemulator.net)
 #include "../common/strings.h"
 #include "../common/events/player_event_logs.h"
 #include "aa.h"
+#include "../common/shroud/aa_preview.h"
 #include "client.h"
 #include "corpse.h"
 #include "groups.h"
@@ -572,6 +573,11 @@ void Mob::WakeTheDead(uint16 spell_id, Corpse *corpse_to_use, Mob *tar, uint32 d
 
 void Client::ResetAA()
 {
+	// A native Spirit Shroud form's AA set is session-scoped; nothing to reset.
+	if (IsSpiritShrouded()) {
+		return;
+	}
+
 	SendClearPlayerAA();
 	RefundAA();
 
@@ -902,6 +908,11 @@ void Client::InspectBuffs(Client* Inspector, int Rank)
 }
 
 void Client::RefundAA() {
+	// A native Spirit Shroud form owns no refundable ordinary ranks.
+	if (IsSpiritShrouded()) {
+		return;
+	}
+
 	int refunded = 0;
 
 	auto rank_value = aa_ranks.begin();
@@ -1199,7 +1210,32 @@ void Client::SendAlternateAdvancementTable() {
 	GetDynamicAATimers();
 	GetAllToggleAAStatus();
 
-	const bool shroud_usable = IsShrouded() && RuleI(Custom, ShroudLiveMode) != 0;
+	// RoF2 only: omitting a definition does not remove a previously cached
+	// Monster AA. Refresh its class mask to zero when it is unavailable to
+	// this profile (a regular same-ID definition supersedes its cached
+	// predecessor; omission does not). Hide only Monster definitions, leaving
+	// every ordinary AA untouched.
+	if (ClientVersion() == EQ::versions::ClientVersion::RoF2) {
+		const auto* form = IsSpiritShrouded() ? SpiritShroudDefinition() : nullptr;
+		for (const auto &entry : zone->aa_ranks) {
+			const auto* rank = entry.second.get();
+			if (!SpiritShroud::HideCachedRank(form, rank)) {
+				continue;
+			}
+			const auto* hidden_ability = rank->base_ability;
+			EQApplicationPacket hidden(OP_SendAATable, sizeof(AARankInfo_Struct));
+			auto *definition = reinterpret_cast<AARankInfo_Struct *>(hidden.pBuffer);
+			*definition = {};
+			definition->id       = rank->id;
+			definition->seq      = hidden_ability->id;
+			definition->classes  = 0;
+			definition->category = hidden_ability->category;
+			QueuePacket(&hidden);
+		}
+	}
+
+	const bool shroud_usable = IsShrouded() &&
+		(RuleI(Custom, ShroudLiveMode) != 0 || m_spirit_shroud_template != 0);
 	uint32 ability_count    = 0;
 	uint32 rank_candidates  = 0;
 
@@ -1234,7 +1270,7 @@ void Client::SendAlternateAdvancementTable() {
 		GetName(), ability_count, rank_candidates, Timer::GetCurrentTime() - now_ms);
 }
 
-void Client::SendAlternateAdvancementRank(int aa_id, int level) {
+void Client::SendAlternateAdvancementRank(int aa_id, int level, const SpiritShroud::Template *shroud_preview) {
 	if(!zone)
 		return;
 
@@ -1258,17 +1294,30 @@ void Client::SendAlternateAdvancementRank(int aa_id, int level) {
 		}
 	}
 
+	// Both the selection preview and an active form advertise the same bounded
+	// rank chain. A normal character retains the ordinary AA serialization path.
+	const auto* shroud_form = shroud_preview ? shroud_preview :
+		(IsSpiritShrouded() ? SpiritShroudDefinition() : nullptr);
+	auto preview_range = shroud_form ? SpiritShroud::PreviewRange(*shroud_form, rank)
+		: SpiritShroud::PreviewRankRange{};
+	if(shroud_form && (!preview_range.valid || !SpiritShroud::EnumerableRank(rank->id))) {
+		return;
+	}
+
 	int size = sizeof(AARankInfo_Struct) + (sizeof(AARankEffect_Struct) * rank->effects.size()) + (sizeof(AARankPrereq_Struct) * rank->prereqs.size());
 	auto outapp = new EQApplicationPacket(OP_SendAATable, size);
 	AARankInfo_Struct *aai = (AARankInfo_Struct*)outapp->pBuffer;
 
 	// Lie to the client about who can use this AA rank if we are multiclassing
-	if (RuleB(Custom, MulticlassingEnabled)) {
+	if (RuleB(Custom, MulticlassingEnabled) && !shroud_preview) {
 		if ((ability->classes >> 1) & GetClassesBits() || (ability->classes & (1 << GetClass()))) {
 			aai->classes = 0xFFFFFFF;
 		} else {
 			aai->classes = ability->classes;
 		}
+	} else if (shroud_preview) {
+		// The preview advertises the form's own class mask.
+		aai->classes = ability->classes;
 	} else {
 		if(!(ability->classes & (1 << GetClass()))) {
 			safe_delete(outapp);
@@ -1277,7 +1326,7 @@ void Client::SendAlternateAdvancementRank(int aa_id, int level) {
 		aai->classes = ability->classes;
 	}
 
-	if(!CanUseAlternateAdvancementRank(rank)) {
+	if(!shroud_preview && !CanUseAlternateAdvancementRank(rank)) {
 		safe_delete(outapp);
 		return;
 	}
@@ -1305,17 +1354,26 @@ void Client::SendAlternateAdvancementRank(int aa_id, int level) {
 	aai->spell_refresh = rank->recast_time;
 	aai->level_req = rank->level_req;
 	aai->current_level = level;
-	aai->max_level = ability->GetMaxLevel(this);
-	aai->prev_id = rank->prev_id;
+	const auto* captured = shroud_form ? SpiritShroud::CapturedPresentation(*shroud_form, rank) : nullptr;
+	aai->max_level = shroud_form ? preview_range.maximum : ability->GetMaxLevel(this);
+	aai->prev_id = shroud_form ? preview_range.previous : rank->prev_id;
+	if(captured) {
+		aai->current_level = captured->current;
+		aai->max_level     = captured->maximum;
+	}
 	aai->grant_only = ability->grant_only;
 
-	if((rank->next && !CanUseAlternateAdvancementRank(rank->next)) || ability->charges > 0) {
+	if(ability->charges > 0) {
+		aai->next_id = -1;
+	} else if(shroud_form) {
+		aai->next_id = preview_range.next;
+	} else if((rank->next && !CanUseAlternateAdvancementRank(rank->next))) {
 		aai->next_id = -1;
 	} else {
 		aai->next_id = rank->next_id;
 	}
 
-	aai->total_cost = rank->total_cost;
+	aai->total_cost = captured ? captured->total_cost : rank->total_cost;
 	aai->expansion = rank->expansion;
 	aai->category = ability->category;
 	aai->charges = ability->charges;

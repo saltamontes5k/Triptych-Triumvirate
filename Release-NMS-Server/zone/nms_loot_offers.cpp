@@ -9,7 +9,6 @@
 #include "../common/global_define.h"
 #include "nms_loot_offers.h"
 #include "nms_vault.h"
-#include "nms_window.h"
 
 #include "../common/eq_constants.h"
 #include "../common/emu_constants.h"
@@ -713,15 +712,6 @@ namespace {
 		out.assign(unique.begin(), unique.end());
 	}
 
-	// EQS: offer-capability probe. The Hailstone add-on says Hello (OP_PersonalLootAction 20);
-	// our patched dinput8 says the NMS window hello (OP_NMSWindowEvent). Both require the CAuth
-	// handshake first, so a plain RoF2 client or an unauthorised dll is never capable.
-	bool ClientOfferCapable(Client *c)
-	{
-		return c && c->IsClientDllAuthorized()
-			&& (c->GetNmsPersonalLootWindow() || EQ::NMS::NmsWindowClientCapable(c));
-	}
-
 	bool CanAddSellCopper(Client *c, uint64 copper)
 	{
 		if (!c) {
@@ -800,23 +790,15 @@ void NmsLootOfferOnCorpseOpen(Client *c, Corpse *corpse)
 	ResendExistingOffers(c, corpse);
 }
 
-// EQS: corpse emptying now also requires every recipient to be offer-capable. The module
-// checked only the recipient count, so in a group with one player on a plain client (or a
-// rejected dll) the corpse's loot-table items were stripped while that player saw neither
-// window nor corpse loot - the roll was theirs and simply expired. Loot must never vanish
-// for a player who could not see an offer, so a mixed set of recipients disables emptying.
-static bool EmptiesCorpseFor(const std::vector<Client *> &recipients)
+// Upstream Modular-Options keys corpse emptying on the recipient count alone; it does
+// not gate on whether every client can render an offer. Matching that is what makes a
+// kill single-loot: with 2+ recipients the corpse's loot-table items are removed even
+// when one of them is on a plain client. Do not reintroduce a capability gate here
+// without also keeping that client's corpse loot off the capable players.
+static bool EmptiesCorpseFor(size_t recipients)
 {
-	if (recipients.empty()) {
-		return false;
-	}
-	for (auto *c : recipients) {
-		if (!ClientOfferCapable(c)) {
-			return false;
-		}
-	}
-	return (recipients.size() >= 2 && RuleB(Custom, NmsLootEmptyGroupCorpse)) ||
-		(recipients.size() == 1 && RuleB(Custom, NmsLootEmptySoloCorpse));
+	return (recipients >= 2 && RuleB(Custom, NmsLootEmptyGroupCorpse)) ||
+		(recipients == 1 && RuleB(Custom, NmsLootEmptySoloCorpse));
 }
 
 // True when NmsLootOfferOnCorpseCreated will strip the corpse's loot-table items for this kill
@@ -827,7 +809,45 @@ bool NmsLootOfferEmptiesCorpse(Client *credit)
 	}
 	std::vector<Client *> recipients;
 	CollectPartyClientsInZone(credit, recipients);
-	return EmptiesCorpseFor(recipients);
+	return EmptiesCorpseFor(recipients.size());
+}
+
+// Remove the corpse's loot-table items and return an exact copy of every item that
+// actually left the corpse. lootdrop_id != 0 is a table roll; quest/script-added items
+// (Corpse::AddItem sets lootdrop_id 0) stay on the corpse. The copy keeps the item id,
+// charges and augments, so the offers can hand out exactly what was removed.
+LootItems RemoveCorpseLootTableItems(Corpse *corpse)
+{
+	LootItems removed;
+	std::vector<LootItem *> table_items;
+	for (auto *item : corpse->GetLootItems()) {
+		if (item && item->lootdrop_id) {
+			table_items.push_back(item);
+		}
+	}
+
+	for (auto *item : table_items) {
+		const uint32 item_id = item->item_id;
+		auto *copy = new LootItem(*item);
+		const uint32 before = corpse->CountItems();
+		corpse->RemoveItem(item, false);
+		if (corpse->CountItems() < before) {
+			removed.push_back(copy);
+		}
+		else {
+			safe_delete(copy);
+			LogError(
+				"NmsLootOffers: could not remove item [{}] from corpse [{}]",
+				item_id,
+				corpse->GetID()
+			);
+		}
+	}
+
+	if (corpse->IsEmpty()) {
+		corpse->ResetDecayTimer();
+	}
+	return removed;
 }
 
 void NmsLootOfferOnCorpseCreated(Corpse *corpse, Client *credit, NPC *source)
@@ -841,18 +861,35 @@ void NmsLootOfferOnCorpseCreated(Corpse *corpse, Client *credit, NPC *source)
 
 	std::vector<Client *> recipients;
 	CollectPartyClientsInZone(credit, recipients);
-	// Per recipient this used to run a DELETE (ExpireOffers) and a SELECT before rolling.
-	// The SELECT filtered on corpse_serial, which NextNmsLootSerial had just minted uniquely
-	// for this corpse, so it could never match a row - one guaranteed-empty query per player
-	// per kill. Expiry is enforced by the "expires_at >= NOW()" filter every read already
-	// carries; the sweep still runs on corpse open and on zone-in.
-	for (auto *c : recipients) {
-		LootItems rolled;
-		source->RollIndependentLoot(rolled);
-		ApplyLootBuffToRolled(source, c, rolled);
-		CreateOffersFromItems(c, corpse, rolled);
-		FreeLootItems(rolled);
+	const bool empties = EmptiesCorpseFor(recipients.size());
+
+	// When the rule is on, take the actual loot-table items off the corpse first and
+	// hand every recipient a copy of that exact set. Nothing is freshly re-rolled, and
+	// an item that did not leave the corpse is not handed out. Quest-added items stay.
+	LootItems removed;
+	if (empties) {
+		removed = RemoveCorpseLootTableItems(corpse);
+		LogInfo(
+			"NmsLootOffers: removed [{}] loot-table item(s) from corpse [{}] for [{}] recipient(s)",
+			removed.size(),
+			corpse->GetID(),
+			recipients.size()
+		);
 	}
+
+	for (auto *c : recipients) {
+		if (empties) {
+			CreateOffersFromItems(c, corpse, removed);
+		}
+		else {
+			LootItems rolled;
+			source->RollIndependentLoot(rolled);
+			ApplyLootBuffToRolled(source, c, rolled);
+			CreateOffersFromItems(c, corpse, rolled);
+			FreeLootItems(rolled);
+		}
+	}
+	FreeLootItems(removed);
 
 	// The loot window has no coin: split the corpse's money among the group/raid in this zone (the
 	// remainder goes to the credited player) so nobody has to open the corpse for it
@@ -876,24 +913,6 @@ void NmsLootOfferOnCorpseCreated(Corpse *corpse, Client *credit, NPC *source)
 			);
 		}
 		corpse->RemoveCash();
-	}
-
-	// With 2+ capable players rolling, the personal rolls replace the corpse loot; a lone player keeps
-	// both unless NmsLootEmptySoloCorpse is on. Quest/script-added items (lootdrop_id 0) stay on the
-	// corpse. EQS: every recipient must be offer-capable (EmptiesCorpseFor), else nothing is stripped.
-	if (EmptiesCorpseFor(recipients)) {
-		std::vector<LootItem *> table_items;
-		for (auto *item : corpse->GetLootItems()) {
-			if (item && item->lootdrop_id) {
-				table_items.push_back(item);
-			}
-		}
-		for (auto *item : table_items) {
-			corpse->RemoveItem(item, false);
-		}
-		if (corpse->IsEmpty()) {
-			corpse->ResetDecayTimer();
-		}
 	}
 }
 
@@ -961,7 +980,7 @@ static bool DecideOffer(Client *c, NmsLootOffer match, NmsLootAction action, con
 
 void NmsLootOfferHandleDecision(Client *c, const EQApplicationPacket *app)
 {
-	if (!c || !app || !NmsLootOffersEnabled() || !EnsureTables()) {
+	if (!c || !app || !NmsLootOffersEnabled() || !EnsureTables() || !zone) {
 		return;
 	}
 	if (app->size != sizeof(NmsLootDecision_Struct)) {
@@ -974,6 +993,15 @@ void NmsLootOfferHandleDecision(Client *c, const EQApplicationPacket *app)
 	}
 
 	const auto *in = reinterpret_cast<const NmsLootDecision_Struct *>(app->pBuffer);
+	if (in->action == static_cast<uint32>(NmsLootAction::Refresh)) {
+		// /nmsloot: resend this character's pending offers; no offer id and no decision.
+		ExpireOffers(c);
+		auto offers = LoadOffers(c->CharacterID(), zone->GetZoneID(), 0, 0);
+		if (!offers.empty()) {
+			SendOffers(c, offers, offers.front().corpse_id);
+		}
+		return;
+	}
 	if (!in->offer_id) {
 		c->Message(Chat::White, "[NMS] That loot offer has expired.");
 		return;

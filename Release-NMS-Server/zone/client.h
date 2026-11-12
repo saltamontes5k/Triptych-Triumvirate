@@ -36,6 +36,8 @@ struct DynamicZoneLocation;
 enum WaterRegionType : int;
 enum class DynamicZoneMemberStatus;
 
+namespace SpiritShroud { struct Template; }
+
 namespace EQ
 {
 	struct ItemData;
@@ -583,7 +585,7 @@ bool RemoveItemByItemUniqueId(const std::string &item_unique_id, uint32 quantity
 	bool        OpenShroudWindow(Mob* npc);
 	void        ApplyShroud(uint32 shroud_id);
 	void        RemoveShroud(bool send_updates = true);
-	void        SaveShroudSnapshot(uint32 shroud_id);
+	void        SaveShroudSnapshot(uint32 shroud_id, bool native_template = false);
 	void        ClearShroudSnapshot();
 	void        LoadAndApplyShroudState();
 	void        ResendShroudState();
@@ -608,6 +610,41 @@ bool RemoveItemByItemUniqueId(const std::string &item_unique_id, uint32 quantity
 	uint32 ShroudAbilityMaxRank(uint32 aa_id) const;
 	void ShroudPurgeOwnedAAs();
 	void FillShroudTransformExtras(ShroudSelf_Struct *shroud);
+
+	// Native RoF2 Spirit Shroud protocol (Custom:EnableSpiritShrouds; see
+	// zone/client_spirit_shroud.cpp and reference/nsqemu-spirit-shrouds/
+	// AUDIT-EQS.md). The quest path above is untouched; both paths share the
+	// m_shrouded flag machinery but key their forms separately.
+	bool IsSpiritShrouded() const { return m_spirit_shroud_template != 0; }
+	const SpiritShroud::Template *SpiritShroudDefinition() const { return m_spirit_shroud_definition.get(); }
+	bool LoadSpiritShroudState();
+	void OpenSpiritShrouds();
+	void OpenSpiritShroudBank();
+	void ChangeSpiritShroud(uint32_t template_id);
+	void ReapplyNativeShroud(uint32_t template_id);
+	void EnterNativeShroud(uint32_t template_id);
+	void RestoreNativeShroud();
+	void IssueNativeStarterItems(const SpiritShroud::Template &t);
+	void RemoveNativeStarterItems(uint32_t template_id);
+	void ShroudRebuildAAArray();
+	void ShroudRebuildRanksFromPP();
+	bool HasSpiritShroudRank(uint32_t rank) const;
+	void SendSpiritShroudProgress();
+	bool TrySpiritShroudAbility(uint32_t action, uint32_t ability);
+	bool CompleteSpiritShroudReturn(uint32_t rank_id);
+	bool IsSpiritShroudStarterItem(const EQ::ItemInstance *item) const;
+	bool CanTransferSpiritShroudItemTree(const EQ::ItemInstance *item) const;
+	void PurchaseSpiritShroudRank(uint32_t rank_id, bool saved_set);
+	float SpiritShroudModelSize() const;
+	std::optional<uint32_t> SpiritShroudAbilityMinimumLevel(uint16_t spell_id, uint32_t rank_id) const;
+	void AwardSpiritShroudExperience(ExpSource source, uint64_t amount, uint8 conlevel = 0xFF,
+		bool already_calculated = false, uint64_t aa_amount = 0);
+	void CalculateSpiritShroudExperience(uint64_t amount, uint8 conlevel, uint32_t percent_to_aa,
+		uint64_t earned_aa, uint64_t &normal, uint64_t &aa, uint64_t &progression);
+	bool RecordSpiritShroudDeath(uint32_t corpse_id, uint64_t requested_loss, uint64_t &applied_loss);
+	bool CanAcceptSpiritShroudResurrection(uint32_t corpse_id);
+	bool SettleSpiritShroudResurrection(uint32_t corpse_id, uint32_t spell_id, uint64_t offered_loss, bool &handled);
+	bool ProcessSpiritShroudCompletion();
 
 	void SetPetCommandState(int button, int state);
 
@@ -1307,7 +1344,7 @@ public:
 	bool   m_aa_winner_valid   = false;
 
 	//New AA Methods
-	void SendAlternateAdvancementRank(int aa_id, int level);
+	void SendAlternateAdvancementRank(int aa_id, int level, const SpiritShroud::Template *shroud_preview = nullptr);
 	void SendAlternateAdvancementTable();
 	void SendAlternateAdvancementStats();
 	// An AA table send is one packet per usable rank (~1.5k at current table size), so the
@@ -2549,6 +2586,7 @@ private:
 	int sent_inventory;
 
 	Timer m_initial_wc;
+	Timer m_nms_loot_restore_timer; // /nmsloot: delayed pending-offer restore after zone-in
 	Client::AttackMode m_attack_mode = AttackMode::UNDEFINED;
 
 	// https://github.com/EQEmu/Server/pull/2479
@@ -2709,6 +2747,18 @@ private:
 	// granted fresh per shroud apply, spent on shroud AAs only, reset on leave.
 	// Kept out of m_pp so the ShroudPersistGuard never sees it.
 	uint32               m_shroud_points             = 0;
+	// Native RoF2 Spirit Shroud protocol state (Custom:EnableSpiritShrouds).
+	// m_spirit_shroud_template keys the active form from
+	// spirit_shroud_templates; the quest path's m_shroud_id stays 0 for it.
+	bool                 m_spirit_shroud_transition  = false;
+	uint32               m_spirit_shroud_template    = 0;
+	uint64_t             m_spirit_shroud_revision    = 0;
+	uint32               m_spirit_shroud_keeper      = 0;
+	uint64_t             m_spirit_shroud_menu_until  = 0;
+	uint64_t             m_spirit_shroud_progress_sent = 0;
+	uint8                m_spirit_shroud_resource_refreshes = 0;
+	std::set<uint32_t>   m_spirit_shroud_aa_ranks;
+	std::shared_ptr<const SpiritShroud::Template> m_spirit_shroud_definition;
 	uint32               m_shroud_points_spent       = 0;
 
 	bool bZoning;

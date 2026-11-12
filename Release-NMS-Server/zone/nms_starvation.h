@@ -7,9 +7,11 @@
 // "NMSStarvation" data bucket so logout, zone changes, and process restarts
 // never reset the clock.
 //
-// Timeline at the shipped defaults: the food/water counters hit 0 on their own
-// (~5.1 real hours from full), then the debuff lands 2 EQ game days later and
-// the death touch at 3. A resurrect buys 1 EQ game day before it kills again.
+// Timeline at the shipped defaults: the clock arms when a counter crosses the
+// hungry/thirsty line (<=3000 — the same point the client warns), ~2.6 real
+// hours from full (monks decay at half speed, so ~5.1 hours), then the debuff
+// lands 2 EQ game days later and the death touch at 3. A resurrect buys 1 EQ
+// game day before it kills again.
 //
 // The debuff spell (all-stat drain + crawl snare) is minted by manifest v355
 // into spells_new id 44036 and reaches zone processes through the shared spell
@@ -26,7 +28,7 @@ namespace NMSStarvation {
 
 	enum Phase : int {
 		Sated = 0,  // no bucket, or reset after eating and drinking
-		Streak = 1, // no food/water; clock running toward the debuff and the DT
+		Streak = 1, // hungry or thirsty; clock running toward the debuff and the DT
 		Grace = 2,  // post-DT window; eating and drinking at any point resets all
 	};
 

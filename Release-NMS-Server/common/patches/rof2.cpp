@@ -30,6 +30,7 @@
 #include "../misc_functions.h"
 #include "../strings.h"
 #include "../inventory_profile.h"
+#include "../housing_placeable.h"
 #include "rof2_structs.h"
 #include "../reward_selection.h"
 #include "../rulesys.h"
@@ -44,6 +45,10 @@
 #include <cassert>
 #include <cinttypes>
 #include <memory>
+#include <optional>
+#include <set>
+#include <cstring>
+#include <vector>
 
 
 namespace RoF2
@@ -5107,6 +5112,121 @@ namespace RoF2
 	}
 
 	// ---------------------------------------------------------------------
+	// Native Spirit Shroud serializers (RoF2 May 2013 protocol): run the
+	// ordinary struct strategy for one packet and capture its encoded bytes.
+	// ---------------------------------------------------------------------
+	namespace {
+		class ShroudEncodingSink final : public EQStreamInterface {
+		public:
+			std::vector<std::vector<uint8_t>> packets;
+			void QueuePacket(const EQApplicationPacket *p, bool = true) override {
+				if (p) packets.emplace_back(p->pBuffer, p->pBuffer + p->size);
+			}
+			void FastQueuePacket(EQApplicationPacket **p, bool ack = true) override {
+				if (p && *p) { QueuePacket(*p, ack); delete *p; *p = nullptr; }
+			}
+			EQApplicationPacket *PopPacket() override { return nullptr; }
+			void Close() override {}
+			void ReleaseFromUse() override {}
+			void RemoveData() override {}
+			std::string GetRemoteAddr() const override { return {}; }
+			uint32 GetRemoteIP() const override { return 0; }
+			uint16 GetRemotePort() const override { return 0; }
+			bool CheckState(EQStreamState) override { return false; }
+			std::string Describe() const override { return "RoF2 prepared encoding"; }
+			EQStreamState GetState() override { return CLOSED; }
+			void SetOpcodeManager(OpcodeManager **) override {}
+			OpcodeManager *GetOpcodeManager() const override { return nullptr; }
+			Stats GetStats() const override { return Stats{}; }
+			void ResetStats() override {}
+			EQStreamManagerInterface *GetManager() const override { return nullptr; }
+		};
+
+		std::optional<std::vector<uint8_t>> ShroudEncode(EmuOpcode opcode, const void *data, size_t size)
+		{
+			if (!data || !size || size > 16 * 1024 * 1024) return std::nullopt;
+			auto sink = std::make_shared<ShroudEncodingSink>();
+			auto *packet = new EQApplicationPacket(opcode, size);
+			std::memcpy(packet->pBuffer, data, size);
+			struct_strategy.Encode(&packet, sink, false);
+			delete packet;
+			if (sink->packets.size() != 1 || sink->packets.front().empty()) return std::nullopt;
+			return std::move(sink->packets.front());
+		}
+	}
+
+	std::optional<std::vector<uint8_t>> SerializeShroudSpawn(const Spawn_Struct &spawn)
+	{
+		return ShroudEncode(OP_ZoneSpawns, &spawn, sizeof(spawn));
+	}
+
+	std::optional<std::vector<uint8_t>> SerializeShroudNormalProfile(const PlayerProfile_Struct &profile)
+	{
+		return ShroudEncode(OP_PlayerProfile, &profile, sizeof(profile));
+	}
+
+	std::optional<std::vector<uint8_t>> SerializeShroudInventory(const std::vector<std::pair<int16_t, const EQ::ItemInstance*>> &roots)
+	{
+		if (roots.size() > 4096) return std::nullopt;
+		EQ::OutBuffer out;
+		uint32_t count = static_cast<uint32_t>(roots.size());
+		out.write(reinterpret_cast<const char*>(&count), sizeof(count));
+		size_t nodes = 0;
+		std::set<int16_t> slots;
+		const auto valid_tree = [&](const auto &self, const EQ::ItemInstance &item, size_t depth) -> bool {
+			if (depth > 8 || ++nodes > 4096 || !item.GetUnscaledItem() || item.GetMerchantSlot()) return false;
+			for (uint8_t slot = EQ::invbag::SLOT_BEGIN; slot <= EQ::invbag::SLOT_END; ++slot)
+				if (const auto *child = item.GetItem(slot); child && !self(self, *child, depth + 1)) return false;
+			return true;
+		};
+		for (const auto &root : roots) {
+			if (!root.second || !slots.insert(root.first).second || !valid_tree(valid_tree, *root.second, 0)) return std::nullopt;
+			const auto previous = out.tellp();
+			SerializeItem(out, root.second, root.first, 0, ItemPacketCharInventory);
+			if (out.tellp() <= previous || out.size() > 16 * 1024 * 1024) return std::nullopt;
+		}
+		const auto size = out.size();
+		auto *bytes = out.detach();
+		std::vector<uint8_t> result(bytes, bytes + size);
+		delete[] bytes;
+		return result;
+	}
+
+	std::optional<std::vector<uint8_t>> SerializeShroudBankItem(const EQ::ItemInstance &item, int16_t slot)
+	{
+		if (slot < EQ::invslot::GENERAL_BEGIN || slot > EQ::invslot::GENERAL_END) return std::nullopt;
+		size_t nodes = 0;
+		const auto valid = [&](const auto &self, const EQ::ItemInstance &value, size_t depth) -> bool {
+			if (depth > 8 || ++nodes > 4096 || !value.GetUnscaledItem() || value.GetMerchantSlot()) return false;
+			for (uint8_t i = EQ::invbag::SLOT_BEGIN; i <= EQ::invbag::SLOT_END; ++i)
+				if (const auto *child = value.GetItem(i); child && !self(self, *child, depth + 1)) return false;
+			return true;
+		};
+		if (!valid(valid, item, 0)) return std::nullopt;
+		const auto serialized = item.Serialize(slot);
+		std::vector<uint8_t> input(4 + serialized.size());
+		const uint32_t type = ItemPacketTrade;
+		std::memcpy(input.data(), &type, 4);
+		std::memcpy(input.data() + 4, serialized.data(), serialized.size());
+		auto bytes = ShroudEncode(OP_ItemPacket, input.data(), input.size());
+		if (!bytes || bytes->size() <= 4 || bytes->size() > 16 * 1024 * 1024) return std::nullopt;
+		return bytes;
+	}
+
+	std::optional<std::vector<uint8_t>> SerializeShroudPreviewItem(const EQ::ItemInstance &instance)
+	{
+		if (!instance.GetUnscaledItem() || instance.GetMerchantSlot()) return std::nullopt;
+		std::unique_ptr<EQ::ItemInstance> root(instance.Clone());
+		if (!root) return std::nullopt;
+		if (root->IsClassBag()) root->Clear();
+		EQ::OutBuffer buffer;
+		SerializeItem(buffer, root.get(), EQ::invslot::slotCursor, 0, ItemPacketViewLink);
+		if (!buffer.good() || !buffer.size() || buffer.size() > 65535) return std::nullopt;
+		const auto bytes = buffer.str();
+		return std::vector<uint8_t>(bytes.begin(), bytes.end());
+	}
+
+	// ---------------------------------------------------------------------
 	// OP_Shroud self profile block.
 	//
 	// The RoF2 client applier (eqgame+0x5789B0) reads a fixed 20472-byte
@@ -7433,7 +7553,9 @@ namespace RoF2
 		//evolve_string; // Some String, but being evolution related is just a guess
 
 		iqbs.Heirloom = 0;
-		iqbs.Placeable = 0;
+		// The reviewed furniture catalog decides this; 0 made the client refuse every
+		// placement before it ever sent a packet ("no furniture in your bags to place here").
+		iqbs.Placeable = HousingPlaceable::Is(item->ID) ? 1 : 0;
 		iqbs.unknown_RoF_6 = 0;	// 0 New to March 21 2012 client
 		iqbs.unknown28 = -1;
 		iqbs.unknown29 = packet_type == ItemPacketInvalid ? 0xFF : 0;
@@ -7445,6 +7567,39 @@ namespace RoF2
 		iqbs.unknown39 = packet_type == ItemPacketInvalid ? 0 : 1;;
 
 		ob.write((const char*)&iqbs, sizeof(RoF2::structs::ItemQuaternaryBodyStruct));
+
+		// RoF2 housing metadata tail: 72 bytes between the quaternary body and the subitem
+		// count (reader 0x7f6bf0 / tail 0x7f7bbb). Unlike the struct's Placeable byte, this is
+		// what the housing item parser consumes; omitting it made the client read the subitem
+		// count as placeable=0 and grey out every placement.
+		{
+			auto put32 = [&ob](uint32_t value) { ob.write(reinterpret_cast<const char *>(&value), sizeof(value)); };
+			auto putf  = [&ob](float value) { ob.write(reinterpret_cast<const char *>(&value), sizeof(value)); };
+			const uint8_t zero = 0;
+			const uint8_t one  = 1;
+
+			put32(HousingPlaceable::Is(item->ID) ? 1u : 0u);   // placeable
+			ob.write(reinterpret_cast<const char *>(&zero), 1); // ignore_collisions
+			put32(0);                                          // placement_type: floor
+			put32(0);                                          // definition_id
+			putf(0.0f); putf(0.0f);                            // scale min / max
+			put32(0); put32(0);                                // upkeep id / max per estate
+			ob.write(reinterpret_cast<const char *>(&zero), 1); // housepet filename (empty, NUL)
+			ob.write(reinterpret_cast<const char *>(&zero), 1); // interactive
+			put32(0xFFFFFFFFu);                                // trophy benefit id
+			ob.write(reinterpret_cast<const char *>(&zero), 1); // disable rotation
+			ob.write(reinterpret_cast<const char *>(&zero), 1); // disable free placement
+			put32(0);                                          // respawn interval
+			putf(0.0f); putf(0.0f); putf(0.0f); putf(0.0f);    // default scale/heading/pitch/roll
+			ob.write(reinterpret_cast<const char *>(&zero), 1); // socket subclass count
+			for (int i = 0; i < 4; ++i) {                      // collectible/no_destroy/marketplace/no_zone
+				ob.write(reinterpret_cast<const char *>(&zero), 1);
+			}
+			put32(0);                                          // maker id
+			ob.write(reinterpret_cast<const char *>(&zero), 1); // no_ground
+			put32(0);                                          // estate id count
+			ob.write(reinterpret_cast<const char *>(&one), 1);  // instance_placeable
+		}
 
 		EQ::OutBuffer::pos_type count_pos = ob.tellp();
 		uint32 subitem_count = 0;

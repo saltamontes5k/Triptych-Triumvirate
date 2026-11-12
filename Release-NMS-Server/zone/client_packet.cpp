@@ -144,7 +144,6 @@ struct LogOnlyOpcode {
 // opcode name instead of dropping it as unknown; it grants no behaviour.
 #define NMS_LOG_ONLY(op) { op, #op },
 static const LogOnlyOpcode k_log_only_rof2[] = {
-	NMS_LOG_ONLY(OP_RealEstateHouseSwap)
 	NMS_LOG_ONLY(OP_RealEstateEscrow)
 	NMS_LOG_ONLY(OP_RealEstateTextRequest)
 	NMS_LOG_ONLY(OP_RealEstateLoadLayout)
@@ -160,7 +159,6 @@ static const LogOnlyOpcode k_log_only_rof2[] = {
 	NMS_LOG_ONLY(OP_RealEstatePlacementEnd)
 	NMS_LOG_ONLY(OP_RealEstateOperationResult)
 	NMS_LOG_ONLY(OP_RealEstateCustomInteraction)
-	NMS_LOG_ONLY(OP_RealEstateExit)
 	NMS_LOG_ONLY(OP_RealEstateTrophyOpen)
 	NMS_LOG_ONLY(OP_RealEstateTrophyToggle)
 	NMS_LOG_ONLY(OP_RealEstateTrophy)
@@ -192,10 +190,10 @@ static const LogOnlyOpcode k_log_only_rof2[] = {
 	NMS_LOG_ONLY(OP_MercenaryCostUpdate)
 	NMS_LOG_ONLY(OP_MercenaryCurrencyMessage)
 	NMS_LOG_ONLY(OP_MercenaryTimerUpdate)
-	NMS_LOG_ONLY(OP_SpiritShroudAbilityRequest)
-	NMS_LOG_ONLY(OP_SpiritShroudEquipmentRequest)
-	NMS_LOG_ONLY(OP_SpiritShroudComplete)
-	NMS_LOG_ONLY(OP_SpiritShroudBank)
+	// Spirit Shroud wire notes: AbilityRequest/EquipmentRequest/Complete/Bank
+	// now have real handlers (native path, Custom:EnableSpiritShrouds);
+	// BankItems/BankEmpty are S2C-only in the minimal bank pass and stay
+	// logged until full custody retrieval lands.
 	NMS_LOG_ONLY(OP_SpiritShroudBankItems)
 	NMS_LOG_ONLY(OP_SpiritShroudBankEmpty)
 };
@@ -498,6 +496,8 @@ void MapOpcodes()
 	ConnectedOpcodes[OP_RaidDelegateAbility] = &Client::Handle_OP_RaidDelegateAbility;
 	ConnectedOpcodes[OP_RaidClearNPCMarks] = &Client::Handle_OP_RaidClearNPCMarks;
 	ConnectedOpcodes[OP_RandomReq] = &Client::Handle_OP_RandomReq;
+	ConnectedOpcodes[OP_RealEstateExit] = &Client::Handle_OP_RealEstateExit;
+	ConnectedOpcodes[OP_RealEstateHouseSwap] = &Client::Handle_OP_RealEstateHouseSwap;
 	ConnectedOpcodes[OP_RealEstateGo] = &Client::Handle_OP_RealEstateGo;
 	ConnectedOpcodes[OP_RealEstateItemQuery] = &Client::Handle_OP_RealEstateItemQuery;
 	ConnectedOpcodes[OP_RealEstateNeighborhood] = &Client::Handle_OP_RealEstateNeighborhood;
@@ -552,6 +552,12 @@ void MapOpcodes()
 	ConnectedOpcodes[OP_ShroudSelect] = &Client::Handle_OP_ShroudSelect;
 	ConnectedOpcodes[OP_ShroudSelectCancel] = &Client::Handle_OP_ShroudSelectCancel;
 	ConnectedOpcodes[OP_ShroudRequestStats] = &Client::Handle_OP_ShroudRequestStats;
+	// Native RoF2 Spirit Shroud protocol (Custom:EnableSpiritShrouds); the
+	// shared-value handlers route by rule and the native handlers self-gate.
+	ConnectedOpcodes[OP_SpiritShroudAbilityRequest] = &Client::Handle_OP_SpiritShroudPreview;
+	ConnectedOpcodes[OP_SpiritShroudEquipmentRequest] = &Client::Handle_OP_SpiritShroudPreview;
+	ConnectedOpcodes[OP_SpiritShroudComplete] = &Client::Handle_OP_SpiritShroudComplete;
+	ConnectedOpcodes[OP_SpiritShroudBank] = &Client::Handle_OP_SpiritShroudBank;
 	ConnectedOpcodes[OP_ShopEnd] = &Client::Handle_OP_ShopEnd;
 	ConnectedOpcodes[OP_ShopPlayerBuy] = &Client::Handle_OP_ShopPlayerBuy;
 	ConnectedOpcodes[OP_ShopPlayerSell] = &Client::Handle_OP_ShopPlayerSell;
@@ -643,6 +649,65 @@ int Client::HandlePacket(const EQApplicationPacket *app)
 	);
 
 	EmuOpcode opcode = app->GetOpcode();
+	// Native Spirit Shroud fences (Custom:EnableSpiritShrouds path only --
+	// the legacy quest shroud keeps its own behavior). While a native form is
+	// active the character's wallet/economy surfaces stay closed: trading,
+	// bazaar, banker, parcels, ground spawns and crafting all ride ordinary
+	// inventory the form does not own.
+	if (IsSpiritShrouded() && RuleB(Custom, EnableSpiritShrouds)) {
+		if (opcode == OP_Trader || opcode == OP_BazaarSearch || opcode == OP_AltCurrencyMerchantRequest) {
+			return true;
+		}
+		if (opcode == OP_BankerChange || opcode == OP_MoveCoin) {
+			return true;
+		}
+		if (opcode == OP_GroundSpawn || opcode == OP_GuildBank || opcode == OP_TradeSkillCombine ||
+			opcode == OP_RecipeAutoCombine || opcode == OP_AugmentItem || opcode == OP_TributeItem ||
+			opcode == OP_GuildTributeDonateItem || opcode == OP_ShopSendParcel ||
+			opcode == OP_AltCurrencySell || opcode == OP_AltCurrencyReclaim) {
+			return true;
+		}
+		if (opcode == OP_MoveMultipleItems) {
+			// Bulk rearrangement stays in the main-inventory domain; the bank
+			// is inaccessible in a form.
+			if (app->size >= sizeof(MultiMoveItem_Struct)) {
+				auto *moves = reinterpret_cast<const MultiMoveItem_Struct *>(app->pBuffer);
+				if (!moves->count || moves->count > 100 ||
+					app->size != sizeof(MultiMoveItem_Struct) + sizeof(MultiMoveItemSub_Struct) * moves->count) {
+					return true;
+				}
+				for (uint32 i = 0; i < moves->count; ++i) {
+					if (moves->moves[i].from_slot.Slot < EQ::invslot::GENERAL_BEGIN ||
+						moves->moves[i].from_slot.Slot > EQ::invslot::slotCursor ||
+						moves->moves[i].to_slot.Slot < EQ::invslot::GENERAL_BEGIN ||
+						moves->moves[i].to_slot.Slot > EQ::invslot::slotCursor) {
+						return true;
+					}
+				}
+			} else {
+				return true;
+			}
+		}
+		if ((opcode == OP_MoveItem || opcode == OP_DeleteItem || opcode == OP_DeleteCharge) &&
+			app->size == sizeof(MoveItem_Struct)) {
+			auto *move = reinterpret_cast<const MoveItem_Struct *>(app->pBuffer);
+			const auto held_bank = [this](uint32_t slot) {
+				return (slot >= EQ::invslot::SHARED_BANK_BEGIN && slot <= EQ::invslot::SHARED_BANK_END) ||
+					(slot >= EQ::invbag::SHARED_BANK_BAGS_BEGIN && slot <= EQ::invbag::SHARED_BANK_BAGS_END) ||
+					((slot >= EQ::invslot::BANK_BEGIN && slot <= EQ::invslot::BANK_END) ||
+						(slot >= EQ::invbag::BANK_BAGS_BEGIN && slot <= EQ::invbag::BANK_BAGS_END));
+			};
+			if (held_bank(move->from_slot) || held_bank(move->to_slot)) {
+				return true;
+			}
+			const auto external = [](uint32_t slot) {
+				return slot >= EQ::invslot::WORLD_BEGIN && slot <= EQ::invslot::WORLD_END;
+			};
+			if (external(move->from_slot) || external(move->to_slot)) {
+				return true;
+			}
+		}
+	}
 	if (opcode == OP_AckPacket) {
 		return true;
 	}
@@ -809,6 +874,11 @@ void Client::ReapplyBuff(uint32 index, bool from_suppress)
 // Finish client connecting state
 void Client::CompleteConnect()
 {
+	// Native Spirit Shroud state metadata loads first (form definition and
+	// owned-rank set for the protocol path); the persisted shroud re-apply
+	// below then branches on it.
+	LoadSpiritShroudState();
+
 	// If the zone was killed mid-shroud, restore the real profile before any
 	// class/stat logic runs so the character is never stranded as a shroud;
 	// otherwise re-apply a persisted shroud (shrouds survive zoning/relogging).
@@ -1009,7 +1079,10 @@ void Client::CompleteConnect()
 	}
 
 	NmsVaultOnZoneIn(this);
-	NmsLootOfferRestoreOnZoneIn(this);
+	// Do not send the loot window packet during CompleteConnect: the client UI is not
+	// ready yet and MacroQuest faults on the CXStr-backed window. Process() sends it
+	// after a short settle delay instead.
+	m_nms_loot_restore_timer.Start(3000);
 
 	DeleteEntityVariable(SEE_BUFFS_FLAG);
 
@@ -2253,6 +2326,13 @@ void Client::Handle_OP_AAAction(const EQApplicationPacket *app)
 		return;
 	}
 	AA_Action* action = (AA_Action*)app->pBuffer;
+
+	// Native monster-AA actions (purchase/activate) route through the native
+	// service while a Spirit Shroud form is active; the ordinary AA economy
+	// is frozen for the form.
+	if (IsSpiritShrouded() && TrySpiritShroudAbility(action->action, action->ability)) {
+		return;
+	}
 
 	if (action->action == aaActionActivate) {//AA Hotkey
 		LogAA("Activating AA [{}]", action->ability);
@@ -14323,6 +14403,12 @@ void Client::Handle_OP_RezzAnswer(const EQApplicationPacket *app)
 	OPRezzAnswer(r->action, r->spellid, r->zone_id, r->instance_id, r->x, r->y, r->z);
 
 	if (r->action == ResurrectionActions::Accept) {
+		// A shrouded death's debit lives in the original-profile ledger; only
+		// a recorded shroud corpse may answer a resurrection while in a form.
+		if (IsSpiritShrouded() && !CanAcceptSpiritShroudResurrection(PendingRezzDBID)) {
+			Message(Chat::Yellow, "This resurrection cannot be accepted in your current form.");
+			return;
+		}
 		if (PlayerEventLogs::Instance()->IsEventEnabled(PlayerEvent::REZ_ACCEPTED)) {
 			auto e = PlayerEvent::ResurrectAcceptEvent{
 				.resurrecter_name = r->rezzer_name,
@@ -15048,6 +15134,15 @@ void Client::Handle_OP_ShopPlayerSell(const EQApplicationPacket *app)
 	}
 	RDTSC_Timer t1(true);
 	Merchant_Purchase_Struct* mp = (Merchant_Purchase_Struct*)app->pBuffer;
+
+	// A native Spirit Shroud form's temporary supplies cannot be sold.
+	if (IsSpiritShrouded()) {
+		auto *selling = GetInv().GetItem(static_cast<int16>(mp->itemslot));
+		if (!CanTransferSpiritShroudItemTree(selling)) {
+			Message(Chat::Yellow, "Your shroud's temporary supplies cannot be sold.");
+			return;
+		}
+	}
 
 	Mob* vendor = entity_list.GetMob(mp->npcid);
 

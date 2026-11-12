@@ -43,6 +43,7 @@
 #include "event_codes.h"
 #include "guild_mgr.h"
 #include "map.h"
+#include "nms_loot_offers.h"
 #include "nms_vault.h"
 #include "petitions.h"
 #include "queryserv.h"
@@ -76,6 +77,12 @@ bool Client::Process() {
 		}
 
 		HousingClientProcess(this);
+
+		// /nmsloot: send pending offers only after the client UI has settled. The old
+		// CompleteConnect send ran before MacroQuest's window tree was ready.
+		if (m_nms_loot_restore_timer.Check()) {
+			NmsLootOfferRestoreOnZoneIn(this);
+		}
 
 		// Coalesced AA table flush: see Client::SendAlternateAdvancementTable.
 		if (m_aa_table_send_pending &&
@@ -136,7 +143,16 @@ bool Client::Process() {
 		// SendHPUpdate calls hpupdate_timer.Start so it can delay this timer, so lets not reset with the check
 		// since the function will anyways
 		if (hpupdate_timer.Check(false)) {
-			SendHPUpdate();
+			// Native Spirit Shroud forms: the client's alternate profile loads
+			// its resources late, so the first few ticks re-send the resource
+			// triple to settle the display.
+			const bool refresh_shroud_resources = IsSpiritShrouded() && m_spirit_shroud_resource_refreshes;
+			SendHPUpdate(refresh_shroud_resources);
+			if (refresh_shroud_resources) {
+				--m_spirit_shroud_resource_refreshes;
+				SendManaUpdate();
+				SendEnduranceUpdate();
+			}
 		}
 
 		// Deferred zone-in shroud re-apply (see LoadAndApplyShroudState).
@@ -1375,9 +1391,18 @@ void Client::OPRezzAnswer(uint32 Action, uint32 SpellID, uint16 ZoneID, uint16 I
 
 	if (Action == 1)
 	{
-		// Mark the corpse as rezzed in the database, just in case the corpse has buried, or the zone the
-		// corpse is in has shutdown since the rez spell was cast.
-		database.MarkCorpseAsResurrected(PendingRezzDBID);
+		// A recorded shroud death's XP debit settles through the original-
+		// profile ledger instead of the ordinary corpse XP path; a refused
+		// claim leaves the corpse untouched for a retry.
+		bool shroud_managed = false;
+		if (!SettleSpiritShroudResurrection(PendingRezzDBID, SpellID, PendingRezzXP, shroud_managed)) {
+			return;
+		}
+		if (!shroud_managed) {
+			// Mark the corpse as rezzed in the database, just in case the corpse has buried, or the zone the
+			// corpse is in has shutdown since the rez spell was cast.
+			database.MarkCorpseAsResurrected(PendingRezzDBID);
+		}
 		LogSpells("Player [{}] got a [{}] Rezz spellid [{}] in zone[{}] instance id [{}]",
 				name, (uint16)spells[SpellID].base_value[0],
 				SpellID, ZoneID, InstanceID);
@@ -1443,10 +1468,12 @@ void Client::OPRezzAnswer(uint32 Action, uint32 SpellID, uint16 ZoneID, uint16 I
 			SetEndurance(GetMaxEndurance() / 20);
 		}
 
-		if(spells[SpellID].base_value[0] < 100 && spells[SpellID].base_value[0] > 0 && PendingRezzXP > 0) {
-			SetEXP(ExpSource::Resurrection, ((int)(GetEXP()+((float)((PendingRezzXP / 100) * spells[SpellID].base_value[0])))), GetAAXP(), true);
-		} else if (spells[SpellID].base_value[0] == 100 && PendingRezzXP > 0) {
-			SetEXP(ExpSource::Resurrection, (GetEXP() + PendingRezzXP), GetAAXP(), true);
+		if(!shroud_managed) {
+			if(spells[SpellID].base_value[0] < 100 && spells[SpellID].base_value[0] > 0 && PendingRezzXP > 0) {
+				SetEXP(ExpSource::Resurrection, ((int)(GetEXP()+((float)((PendingRezzXP / 100) * spells[SpellID].base_value[0])))), GetAAXP(), true);
+			} else if (spells[SpellID].base_value[0] == 100 && PendingRezzXP > 0) {
+				SetEXP(ExpSource::Resurrection, (GetEXP() + PendingRezzXP), GetAAXP(), true);
+			}
 		}
 
 		//Was sending the packet back to initiate client zone...

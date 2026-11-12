@@ -243,6 +243,10 @@ public:
 
 	virtual void UpdateEquipmentLight();
 
+	// Native Spirit Shroud deaths: bind the requested XP loss to this corpse
+	// in the original-profile ledger (no-op for ordinary deaths).
+	void RecordShroudDeath(Client *c, uint32 requested_loss);
+
 	/* Custom Seasonal\Hardcore */
 	bool IsHardcore() { return m_hardcore; }
 	bool IsSeasonal() { return m_seasonal; }

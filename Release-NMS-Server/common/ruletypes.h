@@ -1235,6 +1235,11 @@ RULE_BOOL(Custom, 	NMSVaultScriptPanel, 				false, 	"Render the Nautilus Vault a
 RULE_BOOL(Custom, 	ShroudsEnabled, 						true, "Enable the spirit-shroud system (Shrouds window and shroud forms).")
 RULE_INT(Custom, 	ShroudLiveMode, 						0, "Bitmask for live-like shroud AAs / monster points: 1 = profile block 0x00 shroud flag, 2 = profile block 0x4FC0 shroud-state flag, 4 = live-like strip (display gear/spellbook/AA swap) + monster points + shroud AA purchases (categories 3/4), 8 = server-authoritative client shroud flag (writes the state dword at profile block 0x350C; requires the patched dinput8.dll that retargets the store at eqgame+0x579253 from BaseProfile+0x3408 to +0x340C). Recommended 12.")
 RULE_INT(Custom, 	ShroudMonsterPointScale, 				100, "Percent multiplier applied to the monster-point grant for a shroud form (100 = the live guide's baseline ladder: a 10-point starter below level 20, then 32/36/40/45/50/55 at levels 20-45, 78 at 50, 84 at 55, 91 at 60, 97 at 65, 104 at 70). 0 grants no monster points at all (the guide's strict values, where a low-level form's basics are free); the guide's per-form totals otherwise vary by up to about 40 percent, so raise this if the baseline feels stingy.")
+// Native RoF2 Spirit Shroud protocol (ported from the nightstalker6669 e7cb5dc
+// reconstruction). Sits beside the quest-path rules above; both paths share the
+// client surface but never run simultaneously for one character.
+RULE_BOOL(Custom, 	EnableSpiritShrouds, 					false, "Enable the native RoF2 Spirit Shroud window protocol (16-message May 2013 client set) and its spirit_shroud_* catalog/progression storage. Requires the v388 migrations; entry then rides the shroud snapshot path. Legacy quest shrouds (Custom:ShroudsEnabled) are unaffected.")
+RULE_BOOL(Custom, 	AllowTestSpiritShrouds, 				true, "Offer test_only Spirit Shroud templates (starter catalog) while the verified live catalog is incomplete. Nested under Custom:EnableSpiritShrouds.")
 
 // NMS Options
 RULE_BOOL(Custom, 	SuspendGroupBuffs, 						true, 	"Enable this to cause self buffs and group's buffs to not tick down")
@@ -1281,16 +1286,16 @@ RULE_BOOL(Custom, 	ProcLockerStacks,					true, "When true, the Nautilus Vault Pr
 RULE_BOOL(Custom, 	ProcLockerModSlots,					true, "When true, Nautilus Vault slots 84-87 (the Foci/Skill Mod placeholders on the Proc Locker page) lend their item's skill mods, instrument mods, and focus effects - never stats or procs. Free-form: any non-container item can be parked, which is how a bard parks a second instrument.")
 
 // /nmsloot personal loot offers (mukluk4/Modular-Options loot-offers). Needs the table from
-// migration v375 and a loot-capable client (our dinput8 window or the Hailstone add-on); a
+// migration v375 and a loot window client (our dinput8 window or the Hailstone add-on); a
 // client without either sees nothing, so keep NmsLootOffers off until the dll has shipped.
-// Corpse emptying also requires EVERY recipient to be offer-capable (mixed groups keep their
-// corpse loot), so the emptying rules below can never delete loot someone cannot see. They
-// default on: the personal rolls replace the corpse's loot-table items, which is what makes
-// the system single-loot. Turning either off restores the older double-loot window.
-RULE_BOOL(Custom, 	NmsLootOffers,						false, "/nmsloot: on an NPC's death, roll its loot again for the killer and each group or raid member in the zone and send it to their personal loot window. Keep/Sell/Tribute/Bank/Vault/Destroy/Pass from anywhere in the zone; expired offers are delivered to bags when possible. Off = corpse loot only")
+// Corpse emptying follows this server's copy rule: with 2+ recipients (and solo when
+// NmsLootEmptySoloCorpse is on) the corpse's loot-table items are removed and every
+// recipient gets a copy of exactly what was removed; quest-added items stay (lootdrop_id 0).
+// With an emptying rule off, the older independent per-player roll remains.
+RULE_BOOL(Custom, 	NmsLootOffers,						false, "/nmsloot: on an NPC's death, create personal loot offers for the killer and each group or raid member in the zone. When a corpse-empty rule is on, each recipient gets a copy of exactly the loot-table items removed from the corpse; otherwise the loot is rolled independently per player. Keep/Sell/Tribute/Bank/Vault/Destroy/Pass from anywhere in the zone; expired offers are delivered to bags when possible. Off = corpse loot only")
 RULE_INT(Custom, 	NmsLootOfferExpireSeconds,			300, "Seconds before an unclaimed /nmsloot offer expires (the client countdown)")
-RULE_BOOL(Custom, 	NmsLootEmptyGroupCorpse,			true, "With /nmsloot offers going to 2 or more offer-capable players, remove the corpse's loot table items (quest-added items stay) and let the emptied corpse decay at once. On by default: the personal rolls are the loot. Off keeps the old corpse loot alongside them. A mixed group (any recipient without an offer window) always keeps corpse loot")
-RULE_BOOL(Custom, 	NmsLootEmptySoloCorpse,				true, "With /nmsloot offers going to a lone offer-capable player, remove the corpse's loot table items too, so only the personal roll remains (quest-added items stay). On by default: a solo kill is one loot source, not two. Off gives BOTH the corpse loot and the personal roll")
+RULE_BOOL(Custom, 	NmsLootEmptyGroupCorpse,			true, "With /nmsloot offers going to 2 or more players, remove the corpse's loot-table items, give every recipient a copy of exactly the items removed (quest-added items stay) and let the emptied corpse decay at once. On by default")
+RULE_BOOL(Custom, 	NmsLootEmptySoloCorpse,				true, "With /nmsloot offers going to a lone player, do the same: remove the corpse's loot-table items, give the player a copy of exactly the items removed, so only one loot source remains (quest-added items stay). On here; upstream defaults it off")
 RULE_REAL(Custom, 	PowerSourceDrainMultiplier, 		1.0000000000000, "Global multiplier applied to Power Source drain rate (set below 1.0 to slow drain).")
 
 // Level-based zone version routing

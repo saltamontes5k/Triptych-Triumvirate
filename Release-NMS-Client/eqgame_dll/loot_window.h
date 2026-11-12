@@ -22,6 +22,8 @@
 // default for items with no rule (Ask / Keep / Bank). There are deliberately no sell rules and
 // no auto-sell default: the 150-byte offer entry carries no sell value, so an auto-sell of a
 // zero-value item would be refused, re-saved under a new offer id and answered again forever.
+VOID CmdNmsLoot(PSPAWNINFO pChar, PCHAR szLine);
+
 class LootWnd : public CCustomWnd {
 public:
     LootWnd();
@@ -33,6 +35,7 @@ public:
     static void Shutdown();
     static void OnIncomingPacket(uint16_t opcode, void* buf, size_t size);
     static LootWnd* GetInstance();
+    static void ShowWindow();   // /nmsloot: ask the server for a refresh, then show the list
 
     void HandleOfferList(const void* buf, size_t size);
 
@@ -81,6 +84,7 @@ private:
         ACT_VAULT   = 5,
         ACT_DESTROY = 6,
         ACT_PASS    = 7,
+        ACT_REFRESH = 8,   // /nmsloot: resend the pending list, no decision
         ACT_RETURN  = 9,
     };
 
