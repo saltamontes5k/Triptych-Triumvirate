@@ -14,9 +14,9 @@ sub EVENT_SAY {
 
     if ($text=~/hail/i) {
         if (plugin::GetClassesCount($client) <= 1) {
-            plugin::NPCTell("Ah, a fresh egg arrives, uncracked. Your shell waits for something to stir it. Do you wish to surrender yourself to the [pull of the sky]?");
+            plugin::NPCTell("Ah. A new arrival. I would offer encouragement, but the wilderness will strip that off you in your first ten minutes. If you would rather leave your fate to chance - and chance is cruel - I offer the [pull of the sky].");
         } else {
-            plugin::NPCTell("You dare stand before this bird, heavy with the silt of your choices? Your will has tangled what should fly straight. I may yet [reshape your flight], if you have the resolve.");
+            plugin::NPCTell("You again. More classes than sense, which is at least a start. I can [reshape your flight], if you have given up on doing it yourself.");
         }
 
         my $free_class_remove = ($client->GetBucket("free_remove_class_used") || 0);
@@ -34,10 +34,10 @@ sub EVENT_SAY {
 
     if ($text=~/pull of the sky/i) {
         if (plugin::GetClassesCount($client) == 1) {
-            plugin::NPCTell("You will be carried wherever the wind wills, impossible to predict. Are you certain that you wish to do this?");
+            plugin::NPCTell("You will be assigned three classes at random, and no, you do not get to pick. Think of it as an adventure, or a mistake - the game has never distinguished the two. Are you certain that you wish to do this?");
             plugin::YellowText("WARNING: If you [".quest::saylink('randomize_me_soul', 1, 'continue')."], you will be assigned three random classes. This decision cannot be reversed.");
         } else {
-            plugin::NPCTell("Creature of flesh. You are no bird; your will has already weighed you down. Begone.");
+            plugin::NPCTell("You already have your classes. There is nothing here for you but regret. Move along.");
         }
         return;
     }
@@ -85,10 +85,10 @@ sub EVENT_SAY {
 
             my $full_class_name = plugin::GetPrettyClassString($client);
 
-            plugin::WorldAnnounce("$name has flung themselves from the nest, drawing random classes ($full_class_name).");
-            plugin::NPCTell("Your wings are set. Go and fly.");
+            plugin::WorldAnnounce("$name surrendered all choice and received: ($full_class_name). Congratulations, probably.");
+            plugin::NPCTell("There. Done. Go and use your new classes boldly - or at least memorably.");
         } else {
-            plugin::NPCTell("Creature of flesh. You are no bird; your will has already weighed you down. Begone.");
+            plugin::NPCTell("You already have your classes. There is nothing here for you but regret. Move along.");
         }
         return;
     }
@@ -109,15 +109,14 @@ sub EVENT_SAY {
             my $classes_string = GetClassLinkString();
 
             plugin::NPCTell(
-                "Ah, another soul returns to the nest. I am A Big Bird, "
-            . "the keeper of the sky, where every path is taken and abandoned. Your brittle life is but a feather on a vast and patient wind.\n\n"
-            . "I could pluck one of your classes away, $classes_string, and let another grow in its place.\n\n"
+                "Yes, I am a big bird. No, I will not explain it. I remove classes, reset abilities, and adjust levels - the only honest work in this bazaar, since everything here is just a way to die slightly differently.\n\n"
+            . "Pick a class to abandon: $classes_string.\n\n"
             . "Or perhaps you would prefer me to ["
             . quest::saylink("reset_aa", 1, "restore and reallocate your alternate advancement abilities")
-            . "], allowing you to reclaim and reshape their power?\n\n"
-            . "Should you desire, I may even grant you the opportunity to ["
+            . "] - a full refund of every ability point, no questions asked.\n\n"
+            . "And if you want to skip the journey entirely, I will ["
             . quest::saylink("adjust_level", 1, "adjust your level")
-            . "]. This will allow you to rise or sink to a height of your choice, for a cost of 500 platinum pieces per level adjusted."
+            . "] for 500 platinum pieces per level - cash up front, obviously."
             );
         }
     }
@@ -142,9 +141,9 @@ sub EVENT_SAY {
 
         my $options_string = join(", ", @level_options);
         plugin::NPCTell(
-            "To change the height at which you fly through the world will cost you 500 platinum pieces per level changed. "
-        . "Behold, the perches I may offer you: $options_string. "
-        . "Choose with care, for this bird does not give twice."
+            "Level adjustments cost 500 platinum pieces per level changed, payable in advance. "
+        . "The levels I sell: $options_string. "
+        . "Choose quickly - I have other customers, and none of them are interesting either."
         );
     }
 
@@ -160,7 +159,7 @@ sub EVENT_SAY {
             # Display YellowText confirmation for level change
             if ($level_difference == 0) {
                 plugin::YellowText(
-                    "You have selected your current level ($current_level). No changes are required, and no cost will be incurred."
+                    "You have selected your current level ($current_level). An excellent choice - it costs nothing and changes nothing."
                 );
             } else {
                 plugin::YellowText(
@@ -172,7 +171,7 @@ sub EVENT_SAY {
             }
         } else {
             plugin::NPCTell(
-                "Such a request is beyond my notice. Choose a perch from those I have offered."
+                "That level is not on the menu. Pick one I actually offered."
             );
         }
     }
@@ -189,15 +188,15 @@ sub EVENT_SAY {
 
             if ($level_difference == 0) {
                 plugin::NPCTell(
-                    "You remain at Level $current_level. No changes were made, and no cost was incurred. "
-                . "Seek me again if you truly wish to change your height."
+                    "You remain at Level $current_level. No changes were made, and no platinum was harmed. "
+                . "Come back when you mean it."
                 );
             } elsif ($client->TakeMoneyFromPP($cost_in_copper, 1)) {
                 plugin::YellowText("You spent $cost_in_platinum platinum pieces.");
                 $client->SetLevel($desired_level,1);
                 plugin::NPCTell(
                     "Your level has been adjusted to $desired_level for a cost of $cost_in_platinum platinum pieces. "
-                . "Fly through this new height wisely, for even my wings have their limits."
+                . "Whether that was wise is now your problem."
                 );
 
                 if ($desired_level < $current_level) {
@@ -207,12 +206,12 @@ sub EVENT_SAY {
             } else {
                 plugin::NPCTell(
                     "Your resources are insufficient for such an adjustment. You require $cost_in_platinum platinum pieces "
-                . "to proceed. Do not trouble the nest with your lacks."
+                . "to proceed. Come back when your purse matches your ambition."
                 );
             }
         } else {
             plugin::NPCTell(
-                "Such a request is beyond my notice. Choose a perch from those I have offered."
+                "That level is not on the menu. Pick one I actually offered."
             );
         }
     }
@@ -229,7 +228,7 @@ sub EVENT_SAY {
 
         } else {
                 plugin::YellowText("It costs $reset_aa_cost Triune of Fate in order to reset your AA. You can obtain
-                                Triune of Fate through contributions to the sever or purchase from other players in the Bazaar.");
+                                Triune of Fate through contributions to the server or purchase from other players in the Bazaar.");
         }
     }
 
@@ -263,7 +262,7 @@ sub EVENT_SAY {
 
             } else {
                  plugin::YellowText("It costs $remove_class_cost Triune of Fate in order to remove a class. You can obtain
-                                    Triune of Fate through contributions to the sever or purchase from other players in the Bazaar.");
+                                    Triune of Fate through contributions to the server or purchase from other players in the Bazaar.");
             }
         }
     }

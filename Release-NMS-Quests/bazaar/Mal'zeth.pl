@@ -14,12 +14,13 @@ sub EVENT_SAY {
         $response = "Hail, Adventurer. I seek to empower your ilk for my own profit. In exchange for [exotic payment], I will enhance the power of all adventurers in the world.";
     }
     elsif ($text =~ /exotic payment/i) {
-        $response = "In exchange for a number of [Triune of Fate], I can enchant the entire world! Each should co-exist with over versions of this type of effect, and will last four hours. 
-                     If the world is already enchanted in this way, purchasing additional enhancement will extend the duration of the current enchantment. 
-                     In order to enhance [Experience Gain] or [Movement Speed], I will require five tokens of the Triune's favor. 
-                     Enhancement of [Overall Power] will cost 20 tokens. 
+        $response = "In exchange for a number of [Triune of Fate], I can enchant the entire world! Each should co-exist with over versions of this type of effect, and will last four hours.
+                     If the world is already enchanted in this way, purchasing additional enhancement will extend the duration of the current enchantment.
+                     In order to enhance [Experience Gain] or [Movement Speed], I will require five tokens of the Triune's favor.
+                     Enhancement of [Overall Power] will cost 20 tokens.
                      For merely ten Tokens, I can [influence the tides of fate] in order to increase the rate that adventurers find rare items in the world!
-                     Alternatively, for thirty-five Tokens, I can cast [all of these enchantments]!";
+                     Alternatively, for ten Tokens, I can cast [all of these enchantments]!
+                     And if your purse is as empty as your future: the philanthropist in the Guild Lobby - Ben, I believe - takes donations of old gear. Four pieces, and the realm's blessings - the very ones I sell - run two hours longer. Charity: cheaper than me, and far less flattering.";
     }
     elsif ($text =~ /experience gain/i) {        
         @buffs = (43002);
@@ -39,7 +40,7 @@ sub EVENT_SAY {
     }
     elsif ($text =~ /all of these enchantments/i) {
         @buffs = (43002, 43005, 36856, 17779);
-        $cost = 35;
+        $cost = 10;
     }
     
     if (@buffs && $cost) {

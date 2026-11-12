@@ -67,7 +67,7 @@ sub EVENT_SAY {
     }
 
     elsif ($text=~/exotic payment/i) {
-        $response = "In exchange for five [Triune of Fate], I can enchant the entire world! Each should co-exist with over versions of this type of effect, and will last four hours. If the world is already enchanted in this way, purchasing additional enhancement will extend the duration of the current enchantment. Would you like to enhance the [Experience Gain], [Hit Points and Armor Class], [Combat Statistics], [Movement Speed], [Mana Regeneration], [Attack Speed], or [Health Regeneration]? Alternatively, for twenty-five tokens of the Triune's favor, I can cast [all of these enchantments]!";
+        $response = "In exchange for five [Triune of Fate], I can enchant the entire world! Each should co-exist with over versions of this type of effect, and will last four hours. If the world is already enchanted in this way, purchasing additional enhancement will extend the duration of the current enchantment. Would you like to enhance the [Experience Gain], [Hit Points and Armor Class], [Combat Statistics], [Movement Speed], [Mana Regeneration], [Attack Speed], or [Health Regeneration]? Alternatively, for ten tokens of the Triune's favor, I can cast [all of these enchantments]! And if your purse is as empty as your future: the philanthropist in the Guild Lobby - Ben, I believe - takes donations of old gear. Four pieces, and the realm's blessings - the very ones I sell - run two hours longer. Charity: cheaper than me, and far less flattering.";
     }
 
     elsif ($text=~/experience gain/i) {        
@@ -134,11 +134,11 @@ sub EVENT_SAY {
     }
     elsif ($text=~/all of these enchantments/i) {
         my $triune_of_fate_avail = $client->GetAlternateCurrencyValue(6);
-        if ($triune_of_fate_avail >= 25) {
+        if ($triune_of_fate_avail >= 10) {
             $response = "Excellent! Your fellow adventurers will appreciate this!";
-            $client->SetAlternateCurrencyValue(6, $triune_of_fate_avail - 25);
+            $client->SetAlternateCurrencyValue(6, $triune_of_fate_avail - 10);
             for my $value (43002 .. 43008) {
-                ApplyWorldWideBuff($value, 1);                
+                ApplyWorldWideBuff($value, 1);
             }
             $ww_buff = 1;
         } else {
