@@ -151,12 +151,27 @@ void Client::ProcessStarvation()
 	// the consequences land within a play session of neglecting food or drink.
 	// True zero still gates the stock regen stop via IsStarved().
 	if (!Hungry() && !Thirsty()) {
+		m_starvation_arm_ticks = 0;
 		if (state.phase != NMSStarvation::Phase::Sated) {
 			DeleteBucket(NMSStarvation::BucketKey);
 			BuffFadeBySpellID(NMSStarvation::DebuffSpellId);
 			Message(Chat::Yellow, "Food and drink restore you. The starvation curse lifts.");
 		}
 		return;
+	}
+
+	// Arm confirmation: the hungry/thirsty line is also where the client's
+	// auto-consume bounces a fed player back above it (stat food is feast-grade,
+	// +6000 to +7100 a bite), so a fed character sits at or under the line for
+	// only a tick or two. Require the condition to hold for several consecutive
+	// ticks before creating a fresh bucket; an existing bucket (a curse already
+	// accrued) is never delayed by this.
+	if (state.phase == NMSStarvation::Phase::Sated) {
+		if (++m_starvation_arm_ticks < NMSStarvation::ArmConfirmTicks) {
+			return;
+		}
+	} else {
+		m_starvation_arm_ticks = 0;
 	}
 
 	// Real elapsed ms since the previous consumption tick. A gap larger than

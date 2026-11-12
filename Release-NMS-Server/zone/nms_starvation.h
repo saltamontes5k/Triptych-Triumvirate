@@ -26,6 +26,14 @@ namespace NMSStarvation {
 	// the clock only runs while the client is alive in a zone.
 	constexpr uint64 GapClampMs = 600000;
 
+	// The arm condition must hold this many consecutive consumption ticks before
+	// a fresh bucket is created. The hungry/thirsty line (<=3000) is also where
+	// the client's auto-consume tops a fed player back up (stat food is
+	// feast-grade, +6000 to +7100 a bite), so fed players sit at the line for
+	// only 1-3 ticks; an actually unfed player sits there for hundreds. A
+	// bucket that already exists (an accrued curse) is never delayed by this.
+	constexpr uint8 ArmConfirmTicks = 5;
+
 	enum Phase : int {
 		Sated = 0,  // no bucket, or reset after eating and drinking
 		Streak = 1, // hungry or thirsty; clock running toward the debuff and the DT
