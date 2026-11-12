@@ -6046,6 +6046,27 @@ std::list<MercData> NPC::GetMercenariesList(uint32 clientVersion) {
 	return result;
 }
 
+// Fee schedule by proficiency: Apprentice pays a quarter of the reference
+// rate, Journeyman is the reference, Master pays double and Legendary
+// quadruple. Runs on the pre-division figure (always a multiple of 4, so the
+// Apprentice quarter stays exact) so fractional quarters keep copper
+// granularity before the /100 into gold.
+static uint32 ScaleMercCostByProficiency(uint32 cost, uint8 proficiency_id)
+{
+	switch (proficiency_id) {
+	case 1: // Apprentice
+		return cost / 4;
+	case 2: // Journeyman
+		return cost;
+	case 3: // Master
+		return cost * 2;
+	case 4: // Legendary
+		return cost * 4;
+	default:
+		return cost;
+	}
+}
+
 uint32 Merc::CalcPurchaseCost(uint32 templateID , uint8 level, uint8 currency_type) {
 
 	uint32 cost = 0;
@@ -6064,6 +6085,7 @@ uint32 Merc::CalcPurchaseCost(uint32 templateID , uint8 level, uint8 currency_ty
 				levels_above_cutoff = level > 10 ? (level - 10) : 0;
 				cost = levels_above_cutoff * 300;
 				cost += level >= 10 ? 100 : 0;
+				cost = ScaleMercCostByProficiency(cost, mercData->ProficiencyID);
 				cost /= 100;
 				break;
 			default:
@@ -6098,6 +6120,7 @@ uint32 Merc::CalcUpkeepCost(uint32 templateID , uint8 level, uint8 currency_type
 				levels_above_cutoff = level > 10 ? (level - 10) : 0;
 				cost = levels_above_cutoff * 300;
 				cost += level >= 10 ? 100 : 0;
+				cost = ScaleMercCostByProficiency(cost, mercData->ProficiencyID);
 				cost /= 100;
 				break;
 			default:
