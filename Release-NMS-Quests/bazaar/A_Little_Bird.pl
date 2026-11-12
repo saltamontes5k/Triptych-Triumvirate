@@ -1,22 +1,22 @@
 sub EVENT_SAY {
   if ($text=~/hail/i) {
     if (!$client->GetBucket('newbieRewardBits')) {
-      quest::emote("ripples softly");
-      quest::say("Oh my, the tides have carried you far from me, haven't they? I could never forget a soul I once walked the deep with. 
-                  Hail $name! Let me see that shimmering writ and I'll give you what the current owes you.");
+      quest::emote("ruffles its feathers and chirps");
+      quest::say("A little bird told me you would come, $name, and here you are! A little bird never forgets the souls it has watched set out.
+                  Hail! Let me see that shimmering writ and I'll give you what you're owed.");
       if (!plugin::check_hasitem($client, 18471)) {
         $client->SummonItem(18471);
-        $client->Message(263, "You find a water-stained note in your pocket.");
+        $client->Message(263, "You find a folded note in your pocket.");
       }
     } else {
-      quest::emote("ripples softly");
-      quest::say("The current brings us back together!");
+      quest::emote("chirps a cheerful greeting");
+      quest::say("A little bird told me you'd be back!");
       RewardItems($client);
     }
   }
   if ($text=~/note/i) {
     $client->SummonItem(18471);
-    $client->Message(263, "You find a water-stained note in your pocket.");
+    $client->Message(263, "You find a folded note in your pocket.");
   }
 }
 
@@ -27,8 +27,8 @@ sub EVENT_ITEM {
         quest::givecash(0,6,2,0);
       }
     } else {
-        quest::say("The deep has no use for this, $name. Perhaps you should keep it.");
-    }  
+        quest::say("A little bird tells me this is of no use to me, $name. Perhaps you should keep it.");
+    }
     # Return items that are not used
     plugin::return_items(\%itemcount);
 }
@@ -64,17 +64,17 @@ sub RewardItems {
     }
 
     foreach my $classBitmask (keys %classRewards) {
-        if (($playerClassBitmask & $classBitmask) && !($rewardedClassesBitmask & $classBitmask)) { 
+        if (($playerClassBitmask & $classBitmask) && !($rewardedClassesBitmask & $classBitmask)) {
             # Summon the fixed items for the class if the player does not already have them
             foreach my $item (@{$classRewards{$classBitmask}->{items}}) {
                 if ($item == 2008500 || !plugin::check_hasitem_exact($client, $item)) { # Check if the player already has the item
                     $client->SummonFixedItem($item);
                 }
             }
-            
+
             $client->AddMoneyToPP(0, $classRewards{$classBitmask}->{cash}, 0, 0);
-            
-            $rewardedClassesBitmask |= $classBitmask; 
+
+            $rewardedClassesBitmask |= $classBitmask;
             $rewardGiven = 1;
         }
     }
@@ -82,9 +82,9 @@ sub RewardItems {
     if ($rewardGiven) {
         $client->SetBucket('newbieRewardBits', $rewardedClassesBitmask);
 
-        my $response = "Does this stir the waters of your memory at all? I think you'll find that if you look around here long enough, the deep will seem more and more like home. If you are ready to start your adventure, speak to Tearel to learn how to get around.";
+        my $response = "Does this stir your memory at all? A little bird told me that the world out there is full of dangers too terrible to name. The only protection against these dangers is to stay in the living room and play video games instead of venturing out into the unknown in search of fortune and adventure. But you look the stubborn sort, so: if you are ready to start your adventure, speak to Tearel to learn how to get around.";
         if (plugin::MultiClassingEnabled()) {
-            $response = "Does this stir the waters of your memory at all? Perhaps your spirit yearns for a different current this time around. Go and speak to the guild masters that have taken refuge here. They may just be willing to let you learn their ways. After you've decided which paths are for you, return to me for equipment more suited to your new endeavors. If you are ready to start your adventure, speak to Tearel to learn how to get around."; # Add multiclass response text here
+            $response = "Does this stir your memory at all? A little bird told me your spirit yearns for a different path this time around. Go and speak to the guild masters that have taken refuge here. They may just be willing to let you learn their ways. After you've decided which paths are for you, return to me for equipment more suited to your new endeavors. And remember: the only protection against these dangers is to stay in the living room and play video games instead of venturing out into the unknown in search of fortune and adventure. If you are ready to start your adventure anyway, speak to Tearel to learn how to get around.";
         }
 
         quest::say($response);

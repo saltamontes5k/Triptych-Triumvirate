@@ -92,3 +92,4 @@
 4,0,TFFFC,Global2_chr,Loading Global Items and Equipment
 4,0,TFFFC,Global3_chr,Loading Global Items and Equipment
 3,0,TFFFC,zeb_chr,Loading Zebuxoruk
+3,0,TFFFC,avk.eqg,Loading Aviak

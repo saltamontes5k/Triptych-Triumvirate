@@ -58820,6 +58820,84 @@ INSERT IGNORE INTO `grid_entries` (`gridid`, `zoneid`, `number`, `x`, `y`, `z`, 
 	},
 
 	// ------------------------------------------------------------------
+	// v394 (2026-11-12) -- "A Little Bird" rebrand: retire the water-theme
+	// Triumvirate branding (DMCA exposure + community optics).
+	// The live DB carries 146 npc_types rows named 'Herald_of_the_Triumvirate'
+	// (all race 211), not one shared row: the v57 <zone>_echo fleet (npc
+	// 111222, 85 spawn points), the v389 potimea v9 tower-top spawn, the kedge
+	// instance hail (1120000805), and ~140 per-zone rows (111223+, static zone
+	// lastnames that this migration preserves). NAME-KEYED UPDATEs turn all of
+	// them plus the newbie greeter 'First_Ripple' (12000195) into
+	// 'A_Little_Bird' (aviak race 558 / model avk, uniform size 4);
+	// 'Soul_of_Water' (151063) becomes 'A_Big_Bird' (size 12); Mal'zeth V'Tide
+	// (1120001125) drops the water surname (lastname and Triune of X spell
+	// names stay). Race-only: The_Provisioner (1120001417, 75->558) and both
+	// Blessing_of_the_Gods rows (344200/344201, 211->558). Item lore: 18471
+	// 'From First Ripple' -> 'A rumor'; 46779 tide line -> 'Three times the
+	// luck...'. Both item names stay.
+	// Spawn wiring is id-based (v57 -> npcID 111222, v389 -> 1900000510), so
+	// the fleet survives the rename. Companion quest-script changes ship in
+	// the quest trees (bazaar greeter + A_Big_Bird renames, dead greeter
+	// copies deleted, new global/potimea A_Little_Bird.pl herald scripts,
+	// global_npc.pl regex); stale old-name runtime scripts are harmless
+	// because dispatch keys off npc_types.name.
+	// Idempotent: every UPDATE no-ops once applied. The .check inverts on the
+	// OLD names (apply while any remain), so a partially hand-renamed DB
+	// still gets the rest; after full application it re-evaluates every boot
+	// as a harmless no-op, like the v57 fleet entries.
+	// Twin: utils/sql/20261112_a_little_bird_rename_v394.sql (keep in sync).
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 394,
+		.description = "20261112_a_little_bird_rename_v394",
+		.check = "SELECT 1 FROM npc_types WHERE NOT EXISTS (SELECT 1 FROM npc_types WHERE name IN ('Herald_of_the_Triumvirate', 'First_Ripple', 'Soul_of_Water', 'Mal''zeth_V''Tide')) LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"ALITTLEBIRD394_1(
+-- v394 (2026-11-12) -- "A Little Bird" rebrand: retire the water-theme
+-- Triumvirate branding (DMCA exposure + community optics).
+--
+-- NAME-KEYED on purpose: 146 npc_types rows named 'Herald_of_the_Triumvirate'
+-- (v57 fleet 111222, v389 potimea, kedge 1120000805, ~140 per-zone rows with
+-- static zone lastnames preserved) plus the newbie greeter 'First_Ripple'
+-- (12000195) become 'A_Little_Bird' (aviak race 558, size 4).
+-- 'Soul_of_Water' (151063) becomes 'A_Big_Bird' (race 558, size 12).
+-- Mal'zeth V'Tide drops the water surname. Race-only: The_Provisioner
+-- (1120001417) and both Blessing_of_the_Gods rows (344200/344201) -> 558.
+-- Item lore: 18471 'From First Ripple' -> 'A rumor'; 46779 tide line ->
+-- 'Three times the luck...'. Both item names stay. See the utils/sql twin
+-- for the full commentary.
+-- Rollback: 20261112_a_little_bird_rename_v394_rollback.sql (generated
+-- per-row pre-image; restores name/race/size for all 152 rows).
+
+UPDATE `npc_types`
+   SET `name` = 'A_Little_Bird', `race` = 558, `size` = 4
+ WHERE `name` IN ('Herald_of_the_Triumvirate', 'First_Ripple');
+
+UPDATE `npc_types`
+   SET `name` = 'A_Big_Bird', `race` = 558, `size` = 12
+ WHERE `name` = 'Soul_of_Water';
+
+UPDATE `npc_types`
+   SET `name` = 'Mal''zeth'
+ WHERE `name` = 'Mal''zeth_V''Tide';
+
+UPDATE `npc_types`
+   SET `race` = 558
+ WHERE `id` IN (1120001417, 344200, 344201);
+
+UPDATE `items`
+   SET `lore` = 'A rumor'
+ WHERE `id` = 18471;
+
+UPDATE `items`
+   SET `lore` = 'Three times the luck, pressed into a single shining drop.'
+ WHERE `id` = 46779;
+)ALITTLEBIRD394_1",
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
 	// v395 (2026-11-12) -- start_zones backfill: new characters spawn in the
 	// starting city they pick, not the Crescent Reach fallback.
 	// Downstream report: a new player was seen starting in Crescent Reach.

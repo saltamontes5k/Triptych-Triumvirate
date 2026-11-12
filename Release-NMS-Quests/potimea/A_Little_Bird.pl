@@ -3,8 +3,9 @@ sub EVENT_SAY {
 }
 
 sub EVENT_SPAWN {
-	# One shared npc_types row is spawned in every zone, so the stored lastname can
-	# never match: stamp the zone long name onto the nameplate at spawn instead.
+	# The fleet is per-zone npc_types rows (static zone lastnames), but spawn
+	# stamps the zone long name onto the nameplate anyway so any row without
+	# one still reads "A Little Bird, <Zone>".
 	$npc->ChangeLastName($zoneln);
 
 	# The Forsaken Hourglass (potimea version 9) is itself an instance boot, but

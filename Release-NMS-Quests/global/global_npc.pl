@@ -187,8 +187,8 @@ sub EVENT_SPAWN {
     }
 
     
-    if ($instanceversion > 0) {        
-        if ($npc->GetName() =~ /Herald_of_the_Triumvirate/) {
+    if ($instanceversion > 0) {
+        if ($npc->GetName() =~ /A_Little_Bird/) {
             $npc->Depop(0);
         }
     }
