@@ -1210,6 +1210,7 @@ RULE_CATEGORY_END()
 RULE_CATEGORY(Custom)
 // Multiclassing Engine
 RULE_BOOL(Custom, 	ServerAuthStats, 						true, "Enable this rule in order to send explicit client updates. Requires client dll.")
+RULE_BOOL(Custom, 	BazaarExileUnauthedClients, 			true, "Clients that fail the dinput8 auth handshake (ServerAuthStats) are warned ~1 minute, then exiled to the Bazaar and nagged if they linger there. false = keep the handshake, but only a harmless once-per-zone-in warning; the client keeps playing wherever it is.")
 RULE_BOOL(Custom, 	MulticlassingEnabled, 					true, "Enable this to enable all multiclass-related tweaks. Requires ServerAuthStats and UseDynamicAATimers for full functionality.")
 RULE_BOOL(Custom, 	UseDynamicAATimers, 					true, "Enable using dynamic AA timers. Required to deconflict multiclass AA timers")
 RULE_BOOL(Custom, 	DedupeAALines, 							true, "Collapse duplicate AA lines that share a name, showing and granting only the strongest line per name.")

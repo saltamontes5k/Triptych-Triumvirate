@@ -59018,4 +59018,579 @@ UPDATE spells_new SET buffdurationformula = 3600, buffduration = 3600 WHERE id =
 		.content_schema_update = false,
 	},
 
+	// ------------------------------------------------------------------
+	// v397 (2026-11-13) -- "A Shimmering Writ" rewording: the newbie book
+	// still spoke in the retired water-theme voice and was signed
+	// "-First Ripple" three days after the v394 rebrand renamed its author
+	// to A_Little_Bird (npc 12000195, aviak 558) and scrubbed the item lore
+	// to 'A rumor'. The book text lives in `books` id 437, name
+	// 'FirstRippleWrit' -- the item opens it through `items.filename`, so
+	// the NAME MUST NOT CHANGE; only `txtfile` is rewritten. The writ is
+	// granted on first login (global_player.pl EVENT_CONNECT) and handed
+	// back to the bird in the Bazaar for the newbie kit, so the practical
+	// instructions inside it (AA window -> hotkey "Bazaar and Back" ->
+	// click) stay verbatim-accurate while the voice goes bird.
+	// Idempotent: the .check matches the OLD text fingerprint
+	// ('%First Ripple%') and the entry applies while any remains.
+	// Twin: utils/sql/20261113_shimmering_writ_rewording_v397.sql (keep in sync).
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 397,
+		.description = "20261113_shimmering_writ_rewording_v397",
+		.check = "SELECT id FROM books WHERE id = 437 AND txtfile LIKE '%First Ripple%' LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"WRIT397_1(
+-- v397 (2026-11-13) -- "A Shimmering Writ" rewording: the newbie book still
+-- spoke in the retired water-theme voice and was signed "-First Ripple",
+-- three days after the v394 rebrand renamed its author to A_Little_Bird
+-- (npc 12000195, aviak race 558) and scrubbed the item lore to 'A rumor'.
+--
+-- The book text lives in `books` id 437, name 'FirstRippleWrit' -- the item
+-- (18471) opens it through `items.filename`, so the NAME MUST NOT CHANGE;
+-- only `txtfile` is rewritten. The writ is granted on first login
+-- (global/global_player.pl EVENT_CONNECT, SummonItemIntoInventory 18471) and
+-- handed back to the bird in the Bazaar for the newbie kit, so the practical
+-- instructions inside it (AA window -> hotkey "Bazaar and Back" -> click) are
+-- kept verbatim-accurate while the voice goes bird.
+-- Rollback: 20261113_shimmering_writ_rewording_v397_rollback.sql (restores
+-- the original First Ripple text verbatim).
+
+UPDATE `books`
+   SET `txtfile` = 'A little bird told me you were coming.
+
+That was me. I am the little bird. Hello.
+
+There is a nest egg waiting in the Bazaar with your name
+scratched on the shell, and I only make house calls on
+special occasions. Come collect it.
+
+You are wondering how to cross all that world on legs so
+new. I already showed you. Pay attention this time:
+
+Open your AA window
+
+Then make a hotkey for Bazaar and Back and click it.
+
+Yes. That is the entire trick. Migration is mostly
+confidence.
+
+Look for the small one loudly pretending to be large.
+
+Worms and wonders,
+
+- A Little Bird
+
+P.S. You may hear a rumor that a river used to write
+this note. Rumors molt. There was never a river.'
+ WHERE `id` = 437 AND `name` = 'FirstRippleWrit';
+)WRIT397_1",
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v398 (2026-11-13) -- rule row for Custom:BazaarExileUnauthedClients:
+	// the unauthed-client exile in zone/client_process.cpp (the
+	// Custom:ServerAuthStats && !CAuthorized block) is now gated on this
+	// rule, compiled default true. true = warn ~1 minute, then MovePC the
+	// dll-less client to the Bazaar safe point (Discord admin notice,
+	// in-Bazaar nag). false = keep the handshake, but only a harmless
+	// once-per-zone-in yellow note; the client keeps playing wherever it
+	// is. The row ships so the rule is visible and #rule-toggleable without
+	// a recompile (MercBotBrain v296 shape); the compiled default matches
+	// the row, so behaviour is unchanged until an admin flips it.
+	// Idempotent: the .check selects the row and the entry applies while
+	// absent; ON DUPLICATE KEY UPDATE keeps re-runs deterministic.
+	// Twin: utils/sql/20261113_bazaar_exile_rule_v398.sql (keep in sync).
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 398,
+		.description = "20261113_bazaar_exile_rule_v398",
+		.check = "SELECT rule_value FROM rule_values WHERE rule_name = 'Custom:BazaarExileUnauthedClients' LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"BAZAAREXILE398_1(
+-- v398 (2026-11-13) -- rule row for Custom:BazaarExileUnauthedClients.
+--
+-- The unauthed-client enforcement in zone/client_process.cpp (Client::Process,
+-- the Custom:ServerAuthStats && !CAuthorized block) is now gated on a new
+-- Custom rule, compiled default true: true = warn ~1 minute then MovePC the
+-- dll-less client to the Bazaar safe point (Discord admin notice; in-Bazaar
+-- nag about disconnection). false = keep the handshake, but only a harmless
+-- once-per-zone-in yellow note; the client keeps playing wherever it is.
+--
+-- The row ships so the rule is visible and #rule-toggleable without a
+-- recompile (MercBotBrain v296 shape). The compiled default matches the row,
+-- so behaviour is unchanged until an admin flips it.
+-- Rollback: 20261113_bazaar_exile_rule_v398_rollback.sql (one DELETE).
+
+INSERT INTO `rule_values` (`ruleset_id`,`rule_name`,`rule_value`,`notes`)
+VALUES (1, 'Custom:BazaarExileUnauthedClients', 'true', 'Clients that fail the dinput8 auth handshake (Custom:ServerAuthStats) are warned ~1 minute, then exiled to the Bazaar and nagged if they linger. false = harmless once-per-zone-in warning only; they keep playing wherever they are.')
+ON DUPLICATE KEY UPDATE `rule_value` = VALUES(`rule_value`);
+)BAZAAREXILE398_1",
+		.content_schema_update = false,
+	},
+
+	// v399 — Realtor: one free home per account, with a lot deed.
+	//
+	// Christine granted a free house per character and kept no record, so alts could claim again
+	// and a lost deed had nothing to reissue against. nms_housing_realtor records the account's
+	// one grant (char + lot); item 9015400 is the physical deed, cloned from the house key row so
+	// it inherits the same lore/no-drop/no-rent treatment.
+	//
+	// Twin: utils/sql/20261113_housing_realtor_deed_v399.sql (keep in sync).
+	ManifestEntry{
+		.version = 399,
+		.description = "20261113_housing_realtor_deed_v399",
+		.check = "SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'nms_housing_realtor' LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"REALTOR399(
+-- ============================================================================
+-- 2026-11-13 Realtor: one free home per account, with a lot deed (v399).
+--
+-- Christine (Sunrise Hills) gives a character one free house. That grant was per-character
+-- and left no record, so a second character on the same account could claim again and a lost
+-- deed had nothing to reissue against. This adds:
+--   nms_housing_realtor  one row per account: which character took the grant, which lot.
+--   item 9015400         "Sunrise Hills Lot Deed", the physical deed the realtor hands over.
+--
+-- The deed is a copy of the house key row (9015300) so it inherits the same no-drop/no-rent,
+-- lore and weight treatment; only id, name and lore change.
+--
+-- Applied by custom migration v399; twin of the manifest entry (keep in sync).
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS `nms_housing_realtor` (
+  `account_id` int(11) unsigned NOT NULL,
+  `char_id`    int(11) unsigned NOT NULL DEFAULT 0,
+  `door_id`    int(11) unsigned NOT NULL DEFAULT 0,
+  `granted_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`account_id`),
+  KEY `char_id` (`char_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+-- Legacy owners count as having used the grant: seed their account row from the house they
+-- already hold, so a lost deed can still be reissued and alts cannot claim a second home.
+INSERT IGNORE INTO `nms_housing_realtor` (`account_id`, `char_id`, `door_id`, `granted_at`)
+SELECT c.`account_id`, h.`char_id`, COALESCE(MIN(p.`door_id`), 0), NOW()
+FROM `house` h
+JOIN `character_data` c ON c.`id` = h.`char_id`
+LEFT JOIN `nms_plot` p ON p.`house_id` = h.`id`
+WHERE c.`account_id` > 0
+GROUP BY c.`account_id`, h.`char_id`;
+
+CREATE TEMPORARY TABLE `realtor_deed` LIKE `items`;
+INSERT INTO `realtor_deed` SELECT * FROM `items` WHERE `id` = 9015300;
+UPDATE `realtor_deed`
+   SET `id` = 9015400,
+       `Name` = 'Sunrise Hills Lot Deed',
+       `lore` = 'Sunrise Hills Lot Deed',
+       `idfile` = 'IT63',
+       `price` = 0
+ WHERE `id` = 9015300;
+INSERT INTO `items` SELECT * FROM `realtor_deed`;
+DROP TEMPORARY TABLE `realtor_deed`;
+)REALTOR399",
+		.content_schema_update = false,
+	},
+
+	// v400 — Cottage house template.
+	//
+	// "Cozy One-Bedroom Cottage" (plhogrinteriors1a1, zoneidnumber 739) had no nms_house_template
+	// row, so the realtor could assign the lot and interior but had no building item/model to
+	// stand on it. Adds item 9015500 (cloned from a one-room house, IT20017) and its template row
+	// (definition 100 / type 3 / zone 739).
+	//
+	// Twin: utils/sql/20261113_housing_cottage_template_v400.sql (keep in sync).
+	ManifestEntry{
+		.version = 400,
+		.description = "20261113_housing_cottage_template_v400",
+		// The table already exists from v382 — the check has to be the row this migration adds,
+		// or a fresh install would consider the migration applied and skip the cottage.
+		.check = "SELECT 1 FROM nms_house_template WHERE item_id = 9015500 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"COAST399(
+-- ============================================================================
+-- 2026-11-13 Cottage house template (v400).
+--
+-- Christine offers "Cozy One-Bedroom Cottage" (interior plhogrinteriors1a1, zoneidnumber 739).
+-- That zone had no entry in nms_house_template, so the realtor could link the lot and interior
+-- but had no building item or exterior model to stand on it. This adds:
+--   item 9015500 "Cozy One-Bedroom Cottage", cloned from a one-room house item (IT20017 model)
+--   nms_house_template row: item -> definition 100 / type 3 / zone 739 / IT20017
+--
+-- Definition 100 has no capacity row, so the house falls back to the default 300 items / 60 vault.
+--
+-- Applied by custom migration v400; twin of the manifest entry (keep in sync).
+-- ============================================================================
+
+CREATE TEMPORARY TABLE `cottage_item` LIKE `items`;
+INSERT INTO `cottage_item` SELECT * FROM `items` WHERE `id` = 61895;
+UPDATE `cottage_item`
+   SET `id` = 9015500,
+       `Name` = 'Cozy One-Bedroom Cottage',
+       `lore` = 'A cozy one-bedroom cottage',
+       `idfile` = 'IT20017',
+       `price` = 0
+ WHERE `id` = 61895;
+INSERT INTO `items` SELECT * FROM `cottage_item`;
+DROP TEMPORARY TABLE `cottage_item`;
+
+INSERT IGNORE INTO `nms_house_template`
+  (`item_id`, `definition_id`, `house_type`, `zone_id`, `model`)
+VALUES
+  (9015500, 100, 3, 739, 'IT20017');
+)COAST399",
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v401 (2026-11-13) -- potimea Xebuxoruk shortcut dial moved to the
+	// requested spot (290, 915, 8) and made visible.
+	// v392's invisible trigger assumed the client's zone mesh is clickable
+	// there; it is not -- invisible triggers are only clickable where the
+	// client zone files carry baked door geometry, and in-game testing
+	// showed clicks at the requested spot send no OP_ClickDoor at all.
+	// This stands the row at exactly (290, 915, 8) with the TRANQSUND500
+	// model (the v9 exit dial's twin): doors are spawned to clients at
+	// zone-in regardless of baked geometry, so a visible door is clickable
+	// wherever it stands. potimea/player.lua gains a GM bypass on both dial
+	// gates; the player gates (xebuxoruk_unlock / Quarm flag) are unchanged.
+	// Idempotent: defensive DELETE + ON DUPLICATE KEY UPDATE; no explicit
+	// ids, so the v357 id-clobber cannot recur.
+	// Twin: utils/sql/20261113_potimea_xeb_dial_requested_spot_v401.sql (keep in sync).
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 401,
+		.description = "20261113_potimea_xeb_dial_requested_spot_v401",
+		.check = "SELECT id FROM doors WHERE zone = 'potimea' AND doorid = 45 AND pos_x = 290 AND pos_z = 8 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"PTIMEAXEBDIAL401(
+-- v401 (2026-11-13) -- potimea Xebuxoruk shortcut dial moved to the requested
+-- ground-level spot and made visible.
+--
+-- v392 placed the shortcut dial (doorid 45, version 0) at (299, 902, 8) as an
+-- invisible trigger "riding the zone's own dial geometry". That assumption was
+-- wrong: an invisible trigger is only clickable where the client's zone files
+-- carry baked door geometry, and the dial had been asked for at (290, 915, 8)
+-- all along -- a spot with no baked door mesh, where clicks send no OP_ClickDoor
+-- at all (the zone log recorded a GM session in potimea with zero click
+-- packets). The client-side fact that makes this fix work: doors are spawned
+-- to clients at zone-in regardless of the zone's baked geometry
+-- (EntityList::MakeDoorSpawnPacket), so a visible door is clickable wherever
+-- it stands.
+--
+-- This migration stands the row at exactly (290, 915, 8) and gives it the
+-- TRANQSUND500 model -- the twin of the v9 exit dial at the tower top.
+-- opentype 58 (always-clickable) and dest NONE are kept: the click path is
+-- potimea/player.lua's enter_xeb_expedition (wipe recovery, lockout check,
+-- expedition creation), not a native port. The script now lets GMs click
+-- straight past the dial gates (xebuxoruk_unlock on the doorid-44 sundial
+-- trigger, the Quarm flag here); players keep both gates.
+--
+-- Idempotent: the defensive DELETE guarantees a clean re-apply at boot
+-- replay, and the INSERT carries ON DUPLICATE KEY UPDATE on the door
+-- content columns (DoorIndex is (zone, doorid, version)). No explicit ids:
+-- the v357 clobber was id-keyed, and auto-increment cannot collide.
+-- Twin of the v401 entry in common/database/database_update_manifest_custom.cpp
+-- (keep in sync).
+-- Rollback: 20261113_potimea_xeb_dial_requested_spot_v401_rollback.sql
+
+DELETE FROM doors WHERE zone = 'potimea' AND doorid = 45;
+
+-- Shortcut dial (shared potimea v0): visible TRANQSUND500 at the requested
+-- ground-level spot. potimea/player.lua answers clicks on it for players past
+-- the Quarm flag and for GMs.
+INSERT INTO doors (doorid, zone, version, name, pos_y, pos_x, pos_z, heading,
+                   opentype, guild, lockpick, keyitem, nokeyring, triggerdoor,
+                   triggertype, disable_timer, doorisopen, door_param, dest_zone,
+                   dest_instance, dest_x, dest_y, dest_z, dest_heading,
+                   invert_state, incline, size, buffer, client_version_mask,
+                   is_ldon_door, close_timer_ms, dz_switch_id, min_expansion,
+                   max_expansion, content_flags, content_flags_disabled)
+VALUES (45, 'potimea', 0, 'TRANQSUND500',
+        915, 290, 8, 0,
+        58,
+        0, 0, 0, 0, 0,
+        0, 0, 0, 0, 'NONE',
+        0, 0, 0, 0, 0,
+        0, 0,
+        6, 100, 4294967295, 0,
+        5000, 0,
+        -1, -1,
+        NULL, NULL)
+ON DUPLICATE KEY UPDATE
+  name = VALUES(name), pos_y = VALUES(pos_y), pos_x = VALUES(pos_x),
+  pos_z = VALUES(pos_z), heading = VALUES(heading), opentype = VALUES(opentype),
+  size = VALUES(size), buffer = VALUES(buffer);
+)PTIMEAXEBDIAL401",
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v402 (2026-11-13) -- dedicated Nautilus Vault merchant npc_types row.
+	//
+	// The vault merchant is a runtime clone spawned at the clicking player's
+	// feet (zone/nms_vault.cpp, NmsVaultHandleMerchant). It cloned the spell
+	// loremaster template (115015, Loremaster_Dorinan), which carries no
+	// protection: any damage source -- the owner's own AE mid-fight, nearby
+	// NPC AE, pets -- could kill the invisible clone, stranding the shop
+	// session and leaving a corpse.
+	//
+	// The new template ("Vault Merchant", 1120002610) is born protected:
+	// the 8-ability damage/aggro immunity string plus untargetable 1
+	// (spawn-packet click-through bit; the client never clicks the NPC --
+	// the vault shop opens by direct server packet). merchant_id 115015
+	// keeps today's stock and the Recover/Parcels tabs; is_parcel_merchant
+	// 1 mirrors the template. NPC::AI_Start parses special_abilities off
+	// the template for runtime clones (zone/mob_ai.cpp), and the
+	// constructor sets m_targetable from the row (zone/npc.cpp), so the
+	// clone inherits both without any per-instance code.
+	//
+	// The real Loremaster_Dorinan (115015) is untouched: it stays the live
+	// Thurgadina spell banker (Grand_Historian_Thoridain.pl signals it).
+	// zone/nms_vault.cpp picks the new template by name, Dorinan remains
+	// the fallback.
+	//
+	// Idempotent: ON DUPLICATE KEY UPDATE keeps boot re-runs deterministic.
+	// Twin: utils/sql/20261113_vault_merchant_npc_v402.sql (keep in sync).
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 402,
+		.description = "20261113_vault_merchant_npc_v402",
+		.check = "SELECT id FROM npc_types WHERE id = 1120002610 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"VAULTMERCHANT402(
+-- v402 (2026-11-13) -- dedicated Nautilus Vault merchant npc_types row.
+-- See the manifest twin for the full rationale: the vault merchant clone
+-- had no protection (player AE, NPC AE, pets could kill it mid-shop); the
+-- dedicated template is invisible, immune to every damage source,
+-- unhateable, and untargetable, and keeps the Dorinan stock/parcels.
+-- The real Loremaster_Dorinan (115015) is untouched.
+-- Twin of the v402 entry in common/database/database_update_manifest_custom.cpp
+-- (keep in sync).
+-- Rollback: 20261113_vault_merchant_npc_v402_rollback.sql (one DELETE).
+
+INSERT INTO npc_types (id, name, lastname, level, race, class, bodytype, hp,
+                       aggroradius, merchant_id, is_parcel_merchant,
+                       special_abilities, untargetable)
+VALUES (1120002610, 'Vault Merchant', '', 60, 183, 41, 1, 19000,
+        0, 115015, 1,
+        '19,1^20,1^24,1^25,1^35,1^47,1^48,1^57,1', 1)
+ON DUPLICATE KEY UPDATE
+  name = VALUES(name), level = VALUES(level), race = VALUES(race),
+  class = VALUES(class), bodytype = VALUES(bodytype), hp = VALUES(hp),
+  aggroradius = VALUES(aggroradius), merchant_id = VALUES(merchant_id),
+  is_parcel_merchant = VALUES(is_parcel_merchant),
+  special_abilities = VALUES(special_abilities),
+  untargetable = VALUES(untargetable);
+)VAULTMERCHANT402",
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v403 (2026-11-13) -- potimea Xebuxoruk shortcut dial row removed; the
+	// walk-up hail replaces the clickable door.
+	// In-game testing settled the geometry: the zone's OWN little dial meshes
+	// stand at (290, 915, 8) and (298, 919, 8), and neither mesh is clickable
+	// (their baked door ids are rowed far away, so the 100-unit door-click
+	// script range silently skips them). v401's visible TRANQSUND500
+	// duplicated a dial the zone already renders, and an invisible trigger
+	// there would only be dead (invisible triggers are clickable only where
+	// the client zone carries baked door geometry). potimea/player.lua now
+	// answers a hail spoken while standing on either zone dial mesh
+	// (event_say, nearest dial wins, each spot keeps its own gate); this
+	// migration deletes the doorid-45 row so the duplicate model disappears.
+	// Idempotent: condition "not_empty" runs the DELETE only while the row
+	// exists, so the v388 -> v392 -> v401 -> v403 replay is fresh-safe.
+	// Twin: utils/sql/20261113_potimea_xeb_shortcut_dial_remove_v403.sql (keep in sync).
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 403,
+		.description = "20261113_potimea_xeb_shortcut_dial_remove_v403",
+		.check = "SELECT id FROM doors WHERE zone = 'potimea' AND doorid = 45 LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"PTIMEAXEBDIAL403(
+-- v403 (2026-11-13) -- potimea Xebuxoruk shortcut dial row removed; the
+-- walk-up hail replaces the clickable door.
+--
+-- In-game testing settled the geometry: the zone's OWN little dial meshes
+-- stand at (290, 915, 8) and (298, 919, 8), and neither mesh is clickable --
+-- their baked door ids are rowed far from those spots (stock rows), so the
+-- 100-unit door-click script range silently skips them. v401's visible
+-- TRANQSUND500 (doorid 45, version 0) therefore duplicated a dial the zone
+-- already renders, and blanking its name would only make clicks dead again
+-- (an invisible trigger is clickable only where the client zone carries
+-- baked door geometry).
+--
+-- The old-school pattern replaces the door entirely: potimea/player.lua now
+-- answers a hail spoken while standing on either zone dial mesh
+-- (event_say, nearest dial wins, each spot keeps its own gate -- the Quarm
+-- flag at the zone-in dial, xebuxoruk_unlock at the courtyard sundial).
+-- This migration deletes the doorid-45 row so the duplicate model
+-- disappears at the next potimea zone boot.
+--
+-- Idempotent: condition "not_empty" runs the DELETE only while the row
+-- exists; on a fresh replay v388 -> v392 -> v401 -> v403 lands in the same
+-- place. Twin of the v403 entry in
+-- common/database/database_update_manifest_custom.cpp (keep in sync).
+-- Rollback: 20261113_potimea_xeb_shortcut_dial_remove_v403_rollback.sql
+
+DELETE FROM doors WHERE zone = 'potimea' AND doorid = 45;
+)PTIMEAXEBDIAL403",
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// ------------------------------------------------------------------
+	// ------------------------------------------------------------------
+	// v404 (2026-11-13) -- potimea: the Xebuxoruk hourglass dial on the
+	// CLOCKTOWER TOP, normal size, and the courtyard cleans up.
+	// What the zone log settled: the clocktower's big dial is doorid 1
+	// (POITMMCHN500); a click on it lands in player.lua's door_id == 1
+	// branch and ports the player to (223, 140, 9) -- that is the "big dial
+	// takes you back" behaviour, and it is not the hourglass.
+	// The little dial on the top was doorid 44 -- OUR row (v357's Xebuxoruk
+	// doorway). It looked useless only because the shared-zone row had been
+	// parked on the courtyard sundial, 900+ units away, so the 100-unit
+	// Range:MaxDistanceToClickDoors gate dropped every click on it.
+	// This entry puts doorid 44 where it belongs and makes it a real dial:
+	// a normal-size (100) TRANQSUND500 at (100, 3, 182) on the clocktower
+	// top in BOTH versions. Shared zone -> click -> player.lua creates or
+	// joins The Forsaken Hourglass (no herald) and moves you to the tower
+	// top; version-9 arena -> click -> the way back down. Nothing sits on
+	// the courtyard sundial any more.
+	// Idempotent: the DELETE clears the doorid-44 v0 rows, the INSERT makes
+	// exactly one, and the v9 UPDATE is a no-op once it matches.
+	// Twin: utils/sql/20261113_potimea_xeb_sundial_dial_v404.sql (keep in sync).
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 404,
+		.description = "20261113_potimea_xeb_sundial_dial_v404",
+		.check = "SELECT id FROM doors WHERE zone = 'potimea' AND doorid = 44 AND version = 0 AND name = 'TRANQSUND500' AND size = 100 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"PTIMEAXEBDIAL404(
+-- v404 (2026-11-13) -- potimea: the Xebuxoruk hourglass dial on the CLOCKTOWER
+-- TOP, normal size; nothing left on the courtyard sundial.
+--
+-- Facts from the zone log (logs/zone/potimea_*): clicking the clocktower's big
+-- dial sends doorid 1 (POITMMCHN500) and player.lua ports you to (223, 140, 9)
+-- -- that is the "big dial takes you back" behaviour.
+-- The little dial on the top is doorid 44, our own Xebuxoruk doorway. It only
+-- looked useless because the shared-zone row sat on the courtyard sundial,
+-- 900+ units away, so the 100-unit Range:MaxDistanceToClickDoors gate dropped
+-- every click on it.
+--
+-- This migration puts doorid 44 on the clocktower top as a normal-size
+-- TRANQSUND500 (size 100 = normal; earlier attempts used 6, a 1/16 scale
+-- thumbnail) in both versions: shared zone -> create/join The Forsaken
+-- Hourglass (no herald) and move to the tower top; version-9 arena -> the way
+-- back down.
+--
+-- Idempotent: the defensive DELETE clears the doorid-44 v0 rows and the INSERT
+-- re-creates exactly one; the v9 UPDATE is a no-op once it matches.
+-- Twin of utils/sql/20261113_potimea_xeb_sundial_dial_v404.sql (keep in sync).
+-- Rollback: 20261113_potimea_xeb_sundial_dial_v404_rollback.sql
+
+DELETE FROM doors WHERE zone = 'potimea' AND doorid = 44 AND version = 0;
+
+INSERT INTO doors (doorid, zone, version, name, pos_y, pos_x, pos_z, heading,
+                   opentype, guild, lockpick, keyitem, nokeyring, triggerdoor,
+                   triggertype, disable_timer, doorisopen, door_param, dest_zone,
+                   dest_instance, dest_x, dest_y, dest_z, dest_heading,
+                   invert_state, incline, size, buffer, client_version_mask,
+                   is_ldon_door, close_timer_ms, dz_switch_id, min_expansion,
+                   max_expansion, content_flags, content_flags_disabled)
+SELECT 44, 'potimea', 0, 'TRANQSUND500',
+       3, 100, 182, 0,
+       d.opentype, d.guild, d.lockpick, d.keyitem, d.nokeyring, d.triggerdoor,
+       d.triggertype, d.disable_timer, d.doorisopen, d.door_param, 'NONE',
+       0, 0, 0, 0, 0,
+       d.invert_state, d.incline, 100, d.buffer, d.client_version_mask,
+       d.is_ldon_door, d.close_timer_ms, d.dz_switch_id, d.min_expansion,
+       d.max_expansion, d.content_flags, d.content_flags_disabled
+FROM doors AS d
+WHERE d.zone = 'potimea' AND d.doorid = 8 AND d.version = 0
+LIMIT 1;
+
+UPDATE doors
+SET name = 'TRANQSUND500', size = 100
+WHERE zone = 'potimea' AND doorid = 44 AND version = 9
+  AND (name <> 'TRANQSUND500' OR size <> 100);
+)PTIMEAXEBDIAL404",
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v405 (2026-11-13) -- potimea: invisible walk-up zoner on the courtyard
+	// sundial the players screenshotted.
+	// The dial is static zone geometry, so it sends no door click; the trigger
+	// has to be an entity. An invisible-man NPC (race 127) stands on it with a
+	// +/-5 proximity box and runs the Forsaken Hourglass entry on step-on.
+	// Script: potimea/Xebuxoruk_Sundial.lua; player.lua also spawns it on
+	// zone-in when missing so a live zone needs only "#reload quests".
+	// Box is +/-5 so the safereturn / arena-exit landing at (298, 919) stays
+	// outside it and cannot bounce the player back in.
+	// Twin: utils/sql/20261113_potimea_sundial_zoner_v405.sql (keep in sync).
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 405,
+		.description = "20261113_potimea_sundial_zoner_v405",
+		.check = "SELECT id FROM spawn2 WHERE spawngroupID = 1520009201 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"PTIMEASUNDIAL405(
+-- v405 (2026-11-13) -- potimea: invisible walk-up zoner on the courtyard sundial.
+--
+-- The dial in the player screenshots is static zone geometry (potimea.s3d),
+-- not a doors row: clicking it sends nothing at all, which is why every
+-- door-based attempt (door 45 in v388/v392/v401, the v404 row move) produced a
+-- dead click. The only way to make that spot interactive is an entity, and the
+-- players asked for invisible rather than another model: an invisible-man NPC
+-- standing on the dial with a proximity box that runs the Forsaken Hourglass
+-- entry when someone steps onto it.
+--
+-- Script: potimea/Xebuxoruk_Sundial.lua (twin of potimea/player.lua's
+-- enter_xeb_expedition -- keep in sync). player.lua also spawns this NPC on
+-- zone-in when it is missing, so a running zone picks it up after
+-- "#reload quests" without a zone bounce.
+--
+-- Position is the players' reported /loc, converted from the client's Y,X,Z
+-- print: "917.77, 290.65, 9.20" -> (290.65, 917.77, 9.20). The box is +/-5 on
+-- x/y so the expedition's safereturn / the arena exit landing at (298, 919)
+-- stays outside it and cannot bounce the player straight back in.
+--
+-- Idempotent: DELETE-then-INSERT on explicit ids.
+-- Rollback: 20261113_potimea_sundial_zoner_v405_rollback.sql
+
+DELETE FROM spawn2 WHERE spawngroupID = 1520009201;
+DELETE FROM spawnentry WHERE spawngroupID = 1520009201;
+DELETE FROM spawngroup WHERE id = 1520009201;
+DELETE FROM npc_types WHERE id = 1120001423;
+
+INSERT INTO npc_types (id, name, lastname, level, race, class, bodytype, hp, mana,
+                       gender, size, texture, helmtexture, loottable_id,
+                       merchant_id, npc_spells_id, npc_faction_id)
+VALUES (1120001423, 'Xebuxoruk_Sundial', '', 1, 127, 1, 11, 100, 0,
+        2, 6.0, 0, 0, 0,
+        0, 0, 0);
+
+INSERT INTO spawngroup (id, name, spawn_limit, dist, delay, mindelay, despawn)
+VALUES (1520009201, 'xebuxoruk_sundial_zoner', 1, 0, 0, 0, 0);
+
+INSERT INTO spawnentry (spawngroupID, npcID, chance) VALUES (1520009201, 1120001423, 100);
+
+INSERT INTO spawn2 (spawngroupID, zone, version, x, y, z, heading, respawntime, pathgrid)
+VALUES (1520009201, 'potimea', 0, 290.65, 917.77, 9.2, 0.0, 0, 0);
+)PTIMEASUNDIAL405",
+		.content_schema_update = false,
+	},
+
 };

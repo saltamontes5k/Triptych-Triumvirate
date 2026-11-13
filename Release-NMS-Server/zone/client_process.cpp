@@ -814,32 +814,40 @@ bool Client::Process() {
 			// occupy extended-target slots.
 
 			if (RuleB(Custom, ServerAuthStats) && InZone() && !CAuthorized) {
-				if (CUnauth_tics > 1) {
-					if (GetZoneID() != Zones::BAZAAR) {
-						if (CUnauth_tics >= 11) {
-							zone->SendDiscordMessage("admin", fmt::format("Moving [{}] to Bazaar. Unauthorized Client.", GetCleanName()));
-							const auto safe = ZoneStore::Instance()->GetZoneSafeCoordinates(Zones::BAZAAR);
-							auto zone_mode = ZoneSolicited;
+				if (RuleB(Custom, BazaarExileUnauthedClients)) {
+					if (CUnauth_tics > 1) {
+						if (GetZoneID() != Zones::BAZAAR) {
+							if (CUnauth_tics >= 11) {
+								zone->SendDiscordMessage("admin", fmt::format("Moving [{}] to Bazaar. Unauthorized Client.", GetCleanName()));
+								const auto safe = ZoneStore::Instance()->GetZoneSafeCoordinates(Zones::BAZAAR);
+								auto zone_mode = ZoneSolicited;
 
-							MovePC(
-								Zones::BAZAAR,
-								safe.x,
-								safe.y,
-								safe.z,
-								0.0f,
-								0,
-								zone_mode
-							);
+								MovePC(
+									Zones::BAZAAR,
+									safe.x,
+									safe.y,
+									safe.z,
+									0.0f,
+									0,
+									zone_mode
+								);
 
-							return false;
-						}
+								return false;
+							}
 
-						Message(Chat::Shout, "You are not using the latest New Multiclass Server client. Visit https://your-server-website.example/install-help for more information. Moving to the Bazaar in %d seconds.", (11 - CUnauth_tics) * 6);
-					} else {
-						if (CUnauth_tics % 2 == 0) {
-							Message(Chat::Shout, "You are not using the latest New Multiclass Server client. Visit https://your-server-website.example/install-help for more information. You will be disconnected if you leave the Bazaar.");
+							Message(Chat::Shout, "You are not using the latest New Multiclass Server client. Visit https://your-server-website.example/install-help for more information. Moving to the Bazaar in %d seconds.", (11 - CUnauth_tics) * 6);
+						} else {
+							if (CUnauth_tics % 2 == 0) {
+								Message(Chat::Shout, "You are not using the latest New Multiclass Server client. Visit https://your-server-website.example/install-help for more information. You will be disconnected if you leave the Bazaar.");
+							}
 						}
 					}
+				} else if (CUnauth_tics == 2) {
+					// Exile disabled: one harmless note per zone-in, no countdown,
+					// no Bazaar MovePC, no in-Bazaar nag. The counter still runs so
+					// the note fires once per zone process (Client objects are
+					// per-zone-process, CUnauth_tics restarts with each zone-in).
+					Message(Chat::Yellow, "You are not using the latest New Multiclass Server client. Visit https://your-server-website.example/install-help for more information.");
 				}
 				CUnauth_tics++;
 			}
