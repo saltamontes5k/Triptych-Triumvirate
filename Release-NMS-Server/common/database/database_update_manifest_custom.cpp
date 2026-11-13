@@ -58996,4 +58996,26 @@ WHERE NOT EXISTS (
 		.content_schema_update = false,
 	},
 
+	// v396 — Starvation debuff duration. Spell 44036 cloned Sticky Icing's
+	// level-scaled duration formula (6: level/2+2 tics), which at the level-5
+	// test characters computed to 4 tics (24 seconds): the debuff fell off
+	// between consumption ticks and re-took-hold every tick, re-announcing the
+	// warning 24 times before the first starvation death, and the icon kept
+	// blinking out. Formula >= 200 is this duration table's absolute-tics idiom
+	// (1,159 spells already use 3600); the per-tick refresh in
+	// nms_starvation.cpp keeps the icon server-correct while the curse is armed.
+	// Twin: utils/sql/20261113_starvation_debuff_duration_v396.sql (keep in sync).
+	ManifestEntry{
+		.version = 396,
+		.description = "20261113_starvation_debuff_duration_v396",
+		// Re-runs while the debuff is not on the absolute-tics idiom; empty once fixed.
+		.check = "SELECT id FROM spells_new WHERE id = 44036 AND buffdurationformula <> 3600 LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"STARV396(
+UPDATE spells_new SET buffdurationformula = 3600, buffduration = 3600 WHERE id = 44036;
+)STARV396",
+		.content_schema_update = false,
+	},
+
 };

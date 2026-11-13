@@ -96,7 +96,15 @@ namespace {
 		if (c->CanBuffStack(NMSStarvation::DebuffSpellId, c->GetCasterLevel(NMSStarvation::DebuffSpellId)) >= 0) {
 			c->ApplySpellBuff(NMSStarvation::DebuffSpellId, 0);
 			if (announce) {
-				c->Message(Chat::Red, "Hunger breaks your body. Your strength drains away and you can barely crawl. Eat and drink before you starve to death.");
+				const bool hungry = c->Hungry();
+				const bool thirsty = c->Thirsty();
+				if (thirsty && !hungry) {
+					c->Message(Chat::Red, "Thirst breaks your body. Your strength drains away and you can barely crawl. Drink before you die of dehydration.");
+				} else if (hungry && thirsty) {
+					c->Message(Chat::Red, "Hunger and thirst break your body. Your strength drains away and you can barely crawl. Eat and drink before you starve to death.");
+				} else {
+					c->Message(Chat::Red, "Hunger breaks your body. Your strength drains away and you can barely crawl. Eat and drink before you starve to death.");
+				}
 			}
 		}
 	}
@@ -104,10 +112,22 @@ namespace {
 	// System death: killer_mob is null so $killer_id is 0 and killer-keyed quest
 	// scripts (slay credit, attribution emotes) can never misfire on it. Goes
 	// through EVENT_DEATH like every other death, so house death rules apply.
+	// Flavor follows the counter that is actually depleted: a character who
+	// kept eating but never drank died of dehydration, not starvation.
 	void StarvationDeathTouch(Client *c)
 	{
-		c->Message(Chat::Red, "Your starved body finally gives out. You have died of starvation.");
-		c->Message(Chat::Yellow, "You have one game day to eat and drink before starvation takes you again.");
+		const bool hungry = c->Hungry();
+		const bool thirsty = c->Thirsty();
+		if (thirsty && !hungry) {
+			c->Message(Chat::Red, "Your parched body finally gives out. You have died of dehydration.");
+			c->Message(Chat::Yellow, "You have one game day to drink before dehydration takes you again.");
+		} else if (hungry && thirsty) {
+			c->Message(Chat::Red, "Your starved, parched body finally gives out. You have died of hunger and thirst.");
+			c->Message(Chat::Yellow, "You have one game day to eat and drink before it takes you again.");
+		} else {
+			c->Message(Chat::Red, "Your starved body finally gives out. You have died of starvation.");
+			c->Message(Chat::Yellow, "You have one game day to eat and drink before starvation takes you again.");
+		}
 		c->Death(nullptr, 0, SPELL_UNKNOWN, EQ::skills::SkillHandtoHand, KilledByTypes::Killed_NPC, false);
 	}
 
@@ -151,12 +171,27 @@ void Client::ProcessStarvation()
 	// the consequences land within a play session of neglecting food or drink.
 	// True zero still gates the stock regen stop via IsStarved().
 	if (!Hungry() && !Thirsty()) {
+		m_starvation_arm_ticks = 0;
 		if (state.phase != NMSStarvation::Phase::Sated) {
 			DeleteBucket(NMSStarvation::BucketKey);
 			BuffFadeBySpellID(NMSStarvation::DebuffSpellId);
 			Message(Chat::Yellow, "Food and drink restore you. The starvation curse lifts.");
 		}
 		return;
+	}
+
+	// Arm confirmation: the hungry/thirsty line is also where the client's
+	// auto-consume bounces a fed player back above it (stat food is feast-grade,
+	// +6000 to +7100 a bite), so a fed character sits at or under the line for
+	// only a tick or two. Require the condition to hold for several consecutive
+	// ticks before creating a fresh bucket; an existing bucket (a curse already
+	// accrued) is never delayed by this.
+	if (state.phase == NMSStarvation::Phase::Sated) {
+		if (++m_starvation_arm_ticks < NMSStarvation::ArmConfirmTicks) {
+			return;
+		}
+	} else {
+		m_starvation_arm_ticks = 0;
 	}
 
 	// Real elapsed ms since the previous consumption tick. A gap larger than

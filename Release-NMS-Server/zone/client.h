@@ -2661,6 +2661,11 @@ private:
 	Timer bot_camp_timer;
 	Timer process_timer;
 	Timer consume_food_timer;
+	// Starvation clock arm confirmation (zone/nms_starvation.cpp): consecutive
+	// consumption ticks the hungry/thirsty condition has held without a bucket.
+	// Fed players cross the line for only 1-3 ticks (the client auto-consumes
+	// back above it); only genuinely unfed players reach ArmConfirmTicks.
+	uint8 m_starvation_arm_ticks = 0;
 	Timer zoneinpacket_timer;
 	Timer linkdead_timer;
 	Timer dead_timer;
