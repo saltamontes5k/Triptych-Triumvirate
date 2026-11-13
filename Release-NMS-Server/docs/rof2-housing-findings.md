@@ -918,6 +918,15 @@ The client refused every placement with "You have no furniture in your bags to p
 `Placeable` byte (`rof2_structs.h ItemQuaternaryBodyStruct`), which `patches/rof2.cpp` wrote as
 `0` for every item.
 
+> **Correction 2026-11-12: the 72-byte tail that followed this change was wrong and is removed.**
+> It was appended *after* the full quaternary body instead of replacing the body's tail, adding
+> 72 bytes to every item record on the wire. `OP_CharInventory` is walked by position, so the
+> client parsed the tail's leading u32 as the subitem count and lost every item after the first —
+> every character on the server showed empty gear/bank slots (only the lowest-slot item rendered).
+> Measured on one character: 41934 bytes before the tail, 45030 after = +43×72. Placement was
+> never actually verified with the tail in place; the Placeable byte (+96) is the only item-body
+> field this build's client is known to consume.
+
 It now comes from a compiled catalog: `common/housing_placeable.h` (948 ids, the reviewed original
 furniture source catalog unioned with the ordinary-placeables class registry) and
 `iqbs.Placeable = HousingPlaceable::Is(item->ID) ? 1 : 0`. The same set seeds
@@ -944,3 +953,47 @@ A live list of one stored row rendered as the wrong item ("Archived Stone Carved
 from a 77-byte packet — the serialized item body was only ~16 bytes, so the client read garbage.
 The list now logs `item list entry: ... body [N] bytes, first [....]` on the first row; the next
 open will say whether `ItemInstance::Serialize(slotCursor)` is producing the full native stream.
+
+## 24. Furniture placement works inside the house (2026-11-12)
+
+After the kind-5 gate fix, the native placement path works inside the interior: the client sends
+the begin/commit pair and the row lands with our `[housing] placed item [61579] in your house
+(row 4)` confirmation. The 72-byte housing tail also fixed the item list rendering: stored rows
+now show their real names (Warded Satchel, Ogre Graveyard Tombstone) instead of the 16-byte stub
+artifact.
+
+Still open: **the Yard pane reads N/A in the neighborhood**, so the yard placement button is
+disabled. The interior's own counters worked when the context carried a definition with capacity
+(the old kind-8 context); in the yard the context definition is the zone id (kind 5) and the plot
+object carries kind 4 for a personal plot. The client appears to bind the Yard pane from the
+standing estate's kind/definition rather than from the plot object registered later.
+
+Two candidate one-line experiments, cheapest first:
+1. Send personal plot definitions as kind 8 instead of 4 (guild rows are already 8). This is the
+   value the window treated as a plot when the interior context used it.
+2. Re-introduce the house child estate for the yard, without touching the definition count (the
+   earlier regression coincided with the second definition, not necessarily the child).
+
+Do not change either without a live retest of placement inside, plot search, and the tip window:
+the last attempt at (2) coincided with the plot-search/tip regressions and was reverted.
+
+## 25. Placeable rule widened; the tail is gone for good (2026-11-12)
+
+The 72-byte "housing metadata tail" was removed from `SerializeItem` (commit a0a64bb0) after it
+broke item streams: the client walks an item stream by position, so the inserted block's leading
+u32 was read as the subitem count and every record after the first parsed 72 bytes early. The
+tell was `OP_CharInventory` growing by exactly 43 x 72 bytes. `Placeable` travels in the
+quaternary body at +96 and needs no tail.
+
+The catalog alone also missed event furniture (the Ogre Graveyard Tombstone, 90637, is not in any
+reviewed furniture catalog). The flag is now:
+
+```
+Placeable = HousingPlaceable::Is(id) || (ItemType == ItemTypeMisc && BagType == 0)
+```
+
+Every house item is ItemTypeMisc; the containers (bags/satchels) carry BagType 5/13, furniture and
+deeds carry 0. That marks the tombstone placeable while keeping bags unplaceable.
+
+Open at this point: taking an item back **out** of storage produces no client packet at all (no
+0x3424, no 0x32ee) in the 11:5x capture, so the withdraw path currently has nothing to answer.

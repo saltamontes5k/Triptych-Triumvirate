@@ -88,8 +88,14 @@ sub EVENT_ITEM {
                 if (plugin::check_handin(\%itemcount, $item_id => 1, "platinum" => 5000)) {
                     plugin::Whisper("Perfect! Here, I had a Glamour almost ready. I'll just need to attune it to your $item_name! Enjoy!");
                     $client->SummonFixedItem($glamour_id);
+                } elsif (plugin::check_handin(\%itemcount, $item_id => 1)
+                         && $client->GetAlternateCurrencyValue(6) >= 2
+                         && plugin::SpendTriuneOfFate($client, 2)) {
+                    # Triune payment: the handin above consumed the item, the purse covers the fee
+                    plugin::Whisper("Fate pays as well as coin! Here, I had a Glamour almost ready. I'll just need to attune it to your $item_name! Enjoy!");
+                    $client->SummonFixedItem($glamour_id);
                 } else {
-                    plugin::Whisper("I must insist upon my fee $clientName for the $item_name. Please ensure you handed me exactly 5000 platinum coins alongside your item.");
+                    plugin::Whisper("I must insist upon my fee $clientName for the $item_name. Please hand me exactly 5000 platinum coins alongside your item - or hand the item alone and I will take two Triune of Fate from your purse instead.");
                 }
             } else {
                 plugin::Whisper("I don't think that I can create a Glamour for that item, $clientName. It must be something that you hold in your hand, such as a weapon or shield.");
@@ -122,15 +128,15 @@ sub EVENT_SAY {
     }
 
     elsif ($text eq "link_services") {
-        $response = "Primarily, I can create a $link_glamour for you. A speciality of my own invention, these augments can change the 
-                    appearance of your equipment to mimic another item that you posess. I do charge a nominal fee, a mere 5000 platinum coins, 
-                    for this service AND more importantly, the item you want to glamour WILL be sacrificed. 
+        $response = "Primarily, I can create a $link_glamour for you. A speciality of my own invention, these augments can change the
+                    appearance of your equipment to mimic another item that you posess. I do charge a nominal fee, a mere 5000 platinum coins
+                    or two Triune of Fate, for this service AND more importantly, the item you want to glamour WILL be sacrificed.
                     I aim to offer $link_custom_work for my most discerning customers soon, too.";
         $client->SetBucket("Tawnos", 1);
     }
 
     elsif ($text eq "link_glamour") {
-        $response = "If you are interested in a $link_glamour, simply hand me the item which you'd like me to duplicate, along with my fee. PLEASE NOTE: Any item you hand me WILL be devoured in the glamour process.";
+        $response = "If you are interested in a $link_glamour, simply hand me the item which you'd like me to duplicate, along with my fee - 5000 platinum coins, or hand the item alone and I will take two Triune of Fate from your purse instead. PLEASE NOTE: Any item you hand me WILL be devoured in the glamour process.";
     }
 
     elsif ($text eq "link_custom_work") {

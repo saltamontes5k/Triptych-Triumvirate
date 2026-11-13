@@ -7553,9 +7553,12 @@ namespace RoF2
 		//evolve_string; // Some String, but being evolution related is just a guess
 
 		iqbs.Heirloom = 0;
-		// The reviewed furniture catalog decides this; 0 made the client refuse every
-		// placement before it ever sent a packet ("no furniture in your bags to place here").
-		iqbs.Placeable = HousingPlaceable::Is(item->ID) ? 1 : 0;
+		// Reviewed catalog only. A "Misc && BagType == 0" heuristic was tried on 2026-11-12 and
+		// marked trade-skill bags ("Bag of Bread Loaves" and 160 more) placeable, which put them
+		// into placement mode in ordinary zones ("you must place this item in a lot"). Event
+		// furniture the catalogs miss goes in the generated header's extras instead.
+		const bool housing_placeable = HousingPlaceable::Is(item->ID);
+		iqbs.Placeable = housing_placeable ? 1 : 0;
 		iqbs.unknown_RoF_6 = 0;	// 0 New to March 21 2012 client
 		iqbs.unknown28 = -1;
 		iqbs.unknown29 = packet_type == ItemPacketInvalid ? 0xFF : 0;
@@ -7566,40 +7569,23 @@ namespace RoF2
 		iqbs.unknown38 = 0;
 		iqbs.unknown39 = packet_type == ItemPacketInvalid ? 0 : 1;;
 
+		// The quaternary body is the item record's fixed head: the RoF2 client walks an
+		// item stream purely by position (head -> subitem count -> subitems -> next item),
+		// so its length must be exactly sizeof(ItemQuaternaryBodyStruct) -- 171 bytes, with
+		// Placeable at +96.
+		//
+		// DO NOT append a "housing metadata tail" here. A 72-byte block was appended between
+		// this write and the subitem count (2026-11-12, commit a0a64bb0) on the theory that
+		// the housing item reader consumes one. It does not: the client read that block's
+		// leading u32 as the subitem count (0 for ordinary items, 1 for the furniture
+		// catalog), so every record after the first in a stream was parsed 72 bytes early.
+		// In game that showed as gear/banked items existing server-side but rendering as
+		// empty slots -- exactly the first item of OP_CharInventory visible, everything
+		// after it lost. Proof: the same character's zone-in OP_CharInventory went
+		// 41934 -> 45030 bytes the moment that block shipped; 3096 = 43 records x 72.
+		// Placeable still travels in the body's own byte (+96), set from the furniture
+		// catalog below.
 		ob.write((const char*)&iqbs, sizeof(RoF2::structs::ItemQuaternaryBodyStruct));
-
-		// RoF2 housing metadata tail: 72 bytes between the quaternary body and the subitem
-		// count (reader 0x7f6bf0 / tail 0x7f7bbb). Unlike the struct's Placeable byte, this is
-		// what the housing item parser consumes; omitting it made the client read the subitem
-		// count as placeable=0 and grey out every placement.
-		{
-			auto put32 = [&ob](uint32_t value) { ob.write(reinterpret_cast<const char *>(&value), sizeof(value)); };
-			auto putf  = [&ob](float value) { ob.write(reinterpret_cast<const char *>(&value), sizeof(value)); };
-			const uint8_t zero = 0;
-			const uint8_t one  = 1;
-
-			put32(HousingPlaceable::Is(item->ID) ? 1u : 0u);   // placeable
-			ob.write(reinterpret_cast<const char *>(&zero), 1); // ignore_collisions
-			put32(0);                                          // placement_type: floor
-			put32(0);                                          // definition_id
-			putf(0.0f); putf(0.0f);                            // scale min / max
-			put32(0); put32(0);                                // upkeep id / max per estate
-			ob.write(reinterpret_cast<const char *>(&zero), 1); // housepet filename (empty, NUL)
-			ob.write(reinterpret_cast<const char *>(&zero), 1); // interactive
-			put32(0xFFFFFFFFu);                                // trophy benefit id
-			ob.write(reinterpret_cast<const char *>(&zero), 1); // disable rotation
-			ob.write(reinterpret_cast<const char *>(&zero), 1); // disable free placement
-			put32(0);                                          // respawn interval
-			putf(0.0f); putf(0.0f); putf(0.0f); putf(0.0f);    // default scale/heading/pitch/roll
-			ob.write(reinterpret_cast<const char *>(&zero), 1); // socket subclass count
-			for (int i = 0; i < 4; ++i) {                      // collectible/no_destroy/marketplace/no_zone
-				ob.write(reinterpret_cast<const char *>(&zero), 1);
-			}
-			put32(0);                                          // maker id
-			ob.write(reinterpret_cast<const char *>(&zero), 1); // no_ground
-			put32(0);                                          // estate id count
-			ob.write(reinterpret_cast<const char *>(&one), 1);  // instance_placeable
-		}
 
 		EQ::OutBuffer::pos_type count_pos = ob.tellp();
 		uint32 subitem_count = 0;
