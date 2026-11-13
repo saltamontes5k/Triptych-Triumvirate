@@ -1039,7 +1039,24 @@ void CmdAutoSkill(PSPAWNINFO pChar, PCHAR szLine)
 void InitializeMQ2Pulse()
 {
     EzDetour(ProcessGameEvents,Detour_ProcessGameEvents,Trampoline_ProcessGameEvents);
-    // The client's out-of-memory trap: leave a breadcrumb before it faults.
+    // RESTORED after checking the database, not just the bytes.
+    //
+    // eqgame+0x40DF30 is the client's new_handler, and its only caller proves it: IDA
+    // (tmp/eqgame_crash.i64) calls it sub_80DF30 and the single xref is sub_80DFB0, the
+    // CRT init that runs
+    //     _set_new_handler(sub_80DF30)
+    // beside set_terminate(sub_80DF70) and set_unexpected(sub_80DF90).
+    //
+    // A 2026-11-13 note here claimed 0x40DF2F held "EB 30 / jmp +0x30" and that 0xDF30 was
+    // a displacement byte inside a switch. Neither the file nor the database agrees:
+    // 0x40DF2B..0x40DF2F are ret + four int3 padding bytes, and 0x40DF30 is a plain
+    // prologue (push ebp / mov ebp,esp / mov eax,[ebp+8]). Patching a function entry is
+    // exactly what EzDetour is for.
+    //
+    // The handler stores the failed size at 0x15D3664, sets the state at 0x15D3660 to 1,
+    // then writes NULL on purpose so the client faults where the dialog can name it
+    // (+0x40DF45). Keep the breadcrumb: without it an OOM fault and a genuine fault look
+    // identical, and the "Location: ...+0040DF45" dumps stay unexplained.
     EzDetour(baseAddress + NMS_CLIENT_OOM_HANDLER_REL,
         NMS_ClientOomHandler_Detour, NMS_ClientOomHandler_Trampoline);
     EzDetour(CEverQuest__EnterZone,&CEverQuestHook::EnterZone_Detour,&CEverQuestHook::EnterZone_Trampoline);
