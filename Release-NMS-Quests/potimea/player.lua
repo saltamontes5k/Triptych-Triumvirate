@@ -27,10 +27,15 @@ local xeb_expedition_info = {
 
 local POTIMEA_ZONEID    = 219
 local XEB_DOORID        = 44
--- The ground-level dial by the zone-in sundial in shared potimea: an
--- invisible trigger riding the zone's own dial geometry, and a shortcut
--- into the event for players past the Quarm flag (doorid 45).
-local XEB_SHORTCUT_DOORID = 45
+-- The ground-level dial meshes in shared potimea. The zone's own little
+-- dials stand at the zone-in spot (290, 915, 8) and at the courtyard
+-- sundial (298, 919, 8) -- neither mesh is clickable (their baked door ids
+-- are rowed far from here, and door-click events only fire within the
+-- 100-unit script range), so the old-school zone-line pattern applies:
+-- walk onto a dial and hail it (see event_say). The zone-in dial wakes for
+-- players past the Quarm flag; the sundial keeps the xebuxoruk_unlock gate.
+local XEB_ZONEIN_DIAL  = { x = 290, y = 915, z = 8 }
+local XEB_DIAL_RADIUS  = 10
 local XEB_EXPEDITION    = "The Forsaken Hourglass"
 -- Must match the event string xebuxoruk_clone.lua passes to exp:AddLockout.
 local XEB_LOCKOUT_EVENT = "Xebuxoruk the Forsaken"
@@ -145,6 +150,17 @@ end
 
 function event_click_door(e)
     local door_id = e.door:GetDoorID()
+
+    -- GM-only click feedback: makes any dead click diagnosable instead of
+    -- silent (it only appears when the click actually dispatched). The
+    -- eq.debug twin lands in the zone log when QuestDebug logging is on.
+    if e.self:GetGM() then
+        local line = string.format("[dial] doorid %d -- you are at %.1f, %.1f, %.1f",
+            door_id, e.self:GetX(), e.self:GetY(), e.self:GetZ())
+        e.self:Message(MT.DarkGray, line)
+        eq.debug(line)
+    end
+
     local dial = TRIAL_DIALS[door_id]
 
     if dial then
@@ -196,23 +212,12 @@ function event_click_door(e)
             return
         end
 
-        local qglobals = eq.get_qglobals()
-        if qglobals.xebuxoruk_unlock ~= "1" then
-            e.self:Message(MT.Red, "The sundial is still. Whatever it guards has not yet slipped its moorings in time.")
-            return
-        end
-
-        enter_xeb_expedition(e)
-
-    elseif door_id == XEB_SHORTCUT_DOORID then -- the zone-in dial, shared potimea
-        -- The ground-level dial by the sundial: a shortcut into the event
-        -- for players who have watched Quarm fall -- the same flag the Fabled
-        -- Encounters requester gates on.
-        if not prog.stage_complete(e.self, "FNagafen") then
-            e.self:Message(MT.Red, "The dial is dead beneath your hand. Only one who has watched Quarm fall may wake it.")
-            return
-        end
-
+        -- The sundial is a portal, not a locked door: clicking it IS the
+        -- deliberate act, so the click path asks for no flag. This is the
+        -- shortcut entry the players asked for -- bring a friend and it
+        -- opens for them too. The old-school hail walk-up below keeps the
+        -- progression gates (Quarm at the zone-in dial, xebuxoruk_unlock at
+        -- the courtyard sundial), so the "real" way in still honours flags.
         enter_xeb_expedition(e)
 
     elseif door_id == 2 then -- OBJ_VOIDPORTAL: SoD void entry
@@ -223,4 +228,69 @@ function event_click_door(e)
         e.self:Message(MT.Yellow, "You step through time in to a conflux of ages.")
         e.self:MovePC(Zone.potimea, 223, 140, 9, 94)
     end
+end
+
+-- The dials are walk-up triggers (old-school zone lines): stand on one of the
+-- zone's own dial meshes and hail it. The nearest dial within the trigger
+-- radius answers, and each keeps its own gate. Fires on every public say in
+-- the zone (client.cpp dispatches EVENT_SAY to the player script), so the
+-- hail keyword keeps regular chatter from tripping it.
+function event_say(e)
+    if not e.message:findi("hail") then
+        return
+    end
+
+    local spots = {
+        { spot = XEB_ZONEIN_DIAL, gate = "shortcut" }, -- the zone-in dial: Quarm flag
+        { spot = XEB_SUNDIAL,     gate = "sundial" },  -- the courtyard sundial: unlock
+    }
+
+    local best, best_dist
+    for _, s in ipairs(spots) do
+        local dx, dy = e.self:GetX() - s.spot.x, e.self:GetY() - s.spot.y
+        local dist = math.sqrt(dx * dx + dy * dy)
+        if dist <= XEB_DIAL_RADIUS and (not best_dist or dist < best_dist) then
+            best, best_dist = s, dist
+        end
+    end
+    if not best then
+        return
+    end
+
+    -- GMs hail straight past the gates; players keep them.
+    if best.gate == "shortcut" then
+        if not e.self:GetGM() and not prog.stage_complete(e.self, "FNagafen") then
+            e.self:Message(MT.Red, "The dial is dead beneath your hand. Only one who has watched Quarm fall may wake it.")
+            return
+        end
+    else
+        local qglobals = eq.get_qglobals()
+        if not e.self:GetGM() and qglobals.xebuxoruk_unlock ~= "1" then
+            e.self:Message(MT.Red, "The sundial is still. Whatever it guards has not yet slipped its moorings in time.")
+            return
+        end
+    end
+
+    e.self:Message(MT.Yellow, "You lay your hand on the dial and it drinks your hail.")
+    enter_xeb_expedition(e)
+end
+
+-- The sundial zoner (v405) has a DB spawn, but a running zone only reads spawn
+-- rows at boot: create it on zone-in when it is missing, so "#reload quests"
+-- plus a re-zone is enough to light the walk-up entry without bouncing the
+-- zone. Stepping onto the dial runs potimea/Xebuxoruk_Sundial.lua.
+local XEB_ZONER_NPC   = 1120001423
+local XEB_ZONER_SPOT  = { x = 290.65, y = 917.77, z = 9.2 }
+
+function event_enter(e)
+    if eq.get_zone_instance_id() ~= 0 then
+        return
+    end
+
+    local zoner = eq.get_entity_list():GetNPCByNPCTypeID(XEB_ZONER_NPC)
+    if zoner and zoner.valid then
+        return
+    end
+
+    eq.spawn2(XEB_ZONER_NPC, 0, 0, XEB_ZONER_SPOT.x, XEB_ZONER_SPOT.y, XEB_ZONER_SPOT.z, 0)
 end

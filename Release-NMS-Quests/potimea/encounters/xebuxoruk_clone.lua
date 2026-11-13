@@ -1,13 +1,13 @@
 --[[
 	Xebuxoruk, The Forsaken (1120001288) -- an evil time-manipulated clone of
 	Zebuxoruk. He spawns only in potimea version-9 instances (the "Forsaken
-	Hourglass" expeditions created by the clocktower door in potimea/player.lua
-	or by Zebuxoruk's [send you] hail in potimeb/Zebuxoruk.lua) at (125, 3, 182)
-	once Quarm has fallen and the post-Quarm Druzzil Ro dialogue completes
-	(world qglobal "xebuxoruk_unlock", set by potimeb/Druzzil_Ro.lua). His
-	spawn point (respawntime 600s) always spawns him; while the server-wide
-	unlock is not yet set he depops himself on every tick, so activation lands
-	within ~10 minutes of the unlock.
+	Hourglass" expeditions created by the clocktower doors in potimea/player.lua
+	or by Zebuxoruk's [send you] hail in potimeb/Zebuxoruk.lua) at (125, 3, 182).
+	His spawn point (respawntime 600s) always spawns him: getting into a
+	version-9 instance is itself the gate (the entry dials check
+	xebuxoruk_unlock or the Quarm flag), so the encounter no longer depops
+	itself pending the world-wide unlock. Hailing him runs his monologue once,
+	then he turns on whoever hailed him.
 
 	Defeat applies a 72h expedition lockout ("Xebuxoruk the Forsaken" -- the
 	literals in potimea/player.lua and potimeb/Zebuxoruk.lua must match) to the
@@ -128,14 +128,8 @@ local function new_state()
 		waves = {},
 		adds = {},
 		ended = false,
+		monologued = false,
 	}
-end
-
-local function is_unlocked()
-	-- Per-instance cooldowns replaced the world-shared "xebuxoruk_cooldown"
-	-- qglobal: defeat applies an expedition lockout instead (see the header).
-	local qglobals = eq.get_qglobals();
-	return qglobals.xebuxoruk_unlock == "1"
 end
 
 local function find_add(add)
@@ -228,27 +222,37 @@ function evt_xeb_spawn(e)
 		return
 	end
 
-	if not is_unlocked() then
-		-- Still locked server-wide: go back to sleep until the next
-		-- respawn tick.
-		e.self:Depop()
-		return
-	end
-
 	xeb_state = new_state()
 	eq.set_next_hp_event(95)
 	eq.zone_emote(ZONE_EMOTE_COLOR, "The hourglass inverts. Xebuxoruk, The Forsaken tears free of the timeline and opens his eyes.")
 end
 
 function evt_xeb_say(e)
-	if e.message:findi("hail") then
-		e.self:Say("Hail? HAIL? You kick open the doors of the ages for trinkets and titles, rewind rivers of hours when they inconvenience you -- and you wonder why Time cracked?");
-		e.self:Say("Veeshan is dead. The Wyrm-Mother, who dreamed this world onto the wheel with one breath, gone -- and you clapped your little hands and called it triumph and asked for a suit of her scale in a dead world.");
-		e.self:Say("History is Spirit — Geist — unfolding itself through your greed, the cunning of reason! You thought you farmed the loot, slew evil. The loot farmed YOU, and you murder hobos are very the HAND of all EVIL! Mayong would not be a god without your meddling! Every evil you slay you strengthen!");
-		e.self:Say("And the legends? You pressed them flat. Shuffled the brave Fippy, the Chardok King, the Warlords of ages into cards; dealt the heroes of ten ages out at smoky tables for coin, loot, and boast -- until no one came to play anymore, and the decks were left to molder in a drawer.");
-		e.self:Say("When one Norrath bored you, you shattered it and raised a second, a third — mirror worlds, marching on without their original.");
-		e.self:Say("My brother demanded you understand, and the gods caged him for it. Time is aufgehoben — cancelled, preserved, lifted up — into ME!");
+	if not e.message:findi("hail") then
+		return
 	end
+
+	-- The monologue is a once-per-engage moment; afterwards the fight has
+	-- his whole attention.
+	if xeb_state and xeb_state.monologued then
+		e.self:Emote("ignores your hail -- the fight has his whole attention.")
+		return
+	end
+
+	e.self:Say("Hail? HAIL? You kick open the doors of the ages for trinkets and titles, rewind rivers of hours when they inconvenience you -- and you wonder why Time cracked?");
+	e.self:Say("Veeshan is dead. The Wyrm-Mother, who dreamed this world onto the wheel with one breath, gone -- and you clapped your little hands and called it triumph and asked for a suit of her scale in a dead world.");
+	e.self:Say("History is Spirit — Geist — unfolding itself through your greed, the cunning of reason! You thought you farmed the loot, slew evil. The loot farmed YOU, and you murder hobos are very the HAND of all EVIL! Mayong would not be a god without your meddling! Every evil you slay you strengthen!");
+	e.self:Say("And the legends? You pressed them flat. Shuffled the brave Fippy, the Chardok King, the Warlords of ages into cards; dealt the heroes of ten ages out at smoky tables for coin, loot, and boast -- until no one came to play anymore, and the decks were left to molder in a drawer.");
+	e.self:Say("When one Norrath bored you, you shattered it and raised a second, a third — mirror worlds, marching on without their original.");
+	e.self:Say("My brother demanded you understand, and the gods caged him for it. Time is aufgehoben — cancelled, preserved, lifted up — into ME!");
+
+	-- Done hamming it up: the Forsaken turns on whoever hailed him (the
+	-- combat-join handler then sets up phase 1).
+	if xeb_state then
+		xeb_state.monologued = true
+	end
+	e.self:Emote("smirks as the last word leaves him. 'Enough. Your time ends HERE.'")
+	e.self:AddToHateList(e.other, 5000, 0)
 end
 
 function evt_xeb_combat(e)
