@@ -4,10 +4,6 @@ This has been engineered by hardworking community developers for public release.
 
 **This code and all derivative works are the fruit of an educational project by many students and will always be free!**
 
-> **⚠ dev0 — NOT thoroughly playtested.** Everything on this branch is work in progress that has
-> not had a real playtest pass. Expect rough edges — broken spawns, unfinished UI, crashes.
-> If you build and run from `dev0`, you *are* the playtest pass. See
-> [`DEV0-CHANGELOG.md`](DEV0-CHANGELOG.md) for what is on the branch and report what breaks.
 
 A complete, working **multiclass EverQuest server**, released as a base for anyone who wants to run
 one or build their own on top of it.
