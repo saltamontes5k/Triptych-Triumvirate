@@ -1680,12 +1680,19 @@ void NmsVaultHandleMerchant(Client *c)
 		c->SetNmsVaultMerchant(false);
 	}
 
-	// The server's spell loremaster (the "AA spell banker"): reuse its template so the
-	// vault merchant shows the same stock and look. Fall back to the generic pick if the
-	// NPC is ever renamed or removed.
+	// Dedicated vault merchant template (v402): invisible, immune to every damage
+	// source, unhateable, untargetable, and stocked from Dorinan's merchantlist so
+	// the shop and Recover/Parcels tabs are unchanged. Fall back to the loremaster
+	// and then the generic pick if the row is ever renamed or removed (both
+	// fallbacks are the unprotected legacy behavior).
 	auto pick = content_db.QueryDatabase(
-		"SELECT id FROM npc_types WHERE name = 'Loremaster_Dorinan' AND merchant_id > 0 LIMIT 1"
+		"SELECT id FROM npc_types WHERE name = 'Vault Merchant' AND merchant_id > 0 LIMIT 1"
 	);
+	if (!pick.Success() || pick.RowCount() == 0) {
+		pick = content_db.QueryDatabase(
+			"SELECT id FROM npc_types WHERE name = 'Loremaster_Dorinan' AND merchant_id > 0 LIMIT 1"
+		);
+	}
 	if (!pick.Success() || pick.RowCount() == 0) {
 		pick = content_db.QueryDatabase(
 			"SELECT id FROM npc_types WHERE `class` = 41 AND merchant_id > 0 "
