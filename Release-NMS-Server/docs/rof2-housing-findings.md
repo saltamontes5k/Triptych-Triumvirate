@@ -997,3 +997,23 @@ deeds carry 0. That marks the tombstone placeable while keeping bags unplaceable
 
 Open at this point: taking an item back **out** of storage produces no client packet at all (no
 0x3424, no 0x32ee) in the 11:5x capture, so the withdraw path currently has nothing to answer.
+
+## 26. Realtor: one free home per account, with a lot deed (v399)
+
+Christine (NPC 712000) used to grant a free house **per character** and kept no record, so alts
+could claim again and a lost deed had nothing to reissue against.
+
+- `nms_housing_realtor` (account_id PK, char_id, door_id, granted_at) records the one grant. The
+  migration backfills it from existing `house` rows, so accounts that already took a house (Judy,
+  account 3, door 19) count as used rather than getting a second one.
+- `eq.house_realtor_claim(char_id, account_id, zone)` assigns the first vacant personal plot
+  (10-year upkeep), writes the ledger row and returns the door id; `eq.house_realtor_door(account_id)`
+  reports the recorded lot. Both are new Lua bindings in `zone/lua_general.cpp`.
+- Item **9015400 "Sunrise Hills Lot Deed"** is cloned from the house key row, so it inherits the
+  same lore/no-drop/no-rent treatment; it is the physical proof the player carries.
+- The grant now hands over the house, the lot it stands on, the deed and the key. Replacements
+  cost platinum afterwards: 25,000pp key, 10,000pp deed. A second character on the same account is
+  refused and told only the grant holder can live there.
+
+Script lives at `Release-NMS-Quests/neighborhood/Christine.lua` and is mirrored into
+`Build/bin/Release/quests/neighborhood/` (runtime tree is the live one).
