@@ -14,6 +14,8 @@
 -- exit door both land at (298, 919), just outside it, so leaving the arena
 -- does not bounce the player straight back in.
 
+local prog = require("nms_progression")
+
 local POTIMEA_ZONEID    = 219
 local XEB_EXPEDITION    = "The Forsaken Hourglass"
 local XEB_LOCKOUT_EVENT = "Xebuxoruk the Forsaken"
@@ -70,5 +72,20 @@ function event_enter(e)
     if not who or not who:IsClient() then
         return
     end
+
+    -- Post-Quarm content: only an account that has finished Quarm (the
+    -- FNagafen progression stage) or a GM may wake the hourglass. Everyone
+    -- else gets one hint per hour and is left standing on the dial -- an
+    -- unflagged walker must never be handed a version-9 instance, because
+    -- Xebuxoruk is a raid boss waiting on the other side.
+    if not who:GetGM() and not prog.stage_complete(who, "FNagafen") then
+        local hint_key = "xeb-sundial-hint-" .. tostring(who:CharacterID())
+        if not eq.get_data(hint_key) then
+            eq.set_data(hint_key, "1", "1h")
+            who:Message(MT.Red, "The sundial is still. Only one who has watched Quarm fall may wake the hourglass.")
+        end
+        return
+    end
+
     enter_hourglass(who)
 end

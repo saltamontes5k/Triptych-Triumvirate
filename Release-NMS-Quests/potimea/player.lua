@@ -212,12 +212,15 @@ function event_click_door(e)
             return
         end
 
-        -- The sundial is a portal, not a locked door: clicking it IS the
-        -- deliberate act, so the click path asks for no flag. This is the
-        -- shortcut entry the players asked for -- bring a friend and it
-        -- opens for them too. The old-school hail walk-up below keeps the
-        -- progression gates (Quarm at the zone-in dial, xebuxoruk_unlock at
-        -- the courtyard sundial), so the "real" way in still honours flags.
+        -- Post-Quarm content: the dial only answers someone who has watched
+        -- Quarm fall (the FNagafen progression stage), or a GM. Handing an
+        -- unflagged player a version-9 instance drops them in front of a
+        -- 3.75M HP raid boss, which is how a passer-by got killed on
+        -- 2026-11-14.
+        if not e.self:GetGM() and not prog.stage_complete(e.self, "FNagafen") then
+            e.self:Message(MT.Red, "The sundial is still. Only one who has watched Quarm fall may wake the hourglass.")
+            return
+        end
         enter_xeb_expedition(e)
 
     elseif door_id == 2 then -- OBJ_VOIDPORTAL: SoD void entry
