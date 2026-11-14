@@ -59801,4 +59801,51 @@ UPDATE `nms_plot`
 )HOUSEPOSE411",
 		.content_schema_update = false,
 	},
+
+	// ------------------------------------------------------------------
+	// rare_creature: the player-facing "rare spawn" flag. Kept separate from
+	// rare_spawn, which v101 uses for Ascendant shard eligibility (2,974 raid
+	// targets / named). The consider line reads rare_creature, so it can never
+	// fire on a raid boss just because the boss can drop a shard.
+	// Twin: utils/sql/20261114_rare_creature_column_v413.sql
+	// Rollback: utils/sql/20261114_rare_creature_column_v413_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 413,
+		.description = "20261114_rare_creature_column_v413",
+		.check = "SHOW COLUMNS FROM `npc_types` LIKE 'rare_creature'",
+		.condition = "empty",
+		.match = "",
+		.sql = R"(
+ALTER TABLE `npc_types` ADD COLUMN `rare_creature` TINYINT NOT NULL DEFAULT 0;
+)",
+		.content_schema_update = true,
+	},
+
+	// ------------------------------------------------------------------
+	// Stamp the shipped rare bands. Population and per-band counts:
+	// docs/rare_creature_stamp_population.md. Idempotent: only rows still at 0.
+	// Twin: utils/sql/20261114_rare_creature_stamps_v414.sql
+	// Rollback: utils/sql/20261114_rare_creature_stamps_v414_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 414,
+		.description = "20261114_rare_creature_stamps_v414",
+		.check = "SELECT 1 FROM npc_types WHERE id = 27168 AND rare_creature = 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"(
+UPDATE `npc_types`
+   SET `rare_creature` = 1
+ WHERE `rare_creature` = 0
+   AND (
+        `id` IN (18142, 26000, 27148, 27149, 27152, 27168, 128089, 151255,
+                163045, 163046, 163172, 340033, 340034, 340400, 397904)
+     OR `id` BETWEEN 1120002010 AND 1120002171
+     OR `id` BETWEEN 1120002200 AND 1120002299
+     OR `id` BETWEEN 1120002300 AND 1120002384
+   );
+)",
+		.content_schema_update = true,
+	},
 };
