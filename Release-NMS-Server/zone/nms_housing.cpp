@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <ctime>
 #include <fstream>
@@ -4931,7 +4932,7 @@ void HousingLeave(Client *c, bool notify)
 	// The interior and the lot it belongs to; the exit point is that lot's door.
 	auto home = database.QueryDatabase(fmt::format(
 		"SELECT h.zone, COALESCE(n.zone, ''), COALESCE(d.pos_x, 0), COALESCE(d.pos_y, 0), "
-		"       COALESCE(d.pos_z, 0), COALESCE(p.door_id, 0) "
+		"       COALESCE(d.pos_z, 0), COALESCE(p.door_id, 0), COALESCE(d.heading, 0) "
 		"FROM house h "
 		"LEFT JOIN nms_plot p ON p.house_id = h.id "
 		"LEFT JOIN nms_neighborhood n ON n.id = p.neighborhood_id "
@@ -4967,13 +4968,21 @@ void HousingLeave(Client *c, bool notify)
 
 	auto row = home.begin();
 
-	const float door_x = static_cast<float>(Strings::ToFloat(row[2] ? row[2] : "0"));
-	const float door_y = static_cast<float>(Strings::ToFloat(row[3] ? row[3] : "0"));
-	const float door_z = static_cast<float>(Strings::ToFloat(row[4] ? row[4] : "0"));
+	const float door_x    = static_cast<float>(Strings::ToFloat(row[2] ? row[2] : "0"));
+	const float door_y    = static_cast<float>(Strings::ToFloat(row[3] ? row[3] : "0"));
+	const float door_z    = static_cast<float>(Strings::ToFloat(row[4] ? row[4] : "0"));
+	const float door_head = static_cast<float>(Strings::ToFloat(row[6] ? row[6] : "0"));
+
+	// The lot marker sits under the building: the exterior is drawn at the marker pose, so
+	// exiting onto the marker put the player inside the walls. Step out along the marker
+	// heading -- the front of the house -- by more than the widest footprint we render.
+	constexpr float kLeaveClearance = 45.0f;
 
 	if (door_x != 0.0f || door_y != 0.0f) {
-		sx = door_x;
-		sy = door_y;
+		const float radians = door_head * (2.0f * 3.14159265f / 512.0f);
+
+		sx = door_x + std::sin(radians) * kLeaveClearance;
+		sy = door_y - std::cos(radians) * kLeaveClearance;
 		sz = door_z;
 	}
 
@@ -4986,7 +4995,7 @@ void HousingLeave(Client *c, bool notify)
 		c->GetName(), here, sx, sy, sz
 	);
 
-	c->MovePC(zone_id, sx, sy, sz, 0.0f);
+	c->MovePC(zone_id, sx, sy, sz, static_cast<float>((static_cast<uint32_t>(door_head) + 256u) % 512u));
 }
 // The game's own command name for this, available to every player.
 void command_leaverealestate(Client *c, const Seperator *sep)
