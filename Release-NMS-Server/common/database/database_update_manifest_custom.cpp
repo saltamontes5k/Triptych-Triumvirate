@@ -59853,4 +59853,42 @@ WHERE p.`house_item_id` > 0
 )HOUSEPOSE410",
 		.content_schema_update = false,
 	},
+
+	// ------------------------------------------------------------------
+	// v411 (2026-11-14) -- housing: clear the recorded building pose.
+	//
+	// v410 moved the exterior draw off the lot marker by one setback and
+	// recorded that pose on the plot. In game the building landed on yard
+	// furniture that had been placed around the marker footprint (Judy's lot
+	// 19: two gnomes and a pack ended up inside the walls). The draw is back
+	// on the marker, so the recorded pose is cleared here.
+	//
+	// The leave clearance stays: that offset belongs to the arrival point, and
+	// with it the player lands outside the walls on the first try.
+	//
+	// Idempotent: only non-NULL poses are touched.
+	// Twin: utils/sql/20261114_housing_house_pose_revert_v411.sql
+	// Rollback: utils/sql/20261114_housing_house_pose_revert_v411_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 411,
+		.description = "20261114_housing_house_pose_revert_v411",
+		.check = "SELECT 1 FROM nms_plot WHERE house_x IS NOT NULL OR house_y IS NOT NULL OR house_z IS NOT NULL OR house_heading IS NOT NULL LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"HOUSEPOSE411(
+-- v411 (2026-11-14) -- housing: undo the building-pose move.
+--
+-- v410 recorded a building pose 45 units behind the lot marker and the exterior
+-- draw used it. That put the building on top of yard furniture placed around the
+-- marker footprint, so the draw is back on the marker and the recorded pose is
+-- cleared. The exit keeps its 45-unit clearance: the offset belongs to the arrival
+-- point, not to where the house stands.
+UPDATE `nms_plot`
+   SET `house_x` = NULL, `house_y` = NULL, `house_z` = NULL, `house_heading` = NULL
+ WHERE `house_x` IS NOT NULL OR `house_y` IS NOT NULL OR `house_z` IS NOT NULL
+    OR `house_heading` IS NOT NULL;
+)HOUSEPOSE411",
+		.content_schema_update = false,
+	},
 };
