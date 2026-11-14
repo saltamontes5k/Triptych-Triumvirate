@@ -1909,7 +1909,7 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 						auto insert = database.QueryDatabase(fmt::format(
 							"INSERT INTO nms_house_item "
 							"(door_id, item_id, charges, pos_x, pos_y, pos_z, heading, pitch, roll, scale, placement_type, placed_by, placed_at) "
-							"VALUES ({}, {}, 1, {}, {}, {}, {}, {}, {}, {}, 0, {}, NOW())",
+							"VALUES ({}, {}, 1, {}, {}, {}, {}, {}, {}, {}, 1, {}, NOW())",
 							estate_id, item_id, pos_x, pos_y, pos_z, heading, pitch, roll,
 							scale > 0.0f ? scale : 1.0f, CharacterID()
 						));
@@ -4027,7 +4027,7 @@ void SendRealEstateFurniture(Client *c, uint32_t door_id)
 		"       COALESCE(it.idfile, ''), COALESCE(it.Name, '') "
 		"FROM nms_house_item f "
 		"LEFT JOIN items it ON it.id = f.item_id "
-		"WHERE f.door_id = {} AND f.container = -1 ORDER BY f.id",
+		"WHERE f.door_id = {} AND f.container = -1 AND f.placement_type = 0 ORDER BY f.id",
 		door_id
 	));
 

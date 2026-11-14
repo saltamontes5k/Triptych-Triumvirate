@@ -59593,4 +59593,53 @@ VALUES (1520009201, 'potimea', 0, 290.65, 917.77, 9.2, 0.0, 0, 0);
 		.content_schema_update = false,
 	},
 
+	// ------------------------------------------------------------------
+	// v407 (2026-11-14) -- housing: yard rows get their own placement_type,
+	// and the script-driven furniture table is retired.
+	//
+	// nms_house_item separates the two places a furniture row can sit:
+	// placement_type 0 = inside the house interior (re-drawn by
+	// SendRealEstateFurniture on zone-in), 1 = out in the yard (drawn once at
+	// commit). The yard commit used to write 0 like the interior one, so a yard
+	// item was re-sent as an interior world actor at yard coordinates: two of
+	// Judy's lot 19 rows (the Ogre Graveyard Tombstone, x 1206 / y -1988, and an
+	// Adventurer's Pack, x 1296 / y -2067) stand in her yard but were drawn
+	// inside phinterior3a1, a thousand units off the room. The UPDATE below
+	// repairs the row this migration shipped with; the split itself is
+	// forward-only, since a stored yard row and a stored interior row are
+	// otherwise indistinguishable.
+	//
+	// house_objects was the script-driven MVP's furniture store (the interior
+	// zone.lua wrote it through house_list_objects / house_add_object /
+	// house_delete_object). The native real-estate flow writes nms_house_item,
+	// those bindings are gone from zone/lua_general.cpp, and the table held no
+	// rows on this database, so DROP it.
+	//
+	// Idempotent: the UPDATE is guarded by placement_type = 0, the DROP is
+	// IF EXISTS. Twin: utils/sql/20261114_housing_placement_type_split_v407.sql
+	// Rollback: utils/sql/20261114_housing_placement_type_split_v407_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 407,
+		.description = "20261114_housing_placement_type_split_v407",
+		.check = "SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'house_objects'",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"HOUSEPLACEMENT407(
+-- v407 (2026-11-14) -- housing: placement_type split (0 interior, 1 yard)
+-- plus the retirement of the script-driven house_objects table.
+--
+-- Repair: Judy's lot 19 tombstone (row 6, item 90637) stands in her yard but
+-- was stored with placement_type 0, so the interior identity re-sent it
+-- inside phinterior3a1 at (1206, -1988).
+UPDATE `nms_house_item`
+   SET `placement_type` = 1
+ WHERE `id` = 6 AND `item_id` = 90637 AND `placement_type` = 0;
+
+-- Retired: the interior zone.lua MVP wrote furniture here; nothing reads or
+-- writes it any more and it holds no rows.
+DROP TABLE IF EXISTS `house_objects`;
+)HOUSEPLACEMENT407",
+		.content_schema_update = false,
+	},
 };
