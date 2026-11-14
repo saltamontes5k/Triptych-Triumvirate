@@ -59802,6 +59802,48 @@ UPDATE `nms_plot`
 		.content_schema_update = false,
 	},
 
+	// v415 - Loot distribution master rule.
+	//
+	// One switch for every loot style this server runs: 0 native corpse looting, 1 the /nmsloot
+	// personal offers flow that has been live, 2 instant 1-100 roll per item (the winner is
+	// offered the item), 3 random recipient per item, 4 party/raid leader takes every item.
+	// Modes 1-4 strip the corpse's loot-table items (quest-added items stay, lootdrop_id 0) and
+	// split the corpse coin; 2/3 draw from the raid loot-policy set plus the credited killer;
+	// 4 designates the raid leader, then a LeaderSelected looter, then the group leader, then the
+	// credited player.
+	//
+	// Custom:NmsLootOffers is superseded. It stays declared so old rows keep loading, but the
+	// zone code no longer reads it; this copies its live value once, so a server that had offers
+	// on stays on the offers flow and an install without the row lands on native looting. The
+	// compiled default is 0 (ruletypes.h), so an install that only ever boots the binary gets
+	// native looting rather than a window-less offers flow.
+	//
+	// Idempotent: the check returns a row only while Custom:LootSystem is absent, and the payload
+	// is INSERT IGNORE so a hand-set mode is never overwritten.
+	// Twin: utils/sql/20261114_loot_system_rule_v415.sql
+	// Rollback: utils/sql/20261114_loot_system_rule_v415_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 415,
+		.description = "20261114_loot_system_rule_v415",
+		.check = "SELECT 1 FROM (SELECT 1) AS one LEFT JOIN rule_values rv ON rv.ruleset_id = 1 AND rv.rule_name = 'Custom:LootSystem' WHERE rv.rule_name IS NULL LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"LOOTSYSTEM415(
+SET NAMES utf8mb4;
+
+INSERT IGNORE INTO `rule_values` (`ruleset_id`,`rule_name`,`rule_value`,`notes`)
+SELECT 1,
+       'Custom:LootSystem',
+       CASE WHEN LOWER(COALESCE(rv.`rule_value`, '')) IN ('true','1') THEN '1' ELSE '0' END,
+       'Loot distribution: 0=off (native corpse looting), 1=/nmsloot personal offers, 2=instant 1-100 roll per item, 3=random recipient per item, 4=party/raid leader takes all. Supersedes Custom:NmsLootOffers.'
+  FROM (SELECT 1) AS one
+  LEFT JOIN `rule_values` rv
+         ON rv.`ruleset_id` = 1 AND rv.`rule_name` = 'Custom:NmsLootOffers';
+)LOOTSYSTEM415",
+		.content_schema_update = false,
+	},
+
 	// ------------------------------------------------------------------
 	// rare_creature: the player-facing "rare spawn" flag. Kept separate from
 	// rare_spawn, which v101 uses for Ascendant shard eligibility (2,974 raid

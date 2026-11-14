@@ -1083,6 +1083,9 @@ void Client::CompleteConnect()
 	// ready yet and MacroQuest faults on the CXStr-backed window. Process() sends it
 	// after a short settle delay instead.
 	m_nms_loot_restore_timer.Start(3000);
+	// Expiry delivery poll. Separate from the zone-in restore: this one repeats, but it only
+	// touches the DB and refreshes the window when an offer actually expired into the bags.
+	m_nms_loot_expire_timer.Start(15000);
 
 	DeleteEntityVariable(SEE_BUFFS_FLAG);
 

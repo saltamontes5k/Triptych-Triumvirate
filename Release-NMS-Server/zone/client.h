@@ -2586,7 +2586,8 @@ private:
 	int sent_inventory;
 
 	Timer m_initial_wc;
-	Timer m_nms_loot_restore_timer; // /nmsloot: delayed pending-offer restore after zone-in
+	Timer m_nms_loot_restore_timer; // /nmsloot: one-shot pending-offer restore after zone-in
+	Timer m_nms_loot_expire_timer;  // /nmsloot: slow poll that delivers expired offers into bags
 	Client::AttackMode m_attack_mode = AttackMode::UNDEFINED;
 
 	// https://github.com/EQEmu/Server/pull/2479

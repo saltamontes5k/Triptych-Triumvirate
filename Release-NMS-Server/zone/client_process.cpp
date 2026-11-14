@@ -82,6 +82,14 @@ bool Client::Process() {
 		// CompleteConnect send ran before MacroQuest's window tree was ready.
 		if (m_nms_loot_restore_timer.Check()) {
 			NmsLootOfferRestoreOnZoneIn(this);
+			m_nms_loot_restore_timer.Disable();
+		}
+
+		// Expiry delivery, on its own slow timer: no list re-send and no "recovered" message
+		// unless an offer actually expired into the bags (the zone-in restore used to repeat
+		// every 3s because Timer::Check() re-arms itself).
+		if (m_nms_loot_expire_timer.Check()) {
+			NmsLootOfferPoll(this);
 		}
 
 		// Coalesced AA table flush: see Client::SendAlternateAdvancementTable.
