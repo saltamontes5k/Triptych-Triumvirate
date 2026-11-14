@@ -13,6 +13,10 @@
 
 local SLOT_MODEL = "IT64_ACTORDEF" -- small bag model used as the slot marker
 
+-- Slot markers are parked far above the room so the bag props never render inside the
+-- house. The furniture row still lands on the floor: placement uses origin.z, not this.
+local SLOT_Z_LIFT = 2000.0
+
 -- placeable furniture (items table, itemtype 11 housing items)
 local FURNITURE = {
 	61800, 61801, 61802, 61803, 61804, 61805, 61806, 61807, 61808, 61809,
@@ -56,7 +60,7 @@ local function spawn_slots()
 			SLOT_MODEL,
 			origin.x + s.dx,
 			origin.y + s.dy,
-			origin.z,
+			origin.z + SLOT_Z_LIFT,
 			origin.h
 		)
 		if ent and ent > 0 then
