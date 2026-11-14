@@ -59890,4 +59890,57 @@ UPDATE `npc_types`
 )",
 		.content_schema_update = true,
 	},
+
+	// ------------------------------------------------------------------
+	// v416 (2026-11-14) -- potimea: the clocktower's big machine dial renders
+	// in the Forsaken Hourglass arena again.
+	// The v9 arena has exactly one doors row: the invisible doorid-44 exit
+	// sink. Zone::LoadZoneDoors only falls back to the shared zone's doors
+	// when the version's own load is EMPTY, so that one row defeats the
+	// fallback and none of the shared zone's door models have ever rendered
+	// inside the instance. The big clockwork machine dial -- doors doorid 1,
+	// POITMMCHN500, (0, 0, 179.752) heading 128 size 100 -- exists in
+	// versions 0 and 100 only; v357 built the "bare clocktower-top arena"
+	// without cloning it, and v409's cleanup left the instance with zero
+	// visible door geometry. This clones the shared-zone machine row into
+	// version 9 at its exact spot; the doorid-44 sink stays invisible (it is
+	// the click potimea/player.lua's door_id == 44 instance branch resolves
+	// against), and clicks on the machine land in player.lua's
+	// door_id == 1 branch, same as the shared zone.
+	// Version 412 was consumed and re-based away earlier on 2026-11-14; this
+	// takes the next free number instead of reusing it.
+	// Idempotent: the defensive DELETE clears any prior v9 clone, the INSERT
+	// re-creates exactly one.
+	// Twin: utils/sql/20261114_potimea_v9_machine_dial_v416.sql (keep in sync).
+	// Rollback: utils/sql/20261114_potimea_v9_machine_dial_v416_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 416,
+		.description = "20261114_potimea_v9_machine_dial_v416",
+		.check = "SELECT id FROM doors WHERE zone = 'potimea' AND doorid = 1 AND version = 9 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"PTIMEAV9DIAL416(
+DELETE FROM doors WHERE zone = 'potimea' AND doorid = 1 AND version = 9;
+
+INSERT INTO doors (doorid, zone, version, name, pos_y, pos_x, pos_z, heading,
+                   opentype, guild, lockpick, keyitem, nokeyring, triggerdoor,
+                   triggertype, disable_timer, doorisopen, door_param, dest_zone,
+                   dest_instance, dest_x, dest_y, dest_z, dest_heading,
+                   invert_state, incline, size, buffer, client_version_mask,
+                   is_ldon_door, close_timer_ms, dz_switch_id, min_expansion,
+                   max_expansion, content_flags, content_flags_disabled)
+SELECT doorid, zone, 9, name, pos_y, pos_x, pos_z, heading,
+       opentype, guild, lockpick, keyitem, nokeyring, triggerdoor,
+       triggertype, disable_timer, doorisopen, door_param, dest_zone,
+       dest_instance, dest_x, dest_y, dest_z, dest_heading,
+       invert_state, incline, size, buffer, client_version_mask,
+       is_ldon_door, close_timer_ms, dz_switch_id, min_expansion,
+       max_expansion, content_flags, content_flags_disabled
+FROM doors
+WHERE zone = 'potimea' AND doorid = 1 AND version = 0
+LIMIT 1;
+)PTIMEAV9DIAL416",
+		.content_schema_update = false,
+	},
 };
