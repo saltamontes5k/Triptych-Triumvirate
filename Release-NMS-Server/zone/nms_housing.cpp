@@ -24,6 +24,8 @@
 #include <algorithm>
 #include <chrono>
 #include <cstring>
+#include <ctime>
+#include <fstream>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -998,6 +1000,16 @@ void LogHousingOpcode(Client *c, const EQApplicationPacket *app, const char *nam
 		"[Housing] {} from [{}] size [{}] payload [{}]",
 		name, c->GetName(), app->size, HexDump(app)
 	);
+
+	// Zone file logging is not reaching logs/zone-*.log on this box, so a capture that only
+	// went through LogInfo was invisible. This sink always writes: it is what a player report
+	// about a housing button can be answered from.
+	std::ofstream trace("logs/housing_trace.log", std::ios::app);
+
+	if (trace) {
+		trace << std::time(nullptr) << " " << name << " [" << c->GetName() << "] size ["
+		      << app->size << "] " << HexDump(app) << std::endl;
+	}
 }
 
 } // namespace
@@ -2254,14 +2266,17 @@ void Client::Handle_OP_RealEstateItemOperation(const EQApplicationPacket *app)
 			return;
 		}
 
+		// container -1 is the placed row; 0/1/2 are the closet/shed/crate rows. Both are the
+		// same operation here -- the row goes back to the player -- and the Inventory button
+		// needs the placed case: it was refused as "not stored", so nothing answered.
 		auto stored = database.QueryDatabase(fmt::format(
-			"SELECT container FROM nms_house_item WHERE id = {} AND door_id = {} AND container >= 0 LIMIT 1",
+			"SELECT container FROM nms_house_item WHERE id = {} AND door_id = {} LIMIT 1",
 			source_item, source_door
 		));
 
 		if (!stored.Success() || !stored.RowCount()) {
 			LogInfo(
-				"[Housing] withdraw from [{}]: row [{}] is not stored on lot [{}]",
+				"[Housing] withdraw from [{}]: row [{}] is not on lot [{}]",
 				GetName(), source_item, source_door
 			);
 			SendRealEstateOperationResult(this, 9);
@@ -4279,8 +4294,36 @@ void Client::Handle_OP_RealEstatePickup(const EQApplicationPacket *app)
 
 	uint32_t guid_zone = 0, door_id = 0, row_id = 0;
 
-	if (!DecodeRealEstateId(guid, guid_zone, door_id, row_id) || !row_id) {
+	bool resolved = DecodeRealEstateId(guid, guid_zone, door_id, row_id) && row_id != 0;
+
+	// The frame also names the estate and the item at 32 and 36 (the same Source the placement
+	// codecs read). When the GUID does not decode -- a shape never captured for a yard actor --
+	// fall back to those, so the pickup resolves to this lot's newest row for that item instead
+	// of dead-ending with no reply at all.
+	if (!resolved && app->size >= 40) {
+		const uint32_t estate_field = NormalizeEstateDoor(ReadU32(app, 32));
+		const uint32_t item_field   = ReadU32(app, 36);
+
+		if (estate_field && item_field != UINT32_MAX) {
+			auto row = database.QueryDatabase(fmt::format(
+				"SELECT id FROM nms_house_item WHERE door_id = {} AND item_id = {} AND container = -1 "
+				"ORDER BY id DESC LIMIT 1",
+				estate_field, item_field
+			));
+
+			if (row.Success() && row.RowCount() && row.begin()[0]) {
+				door_id  = estate_field;
+				row_id   = Strings::ToUnsignedInt(row.begin()[0]);
+				resolved = true;
+				LogInfo("[Housing] pickup from [{}]: GUID [{}] unresolved, estate/item fields gave row [{}] lot [{}]",
+				        GetName(), guid, row_id, door_id);
+			}
+		}
+	}
+
+	if (!resolved) {
 		LogInfo("[Housing] pickup from [{}]: GUID [{}] does not resolve to furniture", GetName(), guid);
+		SendRealEstateOperationResult(this, 9);
 		return;
 	}
 
@@ -4288,6 +4331,7 @@ void Client::Handle_OP_RealEstatePickup(const EQApplicationPacket *app)
 	if (!FurniturePlotIsMine(this, door_id)) {
 		LogInfo("[Housing] pickup from [{}]: row [{}] lot [{}] (guid zone [{}]) is not theirs",
 		        GetName(), row_id, door_id, guid_zone);
+		SendRealEstateOperationResult(this, 9);
 		return;
 	}
 
@@ -4304,9 +4348,14 @@ void Client::Handle_OP_RealEstatePickup(const EQApplicationPacket *app)
 
 	if (!ReturnFurnitureRow(this, row_id)) {
 		Message(Chat::White, "[housing] that item could not be picked up.");
+		SendRealEstateOperationResult(this, 1);
 		return;
 	}
 
+	// The client closes its pickup on this result and re-reads the list; without it the window
+	// kept the old rows and reported the item as not found at the location.
+	SendRealEstateItemList(this, door_id);
+	SendRealEstateOperationResult(this, 0);
 	Message(Chat::White, "[housing] item picked up.");
 }
 
