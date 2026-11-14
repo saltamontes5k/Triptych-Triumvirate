@@ -559,6 +559,11 @@ constexpr uint32_t kPlotRegionBase     = 900000;
 constexpr uint32_t kHouseEstateBase      = 600000;
 constexpr uint32_t kHouseInteriorDefBase = 600000;
 
+// The lot marker is a stone on the walkway and the building stands behind it. Everything
+// that records a house pose applies this setback, and the exterior draw reads it back, so the
+// marker stays clear for the player to stand on when they leave the house.
+constexpr float kHouseSetback = 45.0f;
+
 uint32_t PlotDefinitionId(uint32_t door_id) { return kPlotDefinitionBase + door_id; }
 uint32_t PlotRegionId(uint32_t door_id)     { return kPlotRegionBase + door_id; }
 
@@ -908,6 +913,20 @@ void AttachHouseToPlot(Client *c, const std::string &zone_name, uint32_t door_id
 			house_id, Strings::Escape(house_zone), door_id
 		));
 	}
+
+	// Record where the building actually stands: the marker pose stepped back along the marker
+	// heading. SQL does the trig so every caller -- realtor, #housing place, retemplate, the
+	// placement commit -- writes the same pose, and the exterior draw has one source of truth.
+	database.QueryDatabase(fmt::format(
+		"UPDATE `nms_plot` p "
+		"JOIN `nms_neighborhood` n ON n.id = p.`neighborhood_id` "
+		"JOIN `doors` d ON d.`zone` = n.`zone` AND d.`doorid` = p.`door_id` AND d.`version` = 0 "
+		"SET p.`house_x` = d.`pos_x` - SIN(d.`heading` * 2 * PI() / 512) * {}, "
+		"    p.`house_y` = d.`pos_y` + COS(d.`heading` * 2 * PI() / 512) * {}, "
+		"    p.`house_z` = d.`pos_z`, p.`house_heading` = d.`heading` "
+		"WHERE p.`door_id` = {}",
+		kHouseSetback, kHouseSetback, door_id
+	));
 }
 // Provisional: until the purchase handshake is confirmed against a live client,
 // acting on a vacant lot claims it for the character and nothing else. The
@@ -4484,7 +4503,8 @@ void SendRealEstateExteriors(Client *c)
 
 	auto rows = database.QueryDatabase(fmt::format(
 		"SELECT p.door_id, p.house_item_id, COALESCE(it.idfile, ''), COALESCE(it.Name, ''), "
-		"       d.pos_x, d.pos_y, d.pos_z, d.heading, n.id "
+		"       COALESCE(p.house_x, d.pos_x), COALESCE(p.house_y, d.pos_y), "
+		"       COALESCE(p.house_z, d.pos_z), COALESCE(p.house_heading, d.heading), n.id "
 		"FROM nms_plot p "
 		"JOIN nms_neighborhood n ON n.id = p.neighborhood_id "
 		"JOIN doors d ON d.zone = n.zone AND d.doorid = p.door_id AND d.version = 0 "
@@ -4973,16 +4993,11 @@ void HousingLeave(Client *c, bool notify)
 	const float door_z    = static_cast<float>(Strings::ToFloat(row[4] ? row[4] : "0"));
 	const float door_head = static_cast<float>(Strings::ToFloat(row[6] ? row[6] : "0"));
 
-	// The lot marker sits under the building: the exterior is drawn at the marker pose, so
-	// exiting onto the marker put the player inside the walls. Step out along the marker
-	// heading -- the front of the house -- by more than the widest footprint we render.
-	constexpr float kLeaveClearance = 45.0f;
-
+	// The marker is a walkway stone with the building set back behind it (kHouseSetback), so
+	// the marker itself is the exit point -- the clearance moved into the building pose.
 	if (door_x != 0.0f || door_y != 0.0f) {
-		const float radians = door_head * (2.0f * 3.14159265f / 512.0f);
-
-		sx = door_x + std::sin(radians) * kLeaveClearance;
-		sy = door_y - std::cos(radians) * kLeaveClearance;
+		sx = door_x;
+		sy = door_y;
 		sz = door_z;
 	}
 

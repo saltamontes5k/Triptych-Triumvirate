@@ -59812,4 +59812,45 @@ WHERE zone = 'potimea' AND doorid = 44 AND version = 9 AND name <> '';
 		.content_schema_update = false,
 	},
 
+	// ------------------------------------------------------------------
+	// v410 (2026-11-14) -- housing: the building pose is recorded separately
+	// from the lot marker.
+	//
+	// Leaving a house zoned the player onto the lot marker, and the exterior was
+	// drawn at that same marker pose, so the arrival point was inside the walls.
+	// The server now records house_x/y/z/heading one setback (45 units) behind
+	// the marker along the marker heading, and the exterior draw reads that pose
+	// (SendRealEstateExteriors COALESCEs it over the door row). This backfills the
+	// plots that were housed before the split; new placements are written by
+	// AttachHouseToPlot.
+	//
+	// Idempotent: only rows with a NULL pose are touched.
+	// Twin: utils/sql/20261114_housing_house_pose_v410.sql
+	// Rollback: utils/sql/20261114_housing_house_pose_v410_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 410,
+		.description = "20261114_housing_house_pose_v410",
+		.check = "SELECT 1 FROM nms_plot p JOIN nms_neighborhood n ON n.id = p.neighborhood_id JOIN doors d ON d.zone = n.zone AND d.doorid = p.door_id AND d.version = 0 WHERE p.house_item_id > 0 AND p.house_x IS NULL LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"HOUSEPOSE410(
+-- v410 (2026-11-14) -- housing: record where each building actually stands.
+--
+-- The lot marker is the walkway stone the player leaves the house onto, and the exterior used
+-- to be drawn at that same pose -- so leaving landed inside the walls. The building is now one
+-- setback (45 units) behind the marker along the marker heading, which is what the server
+-- writes for every new placement; this backfills the plots that were placed before the split.
+UPDATE `nms_plot` p
+JOIN `nms_neighborhood` n ON n.id = p.`neighborhood_id`
+JOIN `doors` d ON d.`zone` = n.`zone` AND d.`doorid` = p.`door_id` AND d.`version` = 0
+SET p.`house_x` = d.`pos_x` - SIN(d.`heading` * 2 * PI() / 512) * 45,
+    p.`house_y` = d.`pos_y` + COS(d.`heading` * 2 * PI() / 512) * 45,
+    p.`house_z` = d.`pos_z`,
+    p.`house_heading` = d.`heading`
+WHERE p.`house_item_id` > 0
+  AND (p.`house_x` IS NULL OR p.`house_y` IS NULL OR p.`house_z` IS NULL);
+)HOUSEPOSE410",
+		.content_schema_update = false,
+	},
 };
