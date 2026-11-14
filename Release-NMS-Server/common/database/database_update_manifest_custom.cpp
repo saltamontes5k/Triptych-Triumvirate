@@ -59943,4 +59943,96 @@ LIMIT 1;
 )PTIMEAV9DIAL416",
 		.content_schema_update = false,
 	},
+
+	// ------------------------------------------------------------------
+	// v417 (2026-11-14) -- Emperor's Finest: April Fools ornament augments that
+	// render one appearance slot bare while the real gear stays on.
+	//
+	// Nine ornament augments in the glamour band 990230-990238, shaped after the
+	// v36 Glamour family: seven armour pieces (augtype 1048576 = socket type 21,
+	// charmfile ArmorOrnLea-CloInfo / ArmorOrnLeaChestInfo, idfile IT64, material 0,
+	// herosforgemodel 0, one equip-slot bit each) and two weapons (augtype 524288 =
+	// socket type 20, charmfile ITEMTransAugAll, idfile IT0 which parses to 0 =
+	// bare, slots 24576 = primary|secondary so one piece fits either hand).
+	// AugDistiller 0, so socket/remove is the on/off toggle.
+	//
+	// Host coverage: the ornament socket already exists on the visible-gear
+	// population; this grants the missing tail - body-armour-bit items get type 21,
+	// weapon/ranged-bit items type 20 - and always sets augslot6visible = 1, because
+	// Items:AugmentItemAllowInvisibleAugments is false and IsAugmentSlotAvailable
+	// refuses an invisible socket. nms_emperors_finest_socket_bak snapshots the
+	// touched rows for the rollback twin.
+	//
+	// Same commit, engine side: Mob::GetEquipmentMaterial / GetWeaponMaterial honour
+	// an ornament that declares a look of 0 instead of falling back to the base
+	// item's idfile, the augment insert/remove/destroy paths clear the mob
+	// texture-profile cache, and the insert broadcasts its wear change.
+	//
+	// Idempotent: DELETE-then-INSERT on explicit ids; the grant matches
+	// augslot6type = 0 only.
+	// Twin: utils/sql/20261114_emperors_finest_v417.sql (keep in sync).
+	// Rollback: utils/sql/20261114_emperors_finest_v417_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 417,
+		.description = "20261114_emperors_finest_v417",
+		.check = "SELECT id FROM items WHERE id = 990230 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"EMPEROR417(
+-- v417 (2026-11-14) -- Emperor's Finest: nine ornament augments that render one
+-- appearance slot bare while the real gear stays on. Armour pieces are socket
+-- type 21 (augtype 1048576), weapons socket type 20 (augtype 524288, idfile IT0
+-- parses to 0 = bare). AugDistiller 0 = free removal, so socket/remove is the
+-- on/off toggle. Host sockets are granted only where missing (the visible-gear
+-- tail), with augslot6visible = 1 because Items:AugmentItemAllowInvisibleAugments
+-- is false and IsAugmentSlotAvailable refuses an invisible socket.
+--
+-- Idempotent: DELETE-then-INSERT on explicit ids; the socket grant matches
+-- augslot6type = 0 only.
+-- Twin of utils/sql/20261114_emperors_finest_v417.sql (keep in sync).
+-- Rollback: utils/sql/20261114_emperors_finest_v417_rollback.sql
+
+DELETE FROM `items` WHERE `id` BETWEEN 990230 AND 990238;
+
+INSERT INTO `items`
+(`id`,`Name`,`lore`,`augtype`,`augrestrict`,`charmfile`,`charmfileid`,`classes`,`races`,
+ `icon`,`idfile`,`itemtype`,`magic`,`material`,`herosforgemodel`,`slots`,
+ `nodrop`,`norent`,`augdistiller`,`price`,`weight`,`sellrate`,`color`)
+VALUES
+(990230,'Emperor''s Finest Crown','Cut from the finest nothing. Unquestionably adequate.',1048576,1,'ArmorOrnLea-CloInfo','0',65535,65535,6689,'IT64',54,1,0,0,4,1,1,0,0,0,1.0,4278190080),
+(990231,'Emperor''s Finest Breastplate','Cut from the finest nothing. Unquestionably adequate.',1048576,1,'ArmorOrnLeaChestInfo','0',65535,65535,6689,'IT64',54,1,0,0,131072,1,1,0,0,0,1.0,4278190080),
+(990232,'Emperor''s Finest Sleeves','Cut from the finest nothing. Unquestionably adequate.',1048576,1,'ArmorOrnLea-CloInfo','0',65535,65535,6689,'IT64',54,1,0,0,128,1,1,0,0,0,1.0,4278190080),
+(990233,'Emperor''s Finest Bracers','Cut from the finest nothing. Unquestionably adequate.',1048576,1,'ArmorOrnLea-CloInfo','0',65535,65535,6689,'IT64',54,1,0,0,1536,1,1,0,0,0,1.0,4278190080),
+(990234,'Emperor''s Finest Gloves','Cut from the finest nothing. Unquestionably adequate.',1048576,1,'ArmorOrnLea-CloInfo','0',65535,65535,6689,'IT64',54,1,0,0,4096,1,1,0,0,0,1.0,4278190080),
+(990235,'Emperor''s Finest Leggings','Cut from the finest nothing. Unquestionably adequate.',1048576,1,'ArmorOrnLea-CloInfo','0',65535,65535,6689,'IT64',54,1,0,0,262144,1,1,0,0,0,1.0,4278190080),
+(990236,'Emperor''s Finest Boots','Cut from the finest nothing. Unquestionably adequate.',1048576,1,'ArmorOrnLea-CloInfo','0',65535,65535,6689,'IT64',54,1,0,0,524288,1,1,0,0,0,1.0,4278190080),
+(990237,'Emperor''s Finest Blade','Cut from the finest nothing. Unquestionably adequate.',524288,0,'ITEMTransAugAll','0',65535,65535,7211,'IT0',54,1,0,0,24576,1,1,0,0,0,1.0,4278190080),
+(990238,'Emperor''s Finest Parry-Nothing','Cut from the finest nothing. Unquestionably adequate.',524288,0,'ITEMTransAugAll','0',65535,65535,7211,'IT0',54,1,0,0,24576,1,1,0,0,0,1.0,4278190080);
+
+-- Socket coverage: body-armour-bit items take type 21, weapon/ranged-bit items
+-- take type 20. Snapshot first so the rollback twin can restore the exact rows.
+CREATE TABLE IF NOT EXISTS `nms_emperors_finest_socket_bak` (
+  `id`              int(11)    NOT NULL,
+  `augslot6type`    tinyint(3) NOT NULL,
+  `augslot6visible` tinyint(3) NOT NULL,
+  PRIMARY KEY (`id`)
+);
+
+INSERT IGNORE INTO `nms_emperors_finest_socket_bak` (`id`,`augslot6type`,`augslot6visible`)
+SELECT `id`,`augslot6type`,`augslot6visible`
+  FROM `items`
+ WHERE `itemtype` <> 54
+   AND `augslot6type` = 0
+   AND ((`slots` & 923268) <> 0 OR (`slots` & 26624) <> 0);
+
+UPDATE `items`
+   SET `augslot6type`    = CASE WHEN (`slots` & 923268) <> 0 THEN 21 ELSE 20 END,
+       `augslot6visible` = 1
+ WHERE `itemtype` <> 54
+   AND `augslot6type` = 0
+   AND ((`slots` & 923268) <> 0 OR (`slots` & 26624) <> 0);
+)EMPEROR417",
+		.content_schema_update = false,
+	},
 };

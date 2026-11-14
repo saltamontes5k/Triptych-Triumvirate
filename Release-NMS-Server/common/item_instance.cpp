@@ -581,20 +581,13 @@ bool EQ::ItemInstance::IsOrnamentationAugment(EQ::ItemInstance* augment) const
 		return false;
 	}
 
-	const std::string& idfile = augment_item->IDFile;
-
-	if (
-		augment->GetAugmentType() == 524288 || augment->GetAugmentType() == 1048576 ||
-		(
-			idfile != "IT63" &&
-			idfile != "IT64"
-		) ||
-		augment_item->HerosForgeModel
-	) {
-		return true;
-	}
-
-	return false;
+	// An ornamentation augment is exactly one whose appearance the client draws over the
+	// host: the weapon (type 20) and armour (type 21) ornament augment types, or an
+	// explicit Hero's Forge model. The old idfile heuristic ("anything that is not
+	// IT63/IT64") also caught ordinary stat augments that carry a real IT<number>
+	// idfile - Scaled Jewel, Fabled Memory, the LoN weapon augs - and let them
+	// substitute their own material (usually 0) for the host's appearance.
+	return (augment->GetAugmentType() & (524288 | 1048576)) != 0 || augment_item->HerosForgeModel > 0;
 }
 
 EQ::ItemInstance* EQ::ItemInstance::GetOrnamentationAugment() const

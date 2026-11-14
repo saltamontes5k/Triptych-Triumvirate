@@ -65,6 +65,7 @@ sub EVENT_SAY {
     my $link_triune_of_fate   = "[".quest::saylink("link_triune_of_fate", 1, "Triune of Fate")."]";
     my $link_random_glamour   = "[".quest::saylink("link_random_glamour", 1, "random glamour")."]";
     my $link_pay_triune       = "[".quest::saylink("link_random_glamour", 1, "pay with two Triunes")."]";
+    my $link_finest           = "[".quest::saylink("link_emperors_finest", 1, "the Emperor's Finest")."]";
 
     if($text=~/hail/i) {
         if (!$client->GetBucket("ArmourGlamour")) {
@@ -80,7 +81,7 @@ sub EVENT_SAY {
         $response = "I offer a simple service: for a fee of 5000 platinum coins - or, if you would rather pay in fate, two Triune of Fate - I will enchant a random Hero Forge armour ornament for you.
                     You can then augment that ornament into any piece of armour to change its visual appearance.
                     Coin not your style? You may also $link_pay_triune.
-                    I also offer $link_custom_work for those seeking something a little different.";
+                    I also offer $link_custom_work for those seeking something a little different. This season only, I also cut $link_finest.";
         $client->SetBucket("ArmourGlamour", 1);
     }
 
@@ -95,6 +96,33 @@ sub EVENT_SAY {
         $response = "I can produce an armour ornament of remarkable and unique nature, based upon whatever design my muse conjures.
                     There is no predicting what cosmetic enchantment may be produced! I will only embark upon this artistic work in exchange
                     for two $link_triune_of_fate, however. Would you like me to produce a $link_random_glamour for you?";
+    }
+
+    elsif ($text eq "link_emperors_finest") {
+        my @pieces;
+        for my $piece_id (990230 .. 990238) {
+            push @pieces, "[".quest::saylink("ef_" . $piece_id, 1, quest::getitemname($piece_id))."]";
+        }
+        $response = "The Emperor's Finest! Cut from the finest nothing and bound to one slot only.
+                    Your armour keeps every point of protection; the world simply stops seeing it.
+                    Two $link_triune_of_fate per fitting: " . join(" ", @pieces);
+    }
+
+    elsif ($text =~ /^ef_(\d{6})$/) {
+        my $piece_id = int($1);
+        if ($piece_id < 990230 || $piece_id > 990238) {
+            $response = "That is not one of my fittings, $clientName.";
+        }
+        elsif ($client->GetAlternateCurrencyValue(6) < 2) {
+            $response = "I'm sorry, $clientName. You don't have enough Triune of Fate, please return when you have enough to pay me.";
+        }
+        elsif (plugin::SpendTriuneOfFate($client, 2)) {
+            $client->SummonItem($piece_id);
+            $response = "Cut from the finest nothing. Unquestionably adequate.";
+        }
+        else {
+            $response = "The Triunes would not take. Try again in a moment.";
+        }
     }
 
     elsif ($text eq "link_triune_of_fate") {
