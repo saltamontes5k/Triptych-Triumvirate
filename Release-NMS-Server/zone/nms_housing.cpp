@@ -2266,9 +2266,6 @@ void Client::Handle_OP_RealEstateItemOperation(const EQApplicationPacket *app)
 			return;
 		}
 
-		// container -1 is the placed row; 0/1/2 are the closet/shed/crate rows. Both are the
-		// same operation here -- the row goes back to the player -- and the Inventory button
-		// needs the placed case: it was refused as "not stored", so nothing answered.
 		auto stored = database.QueryDatabase(fmt::format(
 			"SELECT container FROM nms_house_item WHERE id = {} AND door_id = {} LIMIT 1",
 			source_item, source_door
@@ -2276,15 +2273,38 @@ void Client::Handle_OP_RealEstateItemOperation(const EQApplicationPacket *app)
 
 		if (!stored.Success() || !stored.RowCount()) {
 			LogInfo(
-				"[Housing] withdraw from [{}]: row [{}] is not on lot [{}]",
+				"[Housing] item operation from [{}]: row [{}] is not on lot [{}]",
 				GetName(), source_item, source_door
 			);
 			SendRealEstateOperationResult(this, 9);
 			return;
 		}
 
-		const int container = Strings::ToInt(stored.begin()[0] ? stored.begin()[0] : "0");
+		const int current = Strings::ToInt(stored.begin()[0] ? stored.begin()[0] : "-1");
 
+		// The action word is the destination, and it is what the Shed/Closet/Crate buttons mean.
+		// It used to be ignored here, so every one of them returned the row to the player: the
+		// buttons were not flipped, the destination simply never happened.
+		const int destination = (action == 2) ? kContainerCloset
+		                      : (action == 3) ? kContainerShed
+		                      : (action == 6) ? kContainerCrate
+		                      : -1;
+
+		if (destination >= 0 && current == -1) {
+			if (!StoreFurnitureRow(this, source_item, destination)) {
+				SendRealEstateOperationResult(this, 9);
+				return;
+			}
+
+			SendRealEstateItemList(this, source_door);
+			SendRealEstateOperationResult(this, 0);
+
+			LogInfo("[Housing] stored row [{}] in [{}] on lot [{}] for [{}]",
+			        source_item, ContainerName(destination), source_door, GetName());
+			return;
+		}
+
+		// No destination (the Inventory button) or a row already in a container: back to the player.
 		if (!ReturnFurnitureRow(this, source_item)) {
 			SendRealEstateOperationResult(this, 1);
 			return;
@@ -2293,10 +2313,8 @@ void Client::Handle_OP_RealEstateItemOperation(const EQApplicationPacket *app)
 		SendRealEstateItemList(this, source_door);
 		SendRealEstateOperationResult(this, 0);
 
-		LogInfo(
-			"[Housing] withdraw from [{}]: row [{}] taken out of [{}] on lot [{}]",
-			GetName(), source_item, ContainerName(container), source_door
-		);
+		LogInfo("[Housing] withdraw from [{}]: row [{}] taken out of [{}] on lot [{}]",
+		        GetName(), source_item, ContainerName(current), source_door);
 		return;
 	}
 
