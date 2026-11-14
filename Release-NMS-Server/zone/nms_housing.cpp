@@ -2744,6 +2744,22 @@ void Client::Handle_OP_RealEstatePlacementBegin(const EQApplicationPacket *app)
 				LogInfo("[Housing] placement begin from [{}]: slot [{}] is empty", GetName(), slot);
 				return;
 			}
+			
+			// A non-zero sub is the index inside the bag sitting in that slot (the trace carried
+			// 0x00020017 for slot 23, bag 2). Ignoring it previewed the BAG, so the client placed the
+			// bag itself and every item taken out of a bag turned into one.
+			if (sub) {
+				auto *inner = inst->GetItem(static_cast<uint8_t>(sub));
+			
+				if (!inner || !inner->GetUnscaledItem()) {
+					LogInfo("[Housing] placement begin from [{}]: slot [{}] has no item at [{}]",
+					        GetName(), slot, sub);
+					SendRealEstateOperationResult(this, 9);
+					return;
+				}
+			
+				inst = inner;
+			}
 
 			const uint32_t carried_id = inst->GetUnscaledItem()->ID;
 
@@ -2934,6 +2950,22 @@ void Client::Handle_OP_RealEstatePlacementBegin(const EQApplicationPacket *app)
 		if (!inst || !inst->GetUnscaledItem()) {
 			LogInfo("[Housing] placement begin from [{}]: slot [{}] is empty", GetName(), slot);
 			return;
+		}
+		
+		// A non-zero sub is the index inside the bag sitting in that slot (the trace carried
+		// 0x00020017 for slot 23, bag 2). Ignoring it previewed the BAG, so the client placed the
+		// bag itself and every item taken out of a bag turned into one.
+		if (sub) {
+			auto *inner = inst->GetItem(static_cast<uint8_t>(sub));
+		
+			if (!inner || !inner->GetUnscaledItem()) {
+				LogInfo("[Housing] placement begin from [{}]: slot [{}] has no item at [{}]",
+				        GetName(), slot, sub);
+				SendRealEstateOperationResult(this, 9);
+				return;
+			}
+		
+			inst = inner;
 		}
 
 		const uint32_t carried_id = inst->GetUnscaledItem()->ID;
