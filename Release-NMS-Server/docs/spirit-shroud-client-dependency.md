@@ -494,7 +494,58 @@ session without GM kills.
 3. Anything that read `m_pp` between the old `CompleteConnect` point and this new one now sees the
    form instead of the real character — same risk the guide names, now shifted earlier.
 
-## 9. Review log
+## 9. Tier 1 — implementation record (2026-11-15)
+
+Tier 0R removed the reason for the client patches, so Tier 1 deleted them. Nothing in
+`dinput8.dll` now exists for shrouds except one content contract that was never shroud-specific.
+
+**Proof first.** On 2026-11-15 the client was run with no `dinput8.dll` at all (system
+DirectInput, no MQ2, no multiclass): shrouding in and out of a Goblin Cleric worked exactly as it
+does with the add-on. The reload path is entirely server-side — form applied before the zone-in
+profile, same-zone evac reload, position restored — so the client builds the form from an ordinary
+`OP_PlayerProfile`. That is the end state the plan wanted: zero client shroud code.
+
+**Removed from `eqgame.cpp`**
+- patch #2 (`0x4C2F60`, NOP the `mov [flt_DD2630],0` in the OP_Shroud self path)
+- patch #3 (`0x4C2F85`, `jnz`→`jmp` forcing the completion branch)
+- patch #4 (`0x579255`, profile-store displacement `0x3408`→`0x340C`)
+- `ShroudRestoreHotbars` and the twelve-tick `g_shroudHotbarFixes*` follow-ups
+- `g_shroudPoseFix` and its `/sit`+`/stand` pulse nudge
+- `g_serverShroudState*`, `ShroudStampServerState`, `ShroudRefreshAAWindow`, `g_aaRefreshAt`
+- the `0x6562` branch and the `0x66b5`/`0x7a27` AA-refresh scheduling in the world-message detour
+- the pulse block that serviced all of the above
+
+**Kept**
+- the AA pane scan bound (`eqgame+0x608CE0`, `0xC34F`→100000), now its own always-applied
+  `ApplyAAPaneScanFix`. It is a content contract — 326 non-shroud rank rows above 49,999 need it —
+  not shroud code, so it stays whether or not a form exists.
+- `ShroudPatchLog`, for that patch's byte guard.
+- `$Shrouded` (`MQ2DataTypes.cpp`, one data read) and every multiclass patch.
+
+**Rule text.** `Custom:ShroudLiveMode` only honours bit 4 now (live-like strip, monster points,
+shroud AA purchases); bits 1, 2 and 8 described fields of the transform's profile block and are
+inert. The description says so and recommends 4. The shipped value may stay 12 — the dead bits are
+ignored.
+
+### The incident this uncovered (unrelated to shrouds, but found by the same rebuild)
+
+The first post-Tier-1 build died at character select: `"Resetting game UI"` → access violation at
+`eqgame+0xDF33` → ~600 further violations at `eqgame+0x1FAEC3` → stack overflow at
+`eqgame+0x4DBFB7`. The client ran fine with no DLL and fine with the pre-11-13 binary.
+
+Cause: `NMS_CLIENT_OOM_HANDLER_REL` was defined as `(0x40DF30 - 0x400000)` = `0xDF30` by the
+2026-11-13 commit that restored the client out-of-memory breadcrumb. `0x40DF30` is already an
+image offset (IDA static `0x80DF30` minus the `0x400000` image base — the handler's own crash
+dialog names `+0040DF45`), so the `EzDetour` patched the front of an unrelated client function
+called during the char-select UI reset. Faulting at `0xDF33`, the byte right after the injected
+five-byte jump, is that function executing the stub's displacement bytes.
+
+Fix: the define is image-relative (`0x80DF30 - 0x400000`) and the detour is byte-guarded against
+the documented prologue `55 8B EC 8B 45 08`; a mismatch logs
+`OOM breadcrumb SKIPPED: prologue mismatch ...` to `NMS_lockdiag.log` and leaves the client
+alone. Verified 2026-11-15: char select, login, shrouding in and out.
+
+## 10. Review log
 
 Independent review, 2026-11-12: every file:line anchor, DB count and upstream quote re-checked
 against the tree and the live `peq`; all confirmed except two noted as author-measured (upstream's
