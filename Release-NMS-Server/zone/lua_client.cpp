@@ -1918,6 +1918,16 @@ void Lua_Client::OpenShroudWindowFor(Lua_Mob npc, luabind::object ids) {
 	self->OpenShroudWindowFor(npc, wanted);
 }
 
+void Lua_Client::ApplySpiritShroud(uint32 template_id) {
+	Lua_Safe_Call_Void();
+	self->EnterNativeShroud(template_id);
+}
+
+void Lua_Client::RemoveSpiritShroud() {
+	Lua_Safe_Call_Void();
+	self->RestoreNativeShroud();
+}
+
 void Lua_Client::RemoveShroud() {
 	Lua_Safe_Call_Void();
 	self->RemoveShroud();
@@ -4565,6 +4575,8 @@ luabind::scope lua_register_client() {
 	.def("OpenShroudWindow", (void(Lua_Client::*)(Lua_Mob))&Lua_Client::OpenShroudWindow)
 	.def("OpenShroudWindowFor", (void(Lua_Client::*)(Lua_Mob, luabind::object))&Lua_Client::OpenShroudWindowFor)
 	.def("ApplyShroud", (void(Lua_Client::*)(uint32_t))&Lua_Client::ApplyShroud)
+	.def("ApplySpiritShroud", (void(Lua_Client::*)(uint32_t))&Lua_Client::ApplySpiritShroud)
+	.def("RemoveSpiritShroud", (void(Lua_Client::*)(void))&Lua_Client::RemoveSpiritShroud)
 	.def("RemoveShroud", (void(Lua_Client::*)(void))&Lua_Client::RemoveShroud)
 	.def("RemoveShroudSilent", (void(Lua_Client::*)(void))&Lua_Client::RemoveShroudSilent)
 	.def("PlayMP3", (void(Lua_Client::*)(std::string))&Lua_Client::PlayMP3)

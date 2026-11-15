@@ -395,6 +395,11 @@ void CaptureOriginalExperience(Client &c, SpiritShroud::ExperienceState &experie
 
 void Client::OpenSpiritShrouds()
 {
+	OpenSpiritShroudsFor({});
+}
+
+void Client::OpenSpiritShroudsFor(const std::vector<uint32_t>& only)
+{
 	if (!zone || m_spirit_shroud_transition || IsDead() || IsEngaged()) {
 		return;
 	}
@@ -423,6 +428,11 @@ void Client::OpenSpiritShrouds()
 		uint32_t last_b = 0;
 		for (auto &t : all) {
 			if (t.level > GetLevel() || !Offered(*this, t)) {
+				continue;
+			}
+			// Mission scope: a caller that named its forms only ever shows those,
+			// the way the live monster missions handed the window a fixed set.
+			if (!only.empty() && std::find(only.begin(), only.end(), t.id) == only.end()) {
 				continue;
 			}
 			auto xp = Progress(database, CharacterID(), t.progression);

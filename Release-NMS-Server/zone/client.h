@@ -635,6 +635,9 @@ bool RemoveItemByItemUniqueId(const std::string &item_unique_id, uint32 quantity
 	const SpiritShroud::Template *SpiritShroudDefinition() const { return m_spirit_shroud_definition.get(); }
 	bool LoadSpiritShroudState();
 	void OpenSpiritShrouds();
+	// Mission-scoped variant: only the listed template ids are offered (empty =
+	// the whole verified catalog). Same window, same protocol.
+	void OpenSpiritShroudsFor(const std::vector<uint32_t>& only);
 	void OpenSpiritShroudBank();
 	void ChangeSpiritShroud(uint32_t template_id);
 	void ReapplyNativeShroud(uint32_t template_id);

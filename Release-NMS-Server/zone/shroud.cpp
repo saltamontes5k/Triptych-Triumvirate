@@ -516,7 +516,9 @@ bool Client::OpenShroudWindowFor(Mob* npc, const std::vector<uint32>& ids)
 	// The native RoF2 window replaces the quest-built one when the native
 	// protocol is enabled; the quest path below stays authoritative otherwise.
 	if (RuleB(Custom, EnableSpiritShrouds) && ClientVersion() == EQ::versions::ClientVersion::RoF2) {
-		OpenSpiritShrouds();
+		// Same scoping on the spirit path: a mission hands its own ids through,
+		// a keeper passes none and gets the catalog.
+		OpenSpiritShroudsFor(ids);
 		return true;
 	}
 
