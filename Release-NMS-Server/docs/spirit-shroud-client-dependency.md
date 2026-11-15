@@ -1,7 +1,8 @@
 # Spirit shrouds — client-dependency retirement plan
 
-Status: **plan, nothing implemented.** Revised 2026-11-12 after the shroud/housing investigation and
-the maintainer's decisions below.
+Status: **Tier 0R implemented, linked and running 2026-11-14**, plus two field-test fixes (multiclass
+mask, selection modal) in the same build. Revised 2026-11-12 after the shroud/housing investigation
+and the maintainer's decisions below.
 
 Scope: get shroud code out of `dinput8.dll` (the DLL itself stays — multiclass needs it), and
 collapse the two server-side shroud implementations into one. Decision: **be true to upstream**
@@ -411,7 +412,89 @@ addition, not a prerequisite.
 
 ---
 
-## 8. Review log
+## 8. Tier 0R — implementation record (2026-11-14)
+
+### Landed
+
+| Area | Change |
+|---|---|
+| Zone-in order | `LoadSpiritShroudState()` + `LoadAndApplyShroudState()` + the multiclass `m_pp.classes` assignment moved out of `CompleteConnect()` into `Handle_Connect_OP_ZoneEntry`, after the `m_pp` assembly (`RestTimer` block) and **before** `OP_PlayerProfile` is built |
+| Form change | `Client::ReloadForShroudTransition(why)` in `shroud.cpp`: same-zone `MovePC(zone->GetZoneID(), GetInstanceID(), x, y, z, heading)`; refuses to zone a not-yet-connected client (mission controllers poll from spawn events and retry) |
+| Enter (quest) | `ApplyShroud` ends with the reload; transform/illusion/AA-resend block removed |
+| Exit (quest) | `RemoveShroud(send_updates=true)` ends with the reload; `send_updates=false` (silent zone-in/death hook) still returns without zoning |
+| Enter (native) | `EnterNativeShroud` ends with the reload |
+| Exit (native) | `RestoreNativeShroud` clears the snapshot **before** `RemoveShroud()` so the re-entering client is not seen as still-shrouded |
+| Zone-in UI | New `Client::SendShroudZoneInState()` (called from `CompleteConnect` after `SendAllPackets`): progress / monster-point / template-stat packets that are not profile fields and used to ride the transform |
+| Deleted | `SendShroudTransform`, `FillShroudTransformExtras`, `ResendShroudState`, `m_shroud_zonein_pending`/`_at`, the `client_process.cpp` deferred block, `SerializeShroudSpawn/NormalProfile/Inventory/BankItem`, and their capture helpers `ShroudEncode`/`ShroudEncodingSink` |
+| Kept deliberately | `ENCODE(OP_Shroud)` + `BuildShroudProfileBlock` + `ShroudCaptureStream` (now unreachable; Tier 3 deletes them), `SerializeShroudPreviewItem` (native equipment preview), `Custom:ShroudLiveMode` bits (Tier 1) |
+
+Net: 7 files, +106 / −399 lines.
+
+### Verification status
+
+- **Compiles clean** (common.lib + all zone TUs; no `error C`), link failed only with LNK1104 on the
+  running exes — relink is **owed** with the next stack restart.
+- In-game checklist still outstanding: enter/exit a quest shroud and a mission form; camping/relog
+  while shrouded; zone while shrouded; die while shrouded; Cake Defense icing/root timing after the
+  reload; King of the Monsters; a mission instance (position and instance preserved, not evac'd).
+
+### Field test 2026-11-14 (Cake Defense, live)
+
+Confirmed working: the form applies through the reload, the mission runs, and a character who
+fat-fingered a quit while a cake came back **still a cake** (zone log: "persisted shroud [500]; form
+applied to the zone-in profile") and left cleanly later ("shroud transition reload (leave shroud)").
+Two real bugs showed up and are fixed in the same build:
+
+1. **The form kept the real multiclass class list.** The zone-in profile carried
+   `class_ = <form class>` but `classes = <real multiclass mask>`, and the client renders its
+   class lines from the bitmask — so a cake-shaped Judy read BRD/ROG/BER, and multiclass
+   spell/AA gates followed those classes into the form. Fix: while shrouded the bitmask is the
+   form's single class (`GetPlayerClassBit(m_pp.class_)`), otherwise the `GestaltClasses` bucket.
+2. **The keeper select hung on "Please wait while your transformation is completed."** The client
+   enters that modal when it sends `0x1cd0`; only the empty `0x7786` completion clears it, and the
+   old OP_Shroud transform cleared it implicitly. A zone change queued behind the modal is ignored,
+   so the reload left the client parked. Fix: `Client::SendShroudSelectComplete()`, called at the
+   top of **both** select handlers (legacy `Handle_OP_ShroudSelect` and native
+   `Handle_OP_SpiritShroudSelect`) before anything that can zone the client.
+
+3. **The reload never happened.** `MovePC(same zone, ZoneSolicited)` is a no-op for the RoF2 client:
+   it assumes it is already there and never reconnects (zone log shows the request, then 40 s of the
+   same client's OP_ClientUpdate — no new connection). So the form was applied to `m_pp` (level 65
+   went out as OP_LevelUpdate) while race/class/model stayed real, which is exactly the "werewolf that
+   didn't change form, kept my three classes, just dropped level" report.
+   **`ZoneToSafeCoords` failed the same way** (live 22:04: safe point 144,249 sent, request logged, no
+   reconnect) — so the mode that forces the reload is the one upstream uses
+   (`reference/nsqemu-spirit-shrouds/src/zone/client_spirit_shroud.cpp:733`):
+
+   ```cpp
+   MovePC(zone->GetZoneID(), zone->GetInstanceID(), GetX(), GetY(), GetZ(), GetHeading(),
+          1, EvacToSafeCoords);
+   ```
+
+   The evac branch is the only same-zone transfer the client obeys, because it sends a **decoy** zone
+   id (1, or 2 when in zone 1) — the client refuses any request naming the zone it is already in. Evac
+   itself lands on the zone's safe point, so the current x/y/z/heading goes into the
+   `ShroudReturnPos` bucket and `m_Position` is restored on the next zone-in (2-minute freshness
+   window). That restore is ours, not upstream's — upstream accepts the safe-point landing.
+
+Reported but **not** a shroud defect: AA points moving during the test (56 → 68 in `character_data`).
+The quest shroud never writes `m_pp.aapoints` — its monster points live in a separate pool
+(`m_shroud_points`, spent against `character_shroud_aa`) — and the session's `#damage` kills granted
+AXP on every kill ("You gain bonus AA experience!" in the chat log). Worth re-checking after a
+session without GM kills.
+
+### Risks to watch on first run
+
+1. Mission controllers call `ApplyShroud` from a spawn poll; the first call can land before the
+   client is connected. The reload is skipped then and retried on the next poll — verify the
+   controller's race test (`GetRace() ~= <form race>`) still converges.
+2. `ApplyShroud` now returns before the client has redrawn; buffs the controller casts in the same
+   tick (Cake Defense's Sticky Icing / Parsing Root) are expected to survive the zone, but the
+   "persisted shroud" branch is the safety net.
+3. Anything that read `m_pp` between the old `CompleteConnect` point and this new one now sees the
+   form instead of the real character — same risk the guide names, now shifted earlier.
+
+## 9. Review log
 
 Independent review, 2026-11-12: every file:line anchor, DB count and upstream quote re-checked
 against the tree and the live `peq`; all confirmed except two noted as author-measured (upstream's

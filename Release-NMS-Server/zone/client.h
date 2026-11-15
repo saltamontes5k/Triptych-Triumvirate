@@ -588,7 +588,14 @@ bool RemoveItemByItemUniqueId(const std::string &item_unique_id, uint32 quantity
 	void        SaveShroudSnapshot(uint32 shroud_id, bool native_template = false);
 	void        ClearShroudSnapshot();
 	void        LoadAndApplyShroudState();
-	void        ResendShroudState();
+	// Shroud UI packets for a character that logs in already wearing a form.
+	void        SendShroudZoneInState();
+	// Clears the client's shroud-selection modal before a form change zones it.
+	void        SendShroudSelectComplete();
+	// Zone the client to itself so it rebuilds from the zone-in profile: the
+	// form (or the restored real character) arrives on the wire and no runtime
+	// OP_Shroud transform is sent. Same zone, same instance, same spot.
+	void        ReloadForShroudTransition(const char* why);
 	inline bool IsShrouded() const { return m_shrouded; }
 	inline uint32 GetShroudID() const { return m_shroud_id; }
 
@@ -609,7 +616,6 @@ bool RemoveItemByItemUniqueId(const std::string &item_unique_id, uint32 quantity
 	bool IsShroudAbilityForCurrentForm(uint32 aa_id) const;
 	uint32 ShroudAbilityMaxRank(uint32 aa_id) const;
 	void ShroudPurgeOwnedAAs();
-	void FillShroudTransformExtras(ShroudSelf_Struct *shroud);
 
 	// Native RoF2 Spirit Shroud protocol (Custom:EnableSpiritShrouds; see
 	// zone/client_spirit_shroud.cpp and reference/nsqemu-spirit-shrouds/
@@ -722,6 +728,7 @@ bool RemoveItemByItemUniqueId(const std::string &item_unique_id, uint32 quantity
 	void BulkSendTraderInventory(uint32 char_id);
 	void SendSingleTraderItem(uint32 character_id, const std::string &serial_number);
 	void BulkSendMerchantInventory(int merchant_id, int npcid);
+	bool PassesMerchantBucket(const MerchantList& ml);
 
 	inline uint8 GetLanguageSkill(uint8 language_id) const { return m_pp.languages[language_id]; }
 
@@ -2745,10 +2752,7 @@ private:
 	uint8                m_shroud_saved_texture      = UINT8_MAX;
 	uint8                m_shroud_saved_helmtexture  = UINT8_MAX;
 	float                m_shroud_saved_size         = -1.0f;
-	// Zone-in re-apply is deferred: an OP_Shroud that arrives while the RoF2
-	// client is still building the zone crashes its self-spawn re-add.
-	bool                 m_shroud_zonein_pending     = false;
-	uint32               m_shroud_zonein_at          = 0;
+
 	// Live-like monster points (Custom:ShroudLiveMode bit 4): a separate pool
 	// granted fresh per shroud apply, spent on shroud AAs only, reset on leave.
 	// Kept out of m_pp so the ShroudPersistGuard never sees it.

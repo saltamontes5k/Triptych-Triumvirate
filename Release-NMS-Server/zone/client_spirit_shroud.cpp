@@ -53,10 +53,6 @@
 
 extern Zone *zone;
 
-// zone/shroud.cpp: builds and queues the OP_Shroud self-transform (spawn
-// block + profile block); the native path reuses it unchanged.
-void SendShroudTransform(Client *client, const PlayerProfile_Struct &profile, float size);
-
 namespace {
 
 using SpiritShroud::Bytes;
@@ -484,27 +480,42 @@ void Client::Handle_OP_SpiritShroudRequest(const EQApplicationPacket *p)
 	}
 }
 
+// Clears the RoF2 shroud-selection modal ("Please wait while your transformation
+// is completed."). The client enters that wait when it sends the select packet
+// (0x1cd0) and only leaves it on this empty completion; a zone change queued
+// behind the modal is ignored until it clears. The old OP_Shroud transform
+// cleared it implicitly — the reload does not, so send it explicitly, before
+// anything that can zone the client.
+void Client::SendShroudSelectComplete()
+{
+	if (ClientVersion() != EQ::versions::ClientVersion::RoF2 || !eqs) {
+		return;
+	}
+
+	auto *manager = eqs->GetOpcodeManager();
+	const uint16 wire = manager ? manager->EmuToEQ(OP_SpiritShroudComplete) : 0;
+	if (!wire) {
+		return;
+	}
+
+	EQApplicationPacket finished(OP_Unknown, 0);
+	finished.SetOpcodeBypass(wire);
+	QueuePacket(&finished);
+}
+
 void Client::Handle_OP_SpiritShroudSelect(const EQApplicationPacket *p)
 {
 	if (!RuleB(Custom, EnableSpiritShrouds) || !p || p->size != 4) {
 		return;
 	}
+	// The select puts the client into its "transformation in progress" modal.
+	// Clear it FIRST: a form change now zones the client, and the zone change is
+	// ignored while the modal is up (that was the hang at the keeper).
+	SendShroudSelectComplete();
+
 	if (uint64_t(std::time(nullptr)) <= m_spirit_shroud_menu_until &&
 		Keeper(*this, m_spirit_shroud_keeper)) {
 		ChangeSpiritShroud(Read32(p->pBuffer));
-	}
-	if (!m_spirit_shroud_transition && ClientVersion() == EQ::versions::ClientVersion::RoF2) {
-		// RoF2 enters a modal item-operation wait before sending 0x1cd0. Its
-		// empty 0x7786 completion clears that wait on a rejected/rolled-back
-		// choice.
-		const uint16 wire = (eqs && eqs->GetOpcodeManager())
-			? eqs->GetOpcodeManager()->EmuToEQ(OP_SpiritShroudComplete)
-			: 0;
-		if (wire) {
-			EQApplicationPacket finished(OP_Unknown, 0);
-			finished.SetOpcodeBypass(wire);
-			QueuePacket(&finished);
-		}
 	}
 }
 
@@ -743,7 +754,6 @@ void Client::EnterNativeShroud(uint32_t template_id)
 
 	m_shrouded            = true;
 	m_shroud_id           = 0; // native forms are keyed by m_spirit_shroud_template
-	m_shroud_zonein_pending = false;
 	m_spirit_shroud_template  = t.id;
 	m_spirit_shroud_definition = std::make_shared<const Template>(t);
 	m_spirit_shroud_aa_ranks.clear();
@@ -869,27 +879,14 @@ void Client::EnterNativeShroud(uint32_t template_id)
 	m_pp.cur_hp    = GetHP();
 	m_pp.mana      = current_mana;
 	m_pp.endurance = current_endurance;
-	SendShroudTransform(this, m_pp, t.model_size);
-	SendHPUpdate();
 
-	AppearanceStruct appearance{};
-	appearance.race_id        = t.race;
-	appearance.gender_id      = t.gender;
-	appearance.texture        = 0;
-	appearance.helmet_texture = 0;
-	appearance.size           = t.model_size;
-	appearance.send_effects   = true;
-	SendIllusionPacket(appearance);
-
-	SendAlternateAdvancementTable();
-	SendAlternateAdvancementPoints();
-	SendAlternateAdvancementStats();
-	SendSpiritShroudProgress();
-	m_spirit_shroud_resource_refreshes = 3;
-
+	// Same-zone reload: the client rebuilds from the zone-in profile, which the
+	// connect path marshals from the form m_pp set above. No transform packet.
 	Message(Chat::Yellow, "You take on the form of %s.", t.name.c_str());
 	LogInfo("Client [{}] entered native Spirit Shroud form [{}] (template [{}])",
 		GetCleanName(), t.name, t.id);
+
+	ReloadForShroudTransition("enter native shroud");
 }
 
 void Client::RestoreNativeShroud()
@@ -958,10 +955,11 @@ void Client::RestoreNativeShroud()
 		"UPDATE spirit_shroud_state SET template_id=0,revision=revision+1 WHERE character_id=" +
 		S(CharacterID()));
 
-	// Core restore: real profile back onto m_pp + transform/illusion/AA resend.
-	RemoveShroud();
+	// Core restore: real profile back onto m_pp, then the same-zone reload that
+	// every form change uses. Clearing the snapshot must happen before it so the
+	// re-entering client is not seen as still-shrouded.
 	ClearShroudSnapshot();
-	SendSpiritShroudProgress();
+	RemoveShroud();
 	LogInfo("Client [{}] restored from native Spirit Shroud form [{}]", GetCleanName(), template_id);
 }
 
@@ -1464,7 +1462,6 @@ void Client::ReapplyNativeShroud(uint32_t template_id)
 
 		m_shrouded                 = true;
 		m_shroud_id                = 0;
-		m_shroud_zonein_pending    = false;
 		m_spirit_shroud_template   = t.id;
 		m_spirit_shroud_definition = std::make_shared<const Template>(t);
 		m_spirit_shroud_aa_ranks.clear();
@@ -1549,12 +1546,8 @@ void Client::ReapplyNativeShroud(uint32_t template_id)
 		CalcBonuses();
 		SetMaxHP();
 
-		// The RoF2 client crashes if OP_Shroud arrives while it is still
-		// building the zone; defer to the zone-settle path (same as the quest
-		// path's deferred re-apply).
-		m_shroud_zonein_pending = true;
-		m_shroud_zonein_at      = Timer::GetTimeSeconds() + 3;
-
+		// Form state is in m_pp before the zone-in profile is serialized, so the
+		// client builds it from that profile; nothing to defer.
 		LogInfo("Client [{}] re-applied native Spirit Shroud form [{}] (template [{}]) on zone-in",
 			GetCleanName(), t.name, t.id);
 	} catch (const std::exception &error) {
