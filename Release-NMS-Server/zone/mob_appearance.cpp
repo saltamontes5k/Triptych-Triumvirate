@@ -218,6 +218,12 @@ uint32 Mob::GetTextureProfileHeroForgeModel(uint8 material_slot) const
 
 uint32 Mob::GetEquipmentMaterial(uint8 material_slot) const
 {
+	// April Fools: EveryoneEmperor strips body armour from every mob in the zone. The client
+	// draws the bare model for a 0 material, so nothing about items, sockets or stats changes
+	// - it is purely what observers are told to draw. Weapons are left alone.
+	if (RuleB(Custom, EveryoneEmperor) && !EQ::ValueWithin(material_slot, EQ::textures::weaponPrimary, EQ::textures::weaponSecondary)) {
+		return 0;
+	}
 	uint32       equipment_material       = 0;
 	const uint32 texture_profile_material = GetTextureProfileMaterial(material_slot);
 
@@ -384,6 +390,9 @@ uint32 Mob::GetEquipmentColor(uint8 material_slot) const
 
 uint32 Mob::GetHerosForgeModel(uint8 material_slot) const
 {
+	if (RuleB(Custom, EveryoneEmperor) && !EQ::ValueWithin(material_slot, EQ::textures::weaponPrimary, EQ::textures::weaponSecondary)) {
+		return 0;
+	}
 	uint32 heros_forge_model = 0;
 	if (EQ::ValueWithin(material_slot, 0, EQ::textures::weaponPrimary)) {
 		auto       item = database.GetItem(GetEquippedItemFromTextureSlot(material_slot));
