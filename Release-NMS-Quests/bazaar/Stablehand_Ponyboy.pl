@@ -123,3 +123,124 @@ sub get_random_mount {
     $dbh->disconnect();
     return $id;
 }
+
+# ---------------------------------------------------------------------------
+# Glamour stock rotation driver (v420)
+#
+# Ponyboy hosts the re-roll for the three bazaar glamour vendors (merchant ids
+# 1000024/25/26, seeded by migration v420). The vendors' windows come purely
+# from npc_types + merchantlist like Caerulea's; this only rewrites those rows
+# and refreshes the zone's live lists via quest::ReloadMerchants().
+#
+# A re-roll fires when the boot marker differs from the one the last roll
+# recorded:
+#   - quests/bazaar/script_init.lua writes a fresh marker (7-day expiry) once
+#     per zone process boot, so a restart produces a new marker -> re-roll;
+#   - if the server stays up, the marker expires after 7 days -> the hourly
+#     timer below sees an undef marker -> re-roll (the "weekly" arm);
+#   - ordinary respawn cycles keep the marker stable, so they never re-roll.
+# ---------------------------------------------------------------------------
+
+my %GLAMOUR_MERCHANT_POOLS = (
+    1000024 => 'weapon',
+    1000025 => 'armour',
+    1000026 => 'mixed',
+);
+my $GLAMOUR_SLOT_COUNT = 20;
+my $GLAMOUR_COST       = 5;    # Triune of Fate per glamour (alt_currency 6)
+
+sub EVENT_SPAWN {
+    quest::stoptimer("glamour_stock");
+    quest::settimer("glamour_stock", 3600);
+    glamour_stock_roll_check();
+}
+
+sub EVENT_TIMER {
+    return unless $timer eq "glamour_stock";
+    quest::stoptimer("glamour_stock");
+    quest::settimer("glamour_stock", 3600);
+    glamour_stock_roll_check();
+}
+
+sub glamour_stock_roll_check {
+    my $cur = quest::get_data("bazaar_boot_marker");
+
+    # Missing marker: the 7-day expiry elapsed while the server stayed up (the
+    # weekly arm), or script_init.lua's boot-time write failed. Re-arm it here
+    # and treat it as a fresh roll.
+    if (!defined $cur || $cur eq '') {
+        $cur = time();
+        quest::set_data("bazaar_boot_marker", $cur, "604800");
+    }
+
+    my $last = quest::get_data("glamour_last_roll");
+    return if defined $last && $last eq $cur;    # already rolled this boot/week
+
+    if (glamour_stock_reroll()) {
+        quest::set_data("glamour_last_roll", $cur);
+    }
+    # on failure the marker stays unset -> the next hourly tick retries
+}
+
+sub glamour_stock_reroll {
+    my $dbh = plugin::LoadMysql();
+    if (!$dbh) {
+        quest::debug("glamour stock roll: no database handle");
+        return 0;
+    }
+
+    # Cosmetic glamour namespaces (itemtype 54 aug, appearance-only); mirrors
+    # migration v420. Stat-bearing ornaments use identity charmfiles and never
+    # match these.
+    my $pool_weapon = "SELECT id FROM items WHERE name LIKE 'Glamour - %' AND itemtype = 54 AND charmfile = 'ITEMTransAugAll' AND name NOT LIKE 'Summoned%'";
+    my $pool_armour = "SELECT id FROM items WHERE name LIKE 'Glamour - %' AND itemtype = 54 AND charmfile LIKE 'ArmorOrnLea%' AND name NOT LIKE 'Summoned%'";
+
+    my $failed = 0;
+    foreach my $merchant_id (sort { $a <=> $b } keys %GLAMOUR_MERCHANT_POOLS) {
+        my $pool_type = $GLAMOUR_MERCHANT_POOLS{$merchant_id};
+        my $pool_sql =
+            $pool_type eq 'weapon' ? $pool_weapon :
+            $pool_type eq 'armour' ? $pool_armour :
+            "($pool_weapon) UNION ($pool_armour)";
+
+        # Pick first; only touch the live rows once we actually have stock.
+        my @ids;
+        my $pick = $dbh->prepare("SELECT id FROM ($pool_sql) glamour_pool ORDER BY RAND() LIMIT $GLAMOUR_SLOT_COUNT");
+        if ($pick && $pick->execute()) {
+            while (my ($id) = $pick->fetchrow_array()) { push @ids, $id; }
+            $pick->finish();
+        }
+        if ($DBI::err) {
+            quest::debug("glamour stock roll: pool pick failed for merchant $merchant_id: " . ($DBI::errstr || 'unknown'));
+            $failed = 1;
+            next;
+        }
+        if (!scalar @ids) {
+            quest::debug("glamour stock roll: empty pool for merchant $merchant_id, leaving current stock");
+            $failed = 1;
+            next;
+        }
+
+        $dbh->do("DELETE FROM merchantlist WHERE merchantid = ?", undef, $merchant_id);
+        my $ins = $dbh->prepare(
+            'INSERT INTO merchantlist (merchantid, slot, item, faction_required, level_required, min_status, max_status, alt_currency_cost, classes_required, probability, bucket_name, bucket_value, bucket_comparison, min_expansion, max_expansion, content_flags, content_flags_disabled) VALUES (?, ?, ?, 0, 0, 0, 255, ?, 65535, 100, \'\', \'\', 0, -1, -1, NULL, NULL)'
+        );
+        my $slot = 1;
+        foreach my $item_id (@ids) {
+            $ins->execute($merchant_id, $slot++, $item_id, $GLAMOUR_COST) or $failed = 1;
+        }
+        $ins->finish();
+        if ($DBI::err) {
+            quest::debug("glamour stock roll: insert failed for merchant $merchant_id: " . ($DBI::errstr || 'unknown'));
+            $failed = 1;
+        }
+    }
+
+    $dbh->disconnect();
+    return 0 if $failed;
+
+    # New rows are in the DB; refresh the zone's in-memory vendor lists so the
+    # next window open serves them.
+    quest::ReloadMerchants();
+    return 1;
+}

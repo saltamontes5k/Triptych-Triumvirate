@@ -60282,4 +60282,131 @@ SELECT DISTINCT `e`.`merc_merchant_template_id`, `nt`.`merc_template_id`
 )MERC419",
 		.content_schema_update = false,
 	},
+
+	// ------------------------------------------------------------------
+	// v420 (2026-11-14) -- Bazaar glamour vendors: the two Purveyors and
+	// Stablehand Ponyboy become true AlternateCurrency merchants like
+	// Caerulea (class 70, alt_currency_id 6 = Triune of Fate), each seeded
+	// with 20 random cosmetic 'Glamour -' augments at alt_currency_cost 5.
+	// Merchant ids 1000024 (weapon pool, npc 1120001103), 1000025 (armour
+	// pool, npc 1120001110), 1000026 (mixed pool, npc 1120001301). cshome
+	// twin 1120001098 untouched. Ongoing rotation is quest-side: zone boot
+	// or weekly re-rolls these rows (script_init.lua + Stablehand_Ponyboy.pl)
+	// and quest::ReloadMerchants() refreshes the live zone lists.
+	// Twin: utils/sql/20261114_bazaar_glamour_vendors_v420.sql (keep in sync).
+	// Rollback: utils/sql/20261114_bazaar_glamour_vendors_v420_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 420,
+		.description = "20261114_bazaar_glamour_vendors_v420",
+		.check = "SELECT merchantid FROM merchantlist WHERE merchantid = 1000024 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"GLAM420(
+-- v420 (2026-11-14) -- Bazaar glamour vendors: the two Purveyors and Stablehand
+-- Ponyboy become true AlternateCurrency merchants (like Caerulea, npc 1120001186),
+-- each selling a rotating assortment of 20 cosmetic 'Glamour -' augments for
+-- 5 Triune of Fate (alternate_currency 6, item 46779) per piece.
+--
+-- Merchant ids 1000024/1000025/1000026 (Caerulea is 1000023; all three were free):
+--   1000024 -> Purveyor_of_Glamour        (npc 1120001103): weapon glamours
+--   1000025 -> Purveyor_of_Armour_Glamour (npc 1120001110): armour glamours
+--   1000026 -> Stablehand_Ponyboy         (npc 1120001301): weapon + armour mix
+--
+-- Pools are the cosmetic glamour namespaces the glamour system itself defines
+-- (itemtype 54 augment rows, appearance-only, races/classes 65535):
+--   weapon: charmfile = 'ITEMTransAugAll'   (2,365 rows)
+--   armour: charmfile LIKE 'ArmorOrnLea%'   (8,039 rows)
+-- Stat-bearing ornaments (identity charmfiles ITEMTransAug1HS/...) and the
+-- v417 Emperor's Finest gag items are not in these pools.
+--
+-- This file seeds the FIRST random assortment. Ongoing rotation is not done by
+-- migrations -- quests/bazaar/script_init.lua + quests/bazaar/Stablehand_Ponyboy.pl
+-- re-roll these rows on zone boot or weekly (whichever comes first) and then
+-- quest::ReloadMerchants() refreshes the zone's live vendor lists.
+--
+-- The three NPCs carry npc_faction_id 0, so faction_required 0 means no gate on
+-- every buy/list path (client_packet.cpp guards fac != 0; the list path computes
+-- faction_level 0 for faction-less NPCs).
+--
+-- Idempotent: npc_types updates are naturally repeatable; each INSERT guards on
+-- its own merchantid already being stocked. The manifest check (merchantid 1000024
+-- absent) keeps the whole file to a single apply.
+--
+-- Twin (source of truth for the manifest copy): this file.
+-- Rollback: utils/sql/20261114_bazaar_glamour_vendors_v420_rollback.sql
+
+-- 1. Vendor class: 70 = Class::AlternateCurrencyMerchant (the class the server
+--    hard-gates Handle_OP_AltCurrencyPurchase to), alt_currency_id 6 = Triune of Fate.
+UPDATE npc_types SET class = 70, merchant_id = 1000024, alt_currency_id = 6
+ WHERE id = 1120001103;  -- Purveyor_of_Glamour (bazaar; cshome twin 1120001098 untouched)
+
+UPDATE npc_types SET class = 70, merchant_id = 1000025, alt_currency_id = 6
+ WHERE id = 1120001110;  -- Purveyor_of_Armour_Glamour (bazaar)
+
+UPDATE npc_types SET class = 70, merchant_id = 1000026, alt_currency_id = 6
+ WHERE id = 1120001301;  -- Stablehand_Ponyboy (bazaar)
+
+-- 2. Seed stock: 20 random glamours per vendor at 5 Triunes each.
+--    Row shape mirrors Caerulea's live rows.
+
+INSERT INTO merchantlist
+       (merchantid, slot, item, faction_required, level_required, min_status,
+        max_status, alt_currency_cost, classes_required, probability,
+        bucket_name, bucket_value, bucket_comparison, min_expansion, max_expansion,
+        content_flags, content_flags_disabled)
+SELECT 1000024, ROW_NUMBER() OVER (ORDER BY id), id, 0, 0, 0, 255, 5, 65535, 100,
+       '', '', 0, -1, -1, NULL, NULL
+  FROM (
+        SELECT id FROM items
+         WHERE name LIKE 'Glamour - %'
+           AND itemtype = 54
+           AND charmfile = 'ITEMTransAugAll'
+           AND name NOT LIKE 'Summoned%'
+         ORDER BY RAND() LIMIT 20
+       ) weapon_pool
+ WHERE NOT EXISTS (SELECT 1 FROM merchantlist WHERE merchantid = 1000024);
+
+INSERT INTO merchantlist
+       (merchantid, slot, item, faction_required, level_required, min_status,
+        max_status, alt_currency_cost, classes_required, probability,
+        bucket_name, bucket_value, bucket_comparison, min_expansion, max_expansion,
+        content_flags, content_flags_disabled)
+SELECT 1000025, ROW_NUMBER() OVER (ORDER BY id), id, 0, 0, 0, 255, 5, 65535, 100,
+       '', '', 0, -1, -1, NULL, NULL
+  FROM (
+        SELECT id FROM items
+         WHERE name LIKE 'Glamour - %'
+           AND itemtype = 54
+           AND charmfile LIKE 'ArmorOrnLea%'
+           AND name NOT LIKE 'Summoned%'
+         ORDER BY RAND() LIMIT 20
+       ) armour_pool
+ WHERE NOT EXISTS (SELECT 1 FROM merchantlist WHERE merchantid = 1000025);
+
+INSERT INTO merchantlist
+       (merchantid, slot, item, faction_required, level_required, min_status,
+        max_status, alt_currency_cost, classes_required, probability,
+        bucket_name, bucket_value, bucket_comparison, min_expansion, max_expansion,
+        content_flags, content_flags_disabled)
+SELECT 1000026, ROW_NUMBER() OVER (ORDER BY id), id, 0, 0, 0, 255, 5, 65535, 100,
+       '', '', 0, -1, -1, NULL, NULL
+  FROM (
+        (SELECT id FROM items
+          WHERE name LIKE 'Glamour - %'
+            AND itemtype = 54
+            AND charmfile = 'ITEMTransAugAll'
+            AND name NOT LIKE 'Summoned%')
+        UNION
+        (SELECT id FROM items
+          WHERE name LIKE 'Glamour - %'
+            AND itemtype = 54
+            AND charmfile LIKE 'ArmorOrnLea%'
+            AND name NOT LIKE 'Summoned%')
+        ORDER BY RAND() LIMIT 20
+       ) mixed_pool
+ WHERE NOT EXISTS (SELECT 1 FROM merchantlist WHERE merchantid = 1000026);
+)GLAM420",
+		.content_schema_update = false,
+	},
 };
