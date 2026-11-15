@@ -59944,4 +59944,342 @@ LIMIT 1;
 		.content_schema_update = false,
 	},
 
+	// ------------------------------------------------------------------
+	// v418 (2026-11-14) -- eighteen AA rank restorations from the developed
+	// fork, re-levelled to our cap.
+	// Source batches: utils/sql/aa/2026_11_05_*.sql in the fork (they carry
+	// level_req 88-95 for a level-100 server; Character:MaxLevel here is 85,
+	// so every rank is re-authored at level_req 85).
+	// Line selection: each duplicated AA name has a purchasable line
+	// (grant_only = 0) plus grant-only +20000 rebuild twins. IsBetterAALine
+	// prefers the purchasable line before comparing strength, ranks or
+	// expansion, and MigrateDuplicateAALines folds onto it, so every rank
+	// below continues a grant_only = 0 line.
+	// Chain handling: each new rank id is the id the line's terminal row
+	// already points at (dangling next_id from the pruned rank). The
+	// INSERT ... SELECT is driven by that pointer, so it fills only the gap
+	// that exists and needs no prev_id/next_id surgery.
+	// Expansion stays 16 (highest in use here; the fork tags 17/18). SIDs,
+	// spell_type and recast_time inherit from the preceding rank; effect rows
+	// are copied for the five spell-less lines.
+	// Twin: utils/sql/20261114_aa_missing_rank_relevel_85_v418.sql (keep in sync).
+	// Rollback: utils/sql/20261114_aa_missing_rank_relevel_85_v418_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 418,
+		.description = "20261114_aa_missing_rank_relevel_85_v418",
+		.check = "SELECT id FROM aa_ranks WHERE id = 13719 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"AA418(
+-- v418 (2026-11-14) -- AA rank restorations from the developed fork, re-levelled to
+-- our cap.
+--
+-- Source: nightstalker6669/EQEmu develop utils/sql/aa/2026_11_05_*.sql (18 batches). Their
+-- rows carry level_req 88-95 because they target a level-100 server; our Character:MaxLevel
+-- is 85, so each rank is re-authored here at level_req 85 (the client still shows one rank
+-- per purchase; only the requirement moves).
+--
+-- Line selection: every duplicated AA name has a purchasable line (grant_only = 0) plus
+-- grant-only rebuild twins (grant_only = 1, +20000 ids). Client::IsBetterAALine prefers the
+-- purchasable line before it compares strength, ranks or expansion, so the purchasable line
+-- is the one the AA window shows and the one MigrateDuplicateAALines folds onto. Each rank
+-- below therefore continues a grant_only = 0 line, never a grant-only twin.
+--
+-- Chain handling: each target rank id is the id the line's terminal row ALREADY points at
+-- (a dangling next_id left by the pruned rank). The INSERT ... SELECT is driven by that
+-- pointer, so it can only fill the gap that exists and needs no prev_id/next_id surgery:
+-- a wrong or already-filled pointer inserts nothing.
+--
+-- Expansion stays 16 (our highest in use); the fork tags these 17/18. SIDs, spell_type and
+-- recast_time are inherited from the preceding rank. Effect rows are copied for the five
+-- spell-less lines (Improved Burst of Life, Hastened Group Guardian, Hastened Harmonious
+-- Arrow, Hastened Empathic Fury, Twinheal); the rest carry their effect in the bound spell.
+--
+-- Idempotent: NOT EXISTS guard per rank; re-running inserts nothing.
+-- Twin (source of truth for the manifest copy): this file.
+-- Rollback: utils/sql/20261114_aa_missing_rank_relevel_85_v418_rollback.sql
+
+-- Auspice of the Hunter (ability 462)
+INSERT INTO `aa_ranks` (`id`,`upper_hotkey_sid`,`lower_hotkey_sid`,`title_sid`,`desc_sid`,`cost`,`level_req`,`spell`,`spell_type`,`recast_time`,`expansion`,`prev_id`,`next_id`)
+SELECT 10742, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`, 15, 85, 23554, `spell_type`, `recast_time`, 16, `id`, -1
+  FROM `aa_ranks` WHERE `id` = 10741 AND `next_id` = 10742
+   AND NOT EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 10742);
+INSERT INTO `aa_rank_effects` (`rank_id`,`slot`,`effect_id`,`base1`,`base2`)
+SELECT 10742, `slot`, `effect_id`, `base1`, `base2` FROM `aa_rank_effects` WHERE `rank_id` = 10741
+   AND EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 10742);
+
+-- Bladed Song (ability 669)
+INSERT INTO `aa_ranks` (`id`,`upper_hotkey_sid`,`lower_hotkey_sid`,`title_sid`,`desc_sid`,`cost`,`level_req`,`spell`,`spell_type`,`recast_time`,`expansion`,`prev_id`,`next_id`)
+SELECT 13491, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`, 12, 85, 30743, `spell_type`, `recast_time`, 16, `id`, -1
+  FROM `aa_ranks` WHERE `id` = 13490 AND `next_id` = 13491
+   AND NOT EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 13491);
+INSERT INTO `aa_rank_effects` (`rank_id`,`slot`,`effect_id`,`base1`,`base2`)
+SELECT 13491, `slot`, `effect_id`, `base1`, `base2` FROM `aa_rank_effects` WHERE `rank_id` = 13490
+   AND EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 13491);
+
+-- Convergence of Spirits (ability 519)
+INSERT INTO `aa_ranks` (`id`,`upper_hotkey_sid`,`lower_hotkey_sid`,`title_sid`,`desc_sid`,`cost`,`level_req`,`spell`,`spell_type`,`recast_time`,`expansion`,`prev_id`,`next_id`)
+SELECT 10094, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`, 12, 85, 30793, `spell_type`, `recast_time`, 16, `id`, -1
+  FROM `aa_ranks` WHERE `id` = 10093 AND `next_id` = 10094
+   AND NOT EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 10094);
+INSERT INTO `aa_rank_effects` (`rank_id`,`slot`,`effect_id`,`base1`,`base2`)
+SELECT 10094, `slot`, `effect_id`, `base1`, `base2` FROM `aa_rank_effects` WHERE `rank_id` = 10093
+   AND EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 10094);
+
+-- Dance of Blades (ability 359)
+INSERT INTO `aa_ranks` (`id`,`upper_hotkey_sid`,`lower_hotkey_sid`,`title_sid`,`desc_sid`,`cost`,`level_req`,`spell`,`spell_type`,`recast_time`,`expansion`,`prev_id`,`next_id`)
+SELECT 13497, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`, 11, 85, 30749, `spell_type`, `recast_time`, 16, `id`, -1
+  FROM `aa_ranks` WHERE `id` = 13496 AND `next_id` = 13497
+   AND NOT EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 13497);
+INSERT INTO `aa_rank_effects` (`rank_id`,`slot`,`effect_id`,`base1`,`base2`)
+SELECT 13497, `slot`, `effect_id`, `base1`, `base2` FROM `aa_rank_effects` WHERE `rank_id` = 13496
+   AND EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 13497);
+
+-- Dirge of the Sleepwalker (ability 3701)
+INSERT INTO `aa_ranks` (`id`,`upper_hotkey_sid`,`lower_hotkey_sid`,`title_sid`,`desc_sid`,`cost`,`level_req`,`spell`,`spell_type`,`recast_time`,`expansion`,`prev_id`,`next_id`)
+SELECT 13506, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`, 13, 85, 30758, `spell_type`, `recast_time`, 16, `id`, -1
+  FROM `aa_ranks` WHERE `id` = 13505 AND `next_id` = 13506
+   AND NOT EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 13506);
+INSERT INTO `aa_rank_effects` (`rank_id`,`slot`,`effect_id`,`base1`,`base2`)
+SELECT 13506, `slot`, `effect_id`, `base1`, `base2` FROM `aa_rank_effects` WHERE `rank_id` = 13505
+   AND EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 13506);
+
+-- Fortify Companion (ability 3707)
+INSERT INTO `aa_ranks` (`id`,`upper_hotkey_sid`,`lower_hotkey_sid`,`title_sid`,`desc_sid`,`cost`,`level_req`,`spell`,`spell_type`,`recast_time`,`expansion`,`prev_id`,`next_id`)
+SELECT 13292, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`, 9, 85, 30642, `spell_type`, `recast_time`, 16, `id`, -1
+  FROM `aa_ranks` WHERE `id` = 13291 AND `next_id` = 13292
+   AND NOT EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 13292);
+INSERT INTO `aa_rank_effects` (`rank_id`,`slot`,`effect_id`,`base1`,`base2`)
+SELECT 13292, `slot`, `effect_id`, `base1`, `base2` FROM `aa_rank_effects` WHERE `rank_id` = 13291
+   AND EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 13292);
+
+-- Frenzied Burnout (ability 60)
+INSERT INTO `aa_ranks` (`id`,`upper_hotkey_sid`,`lower_hotkey_sid`,`title_sid`,`desc_sid`,`cost`,`level_req`,`spell`,`spell_type`,`recast_time`,`expansion`,`prev_id`,`next_id`)
+SELECT 13719, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`, 15, 85, 31590, `spell_type`, `recast_time`, 16, `id`, -1
+  FROM `aa_ranks` WHERE `id` = 13718 AND `next_id` = 13719
+   AND NOT EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 13719);
+INSERT INTO `aa_rank_effects` (`rank_id`,`slot`,`effect_id`,`base1`,`base2`)
+SELECT 13719, `slot`, `effect_id`, `base1`, `base2` FROM `aa_rank_effects` WHERE `rank_id` = 13718
+   AND EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 13719);
+
+-- Frost Arrows (ability 290)
+INSERT INTO `aa_ranks` (`id`,`upper_hotkey_sid`,`lower_hotkey_sid`,`title_sid`,`desc_sid`,`cost`,`level_req`,`spell`,`spell_type`,`recast_time`,`expansion`,`prev_id`,`next_id`)
+SELECT 13536, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`, 11, 85, 30778, `spell_type`, `recast_time`, 16, `id`, -1
+  FROM `aa_ranks` WHERE `id` = 10777 AND `next_id` = 13536
+   AND NOT EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 13536);
+INSERT INTO `aa_rank_effects` (`rank_id`,`slot`,`effect_id`,`base1`,`base2`)
+SELECT 13536, `slot`, `effect_id`, `base1`, `base2` FROM `aa_rank_effects` WHERE `rank_id` = 10777
+   AND EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 13536);
+
+-- Group Guardian of the Forest (ability 873)
+INSERT INTO `aa_ranks` (`id`,`upper_hotkey_sid`,`lower_hotkey_sid`,`title_sid`,`desc_sid`,`cost`,`level_req`,`spell`,`spell_type`,`recast_time`,`expansion`,`prev_id`,`next_id`)
+SELECT 13543, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`, 15, 85, 30785, `spell_type`, `recast_time`, 16, `id`, -1
+  FROM `aa_ranks` WHERE `id` = 13542 AND `next_id` = 13543
+   AND NOT EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 13543);
+INSERT INTO `aa_rank_effects` (`rank_id`,`slot`,`effect_id`,`base1`,`base2`)
+SELECT 13543, `slot`, `effect_id`, `base1`, `base2` FROM `aa_rank_effects` WHERE `rank_id` = 13542
+   AND EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 13543);
+
+-- Guardian of the Forest (ability 184)
+INSERT INTO `aa_ranks` (`id`,`upper_hotkey_sid`,`lower_hotkey_sid`,`title_sid`,`desc_sid`,`cost`,`level_req`,`spell`,`spell_type`,`recast_time`,`expansion`,`prev_id`,`next_id`)
+SELECT 10761, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`, 12, 85, 23641, `spell_type`, `recast_time`, 16, `id`, -1
+  FROM `aa_ranks` WHERE `id` = 10760 AND `next_id` = 10761
+   AND NOT EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 10761);
+INSERT INTO `aa_rank_effects` (`rank_id`,`slot`,`effect_id`,`base1`,`base2`)
+SELECT 10761, `slot`, `effect_id`, `base1`, `base2` FROM `aa_rank_effects` WHERE `rank_id` = 10760
+   AND EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 10761);
+
+-- Hastened Empathic Fury (ability 454)
+INSERT INTO `aa_ranks` (`id`,`upper_hotkey_sid`,`lower_hotkey_sid`,`title_sid`,`desc_sid`,`cost`,`level_req`,`spell`,`spell_type`,`recast_time`,`expansion`,`prev_id`,`next_id`)
+SELECT 12823, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`, 12, 85, 0, `spell_type`, `recast_time`, 16, `id`, -1
+  FROM `aa_ranks` WHERE `id` = 12822 AND `next_id` = 12823
+   AND NOT EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 12823);
+INSERT INTO `aa_rank_effects` (`rank_id`,`slot`,`effect_id`,`base1`,`base2`)
+SELECT 12823, `slot`, `effect_id`, `base1`, `base2` FROM `aa_rank_effects` WHERE `rank_id` = 12822
+   AND EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 12823);
+
+-- Hastened Group Guardian of the Forest (ability 921)
+INSERT INTO `aa_ranks` (`id`,`upper_hotkey_sid`,`lower_hotkey_sid`,`title_sid`,`desc_sid`,`cost`,`level_req`,`spell`,`spell_type`,`recast_time`,`expansion`,`prev_id`,`next_id`)
+SELECT 10716, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`, 15, 85, 0, `spell_type`, `recast_time`, 16, `id`, -1
+  FROM `aa_ranks` WHERE `id` = 10715 AND `next_id` = 10716
+   AND NOT EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 10716);
+INSERT INTO `aa_rank_effects` (`rank_id`,`slot`,`effect_id`,`base1`,`base2`)
+SELECT 10716, `slot`, `effect_id`, `base1`, `base2` FROM `aa_rank_effects` WHERE `rank_id` = 10715
+   AND EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 10716);
+
+-- Hastened Harmonious Arrow (ability 925)
+INSERT INTO `aa_ranks` (`id`,`upper_hotkey_sid`,`lower_hotkey_sid`,`title_sid`,`desc_sid`,`cost`,`level_req`,`spell`,`spell_type`,`recast_time`,`expansion`,`prev_id`,`next_id`)
+SELECT 10732, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`, 12, 85, 0, `spell_type`, `recast_time`, 16, `id`, -1
+  FROM `aa_ranks` WHERE `id` = 10731 AND `next_id` = 10732
+   AND NOT EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 10732);
+INSERT INTO `aa_rank_effects` (`rank_id`,`slot`,`effect_id`,`base1`,`base2`)
+SELECT 10732, `slot`, `effect_id`, `base1`, `base2` FROM `aa_rank_effects` WHERE `rank_id` = 10731
+   AND EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 10732);
+
+-- Improved Burst of Life (ability 999)
+INSERT INTO `aa_ranks` (`id`,`upper_hotkey_sid`,`lower_hotkey_sid`,`title_sid`,`desc_sid`,`cost`,`level_req`,`spell`,`spell_type`,`recast_time`,`expansion`,`prev_id`,`next_id`)
+SELECT 7769, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`, 15, 85, 0, `spell_type`, `recast_time`, 16, `id`, -1
+  FROM `aa_ranks` WHERE `id` = 7768 AND `next_id` = 7769
+   AND NOT EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 7769);
+INSERT INTO `aa_rank_effects` (`rank_id`,`slot`,`effect_id`,`base1`,`base2`)
+SELECT 7769, `slot`, `effect_id`, `base1`, `base2` FROM `aa_rank_effects` WHERE `rank_id` = 7768
+   AND EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 7769);
+
+-- Outrider's Accuracy (ability 3804)
+INSERT INTO `aa_ranks` (`id`,`upper_hotkey_sid`,`lower_hotkey_sid`,`title_sid`,`desc_sid`,`cost`,`level_req`,`spell`,`spell_type`,`recast_time`,`expansion`,`prev_id`,`next_id`)
+SELECT 14113, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`, 12, 85, 32330, `spell_type`, `recast_time`, 16, `id`, -1
+  FROM `aa_ranks` WHERE `id` = 14112 AND `next_id` = 14113
+   AND NOT EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 14113);
+INSERT INTO `aa_rank_effects` (`rank_id`,`slot`,`effect_id`,`base1`,`base2`)
+SELECT 14113, `slot`, `effect_id`, `base1`, `base2` FROM `aa_rank_effects` WHERE `rank_id` = 14112
+   AND EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 14113);
+
+-- Poison Arrows (ability 927)
+INSERT INTO `aa_ranks` (`id`,`upper_hotkey_sid`,`lower_hotkey_sid`,`title_sid`,`desc_sid`,`cost`,`level_req`,`spell`,`spell_type`,`recast_time`,`expansion`,`prev_id`,`next_id`)
+SELECT 10738, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`, 12, 85, 23634, `spell_type`, `recast_time`, 16, `id`, -1
+  FROM `aa_ranks` WHERE `id` = 10737 AND `next_id` = 10738
+   AND NOT EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 10738);
+INSERT INTO `aa_rank_effects` (`rank_id`,`slot`,`effect_id`,`base1`,`base2`)
+SELECT 10738, `slot`, `effect_id`, `base1`, `base2` FROM `aa_rank_effects` WHERE `rank_id` = 10737
+   AND EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 10738);
+
+-- Prolonged Destruction (ability 452)
+INSERT INTO `aa_ranks` (`id`,`upper_hotkey_sid`,`lower_hotkey_sid`,`title_sid`,`desc_sid`,`cost`,`level_req`,`spell`,`spell_type`,`recast_time`,`expansion`,`prev_id`,`next_id`)
+SELECT 14339, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`, 15, 85, 32383, `spell_type`, `recast_time`, 16, `id`, -1
+  FROM `aa_ranks` WHERE `id` = 14338 AND `next_id` = 14339
+   AND NOT EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 14339);
+INSERT INTO `aa_rank_effects` (`rank_id`,`slot`,`effect_id`,`base1`,`base2`)
+SELECT 14339, `slot`, `effect_id`, `base1`, `base2` FROM `aa_rank_effects` WHERE `rank_id` = 14338
+   AND EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 14339);
+
+-- Twinheal (ability 385)
+INSERT INTO `aa_ranks` (`id`,`upper_hotkey_sid`,`lower_hotkey_sid`,`title_sid`,`desc_sid`,`cost`,`level_req`,`spell`,`spell_type`,`recast_time`,`expansion`,`prev_id`,`next_id`)
+SELECT 13412, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`, 18, 85, 0, `spell_type`, `recast_time`, 16, `id`, -1
+  FROM `aa_ranks` WHERE `id` = 13411 AND `next_id` = 13412
+   AND NOT EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 13412);
+INSERT INTO `aa_rank_effects` (`rank_id`,`slot`,`effect_id`,`base1`,`base2`)
+SELECT 13412, `slot`, `effect_id`, `base1`, `base2` FROM `aa_rank_effects` WHERE `rank_id` = 13411
+   AND EXISTS (SELECT 1 FROM `aa_ranks` WHERE `id` = 13412);
+)AA418",
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v419 (2026-11-14) -- Journeyman III-V for the four mercenary roles, and
+	// Hadya sells Shissar only.
+	// Source: the developed fork's utils/sql/mercenary/005 (110/120/130% of
+	// the same class/clientlevel Journeyman II row). Our twelve class stubs
+	// (8/9/10 tank, 18/19/20 healer, 28/29/30 melee, 38/39/40 caster) already
+	// exist with zero stats and zero templates; this fills them rather than
+	// inserting new npc types.
+	// SoD lock: already in force and unchanged -- GetSoDMercTierCap() reads
+	// the '<accountid>-sod-merc-tier' bucket (1-5) and CheckCanHireMerc refuses
+	// a template whose merc_subtypes.tier_id exceeds it, so III/IV/V need 3/4/5.
+	// Hadya (npc 202418, template 27) was the one multi-race broker and sat at
+	// 99 entries -- one below MAX_MERC 100 -- so three more tiers would have
+	// overflowed the fixed merc merchant packet and the window would send
+	// nothing. Her 88 non-Shissar listings are trimmed by explicit id, leaving
+	// Shissar (race 696) plus its new III-V rows: 99 -> 14. The nineteen race
+	// liaisons sell one race each and go 44 -> 56; max shop after this is 56.
+	// Expected: +1,020 merc_stats, +366 merc_templates, 1,232 listings total.
+	// Twin: utils/sql/20261114_merc_journeyman_3_5_v419.sql (keep in sync).
+	// Rollback: utils/sql/20261114_merc_journeyman_3_5_v419_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 419,
+		.description = "20261114_merc_journeyman_3_5_v419",
+		.check = "SELECT merc_npc_type_id FROM merc_stats WHERE merc_npc_type_id = 8 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"MERC419(
+-- v419 (2026-11-14) -- Journeyman III-V content, and Hadya sells Shissar only.
+--
+-- Source: nightstalker6669/EQEmu develop utils/sql/mercenary/005_complete_journeyman_ranks.sql
+-- (110/120/130% of the same class/clientlevel Journeyman II row). That script maps four
+-- tier-II rows onto the four class stubs; our DB already carries those twelve stub npc types
+-- (8/9/10 tank, 18/19/20 healer, 28/29/30 melee, 38/39/40 caster), each with zero stats and
+-- zero templates, so this fills them instead of inserting new npc types.
+--
+-- SoD lock: unchanged and already in force. Client::GetSoDMercTierCap() reads the
+-- '<accountid>-sod-merc-tier' bucket (1-5, default 1) and CheckCanHireMerc refuses any
+-- template whose merc_subtypes.tier_id exceeds it, so Journeyman III/IV/V need bucket 3/4/5.
+--
+-- Hadya (npc 202418, merc_merchant_template 27) was the only multi-race broker and carried 99
+-- entries -- one below MAX_MERC 100 -- so three more tiers there would have overflowed the
+-- fixed merc merchant packet and Client::Handle_OP_MercenaryMerchantList would send nothing.
+-- Her 88 non-Shissar listings are trimmed by explicit id first (99 -> 11), which leaves room
+-- for her Shissar III-V rows (11 -> 14). The nineteen race liaisons sell one race each and go
+-- 44 -> 56; the widest shop after this file is 56.
+--
+-- Idempotent: every INSERT is guarded per target row/shop; re-running the trim removes nothing.
+-- Twin (source of truth for the manifest copy): this file.
+-- Rollback: utils/sql/20261114_merc_journeyman_3_5_v419_rollback.sql
+
+-- 1. Hadya: Shissar only (merc_merchant_template 27, npc 202418). The 88 non-Shissar listings
+--    are named explicitly so the rollback can restore exactly these and nothing else.
+DELETE FROM `merc_merchant_template_entries`
+ WHERE `merc_merchant_template_id` = 27
+   AND `merc_template_id` IN (
+     1, 2, 3, 4, 5, 16, 17, 18,
+     19, 20, 21, 22, 27, 28, 132, 133,
+     134, 135, 136, 137, 138, 139, 140, 141,
+     149, 150, 151, 152, 232, 233, 234, 235,
+     236, 247, 248, 286, 287, 288, 289, 290,
+     296, 297, 298, 299, 300, 303, 304, 307,
+     308, 581, 582, 583, 584, 593, 594, 595,
+     596, 657, 658, 659, 660, 661, 662, 663,
+     664, 713, 714, 715, 716, 745, 746, 747,
+     748, 753, 754, 755, 756, 1338, 1339, 1340,
+     1341, 1342, 1343, 1344, 1345, 1346, 1347, 1348
+   );
+
+-- 2. Stats: 110/120/130% of the generic Journeyman II row, per class (tier III/IV/V).
+INSERT INTO `merc_stats` (`merc_npc_type_id`,`clientlevel`,`level`,`hp`,`mana`,`AC`,`ATK`,`STR`,`STA`,`DEX`,`AGI`,`_INT`,`WIS`,`CHA`,`MR`,`CR`,`DR`,`FR`,`PR`,`Corrup`,`mindmg`,`maxdmg`,`attack_count`,`attack_speed`,`attack_delay`,`special_abilities`,`Accuracy`,`hp_regen_rate`,`mana_regen_rate`,`runspeed`,`statscale`,`spellscale`,`healscale`)
+SELECT `m`.`tid`, `clientlevel`, `level`, CASE WHEN `hp` > 0 THEN LEAST(2147483647, FLOOR(CAST(`hp` AS DECIMAL(30,6)) * `m`.`pct` / 100)) ELSE `hp` END, CASE WHEN `mana` > 0 THEN LEAST(2147483647, FLOOR(CAST(`mana` AS DECIMAL(30,6)) * `m`.`pct` / 100)) ELSE `mana` END, CASE WHEN `AC` > 0 THEN LEAST(32767, FLOOR(CAST(`AC` AS DECIMAL(30,6)) * `m`.`pct` / 100)) ELSE `AC` END, CASE WHEN `ATK` > 0 THEN LEAST(8388607, FLOOR(CAST(`ATK` AS DECIMAL(30,6)) * `m`.`pct` / 100)) ELSE `ATK` END, CASE WHEN `STR` > 0 THEN LEAST(16777215, FLOOR(CAST(`STR` AS DECIMAL(30,6)) * `m`.`pct` / 100)) ELSE `STR` END, CASE WHEN `STA` > 0 THEN LEAST(16777215, FLOOR(CAST(`STA` AS DECIMAL(30,6)) * `m`.`pct` / 100)) ELSE `STA` END, CASE WHEN `DEX` > 0 THEN LEAST(16777215, FLOOR(CAST(`DEX` AS DECIMAL(30,6)) * `m`.`pct` / 100)) ELSE `DEX` END, CASE WHEN `AGI` > 0 THEN LEAST(16777215, FLOOR(CAST(`AGI` AS DECIMAL(30,6)) * `m`.`pct` / 100)) ELSE `AGI` END, CASE WHEN `_INT` > 0 THEN LEAST(16777215, FLOOR(CAST(`_INT` AS DECIMAL(30,6)) * `m`.`pct` / 100)) ELSE `_INT` END, CASE WHEN `WIS` > 0 THEN LEAST(16777215, FLOOR(CAST(`WIS` AS DECIMAL(30,6)) * `m`.`pct` / 100)) ELSE `WIS` END, CASE WHEN `CHA` > 0 THEN LEAST(16777215, FLOOR(CAST(`CHA` AS DECIMAL(30,6)) * `m`.`pct` / 100)) ELSE `CHA` END, CASE WHEN `MR` > 0 THEN LEAST(32767, FLOOR(CAST(`MR` AS DECIMAL(30,6)) * `m`.`pct` / 100)) ELSE `MR` END, CASE WHEN `CR` > 0 THEN LEAST(32767, FLOOR(CAST(`CR` AS DECIMAL(30,6)) * `m`.`pct` / 100)) ELSE `CR` END, CASE WHEN `DR` > 0 THEN LEAST(32767, FLOOR(CAST(`DR` AS DECIMAL(30,6)) * `m`.`pct` / 100)) ELSE `DR` END, CASE WHEN `FR` > 0 THEN LEAST(32767, FLOOR(CAST(`FR` AS DECIMAL(30,6)) * `m`.`pct` / 100)) ELSE `FR` END, CASE WHEN `PR` > 0 THEN LEAST(32767, FLOOR(CAST(`PR` AS DECIMAL(30,6)) * `m`.`pct` / 100)) ELSE `PR` END, CASE WHEN `Corrup` > 0 THEN LEAST(32767, FLOOR(CAST(`Corrup` AS DECIMAL(30,6)) * `m`.`pct` / 100)) ELSE `Corrup` END, CASE WHEN `mindmg` > 0 THEN LEAST(4294967295, FLOOR(CAST(`mindmg` AS DECIMAL(30,6)) * `m`.`pct` / 100)) ELSE `mindmg` END, CASE WHEN `maxdmg` > 0 THEN LEAST(4294967295, FLOOR(CAST(`maxdmg` AS DECIMAL(30,6)) * `m`.`pct` / 100)) ELSE `maxdmg` END, `attack_count`, `attack_speed`, `attack_delay`, `special_abilities`, `Accuracy`, `hp_regen_rate`, `mana_regen_rate`, `runspeed`, `statscale`, `spellscale`, `healscale`
+  FROM `merc_stats` `s`
+  JOIN (SELECT 7 AS src, 8 AS tid, 110 AS pct UNION ALL SELECT 7,9,120 UNION ALL SELECT 7,10,130 UNION ALL SELECT 17,18,110 UNION ALL SELECT 17,19,120 UNION ALL SELECT 17,20,130 UNION ALL SELECT 27,28,110 UNION ALL SELECT 27,29,120 UNION ALL SELECT 27,30,130 UNION ALL SELECT 37,38,110 UNION ALL SELECT 37,39,120 UNION ALL SELECT 37,40,130) `m` ON `m`.`src` = `s`.`merc_npc_type_id`
+ WHERE NOT EXISTS (SELECT 1 FROM `merc_stats` `d` WHERE `d`.`merc_npc_type_id` = `m`.`tid`);
+
+-- 3. Appearance rows: copied from the same generic II row, per (minlevel,maxlevel) range.
+INSERT INTO `merc_armorinfo` (`merc_npc_type_id`,`minlevel`,`maxlevel`,`texture`,`helmtexture`,`armortint_id`,`armortint_red`,`armortint_green`,`armortint_blue`)
+SELECT `m`.`tid`, `a`.`minlevel`, `a`.`maxlevel`, `a`.`texture`, `a`.`helmtexture`, `a`.`armortint_id`, `a`.`armortint_red`, `a`.`armortint_green`, `a`.`armortint_blue`
+  FROM `merc_armorinfo` `a`
+  JOIN (SELECT 7 AS src, 8 AS tid, 110 AS pct UNION ALL SELECT 7,9,120 UNION ALL SELECT 7,10,130 UNION ALL SELECT 17,18,110 UNION ALL SELECT 17,19,120 UNION ALL SELECT 17,20,130 UNION ALL SELECT 27,28,110 UNION ALL SELECT 27,29,120 UNION ALL SELECT 27,30,130 UNION ALL SELECT 37,38,110 UNION ALL SELECT 37,39,120 UNION ALL SELECT 37,40,130) `m` ON `m`.`src` = `a`.`merc_npc_type_id`
+ WHERE NOT EXISTS (SELECT 1 FROM `merc_armorinfo` `d` WHERE `d`.`merc_npc_type_id` = `m`.`tid` AND `d`.`minlevel` = `a`.`minlevel` AND `d`.`maxlevel` = `a`.`maxlevel`);
+
+INSERT INTO `merc_weaponinfo` (`merc_npc_type_id`,`minlevel`,`maxlevel`,`d_melee_texture1`,`d_melee_texture2`,`prim_melee_type`,`sec_melee_type`)
+SELECT `m`.`tid`, `w`.`minlevel`, `w`.`maxlevel`, `w`.`d_melee_texture1`, `w`.`d_melee_texture2`, `w`.`prim_melee_type`, `w`.`sec_melee_type`
+  FROM `merc_weaponinfo` `w`
+  JOIN (SELECT 7 AS src, 8 AS tid, 110 AS pct UNION ALL SELECT 7,9,120 UNION ALL SELECT 7,10,130 UNION ALL SELECT 17,18,110 UNION ALL SELECT 17,19,120 UNION ALL SELECT 17,20,130 UNION ALL SELECT 27,28,110 UNION ALL SELECT 27,29,120 UNION ALL SELECT 27,30,130 UNION ALL SELECT 37,38,110 UNION ALL SELECT 37,39,120 UNION ALL SELECT 37,40,130) `m` ON `m`.`src` = `w`.`merc_npc_type_id`
+ WHERE NOT EXISTS (SELECT 1 FROM `merc_weaponinfo` `d` WHERE `d`.`merc_npc_type_id` = `m`.`tid` AND `d`.`minlevel` = `w`.`minlevel` AND `d`.`maxlevel` = `w`.`maxlevel`);
+
+-- 4. Templates: one per (tier-II template) x (tier III/IV/V), pointing at the class stub.
+--    dbstring keeps its shape and swaps the trailing tier digit ('1010102' -> '1010103').
+INSERT INTO `merc_templates` (`merc_type_id`,`merc_subtype_id`,`merc_npc_type_id`,`dbstring`,`name_type_id`,`clientversion`)
+SELECT DISTINCT `a`.`merc_type_id`, `b`.`merc_subtype_id`, `n`.`merc_npc_type_id`,
+       CONCAT(LEFT(`a`.`dbstring`, LENGTH(`a`.`dbstring`) - 1), `b`.`tier_id`),
+       `a`.`name_type_id`, `a`.`clientversion`
+  FROM `merc_templates` `a`
+  JOIN `merc_types` `y` ON `y`.`merc_type_id` = `a`.`merc_type_id`
+  JOIN `merc_subtypes` `sa` ON `sa`.`merc_subtype_id` = `a`.`merc_subtype_id`
+  JOIN `merc_subtypes` `b` ON `b`.`class_id` = `sa`.`class_id` AND `b`.`tier_id` BETWEEN 3 AND 5
+  JOIN `merc_npc_types` `n` ON `n`.`proficiency_id` = 2 AND `n`.`class_id` = `b`.`class_id` AND `n`.`tier_id` = `b`.`tier_id`
+ WHERE `y`.`proficiency_id` = 2 AND `sa`.`tier_id` = 2
+   AND NOT EXISTS (SELECT 1 FROM `merc_templates` `d` WHERE `d`.`merc_type_id` = `a`.`merc_type_id` AND `d`.`merc_subtype_id` = `b`.`merc_subtype_id`);
+
+-- 5. Shop listings: extend only the catalogues that already sell that race's tier II.
+INSERT INTO `merc_merchant_template_entries` (`merc_merchant_template_id`,`merc_template_id`)
+SELECT DISTINCT `e`.`merc_merchant_template_id`, `nt`.`merc_template_id`
+  FROM `merc_merchant_template_entries` `e`
+  JOIN `merc_templates` `a` ON `a`.`merc_template_id` = `e`.`merc_template_id`
+  JOIN `merc_types` `y` ON `y`.`merc_type_id` = `a`.`merc_type_id`
+  JOIN `merc_subtypes` `sa` ON `sa`.`merc_subtype_id` = `a`.`merc_subtype_id`
+  JOIN `merc_subtypes` `b` ON `b`.`class_id` = `sa`.`class_id` AND `b`.`tier_id` BETWEEN 3 AND 5
+  JOIN `merc_templates` `nt` ON `nt`.`merc_type_id` = `a`.`merc_type_id` AND `nt`.`merc_subtype_id` = `b`.`merc_subtype_id`
+ WHERE `y`.`proficiency_id` = 2 AND `sa`.`tier_id` = 2
+   AND NOT EXISTS (SELECT 1 FROM `merc_merchant_template_entries` `d` WHERE `d`.`merc_merchant_template_id` = `e`.`merc_merchant_template_id` AND `d`.`merc_template_id` = `nt`.`merc_template_id`);
+)MERC419",
+		.content_schema_update = false,
+	},
 };
