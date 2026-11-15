@@ -1122,6 +1122,14 @@ void Client::BulkSendInventoryItems()
 	RemoveDuplicateLore();
 	MoveSlotNotAllowed(false);
 
+	// A transformed character receives only the form's own loadout: the real
+	// possessions, bank and bags never reach the client while shrouded. The
+	// unshroud reload sends the real inventory again.
+	if (IsShrouded()) {
+		SendShroudInventoryView();
+		return;
+	}
+
 	EQ::OutBuffer ob;
 	EQ::OutBuffer::pos_type last_pos = ob.tellp();
 

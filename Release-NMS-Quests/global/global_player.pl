@@ -72,7 +72,7 @@ sub EVENT_ENTERZONE {
     # bind release after a failed defense, instance expiry -- is restored
     # here. The silent variant writes no packets: the fresh zone-in spawn
     # data already carries the real form. The sticky icing goes with it.
-    if ($client->GetRace() == 629
+    if ($client->GetShroudID() == 500
         && !($zonesn eq 'rivervale' && $client->GetZoneInstanceVersion() == 202)) {
         $client->BuffFadeBySpellID(13836); # Parsing Root: the actual cake root (kept in sync with #Cake_Defense_Baker.lua)
         $client->BuffFadeBySpellID(44025);
@@ -83,7 +83,7 @@ sub EVENT_ENTERZONE {
     # kaladima v25 -- zone-out, bind release after a failed wedding, instance
     # expiry -- is restored here. Race 377 is the stock barrel/keg model; the
     # shroud is only ever applied inside the version 25 expedition.
-    if ($client->GetRace() == 377
+    if ($client->GetShroudID() == 501
         && !($zonesn eq 'kaladima' && $client->GetZoneInstanceVersion() == 25)) {
         $client->RemoveShroudSilent();
     }
@@ -92,7 +92,7 @@ sub EVENT_ENTERZONE {
     # -- zone-out, bind release after a failed lesson, instance expiry -- is
     # restored here. Race 141 is the stock rowboat model (a_boat) and is only
     # ever worn inside the version 29 expedition; the levitation goes with it.
-    if ($client->GetRace() == 141
+    if ($client->GetShroudID() == 502
         && !($zonesn eq 'oot' && $client->GetZoneInstanceVersion() == 29)) {
         $client->BuffFadeBySpellID(2894); # stock Levitation (kept in sync with #Boat_Lesson_Controller.lua)
         $client->RemoveShroudSilent();
@@ -103,7 +103,7 @@ sub EVENT_ENTERZONE {
     # failed hunt, instance expiry -- is restored here. Race 436 is the stock
     # basilisk model; the shroud is only ever worn inside the version 40
     # expedition.
-    if ($client->GetRace() == 436
+    if ($client->GetShroudID() == 503
         && !($zonesn eq 'moors' && $client->GetZoneInstanceVersion() == 40)) {
         $client->RemoveShroudSilent();
     }
@@ -113,7 +113,7 @@ sub EVENT_ENTERZONE {
     # bind release after a failed binge, instance expiry -- is restored here.
     # Race 117 is the stock dwarf ghost model; the shroud is only ever worn
     # inside the version 41 expedition.
-    if ($client->GetRace() == 117
+    if ($client->GetShroudID() == 504
         && !($zonesn eq 'skyshrine' && $client->GetZoneInstanceVersion() == 41)) {
         $client->RemoveShroudSilent();
     }
@@ -123,7 +123,7 @@ sub EVENT_ENTERZONE {
     # zone-out, bind release after a failed purge, instance expiry -- is
     # restored here. Race 323 is the stock animated armor model; the shroud
     # is only ever worn inside the version 66 expedition.
-    if ($client->GetRace() == 323
+    if ($client->GetShroudID() == 505
         && !($zonesn eq 'netherbian' && $client->GetZoneInstanceVersion() == 66)) {
         $client->RemoveShroudSilent();
     }
@@ -134,7 +134,7 @@ sub EVENT_ENTERZONE {
     # bind release after a failed trial, instance expiry -- is restored here.
     # Race 17 is only ever worn inside the version 80 expedition; the clay
     # toughenings go with it.
-    if (($client->GetRace() == 17 || $client->GetRace() == 379)
+    if ($client->GetShroudID() == 506
         && !($zonesn eq 'beholder' && $client->GetZoneInstanceVersion() == 80)) {
         $client->BuffFadeBySpellID(44033); # Clay Toughening I (kept in sync with #Pottery_Trial_Controller.lua)
         $client->BuffFadeBySpellID(44034); # Clay Toughening II

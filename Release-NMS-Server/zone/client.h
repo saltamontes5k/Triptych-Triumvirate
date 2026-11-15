@@ -590,6 +590,11 @@ bool RemoveItemByItemUniqueId(const std::string &item_unique_id, uint32 quantity
 	void        LoadAndApplyShroudState();
 	// Shroud UI packets for a character that logs in already wearing a form.
 	void        SendShroudZoneInState();
+	// Zone-in inventory for a form: only the form's own starter gear is sent, so
+	// the real equipment/bank never reaches the client while transformed. The
+	// unshroud reload sends the real inventory again.
+	void        SendShroudInventoryView();
+	uint32      ShroudInventoryTemplateId() const;
 	// Clears the client's shroud-selection modal before a form change zones it.
 	void        SendShroudSelectComplete();
 	// Zone the client to itself so it rebuilds from the zone-in profile: the

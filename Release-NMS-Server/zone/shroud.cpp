@@ -21,6 +21,7 @@
 #include "../common/eqemu_logsys.h"
 #include "../common/eq_constants.h"
 #include "../common/eq_packet_structs.h"
+#include "../common/memory_buffer.h"
 #include "../common/races.h"
 #include "../common/rulesys.h"
 #include "../common/strings.h"
@@ -205,6 +206,21 @@ std::vector<ShroudDefinition> LoadAllShrouds()
 		d.hp             = Strings::ToInt(row[11], 0);
 		d.mana           = Strings::ToInt(row[12], 0);
 		d.endurance      = Strings::ToInt(row[13], 0);
+
+		// Quest props are not forms a player may pick. The seven shroud ids below
+		// are applied by the monster-mission controllers (Cake Defense, Dwarven
+		// Wedding, Boat Lesson, King of the Monsters, Midnight Snack, Derelict
+		// Space Station, Pottery Trial) and are stripped again by the zone-in
+		// cleanup in global_player.pl whenever the player leaves that expedition.
+		// Offering them in the keeper's window only produces the stuck-model state:
+		// the form is applied, the reload zones, the connect cleanup silently
+		// unshrouds, and the client keeps the model with nothing to remove.
+		constexpr uint32 kQuestPropFirstId = 500;
+		constexpr uint32 kQuestPropLastId  = 506;
+		if (d.id >= kQuestPropFirstId && d.id <= kQuestPropLastId) {
+			continue;
+		}
+
 		shrouds.push_back(d);
 	}
 
@@ -525,7 +541,8 @@ bool Client::OpenShroudWindow(Mob* npc)
 	}
 	window->shroudSelectionTreeString[length] = '\0';
 
-	LogInfo("Shroud window opened for [{}] (npc [{}])", GetCleanName(), window->triggerNPCID);
+	LogInfo("Shroud window opened for [{}] (npc [{}]): [{}] forms, tree [{}] bytes",
+		GetCleanName(), window->triggerNPCID, shrouds.size(), length);
 
 	FastQueuePacket(&outapp);
 	return true;
@@ -664,6 +681,10 @@ void Client::ApplyShroud(uint32 shroud_id)
 
 void Client::RemoveShroud(bool send_updates)
 {
+	LogInfo("RemoveShroud requested for [{}]: shrouded [{}] shroud_id [{}] saved_valid [{}] send_updates [{}] live_mode [{}]",
+		GetCleanName(), m_shrouded, m_shroud_id, m_shroud_saved_valid, send_updates,
+		(RuleI(Custom, ShroudLiveMode) & 4) != 0);
+
 	if (!m_shrouded) {
 		return;
 	}
@@ -686,7 +707,6 @@ void Client::RemoveShroud(bool send_updates)
 	if (RuleI(Custom, ShroudLiveMode) & 4) {
 		ShroudEndSession();
 	}
-
 	if (!send_updates) {
 		return;
 	}
@@ -1216,6 +1236,87 @@ void Client::LoadAndApplyShroudState()
 // monster points, the template's stat blob) are not profile fields and are not
 // re-sent by the connect sequence. Called once from CompleteConnect after the
 // bulk sends; the runtime transform used to carry these, and it is gone.
+// ---------------------------------------------------------------------------
+// Form inventory view.
+//
+// The legacy strip was a transform-packet trick: the OP_Shroud extras carried an
+// empty inventory so the client showed no gear. The form is applied by the
+// zone-in profile now, which ships the real items, so a transformed character
+// would wear its own equipment and bank. Send the form's own loadout instead --
+// the native catalog's spirit_shroud_starter_equipment, matched by
+// progression/branch/level for legacy forms -- and send nothing else: no
+// possessions, no bank, no bags. The unshroud reload re-sends the real
+// inventory from the database. A form with no authored loadout arrives bare,
+// which is the intended "the form brings its own gear" model.
+// ---------------------------------------------------------------------------
+uint32 Client::ShroudInventoryTemplateId() const
+{
+	if (m_spirit_shroud_template) {
+		return m_spirit_shroud_template;
+	}
+
+	if (!m_shroud_id) {
+		return 0;
+	}
+
+	ShroudDefinition def;
+	if (!LoadShroud(m_shroud_id, def)) {
+		return 0;
+	}
+
+	const std::string query = fmt::format(
+		"SELECT `id` FROM `spirit_shroud_templates` "
+		"WHERE `progression_name`='{}' AND `branch_name`='{}' AND `level`={} LIMIT 1",
+		Strings::Replace(def.progression, "'", "''"),
+		Strings::Replace(def.branch, "'", "''"),
+		def.level
+	);
+	auto results = content_db.QueryDatabase(query);
+	if (!results.Success() || results.RowCount() == 0) {
+		return 0;
+	}
+
+	return Strings::ToUnsignedInt((*results.begin())[0], 0);
+}
+
+void Client::SendShroudInventoryView()
+{
+	EQ::OutBuffer ob;
+
+	const uint32 template_id = ShroudInventoryTemplateId();
+	if (template_id) {
+		const std::string query = fmt::format(
+			"SELECT `slot_id`,`item_id` FROM `spirit_shroud_starter_equipment` "
+			"WHERE `template_id`={} ORDER BY `slot_id`",
+			template_id
+		);
+		auto results = content_db.QueryDatabase(query);
+		if (results.Success()) {
+			for (auto row = results.begin(); row != results.end(); ++row) {
+				const int16 slot = static_cast<int16>(Strings::ToInt(row[0], 0));
+				const uint32 item_id = Strings::ToUnsignedInt(row[1]);
+				if (slot <= 0 || item_id == 0) {
+					continue;
+				}
+
+				const EQ::ItemData* data = database.GetItem(item_id);
+				if (!data) {
+					continue;
+				}
+
+				EQ::ItemInstance inst(data, 1);
+				inst.Serialize(ob, slot);
+			}
+		}
+	}
+
+	auto outapp = new EQApplicationPacket(OP_CharInventory);
+	outapp->size    = ob.size();
+	outapp->pBuffer = ob.detach();
+	QueuePacket(outapp);
+	safe_delete(outapp);
+}
+
 void Client::SendShroudZoneInState()
 {
 	if (!m_shrouded) {
