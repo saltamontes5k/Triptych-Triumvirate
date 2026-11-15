@@ -72,7 +72,7 @@ sub EVENT_ENTERZONE {
     # bind release after a failed defense, instance expiry -- is restored
     # here. The silent variant writes no packets: the fresh zone-in spawn
     # data already carries the real form. The sticky icing goes with it.
-    if ($client->GetShroudID() == 500
+    if ($client->GetShroudID() == 110125
         && !($zonesn eq 'rivervale' && $client->GetZoneInstanceVersion() == 202)) {
         $client->BuffFadeBySpellID(13836); # Parsing Root: the actual cake root (kept in sync with #Cake_Defense_Baker.lua)
         $client->BuffFadeBySpellID(44025);
@@ -83,7 +83,7 @@ sub EVENT_ENTERZONE {
     # kaladima v25 -- zone-out, bind release after a failed wedding, instance
     # expiry -- is restored here. Race 377 is the stock barrel/keg model; the
     # shroud is only ever applied inside the version 25 expedition.
-    if ($client->GetShroudID() == 501
+    if ($client->GetShroudID() == 100125
         && !($zonesn eq 'kaladima' && $client->GetZoneInstanceVersion() == 25)) {
         $client->RemoveShroudSilent();
     }
@@ -134,7 +134,7 @@ sub EVENT_ENTERZONE {
     # bind release after a failed trial, instance expiry -- is restored here.
     # Race 17 is only ever worn inside the version 80 expedition; the clay
     # toughenings go with it.
-    if ($client->GetShroudID() == 506
+    if ($client->GetShroudID() == 120125
         && !($zonesn eq 'beholder' && $client->GetZoneInstanceVersion() == 80)) {
         $client->BuffFadeBySpellID(44033); # Clay Toughening I (kept in sync with #Pottery_Trial_Controller.lua)
         $client->BuffFadeBySpellID(44034); # Clay Toughening II

@@ -607,7 +607,9 @@ bool RemoveItemByItemUniqueId(const std::string &item_unique_id, uint32 quantity
 	// OP_Shroud transform is sent. Same zone, same instance, same spot.
 	void        ReloadForShroudTransition(const char* why);
 	inline bool IsShrouded() const { return m_shrouded; }
-	inline uint32 GetShroudID() const { return m_shroud_id; }
+	// Quest forms carry m_shroud_id, spirit forms carry the template id; scripts
+	// only ever need "which form is this", so report whichever is set.
+	inline uint32 GetShroudID() const { return m_shroud_id ? m_shroud_id : m_spirit_shroud_template; }
 
 	// Live-like monster points / shroud AAs (see Custom:ShroudLiveMode).
 	inline uint32 GetShroudPoints() const { return m_shroud_points; }
