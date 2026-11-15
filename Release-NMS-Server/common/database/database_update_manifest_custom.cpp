@@ -60409,4 +60409,85 @@ SELECT 1000026, ROW_NUMBER() OVER (ORDER BY id), id, 0, 0, 0, 255, 5, 65535, 100
 )GLAM420",
 		.content_schema_update = false,
 	},
+
+	// ------------------------------------------------------------------
+	// v421 (2026-11-14) -- Bazaar: Stablehand Ponyboy's vendor window sells
+	// mounts, not glamours. v420 seeded his merchant list (1000026) with a
+	// mixed glamour assortment alongside the two Purveyors -- too literal.
+	// This replaces 1000026's stock with the same pool his saylink service
+	// rolls (one representative per distinct mount, 'Fast' preferred,
+	// per-row classes_required copied from each item's classes mask), at 5
+	// Triunes each. 1000024/1000025 stay glamour vendors, untouched.
+	// Twin: utils/sql/20261114_bazaar_ponyboy_mount_stock_v421.sql (keep in sync).
+	// Rollback: utils/sql/20261114_bazaar_ponyboy_mount_stock_v421_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 421,
+		.description = "20261114_bazaar_ponyboy_mount_stock_v421",
+		.check = "SELECT ml.merchantid FROM merchantlist ml JOIN items i ON i.id = ml.item JOIN spells_new s ON s.id = i.clickeffect WHERE ml.merchantid = 1000026 AND s.teleport_zone IN (SELECT filename FROM horses) LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"PONY421(
+-- v421 (2026-11-14) -- Bazaar: Stablehand Ponyboy's vendor window sells mounts,
+-- not glamours. The v420 seed gave his merchant list (1000026) a mixed glamour
+-- assortment alongside the two Purveyors; that was too literal a reading of the
+-- request -- Ponyboy is the mount tender, so his window gets the same pool his
+-- saylink service rolls: one representative item per distinct mount, preferring
+-- the 'Fast' variant, with per-row classes_required copied from each item's own
+-- classes mask (class steeds like Holy/Unholy Steed only show for their class,
+-- exactly like the saylink handout). The two Purveyors (1000024/1000025) are
+-- untouched and stay glamour vendors.
+--
+-- Price: 5 Triune of Fate (alternate_currency 6, item 46779) per mount -- the
+-- same $MOUNT_COST his saylink service charges.
+--
+-- Ongoing rotation is quest-side and unchanged in mechanism:
+-- quests/bazaar/Stablehand_Ponyboy.pl re-rolls 1000024/25 (glamour pools) and
+-- 1000026 (mount pool) on zone boot or weekly (whichever comes first), then
+-- quest::ReloadMerchants() refreshes the zone's live vendor lists.
+--
+-- Idempotent: DELETE + the NOT EXISTS guard keep the seed to one assortment;
+-- the manifest check (1000026 sells no mount) keeps the whole file to a single
+-- apply.
+--
+-- Twin (source of truth for the manifest copy): this file.
+-- Rollback: utils/sql/20261114_bazaar_ponyboy_mount_stock_v421_rollback.sql
+
+-- 1. Drop Ponyboy's v420 glamour seed (glamour aug rows never match a mount:
+--    they carry no mount click effect, so the check below is empty until this
+--    file has run).
+DELETE FROM merchantlist WHERE merchantid = 1000026;
+
+-- 2. Seed 20 random mounts at 5 Triunes each; row shape mirrors Caerulea's
+--    live rows except classes_required, which copies each mount item's own
+--    classes mask (65535 for the common herd, the steed bitmasks for the
+--    class-restricted steeds).
+INSERT INTO merchantlist
+       (merchantid, slot, item, faction_required, level_required, min_status,
+        max_status, alt_currency_cost, classes_required, probability,
+        bucket_name, bucket_value, bucket_comparison, min_expansion, max_expansion,
+        content_flags, content_flags_disabled)
+SELECT 1000026, ROW_NUMBER() OVER (ORDER BY id), id, 0, 0, 0, 255, 5, classes, 100,
+       '', '', 0, -1, -1, NULL, NULL
+  FROM (
+        SELECT id, classes FROM (
+            SELECT i.id, i.classes,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY s.teleport_zone
+                       ORDER BY (s.teleport_zone LIKE '%Fast') DESC, i.id ASC
+                   ) AS rn
+            FROM items i
+            JOIN spells_new s ON s.id = i.clickeffect
+            WHERE s.teleport_zone IN (SELECT filename FROM horses)
+              AND i.clicktype = 5
+              AND i.id < 1000000
+              AND i.classes > 0
+        ) ranked
+        WHERE rn = 1
+        ORDER BY RAND() LIMIT 20
+       ) mount_pool
+ WHERE NOT EXISTS (SELECT 1 FROM merchantlist WHERE merchantid = 1000026);
+)PONY421",
+		.content_schema_update = false,
+	},
 };

@@ -125,12 +125,15 @@ sub get_random_mount {
 }
 
 # ---------------------------------------------------------------------------
-# Glamour stock rotation driver (v420)
+# Vendor stock rotation driver (v420/v421)
 #
-# Ponyboy hosts the re-roll for the three bazaar glamour vendors (merchant ids
-# 1000024/25/26, seeded by migration v420). The vendors' windows come purely
-# from npc_types + merchantlist like Caerulea's; this only rewrites those rows
-# and refreshes the zone's live lists via quest::ReloadMerchants().
+# Ponyboy hosts the re-roll for the three bazaar alt-currency vendors:
+#   1000024 Purveyor_of_Glamour        -- weapon glamours (v420)
+#   1000025 Purveyor_of_Armour_Glamour -- armour glamours (v420)
+#   1000026 Stablehand_Ponyboy         -- mounts          (v421)
+# The vendors' windows come purely from npc_types + merchantlist like
+# Caerulea's; this only rewrites those rows and refreshes the zone's live
+# lists via quest::ReloadMerchants().
 #
 # A re-roll fires when the boot marker differs from the one the last roll
 # recorded:
@@ -141,28 +144,28 @@ sub get_random_mount {
 #   - ordinary respawn cycles keep the marker stable, so they never re-roll.
 # ---------------------------------------------------------------------------
 
-my %GLAMOUR_MERCHANT_POOLS = (
+my %STOCK_POOLS = (
     1000024 => 'weapon',
     1000025 => 'armour',
-    1000026 => 'mixed',
+    1000026 => 'mounts',
 );
-my $GLAMOUR_SLOT_COUNT = 20;
-my $GLAMOUR_COST       = 5;    # Triune of Fate per glamour (alt_currency 6)
+my $STOCK_SLOT_COUNT = 20;
+my $STOCK_COST       = 5;    # Triune of Fate per item (alt_currency 6)
 
 sub EVENT_SPAWN {
-    quest::stoptimer("glamour_stock");
-    quest::settimer("glamour_stock", 3600);
-    glamour_stock_roll_check();
+    quest::stoptimer("vendor_stock");
+    quest::settimer("vendor_stock", 3600);
+    vendor_stock_roll_check();
 }
 
 sub EVENT_TIMER {
-    return unless $timer eq "glamour_stock";
-    quest::stoptimer("glamour_stock");
-    quest::settimer("glamour_stock", 3600);
-    glamour_stock_roll_check();
+    return unless $timer eq "vendor_stock";
+    quest::stoptimer("vendor_stock");
+    quest::settimer("vendor_stock", 3600);
+    vendor_stock_roll_check();
 }
 
-sub glamour_stock_roll_check {
+sub vendor_stock_roll_check {
     my $cur = quest::get_data("bazaar_boot_marker");
 
     # Missing marker: the 7-day expiry elapsed while the server stayed up (the
@@ -173,65 +176,77 @@ sub glamour_stock_roll_check {
         quest::set_data("bazaar_boot_marker", $cur, "604800");
     }
 
-    my $last = quest::get_data("glamour_last_roll");
+    my $last = quest::get_data("vendor_last_roll");
     return if defined $last && $last eq $cur;    # already rolled this boot/week
 
-    if (glamour_stock_reroll()) {
-        quest::set_data("glamour_last_roll", $cur);
+    if (vendor_stock_reroll()) {
+        quest::set_data("vendor_last_roll", $cur);
     }
     # on failure the marker stays unset -> the next hourly tick retries
 }
 
-sub glamour_stock_reroll {
+sub vendor_stock_reroll {
     my $dbh = plugin::LoadMysql();
     if (!$dbh) {
-        quest::debug("glamour stock roll: no database handle");
+        quest::debug("vendor stock roll: no database handle");
         return 0;
     }
 
-    # Cosmetic glamour namespaces (itemtype 54 aug, appearance-only); mirrors
-    # migration v420. Stat-bearing ornaments use identity charmfiles and never
-    # match these.
-    my $pool_weapon = "SELECT id FROM items WHERE name LIKE 'Glamour - %' AND itemtype = 54 AND charmfile = 'ITEMTransAugAll' AND name NOT LIKE 'Summoned%'";
-    my $pool_armour = "SELECT id FROM items WHERE name LIKE 'Glamour - %' AND itemtype = 54 AND charmfile LIKE 'ArmorOrnLea%' AND name NOT LIKE 'Summoned%'";
+    # Glamour pools: the cosmetic glamour namespaces (itemtype 54 aug,
+    # appearance-only; mirror migration v420). Stat-bearing ornaments use
+    # identity charmfiles and never match these.
+    my $pool_weapon = "SELECT id, 65535 AS classes FROM items WHERE name LIKE 'Glamour - %' AND itemtype = 54 AND charmfile = 'ITEMTransAugAll' AND name NOT LIKE 'Summoned%'";
+    my $pool_armour = "SELECT id, 65535 AS classes FROM items WHERE name LIKE 'Glamour - %' AND itemtype = 54 AND charmfile LIKE 'ArmorOrnLea%' AND name NOT LIKE 'Summoned%'";
+    # Mounts: one representative item per distinct mount, preferring the 'Fast'
+    # variant (mirrors Ponyboy's saylink roll, migration v421, minus the
+    # per-player class filter -- the vendor rows gate per class instead, via
+    # merchantlist.classes_required copied from each item's own classes mask).
+    my $pool_mounts = "SELECT id, classes FROM (SELECT i.id, i.classes, ROW_NUMBER() OVER (PARTITION BY s.teleport_zone ORDER BY (s.teleport_zone LIKE '%Fast') DESC, i.id ASC) AS rn FROM items i JOIN spells_new s ON s.id = i.clickeffect WHERE s.teleport_zone IN (SELECT filename FROM horses) AND i.clicktype = 5 AND i.id < 1000000 AND i.classes > 0) ranked WHERE rn = 1";
 
     my $failed = 0;
-    foreach my $merchant_id (sort { $a <=> $b } keys %GLAMOUR_MERCHANT_POOLS) {
-        my $pool_type = $GLAMOUR_MERCHANT_POOLS{$merchant_id};
+    foreach my $merchant_id (sort { $a <=> $b } keys %STOCK_POOLS) {
+        my $pool_type = $STOCK_POOLS{$merchant_id};
         my $pool_sql =
             $pool_type eq 'weapon' ? $pool_weapon :
             $pool_type eq 'armour' ? $pool_armour :
-            "($pool_weapon) UNION ($pool_armour)";
-
-        # Pick first; only touch the live rows once we actually have stock.
-        my @ids;
-        my $pick = $dbh->prepare("SELECT id FROM ($pool_sql) glamour_pool ORDER BY RAND() LIMIT $GLAMOUR_SLOT_COUNT");
-        if ($pick && $pick->execute()) {
-            while (my ($id) = $pick->fetchrow_array()) { push @ids, $id; }
-            $pick->finish();
-        }
-        if ($DBI::err) {
-            quest::debug("glamour stock roll: pool pick failed for merchant $merchant_id: " . ($DBI::errstr || 'unknown'));
+            $pool_type eq 'mounts' ? $pool_mounts :
+            undef;
+        unless ($pool_sql) {
+            quest::debug("vendor stock roll: unknown pool for merchant $merchant_id");
             $failed = 1;
             next;
         }
-        if (!scalar @ids) {
-            quest::debug("glamour stock roll: empty pool for merchant $merchant_id, leaving current stock");
+
+        # Pick first; only touch the live rows once we actually have stock.
+        my @rows;
+        my $pick = $dbh->prepare("SELECT id, classes FROM ($pool_sql) stock_pool ORDER BY RAND() LIMIT $STOCK_SLOT_COUNT");
+        if ($pick && $pick->execute()) {
+            while (my ($id, $classes) = $pick->fetchrow_array()) { push @rows, [$id, $classes]; }
+            $pick->finish();
+        }
+        if ($DBI::err) {
+            quest::debug("vendor stock roll: pool pick failed for merchant $merchant_id: " . ($DBI::errstr || 'unknown'));
+            $failed = 1;
+            next;
+        }
+        if (!scalar @rows) {
+            quest::debug("vendor stock roll: empty pool for merchant $merchant_id, leaving current stock");
             $failed = 1;
             next;
         }
 
         $dbh->do("DELETE FROM merchantlist WHERE merchantid = ?", undef, $merchant_id);
         my $ins = $dbh->prepare(
-            'INSERT INTO merchantlist (merchantid, slot, item, faction_required, level_required, min_status, max_status, alt_currency_cost, classes_required, probability, bucket_name, bucket_value, bucket_comparison, min_expansion, max_expansion, content_flags, content_flags_disabled) VALUES (?, ?, ?, 0, 0, 0, 255, ?, 65535, 100, \'\', \'\', 0, -1, -1, NULL, NULL)'
+            'INSERT INTO merchantlist (merchantid, slot, item, faction_required, level_required, min_status, max_status, alt_currency_cost, classes_required, probability, bucket_name, bucket_value, bucket_comparison, min_expansion, max_expansion, content_flags, content_flags_disabled) VALUES (?, ?, ?, 0, 0, 0, 255, ?, ?, 100, \'\', \'\', 0, -1, -1, NULL, NULL)'
         );
         my $slot = 1;
-        foreach my $item_id (@ids) {
-            $ins->execute($merchant_id, $slot++, $item_id, $GLAMOUR_COST) or $failed = 1;
+        foreach my $row (@rows) {
+            my ($item_id, $classes) = @$row;
+            $ins->execute($merchant_id, $slot++, $item_id, $STOCK_COST, $classes) or $failed = 1;
         }
         $ins->finish();
         if ($DBI::err) {
-            quest::debug("glamour stock roll: insert failed for merchant $merchant_id: " . ($DBI::errstr || 'unknown'));
+            quest::debug("vendor stock roll: insert failed for merchant $merchant_id: " . ($DBI::errstr || 'unknown'));
             $failed = 1;
         }
     }
