@@ -1412,6 +1412,8 @@ void EntityList::SendZoneSpawnsBulk(Client *client)
 				bulk_zone_spawn_packet->AddSpawn(&ns);
 			}
 
+			spawn->SendArmorAppearance(client);
+
 			/**
 			 * Original code kept for spawn packet research
 			 *
@@ -1439,19 +1441,6 @@ void EntityList::SendZoneSpawnsBulk(Client *client)
 	}
 
 	safe_delete(bulk_zone_spawn_packet);
-
-	// Appearance has to follow the spawn packets, not precede them: the client drops a
-	// wear change for a spawn id it has not been told about yet, and it does not apply
-	// worn armour from the spawn struct itself (see the comment above). Sending these
-	// before the bulk packet left a freshly-arriving client to render every other player
-	// from the spawn struct - which is where an ornamented slot (material 0 over real
-	// gear) came out as the real gear until something re-sent the wear change.
-	for (auto & it : mob_list) {
-		spawn = it.second;
-		if (spawn && spawn->GetID() > 0 && spawn->Spawned() && spawn->ShouldISpawnFor(client)) {
-			spawn->SendArmorAppearance(client);
-		}
-	}
 }
 
 //this is a hack to handle a broken spawn struct

@@ -97,47 +97,6 @@ void Mob::SetMobTextureProfile(
 	}
 }
 
-void Mob::ClearMobTextureProfile(uint8 material_slot)
-{
-	auto clear = [](auto& slot) {
-		slot.Material        = 0;
-		slot.HerosForgeModel = 0;
-		slot.Color           = 0;
-	};
-
-	switch (material_slot) {
-		case EQ::textures::armorHead:
-			clear(mob_texture_profile.Head);
-			break;
-		case EQ::textures::armorChest:
-			clear(mob_texture_profile.Chest);
-			break;
-		case EQ::textures::armorArms:
-			clear(mob_texture_profile.Arms);
-			break;
-		case EQ::textures::armorWrist:
-			clear(mob_texture_profile.Wrist);
-			break;
-		case EQ::textures::armorHands:
-			clear(mob_texture_profile.Hands);
-			break;
-		case EQ::textures::armorLegs:
-			clear(mob_texture_profile.Legs);
-			break;
-		case EQ::textures::armorFeet:
-			clear(mob_texture_profile.Feet);
-			break;
-		case EQ::textures::weaponPrimary:
-			clear(mob_texture_profile.Primary);
-			break;
-		case EQ::textures::weaponSecondary:
-			clear(mob_texture_profile.Secondary);
-			break;
-		default:
-			break;
-	}
-}
-
 uint32 Mob::GetTextureProfileMaterial(uint8 material_slot) const
 {
 	switch (material_slot) {
@@ -218,12 +177,6 @@ uint32 Mob::GetTextureProfileHeroForgeModel(uint8 material_slot) const
 
 uint32 Mob::GetEquipmentMaterial(uint8 material_slot) const
 {
-	// April Fools: EveryoneEmperor strips body armour from every mob in the zone. The client
-	// draws the bare model for a 0 material, so nothing about items, sockets or stats changes
-	// - it is purely what observers are told to draw. Weapons are left alone.
-	if (RuleB(Custom, EveryoneEmperor) && !EQ::ValueWithin(material_slot, EQ::textures::weaponPrimary, EQ::textures::weaponSecondary)) {
-		return 0;
-	}
 	uint32       equipment_material       = 0;
 	const uint32 texture_profile_material = GetTextureProfileMaterial(material_slot);
 
@@ -261,26 +214,19 @@ uint32 Mob::GetEquipmentMaterial(uint8 material_slot) const
 				case Race::DragonSkeleton:
 					return 0;
 			}
-			// An ornamentation augment that declares a look owns the slot even when the
-			// declared look is 0 (a bare weapon): "IT0" parses to 0, so the old
-			// !equipment_material guard below let the base weapon's idfile win and the
-			// ornament was silently defeated.
-			bool ornament_declared = false;
 			if (inst) {
 				const auto augment = inst->GetOrnamentationAugment();
 				if (augment) {
-					const auto augment_item = augment->GetItem();
-					if (augment_item && strlen(augment_item->IDFile) > 2 && Strings::IsNumber(&augment_item->IDFile[2])) {
-						equipment_material = Strings::ToUnsignedInt(&augment_item->IDFile[2]);
-						ornament_declared  = true;
+					auto item = augment->GetItem();
+					if (item && strlen(item->IDFile) > 2 && Strings::IsNumber(&item->IDFile[2])) {
+						equipment_material = Strings::ToUnsignedInt(&item->IDFile[2]);
 					}
 				} else if (inst->GetOrnamentationIDFile()) {
 					equipment_material = inst->GetOrnamentationIDFile();
-					ornament_declared  = true;
 				}
 			}
 
-			if (!ornament_declared && strlen(item->IDFile) > 2 && Strings::IsNumber(&item->IDFile[2])) {
+			if (!equipment_material && strlen(item->IDFile) > 2 && Strings::IsNumber(&item->IDFile[2])) {
 				equipment_material = Strings::ToUnsignedInt(&item->IDFile[2]);
 			}
 
@@ -326,21 +272,17 @@ uint32 Mob::GetWeaponMaterial(EQ::ItemInstance* inst) const
 	const EQ::ItemData* item = inst->GetItem();
 
 	if (item) {
-		// Same rule as GetEquipmentMaterial: a declaring ornament wins, including 0.
-		bool ornament_declared = false;
 		const auto augment = inst->GetOrnamentationAugment();
 		if (augment) {
-			const auto augment_item = augment->GetItem();
-			if (augment_item && strlen(augment_item->IDFile) > 2 && Strings::IsNumber(&augment_item->IDFile[2])) {
-				equipment_material = Strings::ToUnsignedInt(&augment_item->IDFile[2]);
-				ornament_declared  = true;
+			auto item = augment->GetItem();
+			if (item && strlen(item->IDFile) > 2 && Strings::IsNumber(&item->IDFile[2])) {
+				equipment_material = Strings::ToUnsignedInt(&item->IDFile[2]);
 			}
 		} else if (inst->GetOrnamentationIDFile()) {
 			equipment_material = inst->GetOrnamentationIDFile();
-			ornament_declared  = true;
 		}
 
-		if (!ornament_declared && strlen(item->IDFile) > 2 && Strings::IsNumber(&item->IDFile[2])) {
+		if (!equipment_material && strlen(item->IDFile) > 2 && Strings::IsNumber(&item->IDFile[2])) {
 			equipment_material = Strings::ToUnsignedInt(&item->IDFile[2]);
 		}
 	}
@@ -390,9 +332,6 @@ uint32 Mob::GetEquipmentColor(uint8 material_slot) const
 
 uint32 Mob::GetHerosForgeModel(uint8 material_slot) const
 {
-	if (RuleB(Custom, EveryoneEmperor) && !EQ::ValueWithin(material_slot, EQ::textures::weaponPrimary, EQ::textures::weaponSecondary)) {
-		return 0;
-	}
 	uint32 heros_forge_model = 0;
 	if (EQ::ValueWithin(material_slot, 0, EQ::textures::weaponPrimary)) {
 		auto       item = database.GetItem(GetEquippedItemFromTextureSlot(material_slot));

@@ -4117,11 +4117,7 @@ void Client::Handle_OP_AugmentItem(const EQApplicationPacket *app)
 							if (PutItemInInventory(item_slot, *item_one_to_push, true)) { // Successfully added an augment to the item
 								CalcBonuses();
 								if (material != EQ::textures::materialInvalid) { // Visible item augged while equipped. Send WC in case ornamentation changed.
-									// The cached texture profile (sampled by SetWeaponAppearance after zone-in) would
-									// otherwise keep re-reporting the old material, and this insert used to notify
-									// only the wearer, so observers kept the old look until a zone.
-									ClearMobTextureProfile(material);
-									SendWearChange(material);
+									SendWearChange(material, this);
 								}
 							} else {
 								Message(Chat::Red, "Error: No available slot for end result. Please free up the augment slot.");
@@ -4198,7 +4194,6 @@ void Client::Handle_OP_AugmentItem(const EQApplicationPacket *app)
 					CalcBonuses();
 
 					if (material != EQ::textures::materialInvalid) {
-						ClearMobTextureProfile(material);
 						SendWearChange(material); // Visible item augged while equipped. Send WC in case ornamentation changed.
 					}
 
@@ -4270,7 +4265,6 @@ void Client::Handle_OP_AugmentItem(const EQApplicationPacket *app)
 				CalcBonuses();
 
 				if (material != EQ::textures::materialInvalid) {
-					ClearMobTextureProfile(material);
 					SendWearChange(material);
 				}
 
