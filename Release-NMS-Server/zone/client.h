@@ -640,6 +640,8 @@ bool RemoveItemByItemUniqueId(const std::string &item_unique_id, uint32 quantity
 	// Mission-scoped variant: only the listed template ids are offered (empty =
 	// the whole verified catalog). Same window, same protocol.
 	void OpenSpiritShroudsFor(const std::vector<uint32_t>& only);
+	// Forms the currently open window was allowed to offer (mission scope).
+	std::vector<uint32_t> m_spirit_shroud_scoped;
 	void OpenSpiritShroudBank();
 	void ChangeSpiritShroud(uint32_t template_id);
 	void ReapplyNativeShroud(uint32_t template_id);

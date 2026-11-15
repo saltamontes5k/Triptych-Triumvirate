@@ -270,7 +270,7 @@ std::vector<Template> Catalog(uint32_t only_id = 0, bool include_disabled = fals
 	return out;
 }
 
-bool Offered(Client &c, const Template &t)
+bool Offered(Client &c, const Template &t, bool ignore_entitlement = false)
 {
 	if (!SpiritShroud::Offered(t, RuleB(Custom, AllowTestSpiritShrouds))) {
 		return false;
@@ -293,7 +293,8 @@ bool Offered(Client &c, const Template &t)
 			return false;
 		}
 	}
-	if (t.entitlement_key.empty()) {
+	// A mission that named its forms has already decided who may wear them.
+	if (ignore_entitlement || t.entitlement_key.empty()) {
 		return true;
 	}
 	auto owned = Q(database,
@@ -426,13 +427,16 @@ void Client::OpenSpiritShroudsFor(const std::vector<uint32_t>& only)
 		std::string tree;
 		uint32_t last_p = 0;
 		uint32_t last_b = 0;
+		// Remember the mission scope: selection is re-gated on apply, and those
+		// forms are entitled to this character only through this window.
+		m_spirit_shroud_scoped = only;
 		for (auto &t : all) {
-			if (t.level > GetLevel() || !Offered(*this, t)) {
+			const bool scoped = !only.empty() &&
+				std::find(only.begin(), only.end(), t.id) != only.end();
+			if (t.level > GetLevel() || !Offered(*this, t, scoped)) {
 				continue;
 			}
-			// Mission scope: a caller that named its forms only ever shows those,
-			// the way the live monster missions handed the window a fixed set.
-			if (!only.empty() && std::find(only.begin(), only.end(), t.id) == only.end()) {
+			if (!only.empty() && !scoped) {
 				continue;
 			}
 			auto xp = Progress(database, CharacterID(), t.progression);
@@ -743,7 +747,9 @@ void Client::EnterNativeShroud(uint32_t template_id)
 		throw std::runtime_error("shroud template missing");
 	}
 	const Template &t = all.front();
-	if (!Offered(*this, t) || t.level > GetLevel()) {
+	const bool scoped = std::find(m_spirit_shroud_scoped.begin(), m_spirit_shroud_scoped.end(), t.id)
+		!= m_spirit_shroud_scoped.end();
+	if (!Offered(*this, t, scoped) || t.level > GetLevel()) {
 		throw std::runtime_error("shroud template not available");
 	}
 	if (Progress(database, CharacterID(), t.progression) < t.unlock_xp) {
