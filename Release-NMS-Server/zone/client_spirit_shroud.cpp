@@ -72,9 +72,12 @@ std::unique_ptr<EQ::ItemInstance> CreateShroudItem(Client &c, uint32 item_id, in
 
 auto Q(Database &db, const std::string &sql)
 {
-	if (db.GetStatus() != DBcore::Connected) {
-		throw std::runtime_error("shroud database disconnected");
-	}
+	// Do NOT gate on db.GetStatus(). When no separate content database is
+	// configured, zone/main.cpp points content_db at the primary connection with
+	// SetMySQL(database); the proxy never sets its own status, so it reports
+	// Disconnected while every query works. That check made the whole spirit
+	// catalog throw "shroud database disconnected" on a healthy server.
+	// Run the query and let its error text carry the diagnosis.
 	auto r = db.QueryDatabase(sql, false);
 	if (!r.Success()) {
 		throw std::runtime_error("shroud storage query failed: " + r.ErrorMessage());
