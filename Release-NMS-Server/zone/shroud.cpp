@@ -508,6 +508,11 @@ static void SendShroudPointsPackets(Client *client, uint32 shroud_id)
 
 bool Client::OpenShroudWindow(Mob* npc)
 {
+	return OpenShroudWindowFor(npc, {});
+}
+
+bool Client::OpenShroudWindowFor(Mob* npc, const std::vector<uint32>& ids)
+{
 	// The native RoF2 window replaces the quest-built one when the native
 	// protocol is enabled; the quest path below stays authoritative otherwise.
 	if (RuleB(Custom, EnableSpiritShrouds) && ClientVersion() == EQ::versions::ClientVersion::RoF2) {
@@ -520,7 +525,21 @@ bool Client::OpenShroudWindow(Mob* npc)
 		return false;
 	}
 
-	const auto shrouds = LoadAllShrouds();
+	auto shrouds = LoadAllShrouds();
+	if (!ids.empty()) {
+		// Mission scope: keep only the forms the caller offered, and drop the
+		// rest of the catalog. Unknown ids are ignored (the quest carries the
+		// ids, the server owns which forms exist).
+		std::erase_if(shrouds, [&ids](const ShroudDefinition& d) {
+			return std::find(ids.begin(), ids.end(), d.id) == ids.end();
+		});
+		if (shrouds.empty()) {
+			LogError("Shroud window: none of the [{}] requested form ids exist", ids.size());
+			Message(Chat::Yellow, "Those forms are unavailable right now.");
+			return false;
+		}
+	}
+
 	if (shrouds.empty()) {
 		Message(Chat::Yellow, "The shroud forms are unavailable right now.");
 		return false;

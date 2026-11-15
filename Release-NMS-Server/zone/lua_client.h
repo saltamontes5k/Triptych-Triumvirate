@@ -431,6 +431,7 @@ public:
 	uint32 GetMoney(uint8 type, uint8 subtype);
 	void OpenLFGuildWindow();
 	void OpenShroudWindow(Lua_Mob npc);
+	void OpenShroudWindowFor(Lua_Mob npc, luabind::object ids);
 	void ApplyShroud(uint32 shroud_id);
 	void RemoveShroud();
 	void RemoveShroudSilent();

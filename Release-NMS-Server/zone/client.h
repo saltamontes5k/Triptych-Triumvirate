@@ -583,6 +583,11 @@ bool RemoveItemByItemUniqueId(const std::string &item_unique_id, uint32 quantity
 
 	// Shrouds (server-driven monster shroud system)
 	bool        OpenShroudWindow(Mob* npc);
+	// Offer only the listed form ids. This is the mission-scoped window the live
+	// spirit-shroud UI supported: the caller (a tradeskill quest NPC, a mission
+	// controller) decides the set instead of the whole catalog. An empty list
+	// means the catalog, i.e. the keeper behaviour.
+	bool        OpenShroudWindowFor(Mob* npc, const std::vector<uint32>& ids);
 	void        ApplyShroud(uint32 shroud_id);
 	void        RemoveShroud(bool send_updates = true);
 	void        SaveShroudSnapshot(uint32 shroud_id, bool native_template = false);
