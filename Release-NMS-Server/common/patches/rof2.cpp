@@ -2616,8 +2616,12 @@ namespace RoF2
 		outapp->WriteUInt32(0);		// Checksum, we will update this later
 		outapp->WriteUInt32(0);		// Checksum size, we will update this later
 
-		outapp->WriteUInt32(0);		// Unknown
-		outapp->WriteUInt32(0);		// Unknown
+		// Main=0, Alt shroud=1 + the Spirit Shroud template id. This is how the
+		// stock client enters shroud mode (Monster Abilities pane, monster
+		// points) straight from the zone-in profile -- upstream
+		// nightstalker6669/EQEmu writes these two dwords the same way.
+		outapp->WriteUInt32(emu->unknown0112 ? 1 : 0);	// Main=0, Alt shroud=1
+		outapp->WriteUInt32(emu->unknown0112);		// Spirit Shroud template ID
 
 
 		outapp->WriteUInt8(emu->gender);	// Gender
@@ -3611,14 +3615,10 @@ namespace RoF2
 		outapp->WriteSInt32(emu->expansion);
 		outapp->WriteSInt32(emu->category);
 		// NMS: the row's byte 144 is the client's per-row "shroud" flag
-		// (sub_4A1F80 returns *(row+144)). The AA window's monster-mode gate
-		// (sub_4A40F0) accepts a row only when
-		//   (holder->Shrouded == 1 || holder->Shrouded == 2) && row[144] != 0,
-		// so this byte must be set for the rows the *current form* may use. The
-		// decision is made server-side (Client::IsShroudAbilityForCurrentForm,
-		// from the guide mapping) and travels in emu->shroud_row; the classic
-		// ShroudPassive/ShroudActive categories stay accepted so hand-made
-		// category-3/4 content keeps working.
+		// (sub_4A1F80 returns *(row+144)). The Monster Abilities pane lists a row
+		// only when the profile marker put the client in shroud mode and this byte
+		// is set, so the decision travels in emu->shroud_row (the current form's
+		// own ranks). The classic 3/4 categories stay accepted for hand-made rows.
 		const bool is_shroud_row =
 			emu->shroud_row != 0 || emu->category == 3 || emu->category == 4;
 		outapp->WriteUInt8(is_shroud_row ? 1 : 0); // shroud

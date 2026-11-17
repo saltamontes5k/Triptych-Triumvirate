@@ -645,10 +645,20 @@ bool RemoveItemByItemUniqueId(const std::string &item_unique_id, uint32 quantity
 	void OpenSpiritShroudBank();
 	void ChangeSpiritShroud(uint32_t template_id);
 	void ReapplyNativeShroud(uint32_t template_id);
-	void EnterNativeShroud(uint32_t template_id);
-	void RestoreNativeShroud();
+	// script_granted: a quest applied the form directly. A quest apply is the
+	// entitlement (quests are the entry points), so the entitlement_key check
+	// is waived the same way a mission-scoped window waives it.
+	void EnterNativeShroud(uint32_t template_id, bool script_granted = false);
+	// send_updates=false: the silent twin used by zone-in/death hooks (the
+	// client rebuilds from spawn data; no reload or form-change messages).
+	void RestoreNativeShroud(bool send_updates = true);
 	void IssueNativeStarterItems(const SpiritShroud::Template &t);
 	void RemoveNativeStarterItems(uint32_t template_id);
+	// The AA window lists a row while shrouded only when the server flags its
+	// per-row shroud byte, which reads m_shroud_ability_caps -- the legacy
+	// loader never runs for native forms, so the native path fills the same map
+	// from the template's own ability list.
+	void SetNativeShroudAbilityCaps(const SpiritShroud::Template &t);
 	void ShroudRebuildAAArray();
 	void ShroudRebuildRanksFromPP();
 	bool HasSpiritShroudRank(uint32_t rank) const;

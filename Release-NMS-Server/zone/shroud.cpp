@@ -25,6 +25,7 @@
 #include "../common/races.h"
 #include "../common/rulesys.h"
 #include "../common/strings.h"
+#include "../common/shroud/wire.h"
 
 #include <fmt/format.h>
 
@@ -702,6 +703,16 @@ void Client::ApplyShroud(uint32 shroud_id)
 
 void Client::RemoveShroud(bool send_updates)
 {
+	// A native spirit form rides the same saved-profile fields but owns extra
+	// state this function never touched (template, spirit_shroud_state row,
+	// starter items) -- leaving it armed resurrected the form on the next
+	// zone-in. Route to the native restore; by the time it hands back through
+	// RemoveShroud below, the template is cleared, so old-engine bodies run.
+	if (m_spirit_shroud_template) {
+		RestoreNativeShroud(send_updates);
+		return;
+	}
+
 	LogInfo("RemoveShroud requested for [{}]: shrouded [{}] shroud_id [{}] saved_valid [{}] send_updates [{}] live_mode [{}]",
 		GetCleanName(), m_shrouded, m_shroud_id, m_shroud_saved_valid, send_updates,
 		(RuleI(Custom, ShroudLiveMode) & 4) != 0);
@@ -851,7 +862,8 @@ bool Client::IsShroudAA(const AA::Ability *ability)
 	// form's own display/cap set via IsShroudAbilityForCurrentForm /
 	// ShroudAbilityMaxRank.
 	if (ability->category == AACategory::ShroudPassive
-		|| ability->category == AACategory::ShroudActive) {
+		|| ability->category == AACategory::ShroudActive
+		|| SpiritShroud::NativeAbility(ability->id)) {
 		return true;
 	}
 
@@ -1300,11 +1312,13 @@ uint32 Client::ShroudInventoryTemplateId() const
 	return Strings::ToUnsignedInt((*results.begin())[0], 0);
 }
 
-void Client::SendShroudInventoryView()
+// The body lives in a free function so the SEH frame below carries no C++
+// objects (MSVC forbids unwinding objects in a __try function).
+static void SendShroudInventoryViewInner(Client *c)
 {
 	EQ::OutBuffer ob;
 
-	const uint32 template_id = ShroudInventoryTemplateId();
+	const uint32 template_id = c->ShroudInventoryTemplateId();
 	if (template_id) {
 		const std::string query = fmt::format(
 			"SELECT `slot_id`,`item_id` FROM `spirit_shroud_starter_equipment` "
@@ -1334,8 +1348,37 @@ void Client::SendShroudInventoryView()
 	auto outapp = new EQApplicationPacket(OP_CharInventory);
 	outapp->size    = ob.size();
 	outapp->pBuffer = ob.detach();
-	QueuePacket(outapp);
+	c->QueuePacket(outapp);
 	safe_delete(outapp);
+}
+
+// The filtered form-inventory view is cosmetic: the real loadout is enforced by
+// IssueNativeStarterItems. A fault here used to kill the zone during the
+// shrouded zone-in (Handle_Connect_OP_ZoneEntry) and left the character unable
+// to log back in -- the form state re-applies before the crash, so every
+// reconnect hit the same fault. Contained to a logged skip; the client simply
+// misses the form-inventory packet.
+// Logging lives in its own function: an SEH function may construct no
+// unwinding objects anywhere (C2712).
+static void SendShroudInventoryViewFaulted(unsigned long long code)
+{
+	LogF(Logs::General, Logs::Crash, "Shroud inventory view faulted (code [0x{:X}]); the form-inventory packet was skipped",
+		code);
+}
+
+void Client::SendShroudInventoryView()
+{
+	// The handler scope may not construct objects (C2712), so the code is
+	// captured in the filter expression and logged after the SEH frame.
+	DWORD seh_code = 0;
+	__try {
+		SendShroudInventoryViewInner(this);
+	} __except (seh_code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER) {
+		;
+	}
+	if (seh_code) {
+		SendShroudInventoryViewFaulted(seh_code);
+	}
 }
 
 void Client::SendShroudZoneInState()
@@ -1346,6 +1389,37 @@ void Client::SendShroudZoneInState()
 
 	if (IsSpiritShrouded()) {
 		SendSpiritShroudProgress();
+		// Do NOT send OP_ClearAA here. The zone-in profile that this runs after
+		// already carries the form's AA array (ReapplyNativeShroud/SetAA), and
+		// OP_ClearAA arrives *after* that profile, wiping the ownership the
+		// client just received -- the AA window then lists nothing at all, owned
+		// or trainable. The table send below refreshes the definitions; the
+		// profile is the authority for what the form owns.
+		uint32 owned_entries = 0;
+		for (const auto &aa : m_pp.aa_array) {
+			if (aa.AA) {
+				++owned_entries;
+			}
+		}
+		LogInfo("[SHROUD-AA] zone-in form [{}] profile AA entries [{}] pool [{}] spent [{}]",
+			m_spirit_shroud_template, owned_entries, m_pp.aapoints, m_pp.aapoints_spent);
+		// The client keeps its AA list across the same-zone reload, and a row is
+		// never evicted by omitting it or by re-sending it with a zero class mask
+		// (that only greys it). Drop the list first, then advertise the form's
+		// ranks alone, so the window holds exactly the form's kit.
+		SendClearPlayerAA();
+		SendAlternateAdvancementTable();
+		SendAlternateAdvancementPoints();
+		SendAlternateAdvancementStats();
+		// The shroud window's purchase button reads the state-update points
+		// packet (the old-engine branch below sends it for quest forms); the
+		// native pool lives in the AA points fields while transformed. Without
+		// this the window believes the monster pool is empty and the buy click
+		// never leaves the client.
+		auto *shroud_points = new EQApplicationPacket(OP_ShroudStateUpdate, 8);
+		reinterpret_cast<uint32 *>(shroud_points->pBuffer)[0] = m_pp.aapoints;
+		reinterpret_cast<uint32 *>(shroud_points->pBuffer)[1] = m_pp.aapoints_spent;
+		FastQueuePacket(&shroud_points);
 		return;
 	}
 
