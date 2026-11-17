@@ -9,8 +9,8 @@ unless marked so.*
 
 | Layer | State |
 |---|---|
-| Server processes | **Down** (no zone.exe at time of writing; last run was the 00:51 binary) |
-| `db_version.custom_version` | **440** |
+| Server processes | **Up** (re-booted 2026-11-17 14:59 with the full current tree; ~37 zones) |
+| `db_version.custom_version` | **449** (v446-v449 applied at that boot) |
 | On-disk `zone.exe` | 00:51 build (gate 440, buy fix, AA reset, LogF crash logger) |
 | Compiled but **NOT linked** | `SetNativeShroudAbilityCaps` (AA replacement), manifest **v441** entry, gate **441** (`common/version.h`) — last build compiled clean, link hit LNK1104 while zones ran |
 | Live data | v432–v441 payloads all applied; catalog = **468 enabled forms**, 92 templates carry ability rows (1,027 `spirit_shroud_abilities` rows, zero illegal) |
