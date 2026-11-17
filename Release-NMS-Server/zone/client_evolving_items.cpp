@@ -270,6 +270,55 @@ void Client::ProcessEvolvingItem(const uint64 exp, const Mob *mob)
 
 				break;
 			}
+			case EvolvingItems::Types::POWER_SOURCE_ENERGY: {
+				// Legacy ench/leg energy curve (mirrors the retired slot-21
+				// system): GetBaseExpValueForKill yields a small float per
+				// kill (con table, Character modifiers, gearscore-of-final-
+				// item division, tier floors, loot buff x1.5, XPRate), stored
+				// x100 against required_amount (10000 = the old 100% fill).
+				// Raids are skipped exactly as the old hook skipped them.
+				if (!mob || (GetRaid() && GetRaid()->RaidCount())) {
+					break;
+				}
+
+				const int conlevel = static_cast<int>(Mob::GetLevelCon(GetLevel(), mob->GetLevel()));
+				const int item_tier = static_cast<int>(inst->GetID() / 1000000);
+
+				EQ::ItemInstance *max_upgrade = inst->GetMaxUpgrade(database);
+				const float energy = GetBaseExpValueForKill(conlevel, item_tier, max_upgrade);
+				safe_delete(max_upgrade);
+
+				const uint64 energy_units = static_cast<uint64>(energy * 100.0f + 0.5f);
+
+				inst->SetEvolveAddToCurrentAmount(energy_units);
+				inst->CalculateEvolveProgression();
+
+				auto e = CharacterEvolvingItemsRepository::SetCurrentAmountAndProgression(
+					database,
+					inst->GetEvolveUniqueID(),
+					inst->GetEvolveCurrentAmount(),
+					inst->GetEvolveProgression()
+				);
+				if (!e.id) {
+					break;
+				}
+
+				SendEvolvingPacket(EvolvingItems::Actions::UPDATE_ITEMS, e);
+
+				LogEvolveItem(
+					"Processing Complete for item id <green>[{1}] Type 5 Power Source Energy - conlevel <yellow>[{0}] "
+					"- Assigned <yellow>[{2}] energy units for <green>[{1}]",
+					conlevel,
+					inst->GetID(),
+					energy_units
+				);
+
+				if (inst->GetEvolveProgression() >= 100) {
+					queue.push_back(inst);
+				}
+
+				break;
+			}
 			default: {
 			}
 		}

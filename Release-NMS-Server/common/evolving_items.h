@@ -19,10 +19,11 @@ namespace EvolvingItems {
 	}
 
 	namespace Types {
-		constexpr int8 AMOUNT_OF_EXP     = 1;
-		constexpr int8 NUMBER_OF_KILLS   = 2;
-		constexpr int8 SPECIFIC_MOB_RACE = 3;
-		constexpr int8 SPECIFIC_ZONE_ID  = 4;
+		constexpr int8 AMOUNT_OF_EXP       = 1;
+		constexpr int8 NUMBER_OF_KILLS     = 2;
+		constexpr int8 SPECIFIC_MOB_RACE   = 3;
+		constexpr int8 SPECIFIC_ZONE_ID    = 4;
+		constexpr int8 POWER_SOURCE_ENERGY = 5;
 	}
 
 	namespace SubTypes {
