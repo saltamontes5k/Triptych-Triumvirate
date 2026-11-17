@@ -66451,4 +66451,69 @@ ON DUPLICATE KEY UPDATE `probability` = VALUES(`probability`);
 )XEBHOURGLASS449",
 		.content_schema_update = false,
 	},
+
+	// ------------------------------------------------------------------
+	// v450 (2026-11-17) -- Mass conversion: every tiered family (base +
+	// Enchanted + Legendary on the +1M scheme) becomes a native evolving
+	// chain so all formerly slot-21-upgradeable items appear in the client's
+	// Evolution tab and progress on the type-5 con-colour energy curve.
+	// chain id = base item id + 1000000 (self-allocating; stock chains are
+	// 1000-1445, the pilot is 201). Stages: base 1 / Enchanted 2 / Legendary
+	// 3, evomax 3, required_amount 10000 per stage (the old 100% fill).
+	// EXCLUDED: the chain-201 pilot family, orbs (powersourcecapacity > 0),
+	// anything already carrying a stock chain (evoid > 0 - preserves the
+	// working stock chains 1211 and 1066), and families without both higher
+	// stages. Set-based (~63.5k families / ~190.5k items + detail rows).
+	// GUARDED (.condition = "not_empty" on the un-converted probe): the
+	// manual apply makes it a no-op on the live DB; fresh installs run it.
+	// Twin: utils/sql/20261117_evolving_mass_conversion_v450.sql (keep in sync).
+	// Rollback: utils/sql/20261117_evolving_mass_conversion_v450_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 450,
+		.description = "20261117_evolving_mass_conversion_v450",
+		.check = "SELECT 1 FROM items a WHERE a.id < 1000000 AND a.evoitem = 0 AND a.evoid = 0 AND a.powersourcecapacity = 0 AND a.id <> 7847 AND EXISTS (SELECT 1 FROM items e WHERE e.id = a.id + 1000000 AND e.evoitem = 0 AND e.evoid = 0 AND e.powersourcecapacity = 0) AND EXISTS (SELECT 1 FROM items l WHERE l.id = a.id + 2000000 AND l.evoitem = 0 AND l.evoid = 0 AND l.powersourcecapacity = 0) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"EVOMASS450(
+CREATE TABLE tmp_evo_mass AS
+SELECT a.id
+FROM items a
+WHERE a.id < 1000000
+  AND a.evoitem = 0 AND a.evoid = 0
+  AND a.powersourcecapacity = 0
+  AND a.id <> 7847
+  AND EXISTS (SELECT 1 FROM items e WHERE e.id = a.id + 1000000
+              AND e.evoitem = 0 AND e.evoid = 0 AND e.powersourcecapacity = 0)
+  AND EXISTS (SELECT 1 FROM items l WHERE l.id = a.id + 2000000
+              AND l.evoitem = 0 AND l.evoid = 0 AND l.powersourcecapacity = 0);
+ALTER TABLE tmp_evo_mass ADD PRIMARY KEY (id);
+
+UPDATE items a JOIN tmp_evo_mass t ON t.id = a.id
+  SET a.evoitem = 1, a.evoid = a.id + 1000000, a.evolvinglevel = 1, a.evomax = 3;
+
+UPDATE items e JOIN tmp_evo_mass t ON t.id = e.id - 1000000
+  SET e.evoitem = 1, e.evoid = e.id, e.evolvinglevel = 2, e.evomax = 3
+  WHERE e.id BETWEEN 1000001 AND 1999999;
+
+UPDATE items l JOIN tmp_evo_mass t ON t.id = l.id - 2000000
+  SET l.evoitem = 1, l.evoid = l.id - 1000000, l.evolvinglevel = 3, l.evomax = 3
+  WHERE l.id BETWEEN 2000001 AND 2999999;
+
+INSERT INTO items_evolving_details
+ (item_evo_id,item_evolve_level,item_id,type,sub_type,required_amount)
+SELECT t.id + 1000000, 1, t.id,          5, '1', 10000 FROM tmp_evo_mass t;
+
+INSERT INTO items_evolving_details
+ (item_evo_id,item_evolve_level,item_id,type,sub_type,required_amount)
+SELECT t.id + 1000000, 2, t.id + 1000000, 5, '1', 10000 FROM tmp_evo_mass t;
+
+INSERT INTO items_evolving_details
+ (item_evo_id,item_evolve_level,item_id,type,sub_type,required_amount)
+SELECT t.id + 1000000, 3, t.id + 2000000, 5, '1', 10000 FROM tmp_evo_mass t;
+
+DROP TABLE tmp_evo_mass;
+)EVOMASS450",
+		.content_schema_update = true,
+	},
 };
