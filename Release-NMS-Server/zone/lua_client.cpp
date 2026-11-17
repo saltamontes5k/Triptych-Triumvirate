@@ -1920,7 +1920,9 @@ void Lua_Client::OpenShroudWindowFor(Lua_Mob npc, luabind::object ids) {
 
 void Lua_Client::ApplySpiritShroud(uint32 template_id) {
 	Lua_Safe_Call_Void();
-	self->EnterNativeShroud(template_id);
+	// A quest apply is the entitlement: waive the keeper entitlement_key the
+	// same way a mission-scoped window does (client.h EnterNativeShroud).
+	self->EnterNativeShroud(template_id, true);
 }
 
 void Lua_Client::RemoveSpiritShroud() {
