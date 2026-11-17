@@ -66184,4 +66184,61 @@ COMMIT;
 )SOD443",
 		.content_schema_update = false,
 	},
+
+	// ------------------------------------------------------------------
+	// v444 (2026-11-17) -- Evolving-items pilot: native evolving chain 201 on
+	// the Spectral Loop of Spirit family (7847 / 1007847 / 2007847), three
+	// stages; stages 1-2 count level-30+ kills (type 2, sub_type 30), stage 3
+	// tops out on shared exp (type 1). Pilot validated in-game 2026-11-17
+	// (Markers A/B passed; see Release-NMS-Deploy/evolving-pilot-report-2026-11-17.md).
+	// GUARDED on purpose: the pilot was applied manually the same day, so the
+	// chain-201 rows already exist and the "empty" condition skips this entry
+	// on the live DB; fresh installs apply it cleanly.
+	// Twin: utils/sql/20261117_evolving_pilot_chain201_v444.sql (keep in sync).
+	// Rollback: utils/sql/20261117_evolving_pilot_chain201_v444_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 444,
+		.description = "20261117_evolving_pilot_chain201_v444",
+		.check = "SELECT 1 FROM items_evolving_details WHERE item_evo_id=201 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"EVOD444(
+UPDATE items SET evoitem=1, evoid=201, evolvinglevel=1, evomax=3 WHERE id=7847;
+UPDATE items SET evoitem=1, evoid=201, evolvinglevel=2, evomax=3 WHERE id=1007847;
+UPDATE items SET evoitem=1, evoid=201, evolvinglevel=3, evomax=3 WHERE id=2007847;
+
+INSERT INTO items_evolving_details
+ (item_evo_id,item_evolve_level,item_id,type,sub_type,required_amount) VALUES
+ (201,1,   7847,2,'30', 500),
+ (201,2,1007847,2,'30',1500),
+ (201,3,2007847,1,'1',2000000);
+)EVOD444",
+		.content_schema_update = true,
+	},
+	// ------------------------------------------------------------------
+	// v445 (2026-11-17) -- AA orphan cleanup: rows pointing at ranks that do not exist.
+	// 60 aa_rank_prereqs rows (survivors of pruned stock ranks, ids 263..33775) and one
+	// aa_rank_effects row (rank 49999, our leftover from the shroud AA band move to 48000-48006).
+	// Both deletes are driven by the missing-rank join, so re-running removes nothing.
+	// Twin: utils/sql/20261117_orphan_aa_cleanup_v445.sql (keep in sync).
+	// Rollback: utils/sql/20261117_orphan_aa_cleanup_v445_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 445,
+		.description = "20261117_orphan_aa_cleanup_v445",
+		.check = "SELECT 1 FROM aa_rank_prereqs p LEFT JOIN aa_ranks r ON r.id = p.rank_id WHERE r.id IS NULL UNION ALL SELECT 1 FROM aa_rank_effects e LEFT JOIN aa_ranks r ON r.id = e.rank_id WHERE r.id IS NULL LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"AAORPH445(
+DELETE p FROM `aa_rank_prereqs` p
+ LEFT JOIN `aa_ranks` r ON r.id = p.`rank_id`
+ WHERE r.id IS NULL;
+
+DELETE e FROM `aa_rank_effects` e
+ LEFT JOIN `aa_ranks` r ON r.id = e.`rank_id`
+ WHERE r.id IS NULL;
+)AAORPH445",
+		.content_schema_update = true,
+	},
 };
