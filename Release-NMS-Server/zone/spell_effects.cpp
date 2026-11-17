@@ -3340,7 +3340,17 @@ bool Mob::SpellEffect(Mob* caster, uint16 spell_id, float partial, int level_ove
 			}
 
 			case SE_PersistentEffect: {
-				MakeAura(spell_id);
+				// A client's ground-target ring aura is created once by the caster, at
+				// the ring; see the TargetRing branch of Mob::SpellFinished. NPC casts
+				// never populate ring coordinates, so they keep the per-target path.
+				const bool client_ring =
+					caster != nullptr &&
+					caster->IsClient() &&
+					spells[spell_id].target_type == ST_Ring;
+
+				if (!client_ring) {
+					MakeAura(spell_id);
+				}
 				break;
 			}
 

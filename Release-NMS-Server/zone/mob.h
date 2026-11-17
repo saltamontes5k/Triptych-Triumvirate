@@ -927,6 +927,7 @@ public:
 
 	// aura functions
 	void MakeAura(uint16 spell_id);
+	void MakeAura(uint16 spell_id, const glm::vec4 *position);
 	inline int GetAuraSlots() { return 1 + aabonuses.aura_slots + itembonuses.aura_slots + spellbonuses.aura_slots; }
 	inline int GetTrapSlots() { return 1 + aabonuses.trap_slots + itembonuses.trap_slots + spellbonuses.trap_slots; }
 	inline bool HasFreeAuraSlots() { return aura_mgr.count < GetAuraSlots(); }
