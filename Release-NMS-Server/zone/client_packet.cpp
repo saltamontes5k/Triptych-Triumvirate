@@ -2088,6 +2088,9 @@ void Client::Handle_Connect_OP_ZoneEntry(const EQApplicationPacket *app)
 	// profile back before it is serialized, so the client is never stranded.
 	LoadSpiritShroudState();
 	LoadAndApplyShroudState();
+	// Friendship consider cache (Custom:FriendConsiderAmiable): one indexed
+	// SELECT per zone-in, refreshed again on OP_FriendsWho.
+	LoadFriendState();
 
 	// A form change zones the player to themselves, which the client only
 	// answers in safe-coords mode, so the arrival is the zone's safe point.
@@ -6204,6 +6207,17 @@ void Client::Handle_OP_Consider(const EQApplicationPacket *app)
 			(t->IsNPC()) ? t->CastToNPC()->GetPrimaryFaction() : 0,
 			t
 		);
+	} else if (t->IsClient()) {
+		// Marriage/spouse branch lands here later: spouse -> FACTION_ALLY.
+		// The Indifferent baseline is deliberate: it keeps the later spouse
+		// byte (1) distinguishable from a stranger on the wire (the stock
+		// baseline here was 1). The client ignores this byte for players
+		// until the dinput8 display hook lands.
+		if (RuleB(Custom, FriendConsiderAmiable) && IsFriendName(t->GetName())) {
+			con->faction = FACTION_AMIABLY;
+		} else {
+			con->faction = FACTION_INDIFFERENTLY;
+		}
 	} else {
 		con->faction = 1;
 	}
@@ -6247,6 +6261,18 @@ void Client::Handle_OP_Consider(const EQApplicationPacket *app)
 		con->faction = FACTION_APPREHENSIVELY;
 	} else if (con->faction == FACTION_THREATENINGLY) {
 		con->faction = FACTION_DUBIOUSLY;
+	}
+
+	// TEMP [friends-test]: consider-byte evidence for the friend-con tests;
+	// remove once the in-game tests have been observed.
+	if (t->IsClient()) {
+		LogInfo(
+			"[consider] target [{}] charid [{}] faction [{}] pvpcon [{}]",
+			t->GetName(),
+			t->CastToClient()->CharacterID(),
+			con->faction,
+			con->pvpcon
+		);
 	}
 
 	QueuePacket(outapp);
@@ -7600,6 +7626,9 @@ void Client::Handle_OP_FriendsWho(const EQApplicationPacket *app)
 {
 	char *FriendsString = (char*)app->pBuffer;
 	FriendsWho(FriendsString);
+	// UCS persists /friend adds and removes; this packet is the zone's chance
+	// to re-read the friends table (one indexed SELECT) without a re-zone.
+	LoadFriendState();
 	return;
 }
 

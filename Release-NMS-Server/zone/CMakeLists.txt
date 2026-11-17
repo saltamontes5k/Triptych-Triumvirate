@@ -119,6 +119,7 @@ SET(zone_sources
     nms_loot_offers.cpp
     nms_starvation.cpp
     nms_lon_session.cpp
+    nms_friendship.cpp
     nms_housing.cpp
     nms_housing_actors.cpp
     nms_window.cpp

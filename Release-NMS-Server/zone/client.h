@@ -636,6 +636,13 @@ bool RemoveItemByItemUniqueId(const std::string &item_unique_id, uint32 quantity
 	bool IsSpiritShrouded() const { return m_spirit_shroud_template != 0; }
 	const SpiritShroud::Template *SpiritShroudDefinition() const { return m_spirit_shroud_definition.get(); }
 	bool LoadSpiritShroudState();
+
+	// Friendship consider (Custom:FriendConsiderAmiable; zone/nms_friendship.cpp):
+	// the lower-cased /friend list is loaded at zone-in and refreshed on
+	// OP_FriendsWho; player targets on it con Amiably.
+	void LoadFriendState();
+	bool IsFriendName(const char *name) const;
+
 	void OpenSpiritShrouds();
 	// Mission-scoped variant: only the listed template ids are offered (empty =
 	// the whole verified catalog). Same window, same protocol.
@@ -2797,6 +2804,9 @@ private:
 	std::set<uint32_t>   m_spirit_shroud_aa_ranks;
 	std::shared_ptr<const SpiritShroud::Template> m_spirit_shroud_definition;
 	uint32               m_shroud_points_spent       = 0;
+	// Lower-cased /friend list names (friends table, type 1); loaded at zone-in
+	// and refreshed on OP_FriendsWho. Empty when the rule is off.
+	std::set<std::string> m_friend_names;
 
 	bool bZoning;
 	bool tgb;

@@ -1223,6 +1223,11 @@ RULE_BOOL(Custom, 	FellowshipVitality, 				true, 	"Enable fellowship vitality XP
 RULE_INT(Custom, 	FellowshipCampMembers, 				2, 		"Living fellowship members, including the camper, that must be within 100 units and out of combat to create a campsite. Clamped to 1-12; the native client may still gate its Camp button on its own threshold.")
 RULE_INT(Custom, 	FellowshipRosterClass, 				0, 		"Which class the native fellowship roster shows for a multiclass character (the row has room for one). 0 = earliest class in the game's order, 1 = latest, 2 = the character's base class, 3 = the class bitmask encoded for the NMS client (id 1000+mask), which renders every class.")
 
+// Friendship consider: player targets on the considerer's /friend list con
+// Amiably on the wire. Compiled default; no rule_values row is required. The
+// client still renders its own player con until the dinput8 display hook lands.
+RULE_BOOL(Custom, 	FriendConsiderAmiable, 				true, 	"Consider characters on your friends list as Amiably. Player targets only.")
+
 // NMS windows / arcade (script-drawn client windows; see zone/nms_window.h)
 RULE_BOOL(Custom, 	NMSWindowEnabled, 					true, 	"Enable the NMSWindow script API (client:NMSWindowOpen etc). Clients without the patched dinput8.dll automatically get the plain-text chat fallback. Requires client dll for real windows.")
 RULE_INT(Custom, 	NMSWindowMaxWindows, 				8, 		"Maximum NMS windows a single player may have open at once. NMSWindowOpen refuses beyond this.")
