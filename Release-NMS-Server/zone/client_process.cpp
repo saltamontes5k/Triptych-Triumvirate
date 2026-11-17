@@ -816,7 +816,10 @@ bool Client::Process() {
 			// HP), so nothing needs this. Do not reintroduce it -- pets must never
 			// occupy extended-target slots.
 
-			if (RuleB(Custom, ServerAuthStats) && InZone() && !CAuthorized) {
+			// GM-flagged clients are never exiled for a missing dinput8. The CAuth
+			// auto-pass in Handle_OP_CAuth only runs when that DLL sends the packet,
+			// so without the DLL a GM would still be moved to the Bazaar and nagged.
+			if (RuleB(Custom, ServerAuthStats) && InZone() && !CAuthorized && !GetGM()) {
 				if (RuleB(Custom, BazaarExileUnauthedClients)) {
 					if (CUnauth_tics > 1) {
 						if (GetZoneID() != Zones::BAZAAR) {
