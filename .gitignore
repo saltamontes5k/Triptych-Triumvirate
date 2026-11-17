@@ -118,3 +118,6 @@ Release-NMS-Client/ClientFiles/*.bak-*
 
 # Python scratch
 __pycache__/
+
+# MacroQuest-derived map module: local-only, not shipped (2026-11-17)
+/Release-NMS-Client/eqgame_dll/MQ2Map*
