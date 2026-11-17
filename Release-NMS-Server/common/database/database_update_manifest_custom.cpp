@@ -66358,4 +66358,97 @@ COMMIT;
 )BLIND448",
 		.content_schema_update = false,
 	},
+
+	// ------------------------------------------------------------------
+	// v449 (2026-11-17) -- Xebuxoruk drops The Forsaken's Hourglass.
+	// Second signature drop for Xebuxoruk (npc 1120001288, potimea v9,
+	// loottable 794330), distinct from The Forsaken's Feather (9921016,
+	// v406): item 9921017, Lore, TRADEABLE, magic, no stats -- a persistent
+	// pass, never consumed. With it in inventory, clicking any Ring of Time
+	// trial dial (potimea doors 8-12) creates the "The Prison of the
+	// Forsaken" potimeb expedition already at zone Phase 3 (Terris-Thule /
+	// Saryrn / Tallon Zek / Vallon Zek) instead of P0, landing the clicker
+	// at the door-62 P4-area destination (-395, 0, 350); killing those four
+	// fires the untouched signal-5 chain -> gods -> Quarm. Script side:
+	// potimea/player.lua writes <instID>-pz:Phase = "3" (the exact
+	// SaveState/RestoreState key, zone_status.lua:159-183) before anyone
+	// zones in, so the fresh instance boots RestoreState -> do_the_spawn ->
+	// SpawnPhaseFour; raidmates and wipe-recovery re-clicks funnel to the
+	// same landing once the instance sits at Phase 3+; banking the
+	// hourglass opts out (CountItem is inventory-only). 14h replay lockout
+	// unchanged.
+	// Loot: separate lootdrop 1520009436 on loottable 794330, droplimit 1 /
+	// mindrop 1 / probability 100 -> one hourglass per kill, independent of
+	// the feather drop (1520009435) and the 5% aug pool (807178).
+	// Idempotent: defensive DELETE-then-INSERT on explicit ids; loot
+	// INSERTs carry ON DUPLICATE KEY UPDATE; temp-table clone is
+	// re-runnable. Item id 9921017 = 9M custom band, next free after the
+	// feather (verified 2026-11-17); lootdrop id verified free; icon 927 =
+	// "Hourglass Emblazoned Chitin" (26653), the closest hourglass-themed
+	// stock icon.
+	// Twin: utils/sql/20261117_xeb_forsaken_hourglass_v449.sql (keep in
+	// sync). Rollback: 20261117_xeb_forsaken_hourglass_v449_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 449,
+		.description = "20261117_xeb_forsaken_hourglass_v449",
+		.check = "SELECT id FROM items WHERE id = 9921017 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"XEBHOURGLASS449(
+-- v449 (2026-11-17) -- Xebuxoruk drops The Forsaken's Hourglass (item
+-- 9921017, Lore, tradeable); lootdrop 1520009436 on loottable 794330,
+-- guaranteed per kill. Script side: potimea/player.lua -- with the
+-- hourglass in inventory, a trial-dial click boots the potimeb expedition
+-- at zone Phase 3 (Terris/Saryrn/Tallon/Vallon via <instID>-pz:Phase)
+-- instead of P0.
+--
+-- Idempotent: DELETE-then-INSERT on explicit ids; the loot INSERTs also
+-- carry ON DUPLICATE KEY UPDATE.
+-- Twin of utils/sql/20261117_xeb_forsaken_hourglass_v449.sql (keep in sync).
+-- Rollback: 20261117_xeb_forsaken_hourglass_v449_rollback.sql
+
+DELETE FROM `loottable_entries` WHERE `loottable_id` = 794330 AND `lootdrop_id` = 1520009436;
+DELETE FROM `lootdrop_entries`  WHERE `lootdrop_id`  = 1520009436;
+DELETE FROM `lootdrop`          WHERE `id`           = 1520009436;
+DELETE FROM `items`             WHERE `id`           = 9921017;
+
+-- The Forsaken's Hourglass: clone of Tiny Metal Quill (8723, itemtype 11,
+-- book 0), overrides only. loregroup -1 = lore (same as the feather/writ).
+DROP TEMPORARY TABLE IF EXISTS `tmp_forsaken_hourglass`;
+CREATE TEMPORARY TABLE `tmp_forsaken_hourglass` AS
+SELECT *, 9921017 AS `new_id` FROM `items` WHERE `id` = 8723;
+UPDATE `tmp_forsaken_hourglass` SET
+    `id`        = `new_id`,
+    `name`      = 'The_Forsaken_Hourglass',
+    `lore`      = 'The Forsaken''s Hourglass',
+    `loregroup` = -1,
+    `icon`      = 927,
+    `weight`    = 0,
+    `price`     = 0,
+    `nodrop`    = 0,
+    `magic`     = 1,
+    `norent`    = 0,
+    `stackable` = 0,
+    `stacksize` = 1;
+ALTER TABLE `tmp_forsaken_hourglass` DROP COLUMN `new_id`;
+INSERT INTO `items` SELECT * FROM `tmp_forsaken_hourglass`;
+DROP TEMPORARY TABLE IF EXISTS `tmp_forsaken_hourglass`;
+
+INSERT INTO `lootdrop` (`id`, `name`)
+VALUES (1520009436, '794330_Zebuxoruk__Hourglass')
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`);
+
+INSERT INTO `lootdrop_entries` (`lootdrop_id`, `item_id`, `item_charges`, `chance`)
+VALUES (1520009436, 9921017, 1, 100)
+ON DUPLICATE KEY UPDATE `chance` = VALUES(`chance`);
+
+INSERT INTO `loottable_entries`
+    (`loottable_id`, `lootdrop_id`, `multiplier`, `droplimit`, `mindrop`, `probability`)
+VALUES
+    (794330, 1520009436, 1, 1, 1, 100)
+ON DUPLICATE KEY UPDATE `probability` = VALUES(`probability`);
+)XEBHOURGLASS449",
+		.content_schema_update = false,
+	},
 };
