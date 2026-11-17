@@ -65539,8 +65539,606 @@ need (`template_id`, `aa_id`, `max_rank`) AS (
 SELECT n.`template_id`, ch.`rank_id`, 0, 0, 0, -1
   FROM need n
   JOIN chain ch ON ch.`ability_id` = n.`aa_id` AND ch.`ordinal` = n.`max_rank`
- WHERE NOT EXISTS (SELECT 1 FROM `spirit_shroud_abilities` x
+ -- The native engine rejects ranks outside the RoF2 AA window: Validate
+ -- throws on rank_id > 65535 and EnumerableRank/Offered caps at 49999
+ -- (common/shroud/wire.h). The legacy map's ranks are all 90k, so this
+ -- filter leaves the fill inert for legacy-only branches -- they carry an
+ -- empty ability list until an authored line (< 49999, the curated
+ -- 48xxx pattern) exists. v438 evicted the rows the unfiltered fill made.
+ WHERE ch.`rank_id` < 49999
+   AND NOT EXISTS (SELECT 1 FROM `spirit_shroud_abilities` x
                     WHERE x.`template_id` = n.`template_id` AND x.`rank_id` = ch.`rank_id`);)SH431"),
+		.content_schema_update = true,
+	},
+
+	// ------------------------------------------------------------------
+	// v432 (2026-11-15) -- Shroud form race corrections (Imp/Evil Eye/Goblin/
+	// Basilisk/Tiger). Runs against the main database like the other legacy
+	// `shrouds` migrations (v278/v281/v283/v284/v287); the spirit-template
+	// UPDATEs assume the same connection, as v430's read of `shrouds` already
+	// does. No rollback: re-running is harmless, the pre-state is gone.
+	// Twin: utils/sql/20261115_shroud_race_fixes_v432.sql (keep in sync).
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 432,
+		.description = "20261115_shroud_race_fixes_v432",
+		// not_empty: the probe is the pre-state (legacy imps still at the wrong
+		// race). Checks are all evaluated before any migration applies, so an
+		// "empty"-condition post-state probe would wrongly skip this on fresh
+		// installs where the seeds still carry race 130.
+		.check = "SELECT 1 FROM shrouds WHERE branch IN ('Imp Trickster','Imp Wizard') AND race = 130 LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = std::string(R"SH432(-- v432 (2026-11-15) -- Shroud form race corrections.
+		--
+		-- Several legacy forms pointed at the wrong race id, so the client rendered the
+		-- replacement creature (or a human fallback) instead of the intended model. The
+		-- native templates carried the same mistakes for their branches.
+		--
+		-- Race ids from common/races.h: Imp = 46, EvilEye = 21, Goblin2 = 433,
+		-- Basilisk = 436, Puma2 = 439. Working NPCs of each race were used as the
+		-- texture/helmet reference (imps: texture 0, no helm).
+		UPDATE shrouds SET race = 46,  texture = 0, helmet_texture = 0
+		 WHERE branch IN ('Imp Trickster', 'Imp Wizard') AND race = 130;
+
+		UPDATE shrouds SET race = 433 WHERE branch = 'Goblin Wizard'   AND race = 323;
+		UPDATE shrouds SET race = 436 WHERE branch = 'Basilisk Beast'  AND race = 91;
+		UPDATE shrouds SET race = 439 WHERE branch = 'Tiger Beast'     AND race = 117;
+
+		UPDATE spirit_shroud_templates SET race = 46
+		 WHERE branch_name IN ('Imp Trickster', 'Imp Wizard') AND race = 464;
+
+		UPDATE spirit_shroud_templates SET race = 21
+		 WHERE branch_name IN ('Evil Eye Psion', 'Evil Eye Sorcerer') AND race = 0;
+		)SH432"),
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v433 (2026-11-15) -- Re-home the four McKenzie hallucination forms into
+	// their own legacy progression (undoes the part of v432 that "corrected"
+	// their deliberate prop races; keeps v432's real Imp/Evil Eye fixes).
+	// Main database (legacy `shrouds`). No rollback: re-running is harmless.
+	// Twin: utils/sql/20261115_shroud_hallucination_rehome_v433.sql (keep in sync).
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 433,
+		.description = "20261115_shroud_hallucination_rehome_v433",
+		.check = "SELECT 1 FROM shrouds WHERE id = 502 AND progression = 'Hallucinations' LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = std::string(R"SH433(-- v433 (2026-11-15) -- Re-home the Old Man McKenzie hallucination forms.
+		--
+		-- Four custom shroud forms from the drunken-hallucination questline were parked
+		-- inside creature branches, so they showed up as goblins/tigers/basilisks and
+		-- their deliberate race ids (Boat, DwarfGhost, AnimatedArmor, Alligator) read as
+		-- mistakes. They move to their own progression, and the three races are put back
+		-- exactly as the questline wants them.
+		UPDATE shrouds SET race = 141, progression = 'Hallucinations', branch = 'Rusty Steamboat' WHERE id = 502;
+		UPDATE shrouds SET race = 436, progression = 'Hallucinations', branch = 'Western Moorwalker' WHERE id = 503;
+		UPDATE shrouds SET race = 117, progression = 'Hallucinations', branch = 'Dwarven Ghost' WHERE id = 504;
+		UPDATE shrouds SET race = 323, progression = 'Hallucinations', branch = 'Wizard Armor' WHERE id = 505;
+		)SH433"),
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v434 (2026-11-15) -- Tradeskill mission forms on the spirit-shroud
+	// engine: starter gear copied from same-class templates and the
+	// enable/verify flip for the three mission props plus the Runed Gargoyle
+	// branch. Content database (spirit_shroud_* family, v430/v431 precedent);
+	// the rule_values flip assumes the content connection sees game tables,
+	// which holds wherever this tree ships.
+	// Twin: utils/sql/20261115_shroud_mission_gear_v434.sql (keep in sync).
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 434,
+		.description = "20261115_shroud_mission_gear_v434",
+		.check = "SELECT 1 FROM spirit_shroud_templates WHERE id IN (100125,110125,120125) AND enabled = 1 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = std::string(R"SH434(-- v434 (2026-11-15) -- Tradeskill mission forms on the spirit-shroud engine.
+		--
+		-- The three mission props (cake, keg, clay golem) and the Runed Gargoyle branch
+		-- are spirit-shroud templates now, so they carry their own starter loadout the
+		-- way the other forms do. Gear is copied from a same-class template until each
+		-- form has authored props of its own:
+		--   cake 110125 (bard, 14)   <- Fairy Trickster 70170
+		--   keg  100125 (bard, 14)   <- Fairy Trickster 70170
+		--   golem 120125 (warrior,1) <- Earth Elemental Fighter 40170
+		--   gargoyle 130105-165 (16) <- Basilisk Beast 80170
+		--
+		-- The rule flip is part of the same change: the keepers and the mission
+		-- controllers drive the spirit engine now.
+		UPDATE rule_values SET rule_value = 'true' WHERE rule_name = 'Custom:EnableSpiritShrouds';
+
+		DELETE FROM spirit_shroud_starter_equipment WHERE template_id IN (110125, 100125, 120125);
+		INSERT INTO spirit_shroud_starter_equipment (template_id, slot_id, item_id)
+		  SELECT 110125, slot_id, item_id FROM spirit_shroud_starter_equipment WHERE template_id = 70170;
+		INSERT INTO spirit_shroud_starter_equipment (template_id, slot_id, item_id)
+		  SELECT 100125, slot_id, item_id FROM spirit_shroud_starter_equipment WHERE template_id = 70170;
+		INSERT INTO spirit_shroud_starter_equipment (template_id, slot_id, item_id)
+		  SELECT 120125, slot_id, item_id FROM spirit_shroud_starter_equipment WHERE template_id = 40170;
+		INSERT INTO spirit_shroud_starter_equipment (template_id, slot_id, item_id)
+		  SELECT t.id, e.slot_id, e.item_id FROM spirit_shroud_templates t
+		    JOIN spirit_shroud_starter_equipment e ON e.template_id = 80170
+		   WHERE t.progression_id = 13
+		     AND NOT EXISTS (SELECT 1 FROM spirit_shroud_starter_equipment x
+		                      WHERE x.template_id = t.id AND x.slot_id = e.slot_id);
+
+		UPDATE spirit_shroud_templates SET enabled = 1, verified = 1, test_only = 0
+		 WHERE id IN (100125, 110125, 120125) OR progression_id = 13;
+		)SH434"),
+		.content_schema_update = true,
+	},
+
+	// ------------------------------------------------------------------
+	// v435 (2026-11-15) -- Keeper entitlement keys for the three mission
+	// forms: an entitlement_key makes Offered() require a
+	// spirit_shroud_entitlements row, so keepers never list them; the mission
+	// windows carry the ids themselves. Content database.
+	// Twin: utils/sql/20261115_shroud_keeper_entitlements_v435.sql (keep in sync).
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 435,
+		.description = "20261115_shroud_keeper_entitlements_v435",
+		.check = "SELECT 1 FROM spirit_shroud_templates WHERE id IN (100125,110125,120125) AND entitlement_key <> '' LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = std::string(R"SH435(-- v435 (2026-11-15) -- Keeper entitlements for the mission forms.
+		--
+		-- The cake, keg and clay golem templates are enabled so their missions can hand
+		-- them out, but they must not appear in a keeper's spirit catalog.
+		UPDATE spirit_shroud_templates SET entitlement_key = 'mission:cake_defense'  WHERE id = 110125;
+		UPDATE spirit_shroud_templates SET entitlement_key = 'mission:keg_wedding'   WHERE id = 100125;
+		UPDATE spirit_shroud_templates SET entitlement_key = 'mission:pottery_trial' WHERE id = 120125;
+		)SH435"),
+		.content_schema_update = true,
+	},
+
+	// ------------------------------------------------------------------
+	// v436 (2026-11-15) -- Make the v430 backport templates pass the catalog
+	// validator: resource_maxima = 1 (derive resources from base_data, the
+	// same answer every native template gives) and unlock_xp = 0 (a NULL
+	// threshold reads as "branch locked"). Fixes the
+	// "incomplete verified shroud definition" catalog death.
+	// Content database.
+	// Twin: utils/sql/20261115_shroud_resource_fix_v436.sql (keep in sync).
+	// Rollback: utils/sql/20261115_shroud_resource_fix_v436_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 436,
+		.description = "20261115_shroud_resource_fix_v436",
+		.check = "SELECT 1 FROM spirit_shroud_templates WHERE progression_id IN (10,11,12,13) AND resource_maxima = 0 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = std::string(R"SH436(-- v436 (2026-11-15) -- Make the v430 backport templates pass VerifyShroud.
+		--
+		-- The v430 backport inserted its 16 templates without native baseline columns
+		-- and with resource_maxima = 0, and v434 later flipped them to verified = 1.
+		-- The catalog loader rejects any verified template that has neither native
+		-- stats nor native resources ("incomplete verified shroud definition"), so the
+		-- first backport row threw and the whole keeper/mission catalog died.
+		-- resource_maxima = 1 makes the loader derive HP/mana/endurance from base_data.
+		--
+		-- Second half: v430 left branch_progression.unlock_xp NULL for progressions
+		-- 10-13, and Offered() treats a NULL threshold as "branch not unlocked".
+		UPDATE spirit_shroud_templates
+		   SET resource_maxima = 1
+		 WHERE progression_id IN (10, 11, 12, 13)
+		   AND resource_maxima = 0;
+
+		UPDATE spirit_shroud_branch_progression
+		   SET unlock_xp = 0
+		 WHERE progression_id IN (10, 11, 12, 13)
+		   AND unlock_xp IS NULL;
+		)SH436"),
+		.content_schema_update = true,
+	},
+
+	// ------------------------------------------------------------------
+	// v437 (2026-11-15) -- McKenzie hallucination props on the spirit engine:
+	// progression 14 with four templates copied from the legacy shrouds rows
+	// (boat 140140, moorwalker 140240, ghost 140340, armour 140440), their
+	// entitlement keys, and starter gear copied from same-class curated
+	// templates. Also adds texture/helmet_texture to the template schema so
+	// the native engine can carry the legacy hulls (the ghost is texture 3).
+	// Content database.
+	// Twin: utils/sql/20261115_hallucination_forms_v437.sql (keep in sync).
+	// Rollback: utils/sql/20261115_hallucination_forms_v437_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 437,
+		.description = "20261115_hallucination_forms_v437",
+		.check = "SELECT 1 FROM spirit_shroud_templates WHERE id = 140140 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = std::string(R"SH437(-- v437 (2026-11-15) -- McKenzie hallucination props on the spirit-shroud engine.
+		--
+		-- Boat 140140 / Western Moorwalker 140240 / Dwarven Ghost 140340 / Master
+		-- Officer armor 140440, copied from legacy shrouds 502-505 (progression
+		-- 'Hallucinations', re-homed by v433). Texture/helmet_texture are added to
+		-- the template schema; the three already-ported mission forms need no
+		-- backfill (their legacy rows carry 0/255, the new defaults). Starter gear
+		-- copied from same-class curated templates. No ability rows: the props
+		-- fight with their own hands (v287 precedent).
+		ALTER TABLE spirit_shroud_templates
+		  ADD COLUMN IF NOT EXISTS `texture` SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		  ADD COLUMN IF NOT EXISTS `helmet_texture` SMALLINT UNSIGNED NOT NULL DEFAULT 255;
+
+		INSERT INTO spirit_shroud_progression_definitions
+		    (progression_id, name, completion_xp, branch_count, definition_version, evidence_ref)
+		SELECT 14, 'Hallucinations', NULL, 4, 1, 'legacy shrouds backport'
+		 WHERE NOT EXISTS (SELECT 1 FROM spirit_shroud_progression_definitions WHERE progression_id = 14);
+
+		INSERT INTO spirit_shroud_branch_progression
+		    (progression_id, branch_id, unlock_xp, definition_version, evidence_ref)
+		SELECT 14, b.bid, 0, 1, 'legacy shrouds backport'
+		  FROM (SELECT 1 AS bid UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4) b
+		 WHERE NOT EXISTS (SELECT 1 FROM spirit_shroud_branch_progression x
+		                    WHERE x.progression_id = 14 AND x.branch_id = b.bid);
+
+		INSERT INTO spirit_shroud_templates
+		    (id, progression_id, branch_id, level, race, class_id, gender, hp, mana, endurance,
+		     base_stat, unlock_xp, name, description, progression_name, branch_name,
+		     enabled, content_version, verified, test_only, evidence_ref, monster_points,
+		     entitlement_key, stat_str, stat_sta, stat_cha, stat_dex, stat_int, stat_agi, stat_wis,
+		     resource_maxima, model_size, texture, helmet_texture)
+		SELECT 10000 * m.pid + 100 * m.bid + s.level, m.pid, m.bid, s.level, s.race, s.class, s.gender,
+		       s.hp, s.mana, s.endurance, 0, 0,
+		       s.name, CONCAT('McKenzie hallucination form #', s.id, ' carried over from the quest catalog.'),
+		       s.progression, s.branch,
+		       1, 1, 1, 0, CONCAT('shrouds.id=', s.id), 50,
+		       m.entitlement_key, 0, 0, 0, 0, 0, 0, 0, 1, s.size, s.texture, s.helmet_texture
+		  FROM shrouds s
+		  JOIN (SELECT 502 AS sid, 14 AS pid, 1 AS bid, 'mission:boat_lesson' AS entitlement_key UNION ALL
+		        SELECT 503, 14, 2, 'mission:king_of_the_monsters' UNION ALL
+		        SELECT 504, 14, 3, 'mission:midnight_snack' UNION ALL
+		        SELECT 505, 14, 4, 'mission:derelict_space_station') m
+		    ON m.sid = s.id
+		 WHERE NOT EXISTS (SELECT 1 FROM spirit_shroud_templates t
+		                    WHERE t.id = 10000 * m.pid + 100 * m.bid + s.level);
+
+		DELETE FROM spirit_shroud_starter_equipment WHERE template_id IN (140140, 140240, 140340, 140440);
+		INSERT INTO spirit_shroud_starter_equipment (template_id, slot_id, item_id)
+		  SELECT 140140, slot_id, item_id FROM spirit_shroud_starter_equipment WHERE template_id = 20170;
+		INSERT INTO spirit_shroud_starter_equipment (template_id, slot_id, item_id)
+		  SELECT 140240, slot_id, item_id FROM spirit_shroud_starter_equipment WHERE template_id = 80170;
+		INSERT INTO spirit_shroud_starter_equipment (template_id, slot_id, item_id)
+		  SELECT 140340, slot_id, item_id FROM spirit_shroud_starter_equipment WHERE template_id = 80170;
+		INSERT INTO spirit_shroud_starter_equipment (template_id, slot_id, item_id)
+		  SELECT 140440, slot_id, item_id FROM spirit_shroud_starter_equipment WHERE template_id = 90170;
+		)SH437"),
+		.content_schema_update = true,
+	},
+
+	// ------------------------------------------------------------------
+	// v438 (2026-11-15) -- Evict the legacy 90k rank band from the native
+	// catalog: the v431 fill wrote 8921 rows with rank_id > 65535, which
+	// Validate rejects ("invalid shroud ability set") and the RoF2 AA window
+	// (EnumerableRank < 49999) cannot display anyway. The nine curated
+	// branches' authored 48xxx lines survive; every other template carries an
+	// empty ability list until it gets an authored line. The v431 entry above
+	// was corrected with the same filter, so fresh installs never recreate
+	// them; this migration cleans databases that ran the unfiltered fill.
+	// Content database.
+	// Twin: utils/sql/20261115_shroud_rank_band_v438.sql (keep in sync).
+	// Rollback: utils/sql/20261115_shroud_rank_band_v438_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 438,
+		.description = "20261115_shroud_rank_band_v438",
+		// not_empty: the probe is the bad state (illegal ranks present).
+		// Checks are evaluated before any migration applies, so on a fresh
+		// install the table does not exist yet (error reads as empty), which
+		// correctly skips; with the corrected v431 the rows are never made.
+		.check = "SELECT 1 FROM spirit_shroud_abilities WHERE rank_id = 0 OR rank_id >= 49999 LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = std::string(R"SH438(-- v438 (2026-11-15) -- Evict the legacy rank band from the native catalog.
+		--
+		-- The v431 ability port filled every template that had no ability rows with
+		-- the legacy quest-engine caps, whose ranks live in the 90k band. Validate
+		-- rejects any rank > 65535 and the RoF2 AA window enumerates [0,49999), so
+		-- those rows could never load ("invalid shroud ability set"). The quest
+		-- engine's own map (shroud_abilities, aa 90k) is untouched.
+		DELETE FROM spirit_shroud_abilities WHERE rank_id = 0 OR rank_id >= 49999;
+		)SH438"),
+		.content_schema_update = true,
+	},
+
+	// ------------------------------------------------------------------
+	// v440 (2026-11-15) -- Zero the captured monster stats on the v439 ladder
+	// rows. The previews carried live-captured stats (stat_int 305 on the
+	// level-70 casters) and with resource_maxima = 1 the loader throws
+	// "shroud resource maximum below class stat contribution" when the
+	// captured mana is below the mind contribution through the RoF2 half-stat
+	// curve (305 -> 482 * 7.5 = 3615 > mana 2062) -- the first such row killed
+	// the keeper catalog again. The legacy quest engine never applied stats to
+	// a form, so zero is the faithful port; the nine curated branches keep
+	// their authored stats (their evidence_ref is a screenshot path, not
+	// shrouds.id). The v439 entry above was folded to set the stat columns so
+	// fresh installs never create the violation.
+	// Content database.
+	// Twin: utils/sql/20261115_shroud_ladder_stats_v440.sql (keep in sync).
+	// Rollback: utils/sql/20261115_shroud_ladder_stats_v440_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 440,
+		.description = "20261115_shroud_ladder_stats_v440",
+		// not_empty: the probe is the bad state (ladder rows with nonzero
+		// stats). Fresh installs: the table does not exist at check time
+		// (error reads as empty), which correctly skips; the folded v439 then
+		// creates the rows with zero stats.
+		.check = "SELECT 1 FROM spirit_shroud_templates WHERE enabled = 1 AND evidence_ref LIKE 'shrouds.id=%' AND (stat_str > 0 OR stat_sta > 0 OR stat_cha > 0 OR stat_dex > 0 OR stat_int > 0 OR stat_agi > 0 OR stat_wis > 0) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = std::string(R"SH440(-- v440 (2026-11-15) -- Zero the captured monster stats on the ladder rows.
+		--
+		-- The v439 ladder backport enabled preview rows whose stat columns carry
+		-- live-captured monster stats; with resource_maxima = 1 the derivation
+		-- throws when the captured mana is below the mind contribution. Zero
+		-- stats make every term trivial (hp floor 5, mana 0, endurance 0).
+		UPDATE spirit_shroud_templates
+		   SET stat_str = 0, stat_sta = 0, stat_cha = 0, stat_dex = 0,
+		       stat_int = 0, stat_agi = 0, stat_wis = 0
+		 WHERE enabled = 1
+		   AND evidence_ref LIKE 'shrouds.id=%';
+		)SH440"),
+		.content_schema_update = true,
+	},
+
+	// ------------------------------------------------------------------
+	// v439 (2026-11-15) -- Backport the legacy ladder into the native catalog:
+	// fill every v427 preview row that has an exact legacy twin
+	// (progression/branch/level, the v431 join pattern) with the shrouds-row
+	// values and enable it. 439 of 467 previews matched; the 28 without a
+	// legacy twin stay disabled. The curated nine, mission forms and gargoyles
+	// are untouched (never matched the enabled=0 AND race=0 probe). Non-GM
+	// players still gate on the branch unlock_xp thresholds.
+	// Content database.
+	// Twin: utils/sql/20261115_shroud_ladder_backport_v439.sql (keep in sync).
+	// Rollback: utils/sql/20261115_shroud_ladder_backport_v439_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 439,
+		.description = "20261115_shroud_ladder_backport_v439",
+		// not_empty: the probe is the pre-state (disabled zero-race previews
+		// with a legacy twin still present). Checks evaluate before any
+		// migration applies, so on a fresh install the table does not exist
+		// yet (error reads as empty), which correctly skips; the v427 seed
+		// then creates the previews and this migration fills them.
+		.check = "SELECT 1 FROM spirit_shroud_templates t JOIN shrouds s ON s.progression COLLATE utf8mb4_general_ci = t.progression_name COLLATE utf8mb4_general_ci AND s.branch COLLATE utf8mb4_general_ci = t.branch_name COLLATE utf8mb4_general_ci AND s.level = t.level WHERE t.enabled = 0 AND t.race = 0 LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = std::string(R"SH439(-- v439 (2026-11-15) -- Backport the legacy ladder into the native catalog.
+		--
+		-- Fill every preview row that has an exact legacy twin with the shrouds-row
+		-- values and enable it. resource_maxima = 1 (base_data covers every matched
+		-- class/level pair). The seven stat columns are zeroed: the previews carried
+		-- live-captured monster stats whose mana contribution exceeds the captured
+		-- mana totals (v440's "resource maximum below class stat contribution"
+		-- throw), and the legacy quest engine never applied stats to a form. No
+		-- ability rows and no starter equipment: the ladder forms fight with their
+		-- own hands until authored lines exist.
+		UPDATE spirit_shroud_templates t
+		  JOIN shrouds s
+		    ON s.progression COLLATE utf8mb4_general_ci = t.progression_name COLLATE utf8mb4_general_ci
+		   AND s.branch COLLATE utf8mb4_general_ci = t.branch_name COLLATE utf8mb4_general_ci
+		   AND s.level = t.level
+		   SET t.race             = s.race,
+		       t.gender           = s.gender,
+		       t.class_id         = s.class,
+		       t.hp               = s.hp,
+		       t.mana             = s.mana,
+		       t.endurance        = s.endurance,
+		       t.name             = s.name,
+		       t.description      = CONCAT('Legacy ladder form #', s.id, ' carried over from the quest catalog.'),
+		       t.evidence_ref     = CONCAT('shrouds.id=', s.id),
+		       t.verified         = 1,
+		       t.test_only        = 0,
+		       t.enabled          = 1,
+		       t.monster_points   = CASE WHEN s.level >= 70 THEN 104 WHEN s.level >= 65 THEN 97
+		                                 WHEN s.level >= 60 THEN 91 WHEN s.level >= 55 THEN 84
+		                                 WHEN s.level >= 50 THEN 78 WHEN s.level >= 45 THEN 55
+		                                 WHEN s.level >= 40 THEN 50 WHEN s.level >= 35 THEN 45
+		                                 WHEN s.level >= 30 THEN 40 WHEN s.level >= 25 THEN 36
+		                                 WHEN s.level >= 20 THEN 32 ELSE 10 END,
+		       t.resource_maxima  = 1,
+		       t.model_size       = s.size,
+		       t.texture          = s.texture,
+		       t.helmet_texture   = s.helmet_texture,
+		       t.stat_str         = 0,
+		       t.stat_sta         = 0,
+		       t.stat_cha         = 0,
+		       t.stat_dex         = 0,
+		       t.stat_int         = 0,
+		       t.stat_agi         = 0,
+		       t.stat_wis         = 0
+		 WHERE t.enabled = 0
+		   AND t.race = 0;
+		)SH439"),
+		.content_schema_update = true,
+	},
+
+	// ------------------------------------------------------------------
+	// v441 (2026-11-15) -- Ability coverage for the rowless enabled templates.
+	// The AA-window replacement renders only rows in the form's ability list,
+	// and the shroud window reads the same list, so templates without rows had
+	// neither. This fills every enabled template that still has no ability
+	// rows with the authored band's ranks it could legally own: category 3/4,
+	// class mask matching the template's class (the engine's own enter-check
+	// idiom), level_req <= template level; the lowest eligible rank of each
+	// line granted free. Max coverage 19 rows (cap 300); 82 templates matched.
+	// Content database.
+	// Twin: utils/sql/20261115_shroud_ability_coverage_v441.sql (keep in sync).
+	// Rollback: utils/sql/20261115_shroud_ability_coverage_v441_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 441,
+		.description = "20261115_shroud_ability_coverage_v441",
+		// not_empty: the probe is the pre-state (an enabled template with no
+		// ability rows). Fresh installs skip correctly (table absent at check
+		// time); the curated ten always have rows, so the probe is false for
+		// them.
+		.check = "SELECT 1 FROM spirit_shroud_templates t WHERE t.enabled = 1 AND NOT EXISTS (SELECT 1 FROM spirit_shroud_abilities x WHERE x.template_id = t.id) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = std::string(R"SH441(-- v441 (2026-11-15) -- Ability coverage for the rowless enabled templates.
+		--
+		-- Authored-band ranks by class mask and level, lowest rank of each line
+		-- free; see the twin for the full rationale.
+		INSERT INTO spirit_shroud_abilities
+		    (template_id, rank_id, free_grant, display_rank, display_max_rank, display_total_cost)
+		WITH RECURSIVE chain (ability_id, rank_id, ordinal, classes) AS (
+		  SELECT a.id, a.first_rank_id, 1, a.classes
+		    FROM aa_ability a
+		   WHERE a.category IN (3, 4) AND a.first_rank_id > 0
+		  UNION ALL
+		  SELECT c.ability_id, r.next_id, c.ordinal + 1, c.classes
+		    FROM chain c
+		    JOIN aa_ranks r ON r.id = c.rank_id
+		   WHERE r.next_id <> -1 AND c.ordinal < 40
+		),
+		cand AS (
+		  SELECT t.id AS template_id, ch.rank_id AS rank_id, ch.ability_id AS ability_id,
+		         ROW_NUMBER() OVER (PARTITION BY t.id, ch.ability_id
+		                            ORDER BY rr.level_req, ch.rank_id) AS rn
+		    FROM spirit_shroud_templates t
+		    JOIN chain ch ON (ch.classes & (1 << t.class_id)) <> 0
+		    JOIN aa_ranks rr ON rr.id = ch.rank_id
+		   WHERE t.enabled = 1
+		     AND ch.rank_id BETWEEN 1 AND 49998
+		     AND rr.level_req <= t.level
+		     AND NOT EXISTS (SELECT 1 FROM spirit_shroud_abilities x WHERE x.template_id = t.id)
+		)
+		SELECT template_id, rank_id, CASE WHEN rn = 1 THEN 1 ELSE 0 END, 0, 0, -1
+		  FROM cand;
+		)SH441"),
+		.content_schema_update = true,
+	},
+	// ------------------------------------------------------------------
+	// v442 (2026-11-17) -- Map the legacy homecrafted monster AAs onto the
+	// spirit-shroud model. The legacy catalog lives at 90100-93000, which the
+	// RoF2 AA window cannot enumerate, and is bound branch-wide; this re-bases
+	// every referenced ability into 46000-46999 with ranks in 47000-47999,
+	// derives the class mask from the forms that bind it, carries the effects
+	// and prereqs, and rebuilds the per-template bindings from shroud_abilities.
+	// The five mission props (clay golem, boat, moorwalker, ghost, armour) have
+	// no rows of their own and borrow their creature's set.
+	// Content database.
+	// Twin: utils/sql/20261117_shroud_aa_mapping_v442.sql (keep in sync).
+	// Rollback: utils/sql/20261117_shroud_aa_mapping_v442_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 442,
+		.description = "20261117_shroud_aa_mapping_v442",
+		// Pre-state probe: the ported band is absent until this runs. "empty" is
+		// correct here because the probe is true BEFORE the migration and false
+		// after it (fresh install runs, an applied database skips).
+		.check = "SELECT 1 FROM aa_ability WHERE id BETWEEN 46000 AND 46199 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = std::string(R"SH442(-- v442 (2026-11-17) -- map the legacy monster AAs onto the spirit-shroud model.
+DELETE FROM spirit_shroud_abilities WHERE template_id <> 20105;
+DELETE FROM aa_rank_prereqs WHERE rank_id BETWEEN 47000 AND 47999;
+DELETE FROM aa_rank_effects WHERE rank_id BETWEEN 47000 AND 47999;
+DELETE FROM aa_ranks WHERE id BETWEEN 47000 AND 47999;
+DELETE FROM aa_ability WHERE id BETWEEN 46000 AND 46199;
+CREATE TABLE IF NOT EXISTS shroud_original_character_alternate_abilities LIKE character_alternate_abilities;
+CREATE TABLE IF NOT EXISTS shroud_original_inventory LIKE inventory;
+
+DROP TEMPORARY TABLE IF EXISTS tmp_eff;
+CREATE TEMPORARY TABLE tmp_eff (template_id INT PRIMARY KEY, level INT, prog VARCHAR(64), branch VARCHAR(64), class_id INT);
+INSERT INTO tmp_eff SELECT t.id, t.level, t.progression_name, t.branch_name, t.class_id
+  FROM spirit_shroud_templates t WHERE t.enabled = 1;
+UPDATE tmp_eff SET prog='Aberrations', branch='Gargoyle Fighter', level=25 WHERE template_id=120125;
+UPDATE tmp_eff SET prog='Aberrations', branch='Imp Wizard', level=40 WHERE template_id IN (140140,140440);
+UPDATE tmp_eff SET prog='Reptiles', branch='Basilisk Beast', level=40 WHERE template_id=140240;
+UPDATE tmp_eff SET prog='Animals', branch='Bear Beast', level=40 WHERE template_id=140340;
+
+DROP TEMPORARY TABLE IF EXISTS tmp_ab;
+CREATE TEMPORARY TABLE tmp_ab (old_id INT PRIMARY KEY, new_id INT, name VARCHAR(255), cat INT, first_old INT, cls BIGINT DEFAULT 0);
+INSERT INTO tmp_ab (old_id,new_id,name,cat,first_old)
+SELECT a.id, 46000 + ROW_NUMBER() OVER (ORDER BY a.id) - 1, a.name,
+       CASE WHEN a.category IN (3,4) THEN a.category
+            WHEN (SELECT COUNT(*) FROM shroud_abilities s WHERE s.aa_id=a.id AND s.kind='active') > 0 THEN 4
+            ELSE 3 END,
+       a.first_rank_id
+  FROM aa_ability a
+ WHERE a.enabled = 1 AND a.id IN (SELECT aa_id FROM shroud_abilities);
+
+DROP TEMPORARY TABLE IF EXISTS tmp_rank;
+CREATE TEMPORARY TABLE tmp_rank (old_id INT PRIMARY KEY, new_id INT, ab_old INT, ordinal INT);
+INSERT INTO tmp_rank
+WITH RECURSIVE ch AS (
+  SELECT a.old_id AS ab_old, a.first_old AS old_id, 1 AS ord FROM tmp_ab a
+  UNION ALL
+  SELECT c.ab_old, r.next_id, c.ord + 1 FROM ch c JOIN aa_ranks r ON r.id = c.old_id
+   WHERE r.next_id <> -1 AND c.ord < 60)
+SELECT old_id, 47000 + ROW_NUMBER() OVER (ORDER BY ab_old, ord) - 1, ab_old, ord FROM ch;
+
+DROP TEMPORARY TABLE IF EXISTS tmp_cap;
+CREATE TEMPORARY TABLE tmp_cap (template_id INT, ab_old INT, cap INT, PRIMARY KEY(template_id,ab_old));
+INSERT INTO tmp_cap
+SELECT e.template_id, s.aa_id, MAX(s.max_rank)
+  FROM tmp_eff e
+  JOIN shroud_abilities s
+    ON s.progression = e.prog COLLATE utf8mb4_general_ci
+   AND (s.branch = '' OR s.branch = e.branch COLLATE utf8mb4_general_ci)
+   AND s.min_level <= e.level
+ GROUP BY e.template_id, s.aa_id;
+
+DROP TEMPORARY TABLE IF EXISTS tmp_bind;
+CREATE TEMPORARY TABLE tmp_bind (template_id INT, rank_old INT, PRIMARY KEY(template_id,rank_old));
+INSERT INTO tmp_bind
+SELECT c.template_id, r.old_id
+  FROM tmp_cap c
+  JOIN tmp_rank r ON r.ab_old = c.ab_old
+  JOIN aa_ranks rr ON rr.id = r.old_id
+  JOIN tmp_eff e ON e.template_id = c.template_id
+ WHERE rr.level_req <= e.level AND (c.cap = 0 OR r.ordinal <= c.cap);
+
+UPDATE tmp_ab a
+  JOIN (SELECT r.ab_old, BIT_OR(1 << (e.class_id - 1)) m
+          FROM tmp_bind b
+          JOIN tmp_rank r ON r.old_id = b.rank_old
+          JOIN tmp_eff e ON e.template_id = b.template_id
+         GROUP BY r.ab_old) x ON x.ab_old = a.old_id
+   SET a.cls = x.m;
+UPDATE tmp_ab a JOIN aa_ability o ON o.id = a.old_id SET a.cls = o.classes WHERE a.cls = 0;
+
+INSERT INTO aa_ability (id,name,category,classes,races,deities,drakkin_heritage,status,type,charges,grant_only,first_rank_id,enabled,reset_on_death,auto_grant_enabled)
+SELECT a.new_id, a.name, a.cat, a.cls, o.races, o.deities, o.drakkin_heritage, o.status, o.type, o.charges,
+       o.grant_only, r.new_id, o.enabled, o.reset_on_death, o.auto_grant_enabled
+  FROM tmp_ab a JOIN aa_ability o ON o.id = a.old_id
+  JOIN tmp_rank r ON r.ab_old = a.old_id AND r.ordinal = 1;
+
+INSERT INTO aa_ranks (id,upper_hotkey_sid,lower_hotkey_sid,title_sid,desc_sid,cost,level_req,spell,spell_type,recast_time,expansion,prev_id,next_id)
+SELECT r.new_id, o.upper_hotkey_sid, o.lower_hotkey_sid, o.title_sid, o.desc_sid, o.cost, o.level_req,
+       o.spell, o.spell_type, o.recast_time, o.expansion,
+       COALESCE(p.new_id,-1), COALESCE(n.new_id,-1)
+  FROM tmp_rank r JOIN aa_ranks o ON o.id = r.old_id
+  LEFT JOIN tmp_rank p ON p.ab_old = r.ab_old AND p.ordinal = r.ordinal - 1
+  LEFT JOIN tmp_rank n ON n.ab_old = r.ab_old AND n.ordinal = r.ordinal + 1;
+
+INSERT INTO aa_rank_effects (rank_id,slot,effect_id,base1,base2)
+SELECT r.new_id, e.slot, e.effect_id, e.base1, e.base2
+  FROM aa_rank_effects e JOIN tmp_rank r ON r.old_id = e.rank_id;
+
+INSERT INTO aa_rank_prereqs (rank_id,aa_id,points)
+SELECT r.new_id, m.new_id, p.points
+  FROM aa_rank_prereqs p JOIN tmp_rank r ON r.old_id = p.rank_id JOIN tmp_ab m ON m.old_id = p.aa_id;
+
+INSERT INTO spirit_shroud_abilities (template_id,rank_id,free_grant)
+SELECT b.template_id, r.new_id, 0 FROM tmp_bind b JOIN tmp_rank r ON r.old_id = b.rank_old;
+
+UPDATE aa_ability SET category = IF(id=48000,3,4) WHERE id BETWEEN 48000 AND 48006;
+DROP TEMPORARY TABLE IF EXISTS tmp_bind;
+DROP TEMPORARY TABLE IF EXISTS tmp_cap;
+DROP TEMPORARY TABLE IF EXISTS tmp_rank;
+DROP TEMPORARY TABLE IF EXISTS tmp_ab;
+DROP TEMPORARY TABLE IF EXISTS tmp_eff;)SH442"),
 		.content_schema_update = true,
 	},
 	// ------------------------------------------------------------------
