@@ -65543,4 +65543,47 @@ SELECT n.`template_id`, ch.`rank_id`, 0, 0, 0, -1
                     WHERE x.`template_id` = n.`template_id` AND x.`rank_id` = ch.`rank_id`);)SH431"),
 		.content_schema_update = true,
 	},
+	// ------------------------------------------------------------------
+	// SoD Phase A completion (v443): fill the two empty SoD arc reward
+	// lists and wire the three criteria-less SoD achievements. Upstream
+	// peq-rof2-2026-11-07 has the components but NO criteria rows and NO
+	// task rows for the 16 mirrored SoD tasks, so membership follows the
+	// components our DB already carries and objective deepening is
+	// deferred (there are no upstream objective sets to copy).
+	// Dormant until the version gate passes 442 (shroud aa mapping owns
+	// v442; the runner applies exact versions in (db_version, gate]).
+	// Twin: utils/sql/20261117_sod_task_completion_v443.sql (keep in sync).
+	// Rollback: utils/sql/20261117_sod_task_completion_v443_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 443,
+		.description = "20261117_sod_task_completion_v443",
+		.check = "SELECT 1 FROM achievement_criteria WHERE achievement_id IN (1645630,1645640,1646630) LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"SOD443(
+-- 20261117_sod_task_completion_v443 -- SoD Phase A completion pass.
+-- Rewards: 303004 A Dread Challenger -> 42868 Timeshear Purple Fragment
+-- Heda (same fragment as its Hero-pair mission 303003; all eight purple
+-- fragments 42861-42868 are assigned 1:1 and both tasks are one-shot).
+-- 303010 Rain of Ruin -> 42753 Blood of Oblivion (Kithicor Blood-of
+-- pattern; Lanys T`Vyl / Army of Obliteration; 42753 was unassigned).
+-- Criteria: 1645630 Hero of Bloody Kithicor = 303011 + 303012;
+-- 1645640 Conqueror of Bloody Kithicor = raid 303061 Fall of General
+-- Bahgresh; 1646630 Hero of Oceangreen Hills = 303003 + 303004.
+SET NAMES utf8mb4;
+START TRANSACTION;
+UPDATE `tasks` SET `reward_id_list` = '42868' WHERE `id` = 303004 AND `reward_id_list` = '';
+UPDATE `tasks` SET `reward_id_list` = '42753' WHERE `id` = 303010 AND `reward_id_list` = '';
+INSERT INTO achievement_criteria (achievement_id, component_type, component_sequence, component_id, event_type, progress_mode, behavior, target_id, target_id2, target_value, required_count, enabled) VALUES
+  (1645630, 1, 1, 1645630, 4, 3, 0, 303011, 0, 0, 1, 1),
+  (1645630, 1, 2, 1645631, 4, 3, 0, 303012, 0, 0, 1, 1),
+  (1645640, 1, 1, 1645640, 4, 3, 0, 303061, 0, 0, 1, 1),
+  (1646630, 1, 1, 1646630, 4, 3, 0, 303003, 0, 0, 1, 1),
+  (1646630, 1, 2, 1646631, 4, 3, 0, 303004, 0, 0, 1, 1)
+ON DUPLICATE KEY UPDATE progress_mode=VALUES(progress_mode), behavior=VALUES(behavior), target_value=VALUES(target_value), required_count=VALUES(required_count), enabled=VALUES(enabled);
+COMMIT;
+)SOD443",
+		.content_schema_update = false,
+	},
 };
