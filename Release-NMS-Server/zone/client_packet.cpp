@@ -21,6 +21,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 #include "../common/raid.h"
 #include "../common/data_bucket.h"
 #include "achievement_manager.h"
+#include "nms_housing_service.h"
 
 #include <iomanip>
 #include <iostream>
@@ -15507,6 +15508,14 @@ void Client::Handle_OP_ShopRequest(const EQApplicationPacket *app)
 
 	// you have to be somewhat close to them to be properly using them
 	if (!NmsVaultIsMerchant(this, tmp->GetID()) && DistanceSquared(m_Position, tmp->GetPosition()) > USE_NPC_RANGE2) {
+		return;
+	}
+
+	// A housing service vendor belongs to the estate that placed it: the plot owner, the guild
+	// whose hall holds it, or a guest the rules allow. Ordinary merchants are never affected --
+	// AllowsMerchant() is true for anything this module does not own.
+	if (!NmsHousingService::AllowsMerchant(this, tmp)) {
+		Message(Chat::Yellow, "This housing vendor is not available to you.");
 		return;
 	}
 

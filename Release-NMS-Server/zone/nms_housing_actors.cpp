@@ -171,6 +171,26 @@ bool Remove(uint32_t estate_id, uint32_t row_id)
 	return true;
 }
 
+void PublishBinding(Client *c, uint32_t estate_id, uint32_t row_id, uint16_t spawn_id,
+                    const std::string &guid)
+{
+	if (!c || guid.size() != 16) {
+		return;
+	}
+
+	Published published;
+	published.estate_id = estate_id;
+	published.row_id    = row_id;
+	published.spawn_id  = spawn_id;
+	published.guid      = guid;
+	ActorSendBinding(c, published);
+}
+
+std::string GuidForRow(uint32_t row_id)
+{
+	return ActorGuidFor(row_id);
+}
+
 bool Republish(Client *c, uint32_t estate_id, uint32_t row_id)
 {
 	auto it = actor_registry.find(ActorKeyOf(estate_id, row_id));

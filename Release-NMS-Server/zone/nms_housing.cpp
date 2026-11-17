@@ -18,6 +18,7 @@
 #include "zonedb.h"
 
 #include "nms_housing_actors.h"
+#include "nms_housing_service.h"
 
 #include "../common/strings.h"
 
@@ -5183,6 +5184,8 @@ void command_housing(Client *c, const Seperator *sep)
 		c->Message(Chat::White, "#housing guildplot <door_id> [off] - make a lot a guild plot");
 		c->Message(Chat::White, "#housing actor spawn <estate_id> <npc_type_id> [row_id] [item_id] - publish a bound world actor (0x21ea)");
 		c->Message(Chat::White, "#housing actor list | remove <estate_id> <row_id> | bind <estate_id> <row_id>");
+		c->Message(Chat::White, "#housing service add <door_id> <row_id> <service> <npc_type_id> [guild_id] - bind a service NPC to an estate row");
+		c->Message(Chat::White, "#housing service spawn <door_id> | list [door_id] | remove <door_id> <row_id> | clear");
 		return;
 	}
 
@@ -5194,6 +5197,13 @@ void command_housing(Client *c, const Seperator *sep)
 	// is only a GM test surface, so it never runs from a player-facing path yet.
 	if (sub == "actor" || sub == "actors") {
 		NmsHousingActors::HandleCommand(c, sep);
+		return;
+	}
+
+	// Guest service NPCs (nms_housing_service.cpp): a vendor/banker/tribute/guild-bank/portal
+	// NPC standing on a placed estate row, class-matched to the real npc_types row it names.
+	if (sub == "service" || sub == "services") {
+		NmsHousingService::HandleCommand(c, sep);
 		return;
 	}
 	const std::string zone_name = zone ? zone->GetShortName() : "";

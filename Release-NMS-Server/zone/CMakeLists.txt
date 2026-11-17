@@ -122,6 +122,7 @@ SET(zone_sources
     nms_friendship.cpp
     nms_housing.cpp
     nms_housing_actors.cpp
+    nms_housing_service.cpp
     nms_window.cpp
     tradeskills.cpp
     trading.cpp

@@ -49,6 +49,14 @@ bool Republish(Client *c, uint32_t estate_id, uint32_t row_id);
 // Send every binding this process holds for one estate to that client.
 void PublishEstate(Client *c, uint32_t estate_id);
 
+// Publish one binding without going through the registry. The service layer owns its own
+// actors and its own access rules, so it spawns and then calls this per eligible viewer.
+void PublishBinding(Client *c, uint32_t estate_id, uint32_t row_id, uint16_t spawn_id,
+                    const std::string &guid);
+
+// 16 lowercase hex digits for one estate row, the client's per-item identity inside an estate.
+std::string GuidForRow(uint32_t row_id);
+
 // Drop bindings whose NPC is gone. Cheap; safe to call every tick.
 void Process();
 
