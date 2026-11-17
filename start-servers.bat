@@ -29,9 +29,14 @@ for %%P in (loginserver.exe world.exe ucs.exe queryserv.exe eqlaunch.exe) do (
     )
 )
 
-rem ---- Call timeout by full path. A Unix timeout from MSYS/Git earlier on PATH
-rem ---- rejects '/t', so the stagger below silently does nothing and all five
-rem ---- processes come up at once.
+rem ---- Stagger the boot. Two traps here, both silent:
+rem ----   * a Unix timeout from MSYS/Git earlier on PATH rejects '/t', so the
+rem ----     whole line does nothing and all five processes come up at once;
+rem ----   * Windows timeout.exe itself refuses to run when stdin is redirected
+rem ----     ("Input redirection is not supported") -- which is every non-interactive
+rem ----     start: a scheduled task, a CI step, or an agent harness. It exits
+rem ----     immediately, so the stagger is skipped exactly the same way.
+rem ---- ping -n 4 is the sleep that works under both, with no PATH dependency.
 
 rem ---- Perl runtime for quest scripting (REQUIRED: without this, all quests fail to load) ----
 set "PERL_DIR=%~dp0Release-NMS-Server\perl\x64\perl"
@@ -66,12 +71,12 @@ rem ---- Redirecting with `>> file 2>&1` instead will make the window print noth
 echo [1/5] LoginServer  (5999/udp client login)  ...
 start "NMS LoginServer" /D "%BIN%" loginserver.exe
 
-"%SystemRoot%\System32\timeout.exe" /t 3 /nobreak >nul
+"%SystemRoot%\System32\ping.exe" -n 4 127.0.0.1 >nul 2>&1
 
 echo [2/5] World        (9000/udp clients, 9001/tcp zones) ...
 start "NMS World" /D "%BIN%" world.exe
 
-"%SystemRoot%\System32\timeout.exe" /t 3 /nobreak >nul
+"%SystemRoot%\System32\ping.exe" -n 4 127.0.0.1 >nul 2>&1
 
 echo [3/5] UCS          (chat/mail) ...
 start "NMS UCS" /D "%BIN%" ucs.exe
