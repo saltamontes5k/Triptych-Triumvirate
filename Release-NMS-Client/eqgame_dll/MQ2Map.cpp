@@ -91,6 +91,59 @@ DWORD CMyMapViewWnd__OldHandleRButtonDown=0;
 DWORD CMyMapViewWnd__OldPostDraw=0;
 DWORD MapViewMap__OldHandleRButtonDown=0;
 
+// MacroQuest's mq2map installs eqlib::WindowOverride on this same MapViewMap. That
+// patcher copies a full 4 KB vtable image (eqlib::detail::vtableBytesCopySize) out of
+// whatever pointer sits in pMapViewMapVfTable. Our copies are only sizeof(CSIDLWNDVFTABLE)
+// bytes of heap, so that copy walked ~3.7 KB past the allocation and faulted as soon as
+// it crossed an uncommitted heap page (mq2map.dll+0x6f17e on the first UI reload).
+// Give our copies a full 4 KB of backing store, and only hand the window back when the
+// pointer is still ours: once MacroQuest swaps its own table in, that table belongs to
+// MacroQuest and deleting it here is a double free.
+static const size_t kVTableCopyBytes = 0x1000;
+
+static PCSIDLWNDVFTABLE s_pvfTableCopy = NULL;
+static PCSIDLWNDVFTABLE s_pMapViewMapVfTableCopy = NULL;
+
+static PCSIDLWNDVFTABLE AllocVTableCopy(PCSIDLWNDVFTABLE src)
+{
+    BYTE* mem = new BYTE[kVTableCopyBytes];
+    ZeroMemory(mem, kVTableCopyBytes);
+    if (src)
+        memcpy(mem, src, sizeof(CSIDLWNDVFTABLE));
+    return reinterpret_cast<PCSIDLWNDVFTABLE>(mem);
+}
+
+static void FreeVTableCopy(PCSIDLWNDVFTABLE& p)
+{
+    if (p)
+    {
+        delete[] reinterpret_cast<BYTE*>(p);
+        p = NULL;
+    }
+}
+
+// Restores the client's copies if (and only if) the window still points at them, then
+// releases them. The naked destructor stub calls this after building the ebp frame that
+// the delete machinery expects.
+static __declspec(noinline) void RestoreMapViewWndVtables()
+{
+    CMapViewWnd* pWnd = ppMapViewWnd ? (CMapViewWnd*)*ppMapViewWnd : NULL;
+    if (pWnd)
+    {
+        if (s_pvfTableCopy && pWnd->pvfTable == s_pvfTableCopy)
+            pWnd->pvfTable = CMyMapViewWnd__OldvfTable;
+
+        PEQMAPWINDOW mwnd = (PEQMAPWINDOW)pWnd;
+        if (s_pMapViewMapVfTableCopy && mwnd->pMapViewMapVfTable == s_pMapViewMapVfTableCopy)
+            mwnd->pMapViewMapVfTable = MapViewMap_OldvfTable;
+    }
+
+    FreeVTableCopy(s_pvfTableCopy);
+    FreeVTableCopy(s_pMapViewMapVfTableCopy);
+    CMyMapViewWnd__OldvfTable = NULL;
+    MapViewMap_OldvfTable = NULL;
+}
+
 DWORD __declspec(naked) CMyMapViewWnd__Destructor(const BOOL Deallocate)
 {
     __asm {   
@@ -111,12 +164,7 @@ DWORD __declspec(naked) CMyMapViewWnd__Destructor(const BOOL Deallocate)
                 push    eax
                 mov            ebp, esp
         }
-		delete (PVOID)(*ppMapViewWnd)->pvfTable;
-		(*ppMapViewWnd)->pvfTable = CMyMapViewWnd__OldvfTable;
-        CMyMapViewWnd__OldvfTable = NULL;
-		delete ((PEQMAPWINDOW)(*ppMapViewWnd))->pMapViewMapVfTable;
-		((PEQMAPWINDOW)(*ppMapViewWnd))->pMapViewMapVfTable = MapViewMap_OldvfTable;
-        MapViewMap_OldvfTable = NULL;
+		RestoreMapViewWndVtables();
         __asm {
             pop     eax
                 pop     eax
@@ -200,10 +248,11 @@ public:
 		DWORD Ret = Constructor_Trampoline(wnd);
         CMapViewWnd *pWnd=(CMapViewWnd*)this;
 		PEQMAPWINDOW mwnd = (PEQMAPWINDOW)pWnd;
-        PCSIDLWNDVFTABLE pvfTable = new CSIDLWNDVFTABLE;
-        PCSIDLWNDVFTABLE pMapViewMapVfTable = new CSIDLWNDVFTABLE;
-        *pvfTable=*pWnd->pvfTable;
-        *pMapViewMapVfTable=*((PEQMAPWINDOW)pWnd)->pMapViewMapVfTable;
+        PCSIDLWNDVFTABLE pvfTable = AllocVTableCopy(pWnd->pvfTable);
+        PCSIDLWNDVFTABLE pMapViewMapVfTable = AllocVTableCopy(((PEQMAPWINDOW)pWnd)->pMapViewMapVfTable);
+
+        s_pvfTableCopy = pvfTable;
+        s_pMapViewMapVfTableCopy = pMapViewMapVfTable;
 
         CMyMapViewWnd__OldvfTable=pWnd->pvfTable;
         pWnd->pvfTable=pvfTable;
@@ -222,10 +271,11 @@ public:
     {
         if (CMapViewWnd *pWnd=(CMapViewWnd*)pMapViewWnd)
         {
-            PCSIDLWNDVFTABLE pvfTable = new CSIDLWNDVFTABLE;
-            PCSIDLWNDVFTABLE pMapViewMapVfTable = new CSIDLWNDVFTABLE;
-            *pvfTable=*pWnd->pvfTable;
-            *pMapViewMapVfTable=*((PEQMAPWINDOW)pWnd)->pMapViewMapVfTable;
+            PCSIDLWNDVFTABLE pvfTable = AllocVTableCopy(pWnd->pvfTable);
+            PCSIDLWNDVFTABLE pMapViewMapVfTable = AllocVTableCopy(((PEQMAPWINDOW)pWnd)->pMapViewMapVfTable);
+
+            s_pvfTableCopy = pvfTable;
+            s_pMapViewMapVfTableCopy = pMapViewMapVfTable;
 
             CMyMapViewWnd__OldvfTable=pWnd->pvfTable;
             pWnd->pvfTable=pvfTable;
@@ -242,13 +292,10 @@ public:
 
     static void RestoreVFTable()
     {
-        if (CMapViewWnd *pWnd=(CMapViewWnd*)pMapViewWnd)
+        if (pMapViewWnd)
         {
             if (CMyMapViewWnd__OldvfTable && MapViewMap_OldvfTable) { 
-                delete pWnd->pvfTable;
-                pWnd->pvfTable=CMyMapViewWnd__OldvfTable;
-                delete ((PEQMAPWINDOW)pWnd)->pMapViewMapVfTable;
-                ((PEQMAPWINDOW)pWnd)->pMapViewMapVfTable = MapViewMap_OldvfTable;
+                RestoreMapViewWndVtables();
             }
         }
     }
