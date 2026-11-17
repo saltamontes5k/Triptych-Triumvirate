@@ -5736,6 +5736,21 @@ bool Mob::IsImmuneToSpell(uint16 spell_id, Mob *caster)
 		}
 	}
 
+	if(IsEffectInSpell(spell_id, SE_Blind))
+	{
+		if(GetSpecialAbility(SpecialAbility::BlindImmunity)) {
+			LogSpells("We are immune to Blind spells");
+			caster->Message(Chat::Red, "Your target is immune to blind spells.");	// no IMMUNE_BLIND client string; raw message per the self-charm precedent
+			int32 aggro = caster->CheckAggroAmount(spell_id, this);
+			if(aggro > 0) {
+				AddToHateList(caster, aggro);
+			} else {
+				AddToHateList(caster, 1,0,true,false,false,spell_id);
+			}
+			return true;
+		}
+	}
+
 	if(IsCharmSpell(spell_id))
 	{
 		if(GetSpecialAbility(SpecialAbility::CharmImmunity))

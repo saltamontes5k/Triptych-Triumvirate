@@ -3264,6 +3264,10 @@ void Mob::ApplySpellsBonuses(uint16 spell_id, uint8 casterlevel, StatBonuses *ne
 					break;
 				}
 
+				if (GetSpecialAbility(SpecialAbility::BlindImmunity)) {
+					break;
+				}
+
 				new_bonus->IsBlind = true;
 				break;
 

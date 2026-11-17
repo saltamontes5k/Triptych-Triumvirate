@@ -5490,7 +5490,8 @@ void NPC::DescribeSpecialAbilities(Client* c)
 		SpecialAbility::AssassinateImmunity,
 		SpecialAbility::HeadshotImmunity,
 		SpecialAbility::BotAggroImmunity,
-		SpecialAbility::BotDamageImmunity
+		SpecialAbility::BotDamageImmunity,
+		SpecialAbility::BlindImmunity
 	};
 
 	// These abilities have parameters that need to be parsed out individually

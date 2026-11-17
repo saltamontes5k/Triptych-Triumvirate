@@ -66241,4 +66241,121 @@ DELETE e FROM `aa_rank_effects` e
 )AAORPH445",
 		.content_schema_update = true,
 	},
+
+	// ------------------------------------------------------------------
+	// v446 (2026-11-17) -- Curve decision (plan §10-2): evolving items
+	// advance on the legacy ench/leg con-colour energy curve via the new
+	// EvolvingItems type 5 (POWER_SOURCE_ENERGY in
+	// zone/client_evolving_items.cpp), reusing Client::GetBaseExpValueForKill
+	// (con table, Character modifiers, gearscore-of-final-item, tier floors,
+	// loot buff x1.5, XPRate). Energy stored x100 against required_amount
+	// (10000 = the old 100% fill). Retunes the chain-201 pilot rows from
+	// type 2/1 to type 5 (v446: the concurrent AA-orphan session claimed
+	// v445). GUARDED (.condition = "not_empty" on the old-state probe):
+	// skipped once the rows are type 5 / 10000 (the manual apply makes it a
+	// no-op on the live DB); fresh installs run v444 then this.
+	// Twin: utils/sql/20261117_evolving_pilot_curve_v446.sql (keep in sync).
+	// Rollback: utils/sql/20261117_evolving_pilot_curve_v446_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 446,
+		.description = "20261117_evolving_pilot_curve_v446",
+		.check = "SELECT 1 FROM items_evolving_details WHERE item_evo_id=201 AND (type <> 5 OR required_amount <> 10000) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"EVOD446(
+UPDATE items_evolving_details SET type=5, required_amount=10000 WHERE item_evo_id=201;
+)EVOD446",
+		.content_schema_update = true,
+	},
+	// ------------------------------------------------------------------
+	// v446 (2026-11-17) -- Housing guest services: bind an estate row to a service NPC.
+	// Additive table only; nothing is populated here. zone/nms_housing_service.cpp derives the
+	// class from the service kind and refuses a binding whose npc type does not match, so a row
+	// is authoritative content, never a classifier.
+	// Twin: utils/sql/20261117_housing_services_v447.sql (keep in sync).
+	// Rollback: utils/sql/20261117_housing_services_v447_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 447,
+		.description = "20261117_housing_services_v447",
+		.check = "SHOW TABLES LIKE 'nms_house_service'",
+		.condition = "empty",
+		.match = "",
+		.sql = R"HOUSSVC447(
+CREATE TABLE IF NOT EXISTS `nms_house_service` (
+	`door_id`     INT UNSIGNED NOT NULL,
+	`row_id`      INT UNSIGNED NOT NULL,
+	`service`     TINYINT UNSIGNED NOT NULL,
+	`npc_type_id` INT UNSIGNED NOT NULL,
+	`guild_id`    INT UNSIGNED NOT NULL DEFAULT 0,
+	`enabled`     TINYINT UNSIGNED NOT NULL DEFAULT 1,
+	PRIMARY KEY (`door_id`, `row_id`),
+	KEY `nms_house_service_guild` (`guild_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+)HOUSSVC447",
+		.content_schema_update = true,
+	},
+	// ------------------------------------------------------------------
+	// v448 (2026-11-17) -- Blind immunity for raid targets and the curated
+	// tradeskill/progression list; charm/fear stay list-only. Adds token 58,1
+	// (SpecialAbility::BlindImmunity, engine Max 58 -> 59 in the same change)
+	// to every raid_target = 1 row at level >= 45 outside the SoD band
+	// 478700-478749 (3,030 rows) and to the 78 raid_target = 0 list rows, and
+	// fills the list's charm/fear gaps (47 rows 14,1, 57 rows 17,1). Authored
+	// as v446; the slot was claimed mid-flight by the evolving-pilot-curve
+	// session and v447 by housing services, so this takes v448. Live
+	// prechecks: zero rows carried any 58,x / 14,0 / 17,0 token and the one
+	// whitespace-malformed string (163230) sits outside every scope, so the
+	// guarded appends are exact and the rollback strips by the same scopes.
+	// The parser resolves duplicate tokens last-wins, so a guarded append can
+	// never be defeated by an earlier token. The Combat:AllowRaidTargetBlind
+	// rule (rule_values: false) already blocks blind on raid targets; the 58
+	// tokens are the durable source of truth.
+	// Sentinel: 73057 Lady_Vox and 214083 Vallon_Zek (raid sweep) plus 39159
+	// Dartain_the_Lost (list, raid_target = 0) must carry 58,1 after this
+	// runs; the not_empty probe is true before, false after (fresh installs
+	// apply, an applied database skips).
+	// Twin: utils/sql/20261117_raid_target_blind_immunity_v448.sql (keep in sync).
+	// Rollback: utils/sql/20261117_raid_target_blind_immunity_v448_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 448,
+		.description = "20261117_raid_target_blind_immunity_v448",
+		.check = "SELECT 1 FROM npc_types WHERE id IN (73057, 214083, 39159) AND CONCAT('^', COALESCE(special_abilities,''), '^') NOT REGEXP '(^|\\\\^)58,1\\\\^' LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"BLIND448(
+SET NAMES utf8mb4;
+START TRANSACTION;
+UPDATE npc_types
+SET special_abilities = TRIM(BOTH '^' FROM REGEXP_REPLACE(
+      CONCAT('^', TRIM(TRAILING '^' FROM COALESCE(special_abilities, '')), '^', '14,1^'),
+      '\\^+', '^'))
+WHERE id IN (39159,76011,114586,127001,128120,128132,154145,154161,159690,162065,162244,163057,163156,179141,179152,179154,179158,202377,204065,206046,206068,214052,216048,217076,251901,273736,351118,406150,421098,452079,452108,452121,452133,452150,702065,711088,725038,725041,754229,754259,755060,1120000800,1120000801,1120001070,1120001071,1520001313,1520001314)
+  AND CONCAT('^', COALESCE(special_abilities, ''), '^') NOT REGEXP '(^|\\^)14,1\\^';
+UPDATE npc_types
+SET special_abilities = TRIM(BOTH '^' FROM REGEXP_REPLACE(
+      CONCAT('^', TRIM(TRAILING '^' FROM COALESCE(special_abilities, '')), '^', '17,1^'),
+      '\\^+', '^'))
+WHERE id IN (39159,71021,71059,71065,71076,76011,103055,103056,114586,127001,128120,128132,154145,154161,162065,162244,163057,163156,179141,179152,179154,179158,202377,204065,206046,206068,214052,216048,217076,251901,273736,294343,294577,305004,306019,309061,351118,406150,421098,452079,452108,452121,452133,452150,702065,711088,725038,725041,754229,754259,755060,1120000800,1120000801,1120001070,1120001071,1520001313,1520001314)
+  AND CONCAT('^', COALESCE(special_abilities, ''), '^') NOT REGEXP '(^|\\^)17,1\\^';
+UPDATE npc_types
+SET special_abilities = TRIM(BOTH '^' FROM REGEXP_REPLACE(
+      CONCAT('^', TRIM(TRAILING '^' FROM COALESCE(special_abilities, '')), '^', '58,1^'),
+      '\\^+', '^'))
+WHERE id IN (39159,71012,71021,71057,71059,71065,71072,71075,71076,86014,87151,89154,89181,91093,94009,96073,102112,102126,102134,103056,103080,105182,114583,114586,117073,119112,120084,123115,128089,128095,128120,128132,151255,154138,159690,162065,162244,163057,163097,163156,163231,179141,179152,179154,179157,179158,202377,218019,218042,218130,251901,273736,284074,284097,351118,406150,421098,446090,452079,452108,452121,452133,452150,702065,711088,725038,725041,754229,754259,755060,1120000800,1120000801,1120001070,1120001071,1120002002,1120002003,1120002004,1120002005)
+  AND CONCAT('^', COALESCE(special_abilities, ''), '^') NOT REGEXP '(^|\\^)58,1\\^';
+UPDATE npc_types
+SET special_abilities = TRIM(BOTH '^' FROM REGEXP_REPLACE(
+      CONCAT('^', TRIM(TRAILING '^' FROM COALESCE(special_abilities, '')), '^', '58,1^'),
+      '\\^+', '^'))
+WHERE level >= 45
+  AND id NOT BETWEEN 478700 AND 478749
+  AND raid_target = 1
+  AND CONCAT('^', COALESCE(special_abilities, ''), '^') NOT REGEXP '(^|\\^)58,1\\^';
+COMMIT;
+)BLIND448",
+		.content_schema_update = false,
+	},
 };
