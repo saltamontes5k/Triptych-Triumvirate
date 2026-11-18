@@ -179,11 +179,19 @@ bool SpawnBinding(const Binding &binding, float x, float y, float z, float headi
 	}
 
 	npc->GiveNPCTypeData(type.release());
+	// See nms_housing_actors.cpp: Mob::AI_Stop must run first so pAIControlled is false before
+	// NPC::AI_Stop nulls the autocast timer, or NPC::AI_IdleCastCheck dereferences null.
+	npc->Mob::AI_Stop();
 	npc->AI_Stop();
 	npc->SetInvul(true);
 	npc->SetEntityVariable("housing_service", Name(binding.service));
 	npc->SetEntityVariable("housing_service_estate", std::to_string(binding.door_id));
 	npc->SetEntityVariable("housing_service_row", std::to_string(binding.row_id));
+	// Read by Mob::FillSpawnStruct: the spawn tail then carries the housing identity, which is
+	// what makes the client treat this NPC as an estate item and not a stray merchant.
+	npc->SetEntityVariable("housing_item_guid", NmsHousingActors::GuidForRow(binding.row_id));
+	npc->SetEntityVariable("housing_estate_id", std::to_string(binding.door_id));
+	npc->SetEntityVariable("housing_item_row", std::to_string(binding.row_id));
 	npc->SetEntityVariable("housing_service_guild", std::to_string(binding.guild_id));
 	npc->SaveGuardSpot();
 

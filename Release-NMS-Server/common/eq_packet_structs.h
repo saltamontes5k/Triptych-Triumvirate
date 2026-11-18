@@ -391,6 +391,13 @@ union
 	bool buyer;
 	bool untargetable;
 	uint32 npc_tint_id;
+
+	// Housing actor binding, carried in the RoF2 spawn tail as a 16-character item GUID plus
+	// the estate and item ids. Zero GUID / 0xffffffff ids mean "not a housing actor" and encode
+	// as the sentinel the client already ignores. See zone/mob.cpp FillSpawnStruct.
+	char housing_item_guid[17];
+	uint32 housing_estate_id;
+	uint32 housing_item_id;
 };
 
 struct PlayerState_Struct {

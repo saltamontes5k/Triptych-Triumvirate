@@ -111,6 +111,12 @@ bool Spawn(Client *c, uint32_t estate_id, uint32_t row_id, uint32_t npc_type_id,
 	// A house guest is scenery. Nothing may attack it, it holds still, and it keeps the
 	// spot it was placed at instead of wandering off the lot.
 	npc->SetInvul(true);
+	// Mob::AI_Stop clears pAIControlled -- the flag Mob::AI_Process returns on at its first line.
+	// NPC::AI_Stop only clears waypoints and the autocast timer. Calling the NPC override alone
+	// leaves the mob "AI controlled" with a null autocast timer, and the very next Process tick
+	// dereferences it inside NPC::AI_IdleCastCheck: that is the 0x8 access violation a spawned
+	// service NPC caused in phinterior3a1 on 2026-11-17. Mob first, then the NPC override.
+	npc->Mob::AI_Stop();
 	npc->AI_Stop();
 
 	entity_list.AddNPC(npc);
@@ -131,9 +137,12 @@ bool Spawn(Client *c, uint32_t estate_id, uint32_t row_id, uint32_t npc_type_id,
 	// The binding is also carried as entity variables so a later pickup, inspect or
 	// eligibility re-check can find the row from the entity alone -- and so a GM can see
 	// what an actor is bound to without a DB read.
+	// These three names are read by Mob::FillSpawnStruct, so the RoF2 spawn tail can carry the
+	// binding from the very first packet instead of relying on the 0x21ea follow-up alone.
 	npc->SetEntityVariable("housing_estate_id", std::to_string(estate_id));
-	npc->SetEntityVariable("housing_row_id", std::to_string(row_id));
+	npc->SetEntityVariable("housing_item_row", std::to_string(row_id));
 	npc->SetEntityVariable("housing_item_guid", published.guid);
+	npc->SetEntityVariable("housing_row_id", std::to_string(row_id));
 	if (item_id) {
 		npc->SetEntityVariable("housing_item_id", std::to_string(item_id));
 	}

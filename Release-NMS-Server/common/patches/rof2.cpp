@@ -5059,9 +5059,19 @@ namespace RoF2
 			// SplineID -- no idea
 			Buffer += 8;
 			VARSTRUCT_ENCODE_TYPE(uint8, Buffer, emu->IsMercenary);
-			VARSTRUCT_ENCODE_STRING(Buffer, "0000000000000000"); // RealEstateItemGuid
-			VARSTRUCT_ENCODE_TYPE(uint32, Buffer, 0xffffffff); // RealEstateID
-			VARSTRUCT_ENCODE_TYPE(uint32, Buffer, 0xffffffff); // RealEstateItemID
+			// The original spawn tail binds an ordinary interactive NPC to housing custody.
+			// A bound service/pet actor carries the canonical 16-character GUID plus the estate
+			// and item ids; anything else sends the sentinel (zeroes + 0xffffffff) exactly as this
+			// encoder did before, so ordinary NPCs are byte-for-byte unchanged.
+			const bool housing_bound =
+				emu->housing_item_guid[16] == '\0' &&
+				std::strlen(emu->housing_item_guid) == 16 &&
+				std::strspn(emu->housing_item_guid, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-") == 16 &&
+				emu->housing_estate_id && emu->housing_estate_id != 0xffffffff &&
+				emu->housing_item_id && emu->housing_item_id != 0xffffffff;
+			VARSTRUCT_ENCODE_STRING(Buffer, housing_bound ? emu->housing_item_guid : "0000000000000000"); // RealEstateItemGuid
+			VARSTRUCT_ENCODE_TYPE(uint32, Buffer, housing_bound ? emu->housing_estate_id : 0xffffffff); // RealEstateID
+			VARSTRUCT_ENCODE_TYPE(uint32, Buffer, housing_bound ? emu->housing_item_id : 0xffffffff); // RealEstateItemID
 			// 29 zero bytes follow
 			// PhysicsEffects follow here ... unsure what they are but it's a count followed by a struct like {spellid, casterid, effectid, baseeffect}
 			Buffer += 29;
