@@ -20,6 +20,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 #include "../common/opcodemgr.h"
 #include "../common/raid.h"
 #include "../common/data_bucket.h"
+#include "../common/evolving_items.h"
 #include "achievement_manager.h"
 #include "nms_housing_service.h"
 
@@ -4136,6 +4137,15 @@ void Client::Handle_OP_AugmentItem(const EQApplicationPacket *app)
 
 						aug = tobe_auged->GetAugment(in_augment->augment_index);
 						if (aug) {
+							// Evolving augs socket as first-class items: ensure the
+							// evolve row exists and arm the equip timer (the cursor
+							// clone carried a disabled timer).
+							if (aug->IsEvolving()) {
+								EvolvingItemsManager::Instance()->DoLootChecks(
+									CharacterID(), static_cast<uint16>(item_slot), *aug
+								);
+							}
+
 							std::vector<std::any> args;
 							args.push_back(aug);
 
