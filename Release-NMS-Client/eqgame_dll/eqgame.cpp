@@ -169,7 +169,7 @@ static void InitializeEvolvingTabPatch() {
   *(DWORD *)(code + 9) = EvoLoopHeadAddr - jle_next;
 
   DWORD jmp_next = (DWORD)cave + 18;               // after the 5-byte jmp
-  *(DWORD *)(code + 13) = EvoLoopExitAddr - jmp_next;
+  *(DWORD *)(code + 14) = EvoLoopExitAddr - jmp_next;
 
   memcpy(cave, code, sizeof(code));
 
