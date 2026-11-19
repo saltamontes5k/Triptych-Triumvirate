@@ -7086,7 +7086,13 @@ namespace RoF2
 
 			evotop.final_item_id    = inst->GetEvolveFinalItemID();
 			evotop.evolve_level     = item->EvolvingLevel;
-			evotop.progress         = inst->GetEvolveProgression();
+			// Maxed items never accrue at their final stage, so their stored
+			// progress reads 0 - the client renders that never-live state with
+			// a red icon border. Live showed maxed evolving items as purple
+			// (a full bar), so report 100% at max level.
+			evotop.progress         = (item->EvolvingLevel >= item->EvolvingMax)
+				                          ? 100.0
+				                          : inst->GetEvolveProgression();
 			evotop.activated        = inst->GetEvolveActivated();
 			evotop.evolve_max_level = item->EvolvingMax;
 
