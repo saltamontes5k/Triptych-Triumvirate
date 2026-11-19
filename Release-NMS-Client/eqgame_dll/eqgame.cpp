@@ -116,6 +116,71 @@ void PatchA(LPVOID address, const void *dwValue, SIZE_T dwBytes) {
   VirtualProtect((void *)address, dwBytes, oldProtect, &oldProtect);
 }
 
+// --- Evolution tab enumeration patch -------------------------------------
+// The Evolution tab populate (sub_692050) iterates client item-array
+// indices 0..22 (worn slots) only, so loose evolving items - including
+// lineage augs sitting in bags or main inventory - never appear in the tab
+// and players have no visible marker for them. The populate's loop tail is
+//
+//   0x6922AC  83 FD 16        cmp ebp, 16h
+//   0x6922AF  0F 8E rel32     jle loop_head (0x6920C0)
+//
+// This patch redirects the jle into a cave that compares the index against
+// a wider bound before falling through to the loop-exit path. Out-of-range
+// indices return null from the item accessor (it bounds-checks against the
+// array size) and are skipped by the populate's own null check. Socketed
+// augments are sub-items of their worn parent, not array entries - they
+// accrue and evolve server-side regardless of this listing.
+static const DWORD EvoPopulateCmpAddr = 0x006922AC; // 83 FD 16 (cmp ebp, 16h)
+static const DWORD EvoPopulateJleAddr = 0x006922AF; // 0F 8E rel32
+static const DWORD EvoLoopHeadAddr    = 0x006920C0; // loop head
+static const DWORD EvoLoopExitAddr    = 0x006922B5; // loop exit (mov ecx, [esi+2ACh])
+static DWORD EvoTabEnumerationBound   = 2000;       // client array positions to scan
+                                                     // (worn + general + bags; excludes bank)
+
+static void InitializeEvolvingTabPatch() {
+  // Signature guard: only patch the known build, skip gracefully otherwise.
+  unsigned char expected[] = {0x83, 0xFD, 0x16, 0x0F, 0x8E};
+  unsigned char actual[5] = {};
+  memcpy(actual, (const void *)EvoPopulateCmpAddr, 5);
+  if (memcmp(actual, expected, 5) != 0) {
+    return;
+  }
+
+  BYTE *cave = (BYTE *)VirtualAlloc(nullptr, 32, MEM_COMMIT | MEM_RESERVE,
+                                    PAGE_EXECUTE_READWRITE);
+  if (!cave) {
+    return;
+  }
+
+  // mov eax, [bound]; cmp ebp, eax; jle loop_head; jmp loop_exit
+  BYTE code[] = {
+      0xA1, 0x00, 0x00, 0x00, 0x00,               // mov eax, [bound_abs32]
+      0x3B, 0xE8,                                  // cmp ebp, eax
+      0x0F, 0x8E, 0x00, 0x00, 0x00, 0x00,          // jle loop_head (rel32)
+      0xE9, 0x00, 0x00, 0x00, 0x00,                // jmp loop_exit (rel32)
+  };
+
+  *(DWORD *)(code + 1) = (DWORD)&EvoTabEnumerationBound;
+
+  DWORD jle_next = (DWORD)cave + 11;               // after the 6-byte jle
+  *(DWORD *)(code + 9) = EvoLoopHeadAddr - jle_next;
+
+  DWORD jmp_next = (DWORD)cave + 17;               // after the 5-byte jmp
+  *(DWORD *)(code + 13) = EvoLoopExitAddr - jmp_next;
+
+  memcpy(cave, code, sizeof(code));
+
+  // Redirect the loop tail's jle into the cave (jmp rel32 + nop padding).
+  BYTE redirect[6];
+  redirect[0] = 0xE9;
+  *(DWORD *)(redirect + 1) = (DWORD)cave - (EvoPopulateJleAddr + 5);
+  redirect[5] = 0x90;
+
+  PatchA((LPVOID)EvoPopulateJleAddr, redirect, 6);
+}
+
+
 char bMySEQDetected = 3;
 
 // Function Addr's
@@ -1863,6 +1928,7 @@ void InitHooks() {
   InitOffsets();
   GetEQPath(gszEQPath);
   InitializeCriticalSection(&gDetourCS);
+  InitializeEvolvingTabPatch();
 
   if (isMQInjectsEnabled) {
     InitializeMQ2Detours();
