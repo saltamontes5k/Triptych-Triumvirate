@@ -131,23 +131,36 @@ void PatchA(LPVOID address, const void *dwValue, SIZE_T dwBytes) {
 // array size) and are skipped by the populate's own null check. Socketed
 // augments are sub-items of their worn parent, not array entries - they
 // accrue and evolve server-side regardless of this listing.
-static const DWORD EvoPopulateCmpAddr = 0x006922AC; // 83 FD 16 (cmp ebp, 16h)
-static const DWORD EvoPopulateJleAddr = 0x006922AF; // 0F 8E rel32
-static const DWORD EvoLoopHeadAddr    = 0x006920C0; // loop head
-static const DWORD EvoLoopExitAddr    = 0x006922B5; // loop exit (mov ecx, [esi+2ACh])
-static DWORD EvoTabEnumerationBound   = 32767;      // whole client item array;
-                                                     // the accessor bounds-checks and the
-                                                     // populate skips nulls, so the wide
-                                                     // bound is safe (bank items list too)
+// Static VAs for the populate's loop tail. Every use below is rebased with
+// the tree-wide (static - 0x400000) + baseAddress convention: the exe does
+// not reliably load at its preferred base (mandatory ASLR relocates even
+// non-DYNAMIC_BASE images), and an uncorrected read here faults during
+// DllMain, which the loader surfaces as 0xc0000142 at client start.
+static DWORD EvoTabEnumerationBound = 32767; // whole client item array;
+                                             // the accessor bounds-checks and the
+                                             // populate skips nulls, so the wide
+                                             // bound is safe (bank items list too)
+
+static void InitializeEvolvingTabDetours();
 
 static void InitializeEvolvingTabPatch() {
-  // Signature guard: only patch the known build, skip gracefully otherwise.
-  unsigned char expected[] = {0x83, 0xFD, 0x16, 0x0F, 0x8E};
-  unsigned char actual[5] = {};
-  memcpy(actual, (const void *)EvoPopulateCmpAddr, 5);
-  if (memcmp(actual, expected, 5) != 0) {
-    return;
-  }
+  __try {
+    const DWORD base = baseAddress;
+    if (!base) {
+      return;
+    }
+    const DWORD EvoPopulateCmpAddr = 0x006922AC - 0x400000 + base; // 83 FD 16 (cmp ebp, 16h)
+    const DWORD EvoPopulateJleAddr = 0x006922AF - 0x400000 + base; // 0F 8E rel32
+    const DWORD EvoLoopHeadAddr    = 0x006920C0 - 0x400000 + base; // loop head
+    const DWORD EvoLoopExitAddr    = 0x006922B5 - 0x400000 + base; // loop exit (mov ecx, [esi+2ACh])
+
+    // Signature guard: only patch the known build, skip gracefully otherwise.
+    unsigned char expected[] = {0x83, 0xFD, 0x16, 0x0F, 0x8E};
+    unsigned char actual[5]  = {};
+    memcpy(actual, (const void *)EvoPopulateCmpAddr, 5);
+    if (memcmp(actual, expected, 5) != 0) {
+      return;
+    }
 
   BYTE *cave = (BYTE *)VirtualAlloc(nullptr, 32, MEM_COMMIT | MEM_RESERVE,
                                     PAGE_EXECUTE_READWRITE);
@@ -179,7 +192,261 @@ static void InitializeEvolvingTabPatch() {
   *(DWORD *)(redirect + 1) = (DWORD)cave - (EvoPopulateJleAddr + 5);
   redirect[5] = 0x90;
 
-  PatchA((LPVOID)EvoPopulateJleAddr, redirect, 6);
+    PatchA((LPVOID)EvoPopulateJleAddr, redirect, 6);
+
+    InitializeEvolvingTabDetours();
+  }
+  __except (EXCEPTION_EXECUTE_HANDLER) {
+    // A patch fault must never fail client load; the tab just stays stock.
+  }
+}
+
+// --- Evolution tab socketed-aug rows (Phase 2) ------------------------------
+// The populate only lists client item-ARRAY entries; socketed augments live
+// nested inside their parent, so no loop bound can reach them. The server's
+// per-kill EvolveItem pushes (OP_EvolveItem action 0, the EvolveItemToggle
+// wire shape) are the only signal naming them client-side. Tap the client's
+// evolve handler (sub_461120, __cdecl, rets clean: verified 'retn') to
+// collect those unique ids, then after every populate pass resolve each id
+// through the client's uid lookup (sub_586180, which covers nested items)
+// and append a row mirroring the stock column build byte-for-byte:
+//   rowAdd   sub_8580C0 __stdcall(&cxstr, -1, tag, 0, nullptr) -> row index
+//   col icon sub_857540 __thiscall(ctrl, row, col, iconRes)
+//   col text sub_8575B0 __thiscall(ctrl, row, col, &cxstr)
+//   strings  sub_805C20/sub_805DE0 __thiscall(&cxstr, cstr); free sub_805B20
+//            __stdcall(buf); "%%d%%" via sub_8079C0 __cdecl(&cxstr, fmt, int)
+// Item state offsets: progress double +32, evolve level +264 (0x108),
+// activated byte +306 (0x132), isEvolving +268. Every fetched item holds a
+// reference (+4 refcount) that must be released (InterlockedDecrement,
+// vtable+4 dtor at zero) - the stock populate's own discipline.
+// Dedupe: one walk of the same array the trampoline just listed (non-null +
+// isEvolving), compared by resolved pointer, so worn/bagged items - whose
+// uids also appear in the pushes - never double-row.
+
+typedef void *(__thiscall *EvoLookup_t)(void *thiz, void **out, unsigned int uidLo,
+                                        unsigned int uidHi, void *slotOut);
+typedef void   (__thiscall *EvoAccessor_t)(void *arrThis, void **out, int index);
+typedef int    (__stdcall  *EvoRowAdd_t)(void *cx, int insertAt, int tag, int arg4,
+                                         const char *src);
+typedef void   (__thiscall *EvoColIcon_t)(void *ctrl, int row, int col, unsigned int iconRes);
+typedef void   (__thiscall *EvoColText_t)(void *ctrl, int row, int col, void *cx);
+typedef void * (__thiscall *EvoStrFromCstr_t)(void *cx, const char *cstr);
+typedef void   (__stdcall  *EvoStrFree_t)(void *buf);
+typedef void * (__cdecl   *EvoFmtPct_t)(void *cx, const char *fmt, ...);
+typedef unsigned int (__thiscall *EvoIconId_t)(void *item);
+typedef unsigned int (__thiscall *EvoIconRes_t)(void *iconMgr, unsigned int iconId);
+typedef const char *(__thiscall *EvoItemCstr_t)(void *item);
+typedef const char *(__thiscall *EvoStrTbl_t)(void *tbl, unsigned int id, unsigned int arg);
+typedef void   (__thiscall *EvoCtrlVoid_t)(void *ctrl);
+typedef void   (__thiscall *EvoItemDtor_t)(void *item, int flag);
+
+static DWORD EvoRebase(DWORD staticVa) {
+  return staticVa - 0x400000 + baseAddress;
+}
+
+static unsigned __int64 g_evolveUids[512];
+static int g_evolveUidCount = 0;
+
+static void EvolveTrackUid(unsigned __int64 uid) {
+  for (int i = 0; i < g_evolveUidCount; i++) {
+    if (g_evolveUids[i] == uid) {
+      return;
+    }
+  }
+  if (g_evolveUidCount < 512) {
+    g_evolveUids[g_evolveUidCount++] = uid;
+  }
+}
+
+DETOUR_TRAMPOLINE_EMPTY(void __cdecl EvolveHandler_Trampoline(void *pkt, void *arg2));
+
+void __cdecl EvolveHandler_Detour(void *pkt, void *arg2) {
+  __try {
+    if (pkt && *(unsigned int *)pkt == 0) { // action 0 = UPDATE_ITEMS push
+      unsigned __int64 uid = *(unsigned __int64 *)((char *)pkt + 8);
+      if (uid) {
+        EvolveTrackUid(uid);
+      }
+    }
+  }
+  __except (EXCEPTION_EXECUTE_HANDLER) {
+  }
+  EvolveHandler_Trampoline(pkt, arg2);
+}
+
+static void EvoReleaseItem(void *item) {
+  if (!item) {
+    return;
+  }
+  LONG refs = InterlockedDecrement((volatile LONG *)((char *)item + 4));
+  if (refs == 0) {
+    void *vtable = *(void **)item;
+    ((EvoItemDtor_t)(*(void **)((char *)vtable + 4)))(item, 1);
+  }
+}
+
+static void EvolveAppendRow(void *ctrl, void *item, int tag) {
+  const char *empty      = (const char *)EvoRebase(0x00A17E80); // Directory ""
+  void *iconMgr          = (void *)*(DWORD *)EvoRebase(0x00F71398);
+  void *strTbl           = (void *)*(DWORD *)EvoRebase(0x00DD25C4);
+  EvoStrFromCstr_t build = (EvoStrFromCstr_t)EvoRebase(0x00805C20);
+  EvoStrFromCstr_t apply = (EvoStrFromCstr_t)EvoRebase(0x00805DE0);
+  EvoStrFree_t     release = (EvoStrFree_t)EvoRebase(0x00805B20);
+  EvoRowAdd_t      rowAdd = (EvoRowAdd_t)EvoRebase(0x008580C0);
+  EvoColIcon_t     colIcon = (EvoColIcon_t)EvoRebase(0x00857540);
+  EvoColText_t     colText = (EvoColText_t)EvoRebase(0x008575B0);
+  EvoIconId_t      iconIdOf = (EvoIconId_t)EvoRebase(0x007B2FB0);
+  EvoIconRes_t     iconResOf = (EvoIconRes_t)EvoRebase(0x00665A60);
+  EvoItemCstr_t    nameOf = (EvoItemCstr_t)EvoRebase(0x007B06E0);
+  EvoStrTbl_t      strOf = (EvoStrTbl_t)EvoRebase(0x007D0660);
+  EvoFmtPct_t      fmt = (EvoFmtPct_t)EvoRebase(0x008079C0);
+
+  void *cxRow = nullptr;
+  build(&cxRow, empty);
+  int row = rowAdd(&cxRow, -1, tag, 0, nullptr);
+  if (cxRow) {
+    release(cxRow);
+  }
+  cxRow = nullptr;
+
+  void *cx = nullptr;
+  unsigned int res = iconResOf(iconMgr, iconIdOf(item));
+  colIcon(ctrl, row, 0, res);
+
+  build(&cx, nameOf(item));
+  colText(ctrl, row, 1, &cx);
+  if (cx) {
+    release(cx);
+  }
+  cx = nullptr;
+
+  char buf[16];
+  sprintf(buf, "%d", *(int *)((char *)item + 264));
+  build(&cx, buf);
+  colText(ctrl, row, 2, &cx);
+  if (cx) {
+    release(cx);
+  }
+  cx = nullptr;
+
+  int pct = (int)*(double *)((char *)item + 32);
+  fmt(&cx, "%d%%", pct);
+  colText(ctrl, row, 3, &cx);
+  if (cx) {
+    release(cx);
+  }
+  cx = nullptr;
+
+  if (*(BYTE *)((char *)item + 306)) {
+    apply(&cx, strOf(strTbl, 13219, 0)); // "yes"
+  } else {
+    apply(&cx, empty);
+  }
+  colText(ctrl, row, 4, &cx);
+  if (cx) {
+    release(cx);
+  }
+  cx = nullptr;
+}
+
+static void EvolveTabAppendPass() {
+  __try {
+    if (!baseAddress || !g_evolveUidCount) {
+      return;
+    }
+    void *win = (void *)*(DWORD *)EvoRebase(0x00D1FC8C);
+    if (!win) {
+      return;
+    }
+    void *ctrl = (void *)*(DWORD *)((char *)win + 0x2AC); // EI_ItemList
+    if (!ctrl) {
+      return;
+    }
+    void *mgr = (void *)*(DWORD *)EvoRebase(0x00DD261C);
+    if (!mgr) {
+      return;
+    }
+
+    // One walk mirrors the trampoline's own pass: keep the pointers it
+    // listed (non-null + isEvolving), release everything.
+    static void *listed[32768];
+    int listedCount = 0;
+    DWORD q = *(DWORD *)((char *)mgr + 8);
+    void *arrThis = (char *)mgr + *(DWORD *)(q + 4) + 8;
+    EvoAccessor_t accessor = (EvoAccessor_t)EvoRebase(0x0042DEC0);
+    int bound = (int)EvoTabEnumerationBound;
+    if (bound > 32767) {
+      bound = 32767;
+    }
+    for (int i = 0; i <= bound; i++) {
+      void *it = nullptr;
+      accessor(arrThis, &it, i);
+      if (it) {
+        if (*(BYTE *)((char *)it + 268) && listedCount < 32768) {
+          listed[listedCount++] = it;
+        }
+        EvoReleaseItem(it);
+      }
+    }
+
+    EvoLookup_t lookup = (EvoLookup_t)EvoRebase(0x00586180);
+    bool appended = false;
+    for (int n = 0; n < g_evolveUidCount; n++) {
+      unsigned __int64 uid = g_evolveUids[n];
+      void *item = nullptr;
+      struct {
+        unsigned int lo;
+        unsigned short hi;
+      } slot = {0, 0};
+      lookup(mgr, &item, (unsigned int)uid, (unsigned int)(uid >> 32), &slot);
+      if (!item) {
+        continue;
+      }
+      bool dup = false;
+      for (int i = 0; i < listedCount; i++) {
+        if (listed[i] == item) {
+          dup = true;
+          break;
+        }
+      }
+      if (!dup) {
+        EvolveAppendRow(ctrl, item, (int)slot.lo);
+        appended = true;
+      }
+      EvoReleaseItem(item);
+    }
+
+    if (appended) {
+      // Same post-loop refresh the stock populate performs.
+      ((EvoCtrlVoid_t)(*(void **)((char *)*(void **)ctrl + 388)))(ctrl);
+    }
+  }
+  __except (EXCEPTION_EXECUTE_HANDLER) {
+  }
+}
+
+// The populate is __usercall(a1@ecx window, a2@edi arg), so a plain detour
+// would clobber edi. This shim calls the trampoline with the untouched
+// entry registers (the call itself matches the original's entry stack
+// shape), then appends the tracked rows, then returns to the caller.
+DETOUR_TRAMPOLINE_EMPTY(void __cdecl EvolvePopulate_Trampoline());
+
+__declspec(naked) void EvolvePopulate_Shim() {
+  __asm {
+    call EvolvePopulate_Trampoline
+    call EvolveTabAppendPass
+    ret
+  }
+}
+
+static void InitializeEvolvingTabDetours() {
+  if (!baseAddress) {
+    return;
+  }
+  // Both detours ride the populate's loop-tail signature guard in the
+  // caller, so the addresses below match the loaded exe.
+  EzDetour(EvoRebase(0x00461120), EvolveHandler_Detour, EvolveHandler_Trampoline);
+  EzDetour(EvoRebase(0x00692050), EvolvePopulate_Shim, EvolvePopulate_Trampoline);
 }
 
 
