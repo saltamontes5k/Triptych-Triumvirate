@@ -316,11 +316,19 @@ void Client::ProcessEvolvingInstance(
 					break;
 				}
 
+				// Final-stage items have no upgrade chain (GetMaxUpgrade
+				// returns null when the item IS the max tier) and no further
+				// evolution - skip them; the retired slot-21 system likewise
+				// never accrued fully-upgraded items.
+				if (inst->GetEvolveLvl() >= inst->GetMaxEvolveLvl()) {
+					break;
+				}
+
 				const int conlevel = static_cast<int>(Mob::GetLevelCon(GetLevel(), mob->GetLevel()));
 				const int item_tier = static_cast<int>(inst->GetID() / 1000000);
 
 				EQ::ItemInstance *max_upgrade = inst->GetMaxUpgrade(database);
-				const float energy = GetBaseExpValueForKill(conlevel, item_tier, max_upgrade);
+				const float energy = GetBaseExpValueForKill(conlevel, item_tier, max_upgrade ? max_upgrade : inst);
 				safe_delete(max_upgrade);
 
 				const uint64 energy_units = static_cast<uint64>(energy * 100.0f + 0.5f);

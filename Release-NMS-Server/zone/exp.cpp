@@ -976,7 +976,9 @@ bool Client::AddItemExperience(EQ::ItemInstance* item, int conlevel)
 	int   item_tier 		  = item->GetID() / 1000000;
 	EQ::ItemInstance* max_upgrade_item = item->GetMaxUpgrade(database);
 	float cur_item_experience = Strings::ToFloat(item->GetCustomData("Exp"), 0);
-	float new_item_experience = GetBaseExpValueForKill(conlevel, static_cast<int>(upgrade_item->GetID() / 1000000), max_upgrade_item);
+	// A max-tier item has no upgrade chain (GetMaxUpgrade returns null); its
+	// own gearscore stands in as the final-item value.
+	float new_item_experience = GetBaseExpValueForKill(conlevel, static_cast<int>(upgrade_item->GetID() / 1000000), max_upgrade_item ? max_upgrade_item : item);
 	float new_percentage = std::min(100.0f, cur_item_experience + new_item_experience);
 	safe_delete(max_upgrade_item);
 
