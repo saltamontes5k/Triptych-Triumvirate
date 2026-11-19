@@ -165,10 +165,10 @@ static void InitializeEvolvingTabPatch() {
 
   *(DWORD *)(code + 1) = (DWORD)&EvoTabEnumerationBound;
 
-  DWORD jle_next = (DWORD)cave + 11;               // after the 6-byte jle
+  DWORD jle_next = (DWORD)cave + 13;               // after the 6-byte jle
   *(DWORD *)(code + 9) = EvoLoopHeadAddr - jle_next;
 
-  DWORD jmp_next = (DWORD)cave + 17;               // after the 5-byte jmp
+  DWORD jmp_next = (DWORD)cave + 18;               // after the 5-byte jmp
   *(DWORD *)(code + 13) = EvoLoopExitAddr - jmp_next;
 
   memcpy(cave, code, sizeof(code));
