@@ -135,8 +135,10 @@ static const DWORD EvoPopulateCmpAddr = 0x006922AC; // 83 FD 16 (cmp ebp, 16h)
 static const DWORD EvoPopulateJleAddr = 0x006922AF; // 0F 8E rel32
 static const DWORD EvoLoopHeadAddr    = 0x006920C0; // loop head
 static const DWORD EvoLoopExitAddr    = 0x006922B5; // loop exit (mov ecx, [esi+2ACh])
-static DWORD EvoTabEnumerationBound   = 2000;       // client array positions to scan
-                                                     // (worn + general + bags; excludes bank)
+static DWORD EvoTabEnumerationBound   = 32767;      // whole client item array;
+                                                     // the accessor bounds-checks and the
+                                                     // populate skips nulls, so the wide
+                                                     // bound is safe (bank items list too)
 
 static void InitializeEvolvingTabPatch() {
   // Signature guard: only patch the known build, skip gracefully otherwise.
