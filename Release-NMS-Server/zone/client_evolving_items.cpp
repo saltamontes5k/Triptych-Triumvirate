@@ -325,7 +325,13 @@ void Client::ProcessEvolvingInstance(
 				}
 
 				const int conlevel = static_cast<int>(Mob::GetLevelCon(GetLevel(), mob->GetLevel()));
-				const int item_tier = static_cast<int>(inst->GetID() / 1000000);
+				// The energy floors key on the UPGRADE TARGET's tier (the
+				// retired slot-21 caller passed the next tier's id), not the
+				// item's own tier: tier+1 = floor 0.75/cap 5.0 from base,
+				// floor 0.075/cap 1.0 from Enchanted. Passing the item's own
+				// tier left base items un-floored, and the gearscore
+				// division crushed their per-kill energy to ~0.
+				const int item_tier = static_cast<int>(inst->GetID() / 1000000) + 1;
 
 				EQ::ItemInstance *max_upgrade = inst->GetMaxUpgrade(database);
 				const float energy = GetBaseExpValueForKill(conlevel, item_tier, max_upgrade ? max_upgrade : inst);

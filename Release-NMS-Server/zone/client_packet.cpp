@@ -4139,11 +4139,28 @@ void Client::Handle_OP_AugmentItem(const EQApplicationPacket *app)
 						if (aug) {
 							// Evolving augs socket as first-class items: ensure the
 							// evolve row exists and arm the equip timer (the cursor
-							// clone carried a disabled timer).
+							// clone carried a disabled timer). Socketed augs can
+							// never appear in the client's Evolution tab (it lists
+							// inventory-slot items only), so auto-activate them in
+							// worn gear.
 							if (aug->IsEvolving()) {
 								EvolvingItemsManager::Instance()->DoLootChecks(
 									CharacterID(), static_cast<uint16>(item_slot), *aug
 								);
+
+								if (item_slot >= EQ::invslot::EQUIPMENT_BEGIN &&
+									item_slot <= EQ::invslot::EQUIPMENT_END &&
+									!aug->GetEvolveActivated()) {
+									auto row = CharacterEvolvingItemsRepository::FindOne(
+										database, aug->GetEvolveUniqueID()
+									);
+									if (row.id) {
+										row.activated = 1;
+										CharacterEvolvingItemsRepository::ReplaceOne(database, row);
+									}
+
+									aug->SetEvolveActivated(true);
+								}
 							}
 
 							std::vector<std::any> args;
