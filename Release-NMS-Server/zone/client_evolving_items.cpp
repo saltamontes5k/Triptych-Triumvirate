@@ -80,6 +80,10 @@ void Client::SendEvolvingPacket(const int8 action, const CharacterEvolvingItemsR
 	);
 
 	data->action     = action;
+	// The stock client never reads unknown_004; our dll uses it to name the
+	// item an evolving id belongs to (a socketed augment is not in the client's
+	// uid map, and the item packet carries augments as bare item ids).
+	data->unknown_004 = item.item_id;
 	data->unique_id  = item.id;
 	data->percentage = item.progression;
 	data->activated  = item.activated;

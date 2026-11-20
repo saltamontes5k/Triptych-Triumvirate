@@ -208,8 +208,9 @@ static void InitializeEvolvingTabPatch() {
 // wire shape) are the only signal naming them client-side. Tap the client's
 // evolve handler (sub_461120, __cdecl, rets clean: verified 'retn') to
 // collect those unique ids, then after every populate pass resolve each id
-// through the client's uid lookup (sub_586180, which covers nested items)
-// and append a row mirroring the stock column build byte-for-byte:
+// through the client's uid lookup (sub_586180, top-level items ONLY - nested
+// augment children are not registered in it, so a miss falls through to the
+// child search below) and append a row mirroring the stock column build:
 //   rowAdd   sub_8580C0 __stdcall(&cxstr, -1, tag, 0, nullptr) -> row index
 //   col icon sub_857540 __thiscall(ctrl, row, col, iconRes)
 //   col text sub_8575B0 __thiscall(ctrl, row, col, &cxstr)
@@ -244,28 +245,83 @@ static DWORD EvoRebase(DWORD staticVa) {
   return staticVa - 0x400000 + baseAddress;
 }
 
+// Phase-2 diagnostics: nms_client_evolve.log records the tap/append chain so
+// a missing aug row names the stage that dropped it.
+static void EvoDiag(const char *fmt, ...) {
+  FILE *f = fopen("nms_client_evolve.log", "a");
+  if (!f) {
+    return;
+  }
+  SYSTEMTIME st;
+  GetLocalTime(&st);
+  fprintf(f, "[%02d:%02d:%02d.%03d] ", st.wHour, st.wMinute, st.wSecond,
+          st.wMilliseconds);
+  va_list args;
+  va_start(args, fmt);
+  vfprintf(f, fmt, args);
+  va_end(args);
+  fprintf(f, "\n");
+  fclose(f);
+}
+
 static unsigned __int64 g_evolveUids[512];
+struct EvoTrackEntry {
+  unsigned int pct;
+  unsigned int itemId; // server item id from pkt+4; 0 = server not updated yet
+  unsigned char act;
+};
+static EvoTrackEntry g_evolveTrack[512];
+static unsigned char g_evolveLogged[512]; // last verdict written for this uid
 static int g_evolveUidCount = 0;
 
-static void EvolveTrackUid(unsigned __int64 uid) {
+// Returns true only for a uid seen for the first time.
+static bool EvolveTrackUid(unsigned __int64 uid, unsigned int pct,
+                           unsigned int itemId, unsigned char act) {
   for (int i = 0; i < g_evolveUidCount; i++) {
     if (g_evolveUids[i] == uid) {
-      return;
+      g_evolveTrack[i].pct = pct; // latest push wins
+      g_evolveTrack[i].act = act;
+      if (itemId) {
+        g_evolveTrack[i].itemId = itemId;
+      }
+      return false;
     }
   }
-  if (g_evolveUidCount < 512) {
-    g_evolveUids[g_evolveUidCount++] = uid;
+  if (g_evolveUidCount >= 512) {
+    // A full table would go blind for the rest of the session; drop the oldest
+    // half instead. The next kill refills whatever is still live.
+    memmove(g_evolveUids, g_evolveUids + 256, sizeof(g_evolveUids[0]) * 256);
+    memmove(g_evolveTrack, g_evolveTrack + 256, sizeof(g_evolveTrack[0]) * 256);
+    memmove(g_evolveLogged, g_evolveLogged + 256, 256);
+    g_evolveUidCount = 256;
+    EvoDiag("tap table full, dropped the oldest 256 entries");
   }
+  int n = g_evolveUidCount++;
+  g_evolveUids[n] = uid;
+  g_evolveTrack[n].pct = pct;
+  g_evolveTrack[n].itemId = itemId;
+  g_evolveTrack[n].act = act;
+  g_evolveLogged[n] = 0;
+  return true;
 }
 
 DETOUR_TRAMPOLINE_EMPTY(void __cdecl EvolveHandler_Trampoline(void *pkt, void *arg2));
 
 void __cdecl EvolveHandler_Detour(void *pkt, void *arg2) {
   __try {
-    if (pkt && *(unsigned int *)pkt == 0) { // action 0 = UPDATE_ITEMS push
+    if (pkt) {
+      unsigned int action = *(unsigned int *)pkt;
       unsigned __int64 uid = *(unsigned __int64 *)((char *)pkt + 8);
-      if (uid) {
-        EvolveTrackUid(uid);
+      // EvolveItemToggle: action @0, unknown_004 @4 (spare, now the item id),
+      // unique_id @8, percentage @16, activated @20 (u32 on the wire).
+      if (action == 0 && uid &&
+          EvolveTrackUid(uid, *(unsigned int *)((char *)pkt + 16),
+                         *(unsigned int *)((char *)pkt + 4),
+                         *(BYTE *)((char *)pkt + 20))) {
+        EvoDiag("tap new uid %I64u pct=%u act=%u itemid=%u", (unsigned __int64)uid,
+                *(unsigned int *)((char *)pkt + 16),
+                (unsigned)*(BYTE *)((char *)pkt + 20),
+                *(unsigned int *)((char *)pkt + 4));
       }
     }
   }
@@ -285,7 +341,8 @@ static void EvoReleaseItem(void *item) {
   }
 }
 
-static void EvolveAppendRow(void *ctrl, void *item, int tag) {
+static void EvolveAppendRow(void *ctrl, void *item, int tag, int pctOv,
+                            int actOv) {
   const char *empty      = (const char *)EvoRebase(0x00A17E80); // Directory ""
   void *iconMgr          = (void *)*(DWORD *)EvoRebase(0x00F71398);
   void *strTbl           = (void *)*(DWORD *)EvoRebase(0x00DD25C4);
@@ -329,7 +386,7 @@ static void EvolveAppendRow(void *ctrl, void *item, int tag) {
   }
   cx = nullptr;
 
-  int pct = (int)*(double *)((char *)item + 32);
+  int pct = pctOv >= 0 ? pctOv : (int)*(double *)((char *)item + 32);
   fmt(&cx, "%d%%", pct);
   colText(ctrl, row, 3, &cx);
   if (cx) {
@@ -337,7 +394,9 @@ static void EvolveAppendRow(void *ctrl, void *item, int tag) {
   }
   cx = nullptr;
 
-  if (*(BYTE *)((char *)item + 306)) {
+  unsigned char active = actOv >= 0 ? (unsigned char)actOv
+                                    : *(BYTE *)((char *)item + 306);
+  if (active) {
     apply(&cx, strOf(strTbl, 13219, 0)); // "yes"
   } else {
     apply(&cx, empty);
@@ -347,6 +406,120 @@ static void EvolveAppendRow(void *ctrl, void *item, int tag) {
     release(cx);
   }
   cx = nullptr;
+}
+
+// --- socketed-augment child rows -------------------------------------------
+// Socketed augments are CONTENTS children of their parent's contents array
+// (pContentsArray @+0xa8, count @+0xac, augs in slots 0..5). They are NOT in
+// the client's uid registry, so the stock handler's lookup misses them and
+// their instance fields (+0x20 progress, +0x132 activated) keep their
+// parse-time values; the wire item packet carries augments as bare item ids,
+// with no instance id and no progress block. Live progress therefore has to
+// come from the push, and the child has to be found by something else.
+//
+// Two handles are tried, cheapest first:
+//   * the child's own uid at +0xf8 (only works if children carry one - the
+//     one-shot dump below is what answers that);
+//   * the item id the server now writes into EvolveItemToggle.unknown_004,
+//     matched against the child's ITEMINFO::ItemNumber.
+// The dump is unconditional: gating it behind a lookup miss means it only runs
+// after an aug actually accrues, which is exactly the event under test.
+static bool g_evoDumpedThisZone = false;
+static void *g_evoLastWin = nullptr;
+static int g_evoLastUidCount = -1;
+
+static int EvoChildCount(void *parent) {
+  int n = *(int *)((char *)parent + 0xAC);
+  if (n < 0) {
+    return 0;
+  }
+  return n > 0x14 ? 0x14 : n;
+}
+
+static int EvoItemDefId(void *item) {
+  void *def = *(void **)((char *)item + 0x9C); // CONTENTS::Item1
+  if (!def) {
+    return 0;
+  }
+  return *(int *)((char *)def + 0xEC); // ITEMINFO::ItemNumber
+}
+
+static void EvolveDumpChildren(EvoAccessor_t accessor, void *arrThis, int bound) {
+  int lines = 0;
+  int parents = 0;
+  for (int i = 0; i <= bound && lines < 160 && parents < 48; i++) {
+    void *parent = nullptr;
+    accessor(arrThis, &parent, i);
+    if (!parent) {
+      continue;
+    }
+    int n = EvoChildCount(parent);
+    if (n > 0) {
+      parents++;
+      EvoDiag("CHILD parent idx=%d ptr=%p def=%d uid=%I64u n=%d", i, parent,
+              EvoItemDefId(parent),
+              *(unsigned __int64 *)((char *)parent + 0xF8), n);
+      lines++;
+      void *arr = *(void **)((char *)parent + 0xA8);
+      for (int s = 0; arr && s < n && lines < 160; s++) {
+        void *child = *(void **)((char *)arr + s * 4);
+        if (!child) {
+          continue;
+        }
+        EvoDiag("CHILD   s=%d ptr=%p def=%d uid=%I64u evo=%u lvl=%d pct=%d act=%u",
+                s, child, EvoItemDefId(child),
+                *(unsigned __int64 *)((char *)child + 0xF8),
+                (unsigned)*(BYTE *)((char *)child + 268),
+                *(int *)((char *)child + 264),
+                (int)*(double *)((char *)child + 32),
+                (unsigned)*(BYTE *)((char *)child + 306));
+        lines++;
+      }
+    }
+    EvoReleaseItem(parent);
+  }
+  EvoDiag("child dump done lines=%d parents=%d", lines, parents);
+}
+
+// Resolve one pushed id to a child CONTENTS and take a reference on it (the
+// caller releases). uid 0 = match by item id; def 0 = match by uid.
+static void *EvolveFindChild(EvoAccessor_t accessor, void *arrThis, int bound,
+                             unsigned __int64 uid, unsigned int def,
+                             bool requireEvolving) {
+  for (int i = 0; i <= bound; i++) {
+    void *parent = nullptr;
+    accessor(arrThis, &parent, i);
+    if (!parent) {
+      continue;
+    }
+    void *arr = *(void **)((char *)parent + 0xA8);
+    void *found = nullptr;
+    int n = EvoChildCount(parent);
+    for (int s = 0; arr && s < n; s++) {
+      void *child = *(void **)((char *)arr + s * 4);
+      if (!child) {
+        continue;
+      }
+      bool hit = false;
+      if (uid) {
+        hit = *(unsigned __int64 *)((char *)child + 0xF8) == uid;
+      }
+      if (!hit && def) {
+        hit = (unsigned)EvoItemDefId(child) == def &&
+              (!requireEvolving || *(BYTE *)((char *)child + 268));
+      }
+      if (hit) {
+        InterlockedIncrement((volatile LONG *)((char *)child + 4));
+        found = child;
+        break;
+      }
+    }
+    EvoReleaseItem(parent);
+    if (found) {
+      return found;
+    }
+  }
+  return nullptr;
 }
 
 static void EvolveTabAppendPass() {
@@ -367,10 +540,6 @@ static void EvolveTabAppendPass() {
       return;
     }
 
-    // One walk mirrors the trampoline's own pass: keep the pointers it
-    // listed (non-null + isEvolving), release everything.
-    static void *listed[32768];
-    int listedCount = 0;
     DWORD q = *(DWORD *)((char *)mgr + 8);
     void *arrThis = (char *)mgr + *(DWORD *)(q + 4) + 8;
     EvoAccessor_t accessor = (EvoAccessor_t)EvoRebase(0x0042DEC0);
@@ -378,12 +547,32 @@ static void EvolveTabAppendPass() {
     if (bound > 32767) {
       bound = 32767;
     }
+
+    // The inventory window is rebuilt per zone/character: re-arm the dump.
+    if (win != g_evoLastWin) {
+      g_evoLastWin = win;
+      g_evoDumpedThisZone = false;
+      EvoDiag("populate win %p ctrl %p mgr %p base %p uids %d", win, ctrl, mgr,
+              (void *)baseAddress, g_evolveUidCount);
+    }
+    if (!g_evoDumpedThisZone) {
+      g_evoDumpedThisZone = true;
+      EvolveDumpChildren(accessor, arrThis, bound);
+    }
+
+    // One walk mirrors the trampoline's own pass: keep the pointers it listed
+    // (non-null + isEvolving) and their array indices, release everything.
+    static void *listed[32768];
+    static int listedIdx[32768];
+    int listedCount = 0;
     for (int i = 0; i <= bound; i++) {
       void *it = nullptr;
       accessor(arrThis, &it, i);
       if (it) {
         if (*(BYTE *)((char *)it + 268) && listedCount < 32768) {
-          listed[listedCount++] = it;
+          listed[listedCount] = it;
+          listedIdx[listedCount] = i;
+          listedCount++;
         }
         EvoReleaseItem(it);
       }
@@ -400,18 +589,57 @@ static void EvolveTabAppendPass() {
       } slot = {0, 0};
       lookup(mgr, &item, (unsigned int)uid, (unsigned int)(uid >> 32), &slot);
       if (!item) {
+        EvoTrackEntry &t = g_evolveTrack[n];
+        void *child =
+            t.itemId ? EvolveFindChild(accessor, arrThis, bound, 0, t.itemId, true)
+                     : nullptr;
+        if (!child) {
+          child = EvolveFindChild(accessor, arrThis, bound, uid, 0, false);
+        }
+        if (!child && t.itemId) {
+          child = EvolveFindChild(accessor, arrThis, bound, 0, t.itemId, false);
+        }
+        if (child) {
+          EvolveAppendRow(ctrl, child, -1, (int)t.pct, (int)t.act);
+          appended = true;
+          if (g_evolveLogged[n] != 3) {
+            g_evolveLogged[n] = 3;
+            EvoDiag("uid %I64u child row appended child=%p def=%d pct=%u act=%u",
+                    (unsigned __int64)uid, child, EvoItemDefId(child), t.pct,
+                    (unsigned)t.act);
+          }
+          EvoReleaseItem(child);
+        } else if (g_evolveLogged[n] != 4) {
+          g_evolveLogged[n] = 4;
+          EvoDiag("uid %I64u NO child match itemid=%u", (unsigned __int64)uid,
+                  t.itemId);
+        }
         continue;
       }
+
+      int idx = -1;
       bool dup = false;
       for (int i = 0; i < listedCount; i++) {
         if (listed[i] == item) {
           dup = true;
+          idx = listedIdx[i];
           break;
         }
       }
       if (!dup) {
-        EvolveAppendRow(ctrl, item, (int)slot.lo);
+        EvolveAppendRow(ctrl, item, idx, -1, -1);
         appended = true;
+        if (g_evolveLogged[n] != 2) {
+          g_evolveLogged[n] = 2;
+          EvoDiag("uid %I64u appended idx=%d def=%d lvl=%d pct=%d",
+                  (unsigned __int64)uid, idx, EvoItemDefId(item),
+                  *(int *)((char *)item + 264),
+                  (int)*(double *)((char *)item + 32));
+        }
+      } else if (g_evolveLogged[n] != 1) {
+        g_evolveLogged[n] = 1;
+        EvoDiag("uid %I64u listed idx=%d def=%d (dup-skip)", (unsigned __int64)uid,
+                idx, EvoItemDefId(item));
       }
       EvoReleaseItem(item);
     }
@@ -420,8 +648,14 @@ static void EvolveTabAppendPass() {
       // Same post-loop refresh the stock populate performs.
       ((EvoCtrlVoid_t)(*(void **)((char *)*(void **)ctrl + 388)))(ctrl);
     }
+    if (appended || g_evolveUidCount != g_evoLastUidCount) {
+      g_evoLastUidCount = g_evolveUidCount;
+      EvoDiag("pass uids=%d listed=%d appended=%d", g_evolveUidCount, listedCount,
+              appended ? 1 : 0);
+    }
   }
   __except (EXCEPTION_EXECUTE_HANDLER) {
+    EvoDiag("append pass FAULTED (SEH swallowed)");
   }
 }
 
@@ -444,9 +678,14 @@ static void InitializeEvolvingTabDetours() {
     return;
   }
   // Both detours ride the populate's loop-tail signature guard in the
-  // caller, so the addresses below match the loaded exe.
-  EzDetour(EvoRebase(0x00461120), EvolveHandler_Detour, EvolveHandler_Trampoline);
-  EzDetour(EvoRebase(0x00692050), EvolvePopulate_Shim, EvolvePopulate_Trampoline);
+  // caller, so the addresses below match the loaded exe. AddDetour (not the
+  // void AddDetourf wrapper) so an attach failure is recorded, not swallowed.
+  BOOL tap = AddDetour(EvoRebase(0x00461120), (PBYTE)EvolveHandler_Detour,
+                       (PBYTE)EvolveHandler_Trampoline, 20);
+  BOOL pop = AddDetour(EvoRebase(0x00692050), (PBYTE)EvolvePopulate_Shim,
+                       (PBYTE)EvolvePopulate_Trampoline, 20);
+  EvoDiag("attach handler 0x461120 -> %d, populate 0x692050 -> %d (base %p)",
+          (int)tap, (int)pop, (void *)baseAddress);
 }
 
 
