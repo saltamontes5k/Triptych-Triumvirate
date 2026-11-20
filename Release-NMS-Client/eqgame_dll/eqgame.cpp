@@ -445,6 +445,7 @@ static int EvoItemDefId(void *item) {
 }
 
 static void EvolveDumpChildren(EvoAccessor_t accessor, void *arrThis, int bound) {
+  __try {
   int lines = 0;
   int parents = 0;
   for (int i = 0; i <= bound && lines < 160 && parents < 48; i++) {
@@ -479,6 +480,11 @@ static void EvolveDumpChildren(EvoAccessor_t accessor, void *arrThis, int bound)
     EvoReleaseItem(parent);
   }
   EvoDiag("child dump done lines=%d parents=%d", lines, parents);
+  }
+  __except (EXCEPTION_EXECUTE_HANDLER) {
+    // A bad contents entry loses the dump, never the pass.
+    EvoDiag("child dump FAULTED (SEH swallowed)");
+  }
 }
 
 // Resolve one pushed id to a child CONTENTS and take a reference on it (the
