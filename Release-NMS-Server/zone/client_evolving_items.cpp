@@ -235,27 +235,32 @@ void Client::SetEvolvingItemActivatedForItem(uint32 item_id, bool activated)
 void Client::NormalizeEvolvingItemActivation()
 {
 	const int cap = RuleI(EvolvingItems, MaxActiveEvolvingItems);
-	if (cap <= 0 || CountActiveEvolvingItems() <= cap) {
-		return;
-	}
 
 	auto rows = CharacterEvolvingItemsRepository::GetWhere(
 		database,
-		fmt::format(
-			"`character_id` = {} AND `activated` = 1 AND `deleted_at` IS NULL",
-			CharacterID()
-		)
+		fmt::format("`character_id` = {} AND `deleted_at` IS NULL", CharacterID())
 	);
 
 	int cleared = 0;
+	if (cap > 0 && CountActiveEvolvingItems() > cap) {
+		for (auto &row : rows) {
+			if (!row.activated) {
+				continue;
+			}
+
+			row.activated = 0;
+			CharacterEvolvingItemsRepository::ReplaceOne(database, row);
+			SetEvolvingItemActivatedForItem(row.item_id, false);
+			++cleared;
+		}
+	}
+
+	// Publish every row's state, not just the cleared ones: the client's
+	// per-item activated byte is set from the zone-in item packets, and a stale
+	// "1" makes an inactive item read "Active: yes" (and stay tinted) until
+	// something pushes the truth.
 	for (auto &row : rows) {
-		row.activated = 0;
-		CharacterEvolvingItemsRepository::ReplaceOne(database, row);
-		SetEvolvingItemActivatedForItem(row.item_id, false);
-		// Tell the client, or its Active column keeps the state it received in
-		// the zone-in item packets.
 		SendEvolvingPacket(EvolvingItems::Actions::UPDATE_ITEMS, row);
-		++cleared;
 	}
 
 	if (cleared) {
