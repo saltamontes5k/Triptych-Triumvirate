@@ -66516,4 +66516,617 @@ DROP TABLE tmp_evo_mass;
 )EVOMASS450",
 		.content_schema_update = true,
 	},
+	// ------------------------------------------------------------------
+	// v451 (2026-11-19) -- Brent Harnak, Guildhall Accessories: the housing service contract vendor.
+	// Items 66639-66646 existed but nothing sold them; this adds the neighbourhood vendor, his
+	// seven-row stock and the placement allowlist rows the contracts need. Guarded on "no npc
+	// 712091 yet", so it is additive and idempotent at the manifest level.
+	// Twin: utils/sql/20261119_housing_service_vendor_v451.sql (keep in sync).
+	// Rollback: utils/sql/20261119_housing_service_vendor_v451_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 451,
+		.description = "20261119_housing_service_vendor_v451",
+		.check = "SELECT 1 FROM npc_types WHERE id = 712091 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"CONTRACTVEND451(
+CREATE TEMPORARY TABLE `_contract_vendor_npc` LIKE `npc_types`;
+INSERT INTO `_contract_vendor_npc` SELECT * FROM `npc_types` WHERE id = 712022;
+UPDATE `_contract_vendor_npc`
+   SET id = 712091,
+       name = 'Brent_Harnak',
+       lastname = 'Guildhall Accessories',
+       merchant_id = 712091
+ WHERE id = 712022;
+INSERT INTO `npc_types` SELECT * FROM `_contract_vendor_npc` WHERE id = 712091;
+DROP TEMPORARY TABLE `_contract_vendor_npc`;
+
+INSERT INTO `spawngroup` (id, name) VALUES (712091, 'Brent_Harnak_Housing_Service_Contracts');
+INSERT INTO `spawnentry` (spawngroupID, npcID, chance) VALUES (712091, 712091, 100);
+INSERT INTO `spawn2`
+  (id, spawngroupID, zone, version, x, y, z, heading, respawntime, variance, pathgrid, _condition, cond_value, animation)
+SELECT 712091, 712091, 'neighborhood', 0, 2065, -2825, 3, 240, respawntime, variance, 0, _condition, cond_value, animation
+  FROM `spawn2` WHERE id = 138007;
+
+INSERT INTO `merchantlist`
+  (merchantid, slot, item, faction_required, level_required, min_status, max_status, alt_currency_cost,
+   classes_required, probability, min_expansion, max_expansion)
+VALUES
+  (712091, 1, 66639, -100, 0, 0, 255, 0, 65535, 100, -1, -1),
+  (712091, 2, 66640, -100, 0, 0, 255, 0, 65535, 100, -1, -1),
+  (712091, 3, 66641, -100, 0, 0, 255, 0, 65535, 100, -1, -1),
+  (712091, 4, 66642, -100, 0, 0, 255, 0, 65535, 100, -1, -1),
+  (712091, 5, 66643, -100, 0, 0, 255, 0, 65535, 100, -1, -1),
+  (712091, 6, 66644, -100, 0, 0, 255, 0, 65535, 100, -1, -1),
+  (712091, 7, 66646, -100, 0, 0, 255, 0, 65535, 100, -1, -1);
+
+INSERT IGNORE INTO `nms_housing_placeable` (item_id, added_by, added_at) VALUES
+  (66639, 0, NOW()), (66640, 0, NOW()), (66641, 0, NOW()), (66642, 0, NOW()),
+  (66643, 0, NOW()), (66644, 0, NOW()), (66646, 0, NOW());
+)CONTRACTVEND451",
+		.content_schema_update = true,
+	},
+	// ------------------------------------------------------------------
+	// v452 (2026-11-19) -- Guild-hall teleport pad alignment, one row per estate.
+	// Additive table; the hand-in in zone/trading.cpp fills it, the pad step reads it.
+	// Twin: utils/sql/20261119_housing_portal_v452.sql (keep in sync).
+	// Rollback: utils/sql/20261119_housing_portal_v452_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 452,
+		.description = "20261119_housing_portal_v452",
+		.check = "SHOW TABLES LIKE 'nms_house_portal'",
+		.condition = "empty",
+		.match = "",
+		.sql = R"HOUSPORT452(
+CREATE TABLE IF NOT EXISTS `nms_house_portal` (
+	`door_id`       INT UNSIGNED NOT NULL,
+	`stone_item_id` INT UNSIGNED NOT NULL,
+	`expires_epoch` BIGINT UNSIGNED NOT NULL,
+	`revision`      BIGINT UNSIGNED NOT NULL DEFAULT 1,
+	`aligned_by`    INT UNSIGNED NOT NULL DEFAULT 0,
+	`aligned_at`    DATETIME NOT NULL,
+	PRIMARY KEY (`door_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+)HOUSPORT452",
+		.content_schema_update = true,
+	},
+	// ------------------------------------------------------------------
+	// v453 (2026-11-19) -- Portal pad anchor: invisible class-1 NPC (345008) that carries a pad's
+	// estate identity. Guarded on "no npc 345008"; the fork's visible I28 device is not ported
+	// because this database has no race-706 row and the item model already draws the pad.
+	// Twin: utils/sql/20261119_housing_portal_anchor_v453.sql (keep in sync).
+	// Rollback: utils/sql/20261119_housing_portal_anchor_v453_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 453,
+		.description = "20261119_housing_portal_anchor_v453",
+		.check = "SELECT 1 FROM npc_types WHERE id = 345008 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"PORTPAD453(
+CREATE TEMPORARY TABLE `_portal_pad_anchor` LIKE `npc_types`;
+INSERT INTO `_portal_pad_anchor` SELECT * FROM `npc_types` WHERE id = 439087;
+UPDATE `_portal_pad_anchor`
+   SET id            = 345008,
+       name          = 'a_portal_pad_anchor',
+       lastname      = '',
+       race          = 127,
+       class         = 1,
+       size          = 1,
+       merchant_id   = 0,
+       loottable_id  = 0,
+       npc_spells_id = 0,
+       npc_spells_effects_id = 0,
+       npc_faction_id = 0,
+       faction_amount = 0,
+       npc_aggro     = 0,
+       aggroradius   = 0,
+       assistradius  = 0,
+       runspeed      = 0,
+       trackable     = 0,
+       findable      = 0
+ WHERE id = 439087;
+INSERT INTO `npc_types` SELECT * FROM `_portal_pad_anchor` WHERE id = 345008;
+DROP TEMPORARY TABLE `_portal_pad_anchor`;
+)PORTPAD453",
+		.content_schema_update = true,
+	},
+	// ------------------------------------------------------------------
+	// v454 (2026-11-19) -- Guild service contracts repriced to 10,000 platinum (10,000,000 copper).
+	// They still carried the dump's 1000-copper price, which undercut the whole guild-hall catalogue.
+	// Guarded on "any of the eight still below the new price".
+	// Twin: utils/sql/20261119_contract_pricing_v454.sql (keep in sync).
+	// Rollback: utils/sql/20261119_contract_pricing_v454_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 454,
+		.description = "20261119_contract_pricing_v454",
+		.check = "SELECT 1 FROM items WHERE id IN (66639,66640,66641,66642,66643,66644,66645,66646) AND price < 10000000 LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"CONTRACTPRICE454(
+UPDATE `items` SET `price` = 10000000 WHERE `id` IN (66639, 66640, 66641, 66642, 66643, 66644, 66645, 66646);
+
+UPDATE `items` SET `price` = 10000 WHERE `id` IN (876000, 876001, 876003, 876004, 976010);
+UPDATE `items` SET `price` = 30000 WHERE `id` IN (876005, 876006, 976013, 976014, 976015);
+UPDATE `items` SET `price` = 50000 WHERE `id` = 976016;
+)CONTRACTPRICE454",
+		.content_schema_update = true,
+	},
+	// ------------------------------------------------------------------
+	// v455 (2026-11-19) -- Restore the vanilla guild-hall portal: rename the geode merchant to
+	// Zeflmin_Werlikanin (so its hand-in script loads) and spawn the invisible #Porter in both hall
+	// versions, with the merchant added to version 0. Guarded on "no porter spawn yet".
+	// Twin: utils/sql/20261119_guild_portal_restore_v455.sql (keep in sync).
+	// Rollback: utils/sql/20261119_guild_portal_restore_v455_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 455,
+		.description = "20261119_guild_portal_restore_v455",
+		.check = "SELECT 1 FROM spawn2 WHERE id IN (345010, 345011, 345012) LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"GUILDPORT455(
+UPDATE `npc_types` SET `name` = 'Zeflmin_Werlikanin' WHERE `id` = 345004 AND `name` = 'Hail_Me';
+
+INSERT INTO `spawngroup` (id, name) VALUES (345010, 'guildhall_geode_porter_v0');
+INSERT INTO `spawnentry` (spawngroupID, npcID, chance) VALUES (345010, 12000175, 100);
+INSERT INTO `spawn2`
+  (id, spawngroupID, zone, version, x, y, z, heading, respawntime, variance, pathgrid, _condition, cond_value, animation)
+SELECT 345010, 345010, 'guildhall', 0, -110, -80, 5.5, 0, respawntime, variance, 0, _condition, cond_value, animation
+  FROM `spawn2` WHERE id = 57311;
+
+INSERT INTO `spawngroup` (id, name) VALUES (345011, 'guildhall_geode_porter_v1');
+INSERT INTO `spawnentry` (spawngroupID, npcID, chance) VALUES (345011, 12000175, 100);
+INSERT INTO `spawn2`
+  (id, spawngroupID, zone, version, x, y, z, heading, respawntime, variance, pathgrid, _condition, cond_value, animation)
+SELECT 345011, 345011, 'guildhall', 1, -110, -80, 5.5, 0, respawntime, variance, 0, _condition, cond_value, animation
+  FROM `spawn2` WHERE id = 57311;
+
+INSERT INTO `spawngroup` (id, name) VALUES (345012, 'guildhall_geode_merchant_v0');
+INSERT INTO `spawnentry` (spawngroupID, npcID, chance) VALUES (345012, 345004, 100);
+INSERT INTO `spawn2`
+  (id, spawngroupID, zone, version, x, y, z, heading, respawntime, variance, pathgrid, _condition, cond_value, animation)
+SELECT 345012, 345012, 'guildhall', 0, -103, -71, 5.5, 58.25, respawntime, variance, 0, _condition, cond_value, animation
+  FROM `spawn2` WHERE id = 57311;
+)GUILDPORT455",
+		.content_schema_update = true,
+	},
+	// ------------------------------------------------------------------
+	// v456 (2026-11-19) -- Restoration crystal prices (the half of v454 that its binary predated).
+	// Six priced from the Live merchant table over 1.05, five retired stones priced by era.
+	// Twin: utils/sql/20261119_crystal_pricing_v456.sql (keep in sync).
+	// Rollback: utils/sql/20261119_crystal_pricing_v456_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 456,
+		.description = "20261119_crystal_pricing_v456",
+		.check = "SELECT 1 FROM items WHERE id IN (876000,876001,876003,876004,876005,876006,976010,976013,976014,976015,976016) AND price = 0 LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"CRYSTALPRICE456(
+UPDATE `items` SET `price` = 10000 WHERE `id` IN (876000, 876001, 876003, 876004, 976010);
+UPDATE `items` SET `price` = 30000 WHERE `id` IN (876005, 876006, 976013, 976014, 976015);
+UPDATE `items` SET `price` = 50000 WHERE `id` = 976016;
+)CRYSTALPRICE456",
+		.content_schema_update = true,
+	},
+	// ------------------------------------------------------------------
+	// v457 (2026-11-19) -- Old Man McKenzie's Defending the Lair (soldungb v44
+	// monster mission): the fifth McKenzie hallucination. Clone of soldungb v0
+	// as version 44 (no spawn cloning -- the lair is empty except the invisible
+	// controller at Nagafen's own hoard spot), the controller/raider/chest npc
+	// band 1520002010-1520002019, the Hallucinations progression extended to
+	// branches 5-9 with the five household spirit templates 140555-140955,
+	// task 800008 (explore zone-in + 96-raider kill counter), the two reward
+	// replicas 9021001/9021002 in the 9M item band, and the replicas on
+	// McKenzie's Brew shop (merchantlist 202411 slots 182/183, priced in Brew).
+	// Twin: utils/sql/20261119_defending_the_lair_v457.sql (keep in sync).
+	// Rollback: utils/sql/20261119_defending_the_lair_v457_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 457,
+		.description = "20261119_defending_the_lair_v457",
+		.check = "SELECT 1 FROM tasks WHERE id = 800008 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"DEFLAIR457(
+-- v457 (2026-11-19) -- Old Man McKenzie's Defending the Lair (soldungb v44 monster mission).
+-- Twin of the manifest v457 entry (common/database/database_update_manifest_custom.cpp).
+-- The fifth McKenzie hallucination: the group is dropped into Lord Nagafen's lair
+-- AS the dragon and his household (spirit-shroud templates 140555/140655/140755/
+-- 140855/140955, progression 'Hallucinations' branches 5-9) and holds it against
+-- six waves of raiders. Reward is one McKenzie's Special Brew (41408) per member;
+-- the two live-replica reward items (Embroidered Supple Gloves, Lost Adventurer's
+-- Trinket) are authored in the custom 9M item band and put on McKenzie's Brew shop
+-- (merchantlist 202411, priced in Brew via alt_currency_cost).
+--
+-- Zone: soldungb (zoneidnumber 32) already runs instance versions 0/2/10; this adds
+-- version 44 with NO spawn cloning -- the mission lair is empty except the invisible
+-- controller at Nagafen's own hoard spot (-871,-1395,104.88), which is also the
+-- zone-in. The zone row is cloned (v278 pattern) so compass/safereturn resolve.
+-- Idempotent: delete-guarded inserts, re-running changes nothing.
+-- Rollback: utils/sql/20261119_defending_the_lair_v457_rollback.sql
+
+-- Zone version row: clone soldungb (zoneidnumber 32) v0 as version 44.
+-- CREATE TABLE AS SELECT drops the auto_increment attribute, so give the id
+-- explicitly; delete-guarded so re-runs (or a world-boot retry) stay idempotent.
+DELETE FROM `zone` WHERE `zoneidnumber` = 32 AND `version` = 44;
+DROP TEMPORARY TABLE IF EXISTS `tmp_zone`;
+CREATE TEMPORARY TABLE `tmp_zone` AS SELECT * FROM `zone` WHERE `zoneidnumber` = 32 AND `version` = 0 LIMIT 1;
+UPDATE `tmp_zone` SET `id` = (SELECT COALESCE(MAX(`id`), 0) + 1 FROM `zone`),
+                    `version` = 44, `long_name` = 'Nagafen''s Lair: Defending the Lair';
+INSERT INTO `zone` SELECT * FROM `tmp_zone`;
+DROP TEMPORARY TABLE `tmp_zone`;
+
+-- NPCs: invisible controller (mirrors the boat controller form), the eight raider
+-- types (a ruthless guild of treasure hunters, levels 45-52, player-race hulls;
+-- only the cleric raider casts -- npc_spells 30, Cleric Complete Healing, so
+-- "kill the clerics first" matters -- and deliberately NO enchanter charm), plus
+-- the decorative treasure chest. Wave raiders are controller-spawned dynamically.
+DELETE FROM `npc_types` WHERE `id` BETWEEN 1520002010 AND 1520002019;
+INSERT INTO `npc_types`
+	(`id`,`Name`,`lastname`,`level`,`race`,`class`,`bodytype`,`hp`,`gender`,`texture`,`helmtexture`,`size`,`runspeed`,`mindmg`,`maxdmg`,`attack_delay`,`AC`,`npc_aggro`,`aggroradius`,`npc_faction_id`,`npc_spells_id`,`merchant_id`,`loottable_id`)
+VALUES
+	(1520002010,'#Defending_the_Lair_Controller','The Grand Hallucination',100,587,1,3,32000,0,0,0,6,1.25,0,0,30,300,0,0,0,0,0,0),
+	(1520002011,'a_warrior_raider','a ruthless treasure hunter',48,1,1,1,9500,0,0,0,6,1.25,24,140,25,300,1,400,0,0,0,0),
+	(1520002012,'a_paladin_raider','a ruthless treasure hunter',47,7,1,1,9000,0,0,0,6,1.25,24,130,25,300,1,400,0,0,0,0),
+	(1520002013,'a_bard_raider','a ruthless treasure hunter',46,3,1,1,8000,1,0,0,5.5,1.25,20,110,25,280,1,400,0,0,0,0),
+	(1520002014,'a_beastlord_raider','a ruthless treasure hunter',49,10,1,1,10000,0,0,0,9,1.25,28,150,25,320,1,400,0,0,0,0),
+	(1520002015,'a_cleric_raider','a ruthless treasure hunter',45,5,1,1,7500,1,0,0,5.5,1.25,20,100,25,280,1,400,0,30,0,0),
+	(1520002016,'a_shaman_raider','a ruthless treasure hunter',50,9,1,1,9500,0,0,0,7,1.25,26,140,25,300,1,400,0,0,0,0),
+	(1520002017,'a_druid_raider','a ruthless treasure hunter',51,2,1,1,9000,1,0,0,6,1.25,24,130,25,300,1,400,0,0,0,0),
+	(1520002018,'an_enchanter_raider','a ruthless treasure hunter',52,6,1,1,8000,1,0,0,5.5,1.25,20,110,25,280,1,400,0,0,0,0),
+	(1520002019,'a_treasure_chest','the raiders never got to it',1,378,1,1,1,0,0,0,4,0,0,0,30,300,0,0,0,0,0,0);
+
+-- Controller spawn: soldungb version 44 only, standing where the real dragon sits.
+DELETE FROM `spawngroup` WHERE `id` = 5004770;
+DELETE FROM `spawnentry` WHERE `spawngroupID` = 5004770;
+DELETE FROM `spawn2` WHERE `spawngroupID` = 5004770;
+INSERT INTO `spawngroup` (`id`,`name`) VALUES (5004770,'defending_the_lair_controller_soldungb_44');
+INSERT INTO `spawnentry` (`spawngroupID`,`npcID`,`chance`) VALUES (5004770,1520002010,100);
+INSERT INTO `spawn2`
+	(`spawngroupID`,`zone`,`version`,`x`,`y`,`z`,`heading`,`respawntime`,`variance`)
+VALUES
+	(5004770,'soldungb',44,-871,-1395,104.88,0,0,0);
+
+-- Hallucinations progression: extend from the four legacy branches to nine, then
+-- the five role forms. Template ids follow the native convention
+-- 10000*progression + 100*branch + level; hulls are copied from the soldungb
+-- household NPCs (Lord_Nagafen 32040 race 49 size 6; King_Tranix 32022 /
+-- Magus_Rokyl 32041 / Warlord_Skarlon 32020 / a_priest_of_Nagafen 73058,
+-- race 18 texture 1 size 18). Pools are the encounter's tuning knobs.
+UPDATE `spirit_shroud_progression_definitions`
+   SET `branch_count` = 9
+ WHERE `progression_id` = 14 AND `branch_count` < 9;
+
+DELETE FROM `spirit_shroud_branch_progression`
+ WHERE `progression_id` = 14 AND `branch_id` IN (5,6,7,8,9);
+INSERT INTO `spirit_shroud_branch_progression`
+	(`progression_id`,`branch_id`,`unlock_xp`,`definition_version`,`evidence_ref`)
+VALUES
+	(14,5,0,1,'defending_the_lair (v457)'),
+	(14,6,0,1,'defending_the_lair (v457)'),
+	(14,7,0,1,'defending_the_lair (v457)'),
+	(14,8,0,1,'defending_the_lair (v457)'),
+	(14,9,0,1,'defending_the_lair (v457)');
+
+DELETE FROM `spirit_shroud_templates` WHERE `id` IN (140555,140655,140755,140855,140955);
+INSERT INTO `spirit_shroud_templates`
+	(`id`,`progression_id`,`branch_id`,`level`,`race`,`class_id`,`gender`,`hp`,`mana`,`endurance`,
+	 `base_stat`,`unlock_xp`,`name`,`description`,`progression_name`,`branch_name`,
+	 `enabled`,`content_version`,`verified`,`test_only`,`evidence_ref`,`monster_points`,
+	 `entitlement_key`,`stat_str`,`stat_sta`,`stat_cha`,`stat_dex`,`stat_int`,`stat_agi`,`stat_wis`,
+	 `resource_maxima`,`model_size`,`texture`,`helmet_texture`)
+VALUES
+	(140555,14,5,55,49,1,0,32000,3000,15000,0,0,'Lord Nagafen',
+	 'McKenzie''s grand hallucination #5: you are the dragon himself, holding the lair the raiders came to strip. His death is the hallucination''s end.',
+	 'Hallucinations','Lord Nagafen',1,1,1,0,'authored for mission:defending_the_lair (v457)',50,
+	 'mission:defending_the_lair',0,0,0,0,0,0,0,1,6,0,255),
+	(140655,14,6,55,18,1,0,16250,500,15000,0,0,'King Tranix',
+	 'McKenzie''s grand hallucination #5: the fire-giant king at the dragon''s side. Sword-arm of the household.',
+	 'Hallucinations','King Tranix',1,1,1,0,'authored for mission:defending_the_lair (v457)',50,
+	 'mission:defending_the_lair',0,0,0,0,0,0,0,1,18,1,255),
+	(140755,14,7,55,18,11,0,8641,4000,10000,0,0,'Magus Rokyl',
+	 'McKenzie''s grand hallucination #5: the magus of the lair. Say "nuke" and the nearest raider regrets it.',
+	 'Hallucinations','Magus Rokyl',1,1,1,0,'authored for mission:defending_the_lair (v457)',50,
+	 'mission:defending_the_lair',0,0,0,0,0,0,0,1,18,1,255),
+	(140855,14,8,55,18,4,0,19138,2000,15000,0,0,'Warlord Skarlon',
+	 'McKenzie''s grand hallucination #5: the warlord of the lair. Say "tap" and drink what you take.',
+	 'Hallucinations','Warlord Skarlon',1,1,1,0,'authored for mission:defending_the_lair (v457)',50,
+	 'mission:defending_the_lair',0,0,0,0,0,0,0,1,18,1,255),
+	(140955,14,9,55,18,15,1,10000,9000,10000,0,0,'Priest of Nagafen',
+	 'McKenzie''s grand hallucination #5: the dragon''s own priest. Say "heal" and the dragon lives to see the next wave.',
+	 'Hallucinations','Priest of Nagafen',1,1,1,0,'authored for mission:defending_the_lair (v457)',50,
+	 'mission:defending_the_lair',0,0,0,0,0,0,0,1,18,1,255);
+
+-- Task 800008: type 2 like the other McKenzie missions, repeatable, min_level 55
+-- (shrouds only go down, never up -- the forms are level 55). The counter is the
+-- live one (6 waves x 16 raiders = 96); the controller scales wave size for small
+-- groups, so sub-5 groups may finish short of 96 -- the controller's own census,
+-- not this counter, is the win authority.
+DELETE FROM `task_activities` WHERE `taskid` = 800008;
+DELETE FROM `tasks` WHERE `id` = 800008;
+INSERT INTO `tasks`
+	(`id`,`type`,`duration`,`duration_code`,`title`,`description`,`reward_text`,`reward_id_list`,`cash_reward`,`exp_reward`,`reward_method`,`reward_points`,`reward_point_type`,`min_level`,`max_level`,`level_spread`,`min_players`,`max_players`,`repeatable`,`faction_reward`,`completion_emote`,`replay_timer_group`,`replay_timer_seconds`,`request_timer_group`,`request_timer_seconds`,`dz_template_id`,`lock_activity_id`,`faction_amount`,`enabled`)
+VALUES
+	(800008, 2, 0, 0, 'Old Man McKenzie''s Defending the Lair',
+	'Old Man McKenzie takes a long pull and does not blink. "Lord Nagafen. THE Lord Nagafen. Fire and murder in scale form. I fought him once -- well. NEAR him. Well -- I was THERE. Point is, everybody remembers the charge down the lair, and nobody remembers what it was like from BEHIND his eyes. So today, you lot find out." He shoves a vial at you. "I''ll drop you in his lair AS him, and as his household. One of you is the dragon -- DO NOT DIE, the whole lie dies with you. One of you is the Priest: keep the dragon breathing, that is the whole job. The rest hold the room. A guild of ruthless, greedy treasure-hunters is coming up the hall in six waves for his hoard, and if the dragon falls you all wake up crying. Kill every last raider. The dragon says ''begin'' when the household is dressed and ready to be set upon." Level 55 and up, one to six. It''s a big lie, kid. The best ones always are.',
+	'Old Man McKenzie presses a bottle into your hands: one McKenzie''s Special Brew, and the lair still stands. "The gloves and the trinket the raiders never clawed are up in my shop, priced in Brew."',
+	'', 0, 0, 0, 0, 0, 55, 0, 0, 1, 6, 1, 0, '', 0, 0, 0, 0, 0, -1, 0, 1);
+
+INSERT INTO `task_activities`
+	(`taskid`,`activityid`,`req_activity_id`,`step`,`activitytype`,`target_name`,`goalmethod`,`goalcount`,`description_override`,`npc_match_list`,`item_id_list`,`item_list`,`dz_switch_id`,`min_x`,`min_y`,`min_z`,`max_x`,`max_y`,`max_z`,`skill_list`,`spell_list`,`zones`,`zone_version`,`optional`,`list_group`)
+VALUES
+	(800008, 0, -1, 0, 5, 'the heart of the lair', 1, 1, 'Relive the famous battle.', NULL, NULL, '', 0, -931, -1480, 0, -811, -1360, 300, '-1', '0', '32', 44, 0, 0),
+	(800008, 1, -1, 0, 1, 'the raiders of the lair', 1, 96, 'Defend your lair against the invaders! Don''t let Nagafen die!', '1520002011|1520002012|1520002013|1520002014|1520002015|1520002016|1520002017|1520002018', NULL, '', 0, 0, 0, 0, 0, 0, 0, '-1', '0', '32', 44, 0, 0);
+
+-- Reward replicas in the custom 9M item band (the live ids 44702/44707 are taken
+-- by unrelated PEQ items). Cloned from same-shape donors so every column is
+-- schema-correct; only the identity/stat columns are overridden.
+DELETE FROM `items` WHERE `id` IN (9021001, 9021002);
+
+DROP TEMPORARY TABLE IF EXISTS `tmp_lair_gloves`;
+CREATE TEMPORARY TABLE `tmp_lair_gloves` AS SELECT * FROM `items` WHERE `id` = 71476 LIMIT 1;
+UPDATE `tmp_lair_gloves` SET
+	`id` = 9021001, `Name` = 'Embroidered Supple Gloves',
+	`lore` = 'Supple silk gloves with tiny stitched embroidered patterns',
+	`ac` = 13, `astr` = 9, `asta` = 9, `aint` = 9, `aagi` = 9,
+	`hp` = 90, `mana` = 95, `endur` = 0,
+	`fr` = 8, `mr` = 8, `pr` = 8, `cr` = 0,
+	`classes` = 7680, `reqlevel` = 51, `weight` = 10;
+INSERT INTO `items` SELECT * FROM `tmp_lair_gloves`;
+DROP TEMPORARY TABLE `tmp_lair_gloves`;
+
+DROP TEMPORARY TABLE IF EXISTS `tmp_lair_trinket`;
+CREATE TEMPORARY TABLE `tmp_lair_trinket` AS SELECT * FROM `items` WHERE `id` = 43051 LIMIT 1;
+UPDATE `tmp_lair_trinket` SET
+	`id` = 9021002, `Name` = 'Lost Adventurer''s Trinket',
+	`lore` = 'An earring worn by those of unflinching courage',
+	`ac` = 12, `astr` = 9, `asta` = 9, `aint` = 9, `aagi` = 9,
+	`hp` = 105, `mana` = 110, `endur` = 110,
+	`fr` = 8, `mr` = 8, `cr` = 8, `pr` = 0,
+	`classes` = 65535, `reqlevel` = 51, `weight` = 2, `size` = 1;
+INSERT INTO `items` SELECT * FROM `tmp_lair_trinket`;
+DROP TEMPORARY TABLE `tmp_lair_trinket`;
+
+-- McKenzie's Brew shop (merchantlist 202411, Brew = alternate currency 18):
+-- the trinket sits in the premium 63-Brew tier, the class-restricted gloves in
+-- the 42-Brew tier. Slots 182/183 (181 rows existed before this migration).
+DELETE FROM `merchantlist` WHERE `merchantid` = 202411 AND `slot` IN (182, 183);
+INSERT INTO `merchantlist` (`merchantid`,`slot`,`item`,`alt_currency_cost`)
+VALUES (202411, 182, 9021002, 63), (202411, 183, 9021001, 42);
+
+-- verification
+SELECT 'zone44' k, COUNT(*) c FROM `zone` WHERE `zoneidnumber` = 32 AND `version` = 44
+UNION ALL SELECT 'npcs', COUNT(*) FROM `npc_types` WHERE `id` BETWEEN 1520002010 AND 1520002019
+UNION ALL SELECT 'ctrlspawn', COUNT(*) FROM `spawn2` WHERE `spawngroupID` = 5004770
+UNION ALL SELECT 'templates', COUNT(*) FROM `spirit_shroud_templates` WHERE `id` IN (140555,140655,140755,140855,140955)
+UNION ALL SELECT 'branches', COUNT(*) FROM `spirit_shroud_branch_progression` WHERE `progression_id` = 14 AND `branch_id` BETWEEN 5 AND 9
+UNION ALL SELECT 'task', COUNT(*) FROM `tasks` WHERE `id` = 800008
+UNION ALL SELECT 'activities', COUNT(*) FROM `task_activities` WHERE `taskid` = 800008
+UNION ALL SELECT 'items', COUNT(*) FROM `items` WHERE `id` IN (9021001, 9021002)
+UNION ALL SELECT 'shop', COUNT(*) FROM `merchantlist` WHERE `merchantid` = 202411 AND `slot` IN (182, 183);
+	)DEFLAIR457",
+		.content_schema_update = true,
+	},
+	// ------------------------------------------------------------------
+	// v458 (2026-11-19) -- Defending the Lair simplification: everybody is
+	// the dragon. Maintainer direction after v457: keep the mission in the
+	// series' register -- simple, one form, one short scenario. Deletes the
+	// four household spirit templates 140655-140955 and branches 6-9
+	// (branch_count back to 5), drops the kill counter 96 -> 8 (one greedy
+	// adventuring party of eight, fixed like the other McKenzie counters),
+	// and rewrites the task description to the simpler "imagine being a real
+	// dragon" delusion. Everything else from v457 is untouched.
+	// Twin: utils/sql/20261119_defending_the_lair_simple_v458.sql (keep in sync).
+	// Rollback: utils/sql/20261119_defending_the_lair_simple_v458_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 458,
+		.description = "20261119_defending_the_lair_simple_v458",
+		.check = "SELECT goalcount FROM task_activities WHERE taskid = 800008 AND activityid = 1 AND goalcount = 8 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"DEFLAIR458(
+-- v458 (2026-11-19) -- Defending the Lair simplification: everybody is the dragon.
+-- Twin of the manifest v458 entry (common/database/database_update_manifest_custom.cpp).
+-- Maintainer direction after v457: keep the mission in the series' register --
+-- simple, one form, one short scenario -- instead of the live wave-defense
+-- machine. So: every expedition member wears the dragon (spirit template
+-- 140555); the four household templates (140655-140955, King Tranix / Magus
+-- Rokyl / Warlord Skarlon / Priest of Nagafen) are removed along with their
+-- branches 6-9 (branch_count back to 5); the raid is ONE greedy adventuring
+-- party of eight (fixed size, like the other McKenzie counters: twelve whelps,
+-- twenty-four cakes), so the kill counter goes 96 -> 8; the task description is
+-- rewritten to the simpler "imagine being a real dragon" delusion.
+-- Everything else from v457 (zone v44, controller, raiders, chest, Brew payout,
+-- shop replicas) is untouched. Idempotent: re-running changes nothing.
+-- Rollback: utils/sql/20261119_defending_the_lair_simple_v458_rollback.sql
+
+-- One adventuring party of eight: the counter matches the controller census.
+UPDATE `task_activities` SET `goalcount` = 8 WHERE `taskid` = 800008 AND `activityid` = 1;
+
+-- The simpler, more delusional pitch (this one should be simple: imagine
+-- what it'd be like to be a real dragon like Naggy).
+UPDATE `tasks` SET `description` =
+'Old Man McKenzie takes a long pull. "You know what nobody ever asks, kid? What it was like to BE him. Lord Nagafen. The great red worm. Everybody remembers charging DOWN the lair -- I was IN the lair, wearing the scales, lying on the hoard, warm as a furnace, watching the greedy little two-legs come up the hall for MY gold. You want to know what a dragon''s afternoon looks like? It looks like TOAST. Eight of them, greedy as sin, armed with ideas. And you have fire. Say ''ready'' and I''ll drop you in the lair as the dragon himself -- all of you at once; don''t ask how the dream works. Torch every last one and the Brew''s yours." Level 55 and up, one to six. It''s a big lie, kid. The best ones always are.'
+WHERE `id` = 800008;
+
+-- The household is gone: the delusion has room for one dragon (and the whole
+-- circus is him). Delete the four unused household forms and their branches.
+DELETE FROM `spirit_shroud_templates`
+ WHERE `id` IN (140655, 140755, 140855, 140955);
+DELETE FROM `spirit_shroud_branch_progression`
+ WHERE `progression_id` = 14 AND `branch_id` BETWEEN 6 AND 9;
+UPDATE `spirit_shroud_progression_definitions`
+   SET `branch_count` = 5
+ WHERE `progression_id` = 14 AND `branch_count` > 5;
+
+-- verification
+SELECT 'goalcount' k, goalcount c FROM `task_activities` WHERE `taskid` = 800008 AND `activityid` = 1
+UNION ALL SELECT 'task', COUNT(*) FROM `tasks` WHERE `id` = 800008
+UNION ALL SELECT 'templates', COUNT(*) FROM `spirit_shroud_templates` WHERE `id` BETWEEN 140555 AND 140955
+UNION ALL SELECT 'branches', COUNT(*) FROM `spirit_shroud_branch_progression` WHERE `progression_id` = 14
+UNION ALL SELECT 'branch_count', branch_count FROM `spirit_shroud_progression_definitions` WHERE `progression_id` = 14;
+	)DEFLAIR458",
+		.content_schema_update = true,
+	},
+	// ------------------------------------------------------------------
+	// v459 (2026-11-19) -- Defending the Lair: the dragon gets a real shroud
+	// AA kit. Every other monster shroud carries abilities through
+	// spirit_shroud_abilities (cake 10, boat 92, moorwalker 53) but Lord
+	// Nagafen (template 140555) shipped with zero rows and there is no dragon
+	// creature template to borrow from. Authors a six-ability kit in the
+	// enumerable band (48200-48205 abilities / 48210-48215 ranks / db_str
+	// 93500-93505), mirroring the mission's say-commands and cloned from the
+	// cake donor's row shapes: Lava Breath (5145), Dragon Roar (981), Dragon
+	// Bellow (5162), Perfect Heal (13), Dragon Gaze (732), Dragon Drain (453);
+	// free_grant 0 / cost 1 like the cake kit (bought with the form's monster
+	// points). Client display needs dbstr_us.txt regenerated.
+	// Twin: utils/sql/20261119_defending_the_lair_aa_kit_v459.sql (keep in sync).
+	// Rollback: utils/sql/20261119_defending_the_lair_aa_kit_v459_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 459,
+		.description = "20261119_defending_the_lair_aa_kit_v459",
+		.check = "SELECT 1 FROM aa_ability WHERE id = 48200 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"DEFLAIR459(
+-- v459 (2026-11-19) -- Defending the Lair: the dragon gets a real shroud AA kit.
+-- Twin of the manifest v459 entry (common/database/database_update_manifest_custom.cpp).
+-- Maintainer catch: every other monster shroud carries abilities through
+-- spirit_shroud_abilities (the cake has 10, the boat 92, the moorwalker 53),
+-- but Lord Nagafen (template 140555) shipped with zero rows and there is no
+-- dragon creature template to borrow from. This authors a six-ability kit in
+-- the enumerable band (RoF2 AA window enumerates < 49999), mirroring the
+-- mission's say-commands, cloned from the cake donor's row shapes:
+--   ability / rank / strings   spell    recast
+--   48200/48210/93500 Lava Breath   5145 Nagafen Fire   10s
+--   48201/48211/93501 Dragon Roar    981 Dragon Roar     30s
+--   48202/48212/93502 Dragon Bellow  5162 Dragon Bellow 120s
+--   48203/48213/93503 Perfect Heal    13 Complete Heal    8s
+--   48204/48214/93504 Dragon Gaze    732 Ice Comet        8s
+--   48205/48215/93505 Dragon Drain   453 Cascading Dark. 12s
+-- Purchasable with the form's 50 monster points exactly like the cake kit
+-- (free_grant 0, cost 1, level_req 1, spell_type 0, category 4, single ranks).
+-- The say-commands in soldungb/player.pl stay: they are the always-works
+-- fallback while the AA-window display question (shroud-status.md) stays open.
+-- Client display needs dbstr_us.txt regenerated (export_client_files.exe) --
+-- run after applying; no shared-memory regen needed (aa/db_str load per zone
+-- boot, and each mission boots a fresh v44 zone process).
+-- Idempotent: delete-guarded, re-running changes nothing.
+-- Rollback: utils/sql/20261119_defending_the_lair_aa_kit_v459_rollback.sql
+
+-- db_str blocks: types 1 (title) / 2 (category label) / 3 (short) / 4 (description)
+DELETE FROM `db_str` WHERE `id` BETWEEN 93500 AND 93505;
+INSERT INTO `db_str` (`id`,`type`,`value`) VALUES
+	(93500,1,'Lava Breath'), (93500,2,'Grand Hallucination'), (93500,3,'Breath'),
+	(93500,4,'Exhale the deep fire of the lair -- Nagafen''s own breath -- at everything in front of you. (All Classes)'),
+	(93501,1,'Dragon Roar'), (93501,2,'Grand Hallucination'), (93501,3,'Roar'),
+	(93501,4,'A roar that shakes the hoard and rattles the nerve of every raider who hears it. (All Classes)'),
+	(93502,1,'Dragon Bellow'), (93502,2,'Grand Hallucination'), (93502,3,'Bellow'),
+	(93502,4,'The great bellow of the deep lair. Even heroes take a step back. (All Classes)'),
+	(93503,1,'Perfect Heal'), (93503,2,'Grand Hallucination'), (93503,3,'Heal'),
+	(93503,4,'The dragon''s own vitality, knit whole. The raiders'' clerics hate this one trick. (All Classes)'),
+	(93504,1,'Dragon Gaze'), (93504,2,'Grand Hallucination'), (93504,3,'Gaze'),
+	(93504,4,'A shard of the deep cold, hurled at the nearest fool who came for your gold. (All Classes)'),
+	(93505,1,'Dragon Drain'), (93505,2,'Grand Hallucination'), (93505,3,'Drain'),
+	(93505,4,'Drink what you take -- the warlord''s trick, worn dragon-sized. (All Classes)');
+
+-- AA abilities (category 4 monster ability, all-classes mask, active type 1)
+DELETE FROM `aa_ability` WHERE `id` BETWEEN 48200 AND 48205;
+INSERT INTO `aa_ability`
+	(`id`,`name`,`category`,`classes`,`races`,`drakkin_heritage`,`deities`,`status`,`type`,`charges`,`grant_only`,`first_rank_id`,`enabled`,`reset_on_death`,`auto_grant_enabled`)
+VALUES
+	(48200,'Lava Breath',   4,65535,65535,127,131071,0,1,0,0,48210,1,0,0),
+	(48201,'Dragon Roar',   4,65535,65535,127,131071,0,1,0,0,48211,1,0,0),
+	(48202,'Dragon Bellow', 4,65535,65535,127,131071,0,1,0,0,48212,1,0,0),
+	(48203,'Perfect Heal',  4,65535,65535,127,131071,0,1,0,0,48213,1,0,0),
+	(48204,'Dragon Gaze',   4,65535,65535,127,131071,0,1,0,0,48214,1,0,0),
+	(48205,'Dragon Drain',  4,65535,65535,127,131071,0,1,0,0,48215,1,0,0);
+
+-- Single ranks (donor shape: cost 1, level_req 1, spell_type 0, prev/next -1)
+DELETE FROM `aa_ranks` WHERE `id` BETWEEN 48210 AND 48215;
+INSERT INTO `aa_ranks`
+	(`id`,`upper_hotkey_sid`,`lower_hotkey_sid`,`title_sid`,`desc_sid`,`cost`,`level_req`,`spell`,`spell_type`,`recast_time`,`expansion`,`prev_id`,`next_id`)
+VALUES
+	(48210,93500,93500,93500,93500,1,1,5145,0,10,0,-1,-1),
+	(48211,93501,93501,93501,93501,1,1,981,0,30,0,-1,-1),
+	(48212,93502,93502,93502,93502,1,1,5162,0,120,0,-1,-1),
+	(48213,93503,93503,93503,93503,1,1,13,0,8,0,-1,-1),
+	(48214,93504,93504,93504,93504,1,1,732,0,8,0,-1,-1),
+	(48215,93505,93505,93505,93505,1,1,453,0,12,0,-1,-1);
+
+-- Bind to the dragon form, purchasable with monster points (cake parity)
+DELETE FROM `spirit_shroud_abilities` WHERE `template_id` = 140555;
+INSERT INTO `spirit_shroud_abilities` (`template_id`,`rank_id`,`free_grant`)
+VALUES
+	(140555,48210,0),
+	(140555,48211,0),
+	(140555,48212,0),
+	(140555,48213,0),
+	(140555,48214,0),
+	(140555,48215,0);
+
+-- verification
+SELECT 'strings' k, COUNT(*) c FROM `db_str` WHERE `id` BETWEEN 93500 AND 93505
+UNION ALL SELECT 'abilities', COUNT(*) FROM `aa_ability` WHERE `id` BETWEEN 48200 AND 48205
+UNION ALL SELECT 'ranks', COUNT(*) FROM `aa_ranks` WHERE `id` BETWEEN 48210 AND 48215
+UNION ALL SELECT 'bindings', COUNT(*) FROM `spirit_shroud_abilities` WHERE `template_id` = 140555;
+	)DEFLAIR459",
+		.content_schema_update = true,
+	},
+	// ------------------------------------------------------------------
+	// v460 (2026-11-21) -- DoN: the two faction critical-hit rewards gain
+	// 2H Piercing. Port of nightstalker6669/EQEmu develop
+	// utils/sql/aa/2026_11_04_don_critical_2h_piercing.sql: Power of the
+	// Dark Reign (ability 474, rank 1364) and Power of the Keepers
+	// (ability 479, rank 1369) each carry effect 169 (SE_CriticalHitChance,
+	// base1 40) as one row per weapon skill in slots 4-14 (skills
+	// 0/1/2/3/8/10/26/28/30/36/74); skill 77 (2H Piercing) was the one
+	// melee skill missing. The engine already consumes it generically --
+	// ApplyAABonuses maps base2 to the skill-indexed CriticalHitChance[]
+	// and HIGHEST_SKILL == Skill2HPiercing, so this is a data-only change
+	// (no engine edit, no db_str regen). Live pickup: #reload aa or next
+	// zone boot; aa data is DB-direct per zone, no shared memory.
+	// Twin: utils/sql/20261121_don_2h_piercing_crit_v460.sql (keep in sync).
+	// Rollback: utils/sql/20261121_don_2h_piercing_crit_v460_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 460,
+		.description = "20261121_don_2h_piercing_crit_v460",
+		.check = "SELECT 1 FROM aa_rank_effects WHERE (rank_id = 1364 AND slot = 15) OR (rank_id = 1369 AND slot = 15) LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"DEFLAIR460(
+-- v460 (2026-11-21) -- DoN: the two faction critical-hit rewards gain 2H Piercing.
+-- Twin of the manifest v460 entry (common/database/database_update_manifest_custom.cpp).
+-- Port of nightstalker6669/EQEmu develop utils/sql/aa/2026_11_04_don_critical_2h_piercing.sql:
+-- Power of the Dark Reign (ability 474, rank 1364) and Power of the Keepers
+-- (ability 479, rank 1369) each carry effect 169 (SE_CriticalHitChance, base1 40)
+-- as one row per weapon skill in slots 4-14 (skills 0/1/2/3/8/10/26/28/30/36/74);
+-- skill 77 (2H Piercing) was the one melee skill missing. Engine already consumes
+-- it generically (base2 -> skill-indexed CriticalHitChance[], HIGHEST_SKILL == 77),
+-- so this is data-only: no engine edit, no db_str regen. Live pickup: #reload aa
+-- or next zone boot (aa data is DB-direct per zone; no shared memory).
+-- Idempotent: delete-guarded, re-running changes nothing.
+-- Rollback: utils/sql/20261121_don_2h_piercing_crit_v460_rollback.sql
+
+DELETE FROM `aa_rank_effects` WHERE `rank_id` = 1364 AND `slot` = 15;
+DELETE FROM `aa_rank_effects` WHERE `rank_id` = 1369 AND `slot` = 15;
+INSERT INTO `aa_rank_effects` (`rank_id`, `slot`, `effect_id`, `base1`, `base2`) VALUES (1364, 15, 169, 40, 77);
+INSERT INTO `aa_rank_effects` (`rank_id`, `slot`, `effect_id`, `base1`, `base2`) VALUES (1369, 15, 169, 40, 77);
+
+-- verification: expect 14 / 14 / 1 / 1
+SELECT 'rk1364 pre' k, COUNT(*) c FROM `aa_rank_effects` WHERE `rank_id` = 1364 AND `slot` BETWEEN 1 AND 14
+UNION ALL SELECT 'rk1369 pre', COUNT(*) FROM `aa_rank_effects` WHERE `rank_id` = 1369 AND `slot` BETWEEN 1 AND 14
+UNION ALL SELECT 'rk1364 new', COUNT(*) FROM `aa_rank_effects` WHERE `rank_id` = 1364 AND `slot` = 15 AND `effect_id` = 169 AND `base1` = 40 AND `base2` = 77
+UNION ALL SELECT 'rk1369 new', COUNT(*) FROM `aa_rank_effects` WHERE `rank_id` = 1369 AND `slot` = 15 AND `effect_id` = 169 AND `base1` = 40 AND `base2` = 77;
+	)DEFLAIR460",
+		.content_schema_update = true,
+	},
 };
