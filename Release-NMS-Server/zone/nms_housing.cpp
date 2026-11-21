@@ -19,6 +19,7 @@
 
 #include "nms_housing_actors.h"
 #include "nms_housing_service.h"
+#include "nms_housing_trophies.h"
 
 #include "../common/strings.h"
 
@@ -2040,6 +2041,29 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 					const std::string model = (m[0] && *m[0]) ? m[0] : (m[1] ? m[1] : "");
 
 					if (!model.empty()) {
+						// Personal trophy cap (v465): one of each catalogue trophy per estate,
+						// yard surface included. One indexed SELECT for every other item.
+						auto trophy_source = database.QueryDatabase(fmt::format(
+							"SELECT 1 FROM nms_housing_trophy_benefits WHERE placed_item_id = {} LIMIT 1",
+							item_id
+						));
+						if (trophy_source.Success() && trophy_source.RowCount()) {
+							auto already = database.QueryDatabase(fmt::format(
+								"SELECT 1 FROM nms_house_item WHERE item_id = {} AND door_id = {} "
+								"AND container = -1 AND stowed = 0 LIMIT 1",
+								item_id, estate_id
+							));
+							if (already.Success() && already.RowCount()) {
+								LogInfo(
+									"[Housing] trophy commit from [{}]: item [{}] already stands on lot [{}]",
+									GetName(), item_id, estate_id
+								);
+								Message(Chat::White, "[housing] that trophy is already placed here.");
+								SendRealEstateOperationResult(this, 1);
+								return;
+							}
+						}
+
 						auto insert = database.QueryDatabase(fmt::format(
 							"INSERT INTO nms_house_item "
 							"(door_id, item_id, charges, pos_x, pos_y, pos_z, heading, pitch, roll, scale, placement_type, placed_by, placed_at) "
@@ -2187,6 +2211,28 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 	if (!CountItem(item_id)) {
 		LogInfo("[Housing] furniture commit from [{}]: item [{}] not carried", GetName(), item_id);
 		return;
+	}
+
+	// Personal trophy cap (v465): one of each catalogue trophy per estate, interior
+	// surface included. One indexed SELECT for every other item.
+	auto trophy_source = database.QueryDatabase(fmt::format(
+		"SELECT 1 FROM nms_housing_trophy_benefits WHERE placed_item_id = {} LIMIT 1", item_id
+	));
+	if (trophy_source.Success() && trophy_source.RowCount()) {
+		auto already = database.QueryDatabase(fmt::format(
+			"SELECT 1 FROM nms_house_item WHERE item_id = {} AND door_id = {} "
+			"AND container = -1 AND stowed = 0 LIMIT 1",
+			item_id, door_id
+		));
+		if (already.Success() && already.RowCount()) {
+			LogInfo(
+				"[Housing] trophy commit from [{}]: item [{}] already stands on lot [{}]",
+				GetName(), item_id, door_id
+			);
+			Message(Chat::White, "[housing] that trophy is already placed here.");
+			SendRealEstateOperationResult(this, 1);
+			return;
+		}
 	}
 
 	auto insert = database.QueryDatabase(fmt::format(
@@ -3557,6 +3603,10 @@ static uint32_t HousingNowMs()
 // visit, kHousingSettleDelayMs after the client was first seen in-zone.
 void HousingClientProcess(Client *c)
 {
+	// Trophies: the lazy per-client refresh (stat-item population after zone-in, prune after
+	// a source leaves placement). One branch when nothing is dirty.
+	NmsHousingTrophies::ClientProcess(c);
+
 	if (!c || !c->Connected() || !zone || std::string(zone->GetShortName()) != "neighborhood") {
 		return;
 	}
@@ -4545,6 +4595,16 @@ void Client::Handle_OP_RealEstatePickup(const EQApplicationPacket *app)
 		}
 	}
 
+	// The row identity dies with the pickup, so read the item now: a trophy source leaving
+	// placement drops the owner's applied benefit (v465).
+	uint32_t picked_item = 0;
+	auto picked_row = database.QueryDatabase(fmt::format(
+		"SELECT item_id FROM nms_house_item WHERE id = {} LIMIT 1", row_id
+	));
+	if (picked_row.Success() && picked_row.RowCount()) {
+		picked_item = Strings::ToUnsignedInt(picked_row.begin()[0]);
+	}
+
 	if (!ReturnFurnitureRow(this, row_id)) {
 		Message(Chat::White, "[housing] that item could not be picked up.");
 		SendRealEstateOperationResult(this, 1);
@@ -4556,6 +4616,10 @@ void Client::Handle_OP_RealEstatePickup(const EQApplicationPacket *app)
 	SendRealEstateItemList(this, door_id);
 	SendRealEstateOperationResult(this, 0);
 	Message(Chat::White, "[housing] item picked up.");
+
+	if (picked_item) {
+		NmsHousingTrophies::OnSourceRemoved(this, picked_item);
+	}
 }
 
 // 0x6917 C2S store-all: the frame carries no application bytes; the estate context is
@@ -4586,6 +4650,19 @@ void Client::Handle_OP_RealEstateStoreAll(const EQApplicationPacket *app)
 	const HouseCapacity capacity = LoadHouseCapacity(PlotHouseDefinition(door_id));
 	const uint32_t      closet   = PlotItemCount(door_id, kContainerCloset);
 
+	// A stored trophy source drops the owner's applied benefit (v465). Read before the loop:
+	// the rows are stowed (and stop matching container = -1) as they go in.
+	uint32_t stored_trophy_item = 0;
+	auto trophy_row = database.QueryDatabase(fmt::format(
+		"SELECT h.item_id FROM nms_house_item h "
+		"JOIN nms_housing_trophy_benefits b ON b.placed_item_id = h.item_id "
+		"WHERE h.door_id = {} AND h.container = -1 LIMIT 1",
+		door_id
+	));
+	if (trophy_row.Success() && trophy_row.RowCount()) {
+		stored_trophy_item = Strings::ToUnsignedInt(trophy_row.begin()[0]);
+	}
+
 	uint32_t room = capacity.max_vault
 		? (closet < capacity.max_vault ? capacity.max_vault - closet : 0)
 		: UINT32_MAX;
@@ -4614,6 +4691,10 @@ void Client::Handle_OP_RealEstateStoreAll(const EQApplicationPacket *app)
 	);
 
 	SendRealEstateItemList(this, door_id);
+
+	if (stored_trophy_item) {
+		NmsHousingTrophies::OnSourceRemoved(this, stored_trophy_item);
+	}
 }
 
 // Re-sends the exterior preview for every building placed on any lot in the zone -- not just

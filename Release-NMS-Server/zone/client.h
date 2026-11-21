@@ -18,6 +18,8 @@
 #ifndef CLIENT_H
 #define CLIENT_H
 
+#include <cstdint>
+
 #define MAXPETS 2
 
 class Client;
@@ -35,6 +37,14 @@ class ServerPacket;
 struct DynamicZoneLocation;
 enum WaterRegionType : int;
 enum class DynamicZoneMemberStatus;
+
+// RoF2 personal housing trophies (zone/nms_housing_trophies.cpp)
+namespace NmsHousingTrophies {
+void ClientProcess(Client *c);
+void OnSourceRemoved(Client *c, uint32_t item_id);
+void Refresh(Client *c, bool notify);
+void Invalidate(Client *c);
+} // namespace NmsHousingTrophies
 
 namespace SpiritShroud { struct Template; }
 
@@ -1193,6 +1203,8 @@ public:
 	// /nmsloot: the client said the Hailstone personal-loot Hello (action 20) in this zone
 	inline bool GetNmsPersonalLootWindow() const { return m_nms_personal_loot_window; }
 	inline void SetNmsPersonalLootWindow(bool value) { m_nms_personal_loot_window = value; }
+	// RoF2 personal housing trophies: the applied hidden stat items (nms_housing_trophies.cpp)
+	inline const std::vector<uint32_t>& GetHousingTrophyStatItems() const { return m_housing_trophy_stat_items; }
 
 	uint16 MaxSkill(EQ::skills::SkillType skill_id, uint16 class_id, uint8 level) const;
 	uint16 MaxSkillOriginal(EQ::skills::SkillType skill_id, uint16 class_id, uint16 level) const;
@@ -2447,6 +2459,11 @@ public:
 
 protected:
 	friend class Mob;
+	// trophy subsystem mutates the m_housing_trophy_* members below
+	friend void NmsHousingTrophies::ClientProcess(Client *c);
+	friend void NmsHousingTrophies::OnSourceRemoved(Client *c, uint32_t item_id);
+	friend void NmsHousingTrophies::Refresh(Client *c, bool notify);
+	friend void NmsHousingTrophies::Invalidate(Client *c);
 	void CalcEdibleBonuses(StatBonuses* newbon);
 	void MakeBuffFadePacket(uint16 spell_id, int slot_id, bool send_message = true);
 	bool client_data_loaded;
@@ -2645,6 +2662,14 @@ private:
 	bool m_nms_vault_merchant = false;
 	uint32 m_nms_vault_merchant_id = 0;
 	bool m_nms_personal_loot_window = false; // said Hello in this zone: Hailstone's loot window, not OP_NmsLootOffer
+
+	// RoF2 personal housing trophies (zone/nms_housing_trophies.cpp): the applied hidden
+	// stat items (CalcItemBonuses applies them), a dirty flag for the post-zone-in pull,
+	// and whether this client holds a live trophy snapshot to clear on invalidate.
+	std::vector<uint32_t> m_housing_trophy_stat_items;
+	bool m_housing_trophy_dirty = true;
+	bool m_housing_trophy_sent  = false;
+	std::chrono::steady_clock::time_point m_housing_trophy_open_last{};
 public:
 	bool IsLockSavePosition() const;
 	void SetLockSavePosition(bool lock_save_position);

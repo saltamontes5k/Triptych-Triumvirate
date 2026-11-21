@@ -67691,4 +67691,85 @@ SELECT 'hard_chests' k, COUNT(*) c FROM npc_types WHERE id BETWEEN 478800 AND 47
 	)DEFLAIR464",
 			.content_schema_update = false,
 		},
+	// ------------------------------------------------------------------
+	// v465 (2026-11-21) -- RoF2 personal housing trophies (free v1).
+	// Twin: utils/sql/20261121_housing_trophies_v465.sql (keep in sync).
+	// Rollback: utils/sql/20261121_housing_trophies_v465_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 465,
+		.description = "20261121_housing_trophies_v465",
+		.check = "SELECT 1 FROM nms_housing_placeable WHERE item_id IN (68727, 68730) LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"DEFLAIR465(
+-- v465 (2026-11-21) -- RoF2 personal housing trophies: benefit catalogue, per-character
+-- selection state, placeable gate rows, Custom:HousingTrophies rule.
+-- Twin of the manifest v465 entry (common/database/database_update_manifest_custom.cpp).
+-- Port of nightstalker6669/EQEmu develop (schema: trophy_benefits.sql; catalogue:
+-- trophy_supported_catalogue.sql) with the paid tier stripped: favor_cost is 0 for v1 --
+-- upstream reconstructs 75/250 favor costs but its own billing layer is the only path
+-- allowed to grant them (trophy_benefits.h refuses paid tiers without billing
+-- authorization); the billing follow-up owns those numbers.
+-- Benefit ids 213/216 are the tribute-table ids upstream reuses as the wire ids the RoF2
+-- trophy window expects; 68727/68730 are the placed trophy items, 68733/68736 the hidden
+-- stat items (all four already live in peq).
+-- Idempotent: delete-guarded inserts; CREATE TABLE IF NOT EXISTS.
+-- Rollback: utils/sql/20261121_housing_trophies_v465_rollback.sql
+
+CREATE TABLE IF NOT EXISTS `nms_housing_trophy_benefits` (
+  `benefit_id`     int(10) unsigned NOT NULL,
+  `placed_item_id` int(10) unsigned NOT NULL,
+  `name`           varchar(64) NOT NULL,
+  `min_level`      tinyint(3) unsigned NOT NULL DEFAULT 95,
+  `favor_cost`     int(10) unsigned NOT NULL DEFAULT 0,
+  `stat_item_id`   int(10) unsigned NOT NULL,
+  PRIMARY KEY (`benefit_id`),
+  UNIQUE KEY `one_benefit_per_trophy` (`placed_item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `nms_housing_trophy_state` (
+  `character_id` int(10) unsigned NOT NULL,
+  `enabled`      tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `revision`     bigint(20) unsigned NOT NULL DEFAULT 1,
+  PRIMARY KEY (`character_id`),
+  CONSTRAINT `chk_trophy_state_enabled` CHECK (`enabled` IN (0,1)),
+  CONSTRAINT `chk_trophy_state_revision` CHECK (`revision` > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `nms_housing_trophy_selections` (
+  `character_id` int(10) unsigned NOT NULL,
+  `slot`         tinyint(3) unsigned NOT NULL,
+  `benefit_id`   int(10) unsigned NOT NULL,
+  `tier`         tinyint(3) unsigned NOT NULL,
+  PRIMARY KEY (`character_id`,`slot`),
+  UNIQUE KEY `distinct_benefit` (`character_id`,`benefit_id`),
+  CONSTRAINT `chk_trophy_sel_slot` CHECK (`slot` < 10),
+  CONSTRAINT `chk_trophy_sel_tier` CHECK (`tier` < 10)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+DELETE FROM `nms_housing_trophy_benefits` WHERE `benefit_id` IN (213, 216);
+INSERT INTO `nms_housing_trophy_benefits`
+  (`benefit_id`, `placed_item_id`, `name`, `min_level`, `favor_cost`, `stat_item_id`) VALUES
+  (216, 68730, 'Trophy of the Giant',   95, 0, 68736),
+  (213, 68727, 'Trophy of the Landing', 95, 0, 68733);
+
+-- the two placed trophy items become estate-placeable (server-side gate; the client
+-- Placeable flag is the compiled HousingPlaceable table, common/housing_placeable.h)
+DELETE FROM `nms_housing_placeable` WHERE `item_id` IN (68727, 68730);
+INSERT INTO `nms_housing_placeable` (`item_id`, `added_by`) VALUES (68727, 0), (68730, 0);
+
+-- fail-closed rule: the code default is false; this row turns the feature on
+INSERT INTO `rule_values` (`ruleset_id`, `rule_name`, `rule_value`, `notes`)
+VALUES (1, 'Custom:HousingTrophies', 'true',
+        'RoF2 personal housing trophies: trophy window (0x51a9/0x4b65/0x756a) plus hidden stat items 68733/68736 while a placed trophy source stands; max 1 per trophy item per estate. Code default false (fail-closed). Paid favor tiers are a separate billing follow-up.')
+ON DUPLICATE KEY UPDATE `rule_value` = VALUES(`rule_value`), `notes` = VALUES(`notes`);
+
+-- verification: expect 2 / 2 / 1
+SELECT 'benefits' k, COUNT(*) c FROM `nms_housing_trophy_benefits`
+UNION ALL SELECT 'placeable', COUNT(*) FROM `nms_housing_placeable` WHERE `item_id` IN (68727, 68730)
+UNION ALL SELECT 'rule', COUNT(*) FROM `rule_values` WHERE `rule_name` = 'Custom:HousingTrophies';
+	)DEFLAIR465",
+		.content_schema_update = true,
+	},
 };

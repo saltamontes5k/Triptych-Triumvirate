@@ -292,6 +292,9 @@
 	void Handle_OP_RealEstateStoreAll(const EQApplicationPacket *app);
 	void Handle_OP_RealEstateTextRequest(const EQApplicationPacket *app);
 	void Handle_OP_RealEstateTransfer(const EQApplicationPacket *app);
+	void Handle_OP_RealEstateTrophy(const EQApplicationPacket *app);
+	void Handle_OP_RealEstateTrophyOpen(const EQApplicationPacket *app);
+	void Handle_OP_RealEstateTrophyToggle(const EQApplicationPacket *app);
 	void Handle_OP_RealEstateVotingOptOut(const EQApplicationPacket *app);
 	void Handle_OP_ReadBook(const EQApplicationPacket *app);
 	void Handle_OP_Unimplemented(const EQApplicationPacket *app);

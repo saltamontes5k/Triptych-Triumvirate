@@ -4110,7 +4110,11 @@ void Client::SendItemPacket(int16 slot_id, const EQ::ItemInstance* inst, ItemPac
 		return;
 	}
 
-	if (packet_type != ItemPacketMerchant) {
+	// Housing trophy stat items send window-row slots (0-9 / 0-3) that are not inventory
+	// slots; the lookup guard below only applies to ordinary inventory packets.
+	if (packet_type != ItemPacketMerchant &&
+	    packet_type != ItemPacketPersonalTrophy &&
+	    packet_type != ItemPacketGuildTrophy) {
 		if (slot_id <= EQ::invslot::POSSESSIONS_END && slot_id >= EQ::invslot::POSSESSIONS_BEGIN) {
 			if ((((uint64)1 << slot_id) & GetInv().GetLookup()->PossessionsBitmask) == 0) {
 				LogError("Item not sent to merchant : slot [{}]", slot_id);

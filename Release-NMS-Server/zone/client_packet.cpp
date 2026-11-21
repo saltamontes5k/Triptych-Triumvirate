@@ -162,9 +162,8 @@ static const LogOnlyOpcode k_log_only_rof2[] = {
 	NMS_LOG_ONLY(OP_RealEstatePlacementEnd)
 	NMS_LOG_ONLY(OP_RealEstateOperationResult)
 	NMS_LOG_ONLY(OP_RealEstateCustomInteraction)
-	NMS_LOG_ONLY(OP_RealEstateTrophyOpen)
-	NMS_LOG_ONLY(OP_RealEstateTrophyToggle)
-	NMS_LOG_ONLY(OP_RealEstateTrophy)
+	// TrophyOpen/Trophy/TrophyToggle now have real handlers (zone/nms_housing_trophies.cpp,
+	// gated by RuleB(Custom, HousingTrophies)); List/Timer/Clear are server->client only.
 	NMS_LOG_ONLY(OP_RealEstateTrophyList)
 	NMS_LOG_ONLY(OP_RealEstateTrophyTimer)
 	NMS_LOG_ONLY(OP_RealEstateTrophyClear)
@@ -526,6 +525,9 @@ void MapOpcodes()
 	ConnectedOpcodes[OP_RealEstateInspect] = &Client::Handle_OP_RealEstateInspect;
 	ConnectedOpcodes[OP_RealEstateSale] = &Client::Handle_OP_RealEstateSale;
 	ConnectedOpcodes[OP_RealEstateTransfer] = &Client::Handle_OP_RealEstateTransfer;
+	ConnectedOpcodes[OP_RealEstateTrophyOpen] = &Client::Handle_OP_RealEstateTrophyOpen;
+	ConnectedOpcodes[OP_RealEstateTrophy] = &Client::Handle_OP_RealEstateTrophy;
+	ConnectedOpcodes[OP_RealEstateTrophyToggle] = &Client::Handle_OP_RealEstateTrophyToggle;
 	ConnectedOpcodes[OP_RealEstatePickup] = &Client::Handle_OP_RealEstatePickup;
 	ConnectedOpcodes[OP_RealEstateStoreAll] = &Client::Handle_OP_RealEstateStoreAll;
 

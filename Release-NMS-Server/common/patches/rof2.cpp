@@ -2180,7 +2180,14 @@ namespace RoF2
                 EQ::OutBuffer           ob;
                 EQ::OutBuffer::pos_type last_pos = ob.tellp();
 
-                ob.write((const char *)__emu_buffer, 4);
+                // Housing trophy stat items ride the ordinary tribute item packet on the wire;
+                // their internal tags only select the trophy-tribute slot typing in SerializeItem.
+                const uint32 wire_type =
+                    (old_item_pkt->PacketType == ItemPacketPersonalTrophy ||
+                     old_item_pkt->PacketType == ItemPacketGuildTrophy)
+                        ? uint32(ItemPacketTributeItem)
+                        : uint32(old_item_pkt->PacketType);
+                ob.write((const char *)&wire_type, 4);
 
                 SerializeItem(ob, (const EQ::ItemInstance *)int_struct->inst, int_struct->slot_id, 0,
                               old_item_pkt->PacketType);
@@ -7046,6 +7053,26 @@ namespace RoF2
 
 		structs::InventorySlot_Struct slot_id{};
 		switch (packet_type) {
+		case ItemPacketPersonalTrophy:
+			// Housing trophy benefits: the client renders these from its trophy-tribute
+			// slot type (10 personal / 4 guild slots; slot_id_in is the window row).
+			if (slot_id_in < 0 || slot_id_in >= 10) {
+				return;
+			}
+			slot_id.Type = invtype::typeTrophyTribute;
+			slot_id.Slot = static_cast<uint16>(slot_id_in);
+			slot_id.SubIndex = 0xffff;
+			slot_id.AugIndex = 0xffff;
+			break;
+		case ItemPacketGuildTrophy:
+			if (slot_id_in < 0 || slot_id_in >= 4) {
+				return;
+			}
+			slot_id.Type = invtype::typeGuildTrophyTribute;
+			slot_id.Slot = static_cast<uint16>(slot_id_in);
+			slot_id.SubIndex = 0xffff;
+			slot_id.AugIndex = 0xffff;
+			break;
 		case ItemPacketLoot:
 			slot_id = ServerToRoF2CorpseSlot(slot_id_in);
 			break;

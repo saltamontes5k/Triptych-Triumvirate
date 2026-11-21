@@ -1462,6 +1462,7 @@ RULE_INT(Custom,    StarvationDeathEQMinutes,               4320,    "Starvation
 RULE_INT(Custom,    StarvationResGraceEQMinutes,            1440,    "Starvation clock: EQ-minutes of grace after each starvation death before the death touch fires again. 1440 = 1 EQ game day.")
 RULE_INT(Custom,    StarvationMaxGraceDeaths,               3,       "Starvation clock: total starvation deaths before the loop suspends (the debuff stays, no more deaths) until the character eats AND drinks. 0 = no cap.")
 RULE_INT(Custom,    StarvationDeathMinLevel,                1,       "Starvation clock: characters below this level never accrue it (tutorial protection). 1 = everyone.")
+RULE_BOOL(Custom,   HousingTrophies,                        false,   "RoF2 personal housing trophies: the trophy window (0x51a9 open / 0x4b65 select / 0x756a toggle) activates hidden stat items 68733 (+45 AC, +20 heroic stamina) and 68736 (+400 HP/mana/endurance) while their placed source (68727 Trophy of the Landing, 68730 Trophy of the Giant) stands on the owner's estate. Max one per trophy item per estate; pickup or Store All clears the activation. Free tier: favor_cost is 0 in nms_housing_trophy_benefits -- paid favor billing (upstream reconstructs 75/250) is a separate follow-up and would be refused while absent. Fail-closed: false = the three opcodes stay unimplemented log-only. Seeded live by the v465 rule_values row.")
 
 RULE_CATEGORY_END()
 
