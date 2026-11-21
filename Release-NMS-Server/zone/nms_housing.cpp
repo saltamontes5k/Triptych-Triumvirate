@@ -727,7 +727,7 @@ bool IsHousePlacementItem(uint32_t item_id)
 		"    OR Name LIKE '%Hut%' OR Name LIKE '%Cottage%' OR Name LIKE '%Manor%' "
 		"    OR Name LIKE '%Villa%' OR Name LIKE '%Chalet%' OR Name LIKE '%Cabin%' "
 		"    OR Name LIKE '%Lodge%') "
-		"  AND Name NOT LIKE '%Key%' LIMIT 1",
+		"  AND Name NOT LIKE '%Key%' AND Name NOT LIKE '%Pet%' LIMIT 1",
 		item_id
 	));
 
@@ -2783,19 +2783,21 @@ void Client::Handle_OP_RealEstatePlacementBegin(const EQApplicationPacket *app)
 	// Recovered Begin body: GUID 18 + padding 2 + source location 12, estate id at 32,
 	// item id at 36, opaque 4, action 4, flag 1, padding 3, screen x/y at 52/56.
 	//
-	// The source location discriminates the two profiles: an all-FFFFFFFF location carries an
-	// ESTATE item (estate at 32, row id at 36 -- the identity the item list, menu and world
-	// actor use), while kind 0 with a personal slot (23..33) carries an INVENTORY item whose
-	// estate/item fields are 0xFFFFFFFF sentinels. The two floats are SCREEN coordinates, not
-	// world units; claiming is only the explicit #housing claim path.
+	// The source location discriminates the two profiles: an ESTATE item (estate at 32, row
+	// id at 36 -- the identity the item list, menu and world actor use) carries
+	// FFFFFFFF/FFFFFFFF location words; the live client's estate profile sends location[2] =
+	// 0xFFFF0000 rather than all-ones (observed 2026-11-21 on a stored-row re-place), which
+	// the old all-three check missed and misrouted every stored-row Move to the inventory
+	// path ("slot [0] is out of range" -> request failed). An INVENTORY item carries kind 0
+	// or a personal slot (23..33) and never MAX in location[0]/[1]. The two floats are SCREEN
+	// coordinates, not world units; claiming is only the explicit #housing claim path.
 	if (!zone || app->size < 60) {
 		return;
 	}
 
 	const uint32_t loc0 = ReadU32(app, 20);
 	const uint32_t loc1 = ReadU32(app, 24);
-	const uint32_t loc2 = ReadU32(app, 28);
-	const bool stored_source = (loc0 == UINT32_MAX && loc1 == UINT32_MAX && loc2 == UINT32_MAX);
+	const bool stored_source = (loc0 == UINT32_MAX && loc1 == UINT32_MAX);
 
 	// The inventory profile is decoded by the shared helper (the live client packs the slot
 	// into location[0], not location[1]); a failed decode leaves slot 0, which both inventory

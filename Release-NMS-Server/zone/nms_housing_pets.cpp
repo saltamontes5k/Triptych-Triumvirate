@@ -433,7 +433,12 @@ void ProcessTick()
 		}
 		glm::vec3 point(nx, ny, z);
 		const float ground = zone->zonemap->FindBestZ(point, nullptr);
-		const float nz = ground + e.size;
+		// The pet's server z sits at floor level (the spawn pose is the placed furniture's
+		// floor z), so the walk target does too. Adding the model size here -- upstream's
+		// height-offset policy -- put every target 6 units above the walker and tripped the
+		// +/-3 height fence: Walk/Run/Follow never moved while Stay/Play Dead (no movement)
+		// worked. The size stays on the NPCType, where the model scale belongs.
+		const float nz = ground;
 		if (!std::isfinite(ground) || ground < -100000 || std::abs(nz - z) > 3 ||
 		    !zone->zonemap->CheckLoS(glm::vec3(x, y, z), glm::vec3(nx, ny, nz))) {
 			// Unreachable target: park here and pick a new one on the next arrival check.

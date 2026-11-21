@@ -68639,4 +68639,74 @@ WHERE `id` IN (68727, 68730) AND `UNK224` = 12 AND `UNK229` = 1075838976;
 	)DEFLAIR477",
 		.content_schema_update = true,
 	},
+	// ------------------------------------------------------------------
+	// v478 (2026-11-21) -- housing trophies: the eight PEQ Trophy Benefit items join the
+	// catalogue as self-referencing benefits (placed item = stat item), plus the placement
+	// profile on all eight.
+	// Twin: utils/sql/20261121_housing_trophy_catalogue_expand_v478.sql (keep in sync).
+	// Rollback: utils/sql/20261121_housing_trophy_catalogue_expand_v478_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 478,
+		.description = "20261121_housing_trophy_catalogue_expand_v478",
+		.check = "SELECT 1 FROM nms_housing_trophy_benefits WHERE benefit_id BETWEEN 90 AND 97 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"DEFLAIR478(
+-- v478 (2026-11-21) -- housing trophies: the PEQ Trophy Benefit items join the catalogue.
+-- Twin of the manifest v478 entry (common/database/database_update_manifest_custom.cpp).
+-- The user tried a "Trophy Benefit" item as a placed trophy and it was not recognized: only
+-- 213/216 were seeded. PEQ ships eight Trophy Benefit items (worn stats on the item itself --
+-- 52999 verified: hp/mana/endur 300); each becomes a self-referencing benefit: the placed
+-- item IS the stat item, so AddItemBonuses applies the item's own worn values while it stands
+-- placed on the estate. Wire ids 90-97 (tribute ids are the wire ids; the existing max is 82,
+-- and 213/216 stay untouched). Level gate 65, favor 0 -- the whole catalogue is the free tier.
+-- Also copies the RoF2 placement profile (v477's repair, same guarded shape) onto all eight:
+-- they are old-era items with zero profiles and would place sideways / not populate the
+-- trophy window without it.
+-- Rollback: utils/sql/20261121_housing_trophy_catalogue_expand_v478_rollback.sql
+
+-- 1. placement profile (guarded: only rows still at zero)
+UPDATE `items` dst
+JOIN `items` src ON src.`id` = 57681
+SET
+  dst.`UNK013` = src.`UNK013`, dst.`UNK014` = src.`UNK014`, dst.`UNK120` = src.`UNK120`,
+  dst.`UNK224` = src.`UNK224`, dst.`UNK228` = src.`UNK228`, dst.`UNK229` = src.`UNK229`,
+  dst.`UNK230` = src.`UNK230`, dst.`UNK231` = src.`UNK231`, dst.`UNK233` = src.`UNK233`,
+  dst.`UNK237` = src.`UNK237`, dst.`UNK238` = src.`UNK238`, dst.`UNK240` = src.`UNK240`
+WHERE dst.`id` IN (52999, 60972, 60973, 60974, 64586, 67913, 1067913, 2067913)
+  AND dst.`UNK224` = 0 AND (dst.`UNK228` = 0 OR dst.`UNK228` IS NULL);
+
+-- 2. benefit catalogue (placed item = stat item = the benefit item itself)
+DELETE FROM `nms_housing_trophy_benefits` WHERE `benefit_id` BETWEEN 90 AND 97;
+INSERT INTO `nms_housing_trophy_benefits`
+  (`benefit_id`, `placed_item_id`, `name`, `min_level`, `favor_cost`, `stat_item_id`) VALUES
+  (90, 52999,   'Trophy Benefit: HP/Mana/End 300',        65, 0, 52999),
+  (91, 60972,   'Trophy Benefit: HP 100 / AC 35',          65, 0, 60972),
+  (92, 60973,   'Trophy Benefit: HP 125 / AC 40',          65, 0, 60973),
+  (93, 60974,   'Trophy Benefit: HP 150 / AC 45',          65, 0, 60974),
+  (94, 64586,   'Trophy Benefit: P/D/Crptn 60/60/20',      65, 0, 64586),
+  (95, 67913,   'Trophy Benefit: All Heroics 4',           65, 0, 67913),
+  (96, 1067913, 'Trophy Benefit: All Heroics 4 (Enchanted)', 65, 0, 1067913),
+  (97, 2067913, 'Trophy Benefit: All Heroics 4 (Legendary)', 65, 0, 2067913);
+
+-- 3. the client's tribute catalogue (unknown = tier count = 1)
+DELETE FROM `tributes` WHERE `id` BETWEEN 90 AND 97 AND `isguild` = 0;
+INSERT INTO `tributes` (`id`, `unknown`, `name`, `descr`, `isguild`)
+SELECT b.`benefit_id`, 1, b.`name`, 'Estate trophy: the item''s own worn benefit while it stands placed on your estate.', 0
+FROM `nms_housing_trophy_benefits` b WHERE b.`benefit_id` BETWEEN 90 AND 97;
+
+DELETE FROM `tribute_levels` WHERE `tribute_id` BETWEEN 90 AND 97;
+INSERT INTO `tribute_levels` (`tribute_id`, `level`, `cost`, `item_id`)
+SELECT b.`benefit_id`, b.`min_level`, b.`favor_cost`, b.`stat_item_id`
+FROM `nms_housing_trophy_benefits` b WHERE b.`benefit_id` BETWEEN 90 AND 97;
+
+-- verification: expect 8 / 8 / 8 / 8
+SELECT 'benefits' k, COUNT(*) c FROM `nms_housing_trophy_benefits` WHERE `benefit_id` BETWEEN 90 AND 97
+UNION ALL SELECT 'tributes', COUNT(*) FROM `tributes` WHERE `id` BETWEEN 90 AND 97 AND `unknown` = 1
+UNION ALL SELECT 'levels', COUNT(*) FROM `tribute_levels` WHERE `tribute_id` BETWEEN 90 AND 97
+UNION ALL SELECT 'profiled', COUNT(*) FROM `items` WHERE `id` IN (52999, 60972, 60973, 60974, 64586, 67913, 1067913, 2067913) AND `UNK224` = 12;
+	)DEFLAIR478",
+		.content_schema_update = true,
+	},
 };
