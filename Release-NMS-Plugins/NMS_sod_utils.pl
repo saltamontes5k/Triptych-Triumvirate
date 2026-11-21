@@ -184,10 +184,12 @@ my %SOD_OFFERS = (
     452147 => [[303020, ()], [303021, 303020], [303022, 303021],
                [303023, 303022], [303024, 303023],
                [303062, ()],
-               [304103, ()], [304112, ()]],                         # Jaled`Dar
+               [304103, ()], [304112, ()],
+               [304119, ()], [304121, ()], [304122, ()]],            # Jaled`Dar
     # Field of Scale -- Ring of Scale partisan set (v466, re-banded from
     # nightstalker's 920197-920210; the five FoS dragons issue it).
-    452079 => [[304104, ()], [304105, ()], [304106, ()], [304107, ()]],  # Trakanon
+    452079 => [[304104, ()], [304105, ()], [304106, ()], [304107, ()],
+               [304120, ()], [304123, ()]],                          # Trakanon
     452108 => [[304100, ()], [304101, ()]],                              # Severilous
     452163 => [[304113, ()]],                                            # Emperor Ganak
     # Rathe
@@ -433,6 +435,17 @@ my %SOD_MISSIONS = (
                 version => 61, zonein => [-1500, 2200, 21] },
     304118 => { name => 'The Undead Surge', zone => 'oceangreenvillage',
                 version => 61, zonein => [10, -20, 4] },
+    # v472: the five Field of Scale group missions (nightstalker re-authors).
+    304119 => { name => 'Audience with the Warmaster', zone => 'oldkurn',
+                version => 61, zonein => [-225, -23, 235] },
+    304120 => { name => 'The Brood of an Emperor', zone => 'oldkaesorab',
+                version => 61, zonein => [18, -34, 6] },
+    304121 => { name => 'The Price of Knowledge', zone => 'oldkaesoraa',
+                version => 61, zonein => [283, -2031, -154] },
+    304122 => { name => 'Defeat the Dragonbane Phalanx', zone => 'oldkurn',
+                version => 62, zonein => [-243, -139, 47] },
+    304123 => { name => 'An Impenetrable Shield', zone => 'oldkaesorab',
+                version => 62, zonein => [18, -34, 6] },
 );
 
 # Request a mission expedition for $task_id ('request' at the giver).
@@ -668,6 +681,7 @@ sub SodTaskGiver {
         foreach my $offer (@{$offers}) {
             my ($tid, @pres) = @{$offer};
             next if $SOD_RAIDS{$tid};   # raids go through 'request'
+            next if $SOD_MISSIONS{$tid};   # missions go through 'request' too
             next if $client->IsTaskCompleted($tid);
             next if $client->IsTaskActive($tid);
             my $ok = 1;
@@ -686,6 +700,17 @@ sub SodTaskGiver {
         my $hard = ($text =~ /request\s+hard/i) ? 1 : 0;
         foreach my $offer (@{$offers}) {
             my ($tid, @pres) = @{$offer};
+            if ($SOD_MISSIONS{$tid}) {
+                # v472 mission expeditions: same request flow, own identity
+                next if $client->IsTaskCompleted($tid);
+                next if $client->IsTaskActive($tid);
+                my $ok = 1;
+                foreach my $pre (@pres) {
+                    if (!_sod_prereq_met($client, $pre)) { $ok = 0; last; }
+                }
+                next unless $ok;
+                return SodMissionRequest($client, $tid);
+            }
             next unless $SOD_RAIDS{$tid};
             next if $client->IsTaskCompleted($tid);
             next if $client->IsTaskActive($tid);
@@ -704,7 +729,7 @@ sub SodTaskGiver {
     my $said = 0;
     foreach my $offer (@{$offers}) {
         my ($tid, @pres) = @{$offer};
-        my $title = $SOD_RAIDS{$tid}
+        my $title = ($SOD_RAIDS{$tid} || $SOD_MISSIONS{$tid})
             ? quest::saylink("request", 1, "[Request]") . " -- a raid awaits. "
               . quest::saylink("request hard", 1, "[Hard]")
               . " -- its harder thread."

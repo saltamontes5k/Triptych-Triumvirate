@@ -125,6 +125,122 @@ D.missions = {
 --   478874-876 a Kithicor refugee (Light-camp civilians)
 --   478877-878 oceangreen village watchmen (guard npcs)
 
+-- ---- Phased group missions (v472): their five FoS mission controllers
+-- re-authored. Actors spawn at scene start; bosses stay invul until their
+-- gate sets fall; Brood runs its four defender-wave sequence. Kill/talk/
+-- loot credit rides the engine task activities (npc_match lists).
+D.missions.audience = {
+    task = 304119, zone = "oldkurn", version = 61, controller = 478897,
+    name = "Audience with the Warmaster", mode = "phased",
+    static_actors = {
+        { npc = 478902, pos = { -225.5, -23.625, 233.75, 379.0 }, gate = true },
+        { npc = 478902, pos = { -324.0, -74.125, 234.97, 459.0 }, gate = true },
+        { npc = 478903, pos = { -130.875, -17.5, 232.59, 404.75 }, gate = true },
+        { npc = 478903, pos = { -231.875, 36.375, 233.75, 251.0 }, gate = true },
+    },
+    boss = { npc = 478904, pos = { -222.625, -23.25, 263.75, 378.0 } },
+    win_line  = "Thessila the Dark falls -- the Warmaster's audience is over.",
+    fail_line = "The audience is dispelled. The gates of Kurn close again.",
+    start_line = "Thessila's honor guard bars the way -- cut them down to reach the Dark!",
+}
+D.missions.brood = {
+    task = 304120, zone = "oldkaesorab", version = 61, controller = 478898,
+    name = "The Brood of an Emperor", mode = "phased",
+    static_actors = {
+        { npc = 478905, pos = { 325.0, 16.125, -131.63, 382.0 }, egg = true },
+        { npc = 478905, pos = { 678.625, 2.25, -23.37, 378.0 }, egg = true },
+        { npc = 478905, pos = { 18.125, -34.75, 2.61, 426.0 }, egg = true },
+        { npc = 478905, pos = { 256.375, -275.125, -51.02, 251.0 }, egg = true },
+        { npc = 478905, pos = { 232.875, 274.0, -55.19, 439.0 }, egg = true },
+        { npc = 478905, pos = { 516.0, 184.375, -51.49, 381.0 }, egg = true },
+        { npc = 478905, pos = { 521.375, -164.25, -51.49, 378.0 }, egg = true },
+        { npc = 478905, pos = { 104.875, 131.625, -21.53, 380.0 }, egg = true },
+        { npc = 478905, pos = { 134.0, -147.0, -21.53, 501.0 }, egg = true },
+        { npc = 478905, pos = { 487.0, -10.875, -87.19, 380.0 }, egg = true },
+        { npc = 478905, pos = { 318.5, -131.5, -87.94, 310.0 }, egg = true },
+        { npc = 478905, pos = { 365.125, 157.5, -87.94, 129.0 }, egg = true },
+        { npc = 478905, pos = { 197.0, 40.0, -96.84, 254.0 }, egg = true },
+        { npc = 478905, pos = { 417.875, -102.25, -51.48, 317.0 }, egg = true },
+        { npc = 478905, pos = { 410.0, 67.75, -97.64, 321.0 }, egg = true },
+        { npc = 478905, pos = { 142.5, 3.75, -30.44, 127.0 }, egg = true },
+        { npc = 478905, pos = { 589.875, -13.875, -25.87, 355.0 }, egg = true },
+        { npc = 478905, pos = { 625.375, 65.5, -23.37, 274.0 }, egg = true },
+        { npc = 478905, pos = { 469.0, -219.625, -51.49, 508.0 }, egg = true },
+        { npc = 478905, pos = { 17.625, 35.125, 2.51, 331.0 }, egg = true },
+        { npc = 478905, pos = { 485.875, -29.125, -22.99, 380.0 }, egg = true },
+    },
+    waves = {
+        { { npc = 478906, pos = { 18.125, -34.75, 3.86, 426.0 } },
+          { npc = 478906, pos = { 34.5, -5.25, 3.82, 377.0 } },
+          { npc = 478906, pos = { 32.125, 6.0, 3.79, 378.0 } },
+          { npc = 478906, pos = { 17.625, 35.125, 3.76, 331.0 } } },
+        { { npc = 478907, pos = { 18.125, -34.75, 5.11, 426.0 } } },
+        { { npc = 478908, pos = { 18.125, -34.75, 3.86, 426.0 } },
+          { npc = 478908, pos = { 34.5, -5.25, 3.82, 377.0 } } },
+        { { npc = 478909, pos = { 18.125, -34.75, 3.86, 426.0 } } },
+    },
+    win_line  = "The emperor's brood burns -- no hatchling will fly for the Discord.",
+    fail_line = "The defenders recover the field. The brood survives.",
+    start_line = "Sarnak defenders pour toward the eggs -- smash the brood and break the waves!",
+}
+D.missions.knowledge = {
+    task = 304121, zone = "oldkaesoraa", version = 61, controller = 478899,
+    name = "The Price of Knowledge", mode = "phased",
+    static_actors = {
+        { npc = 478910, pos = { 283.0, -2031.0, -156.25, 217.0 } },
+        { npc = 478910, pos = { 121.875, -2034.75, -164.26, 275.0 } },
+        { npc = 478910, pos = { 36.625, -2123.0, -196.26, 399.0 } },
+        { npc = 478910, pos = { 217.0, -2105.25, -196.26, 2.0 } },
+        { npc = 478910, pos = { -2425.0, -1447.0, -756.26, 111.0 } },
+        { npc = 478910, pos = { -2434.875, -877.75, -766.25, 134.0 } },
+        { npc = 478911, pos = { 199.5, -1853.0, -166.25, 113.0 }, beguiler = true },
+        { npc = 478911, pos = { 277.5, -2124.5, -196.26, 144.0 }, beguiler = true },
+        { npc = 478911, pos = { -2505.375, -766.875, -766.25, 458.0 }, beguiler = true },
+    },
+    boss = { npc = 478912, pos = { -2284.0, -991.0, -767.0, 0.0 } },
+    win_line  = "Gordak's enchantment is claimed -- the library's price is paid.",
+    fail_line = "The scholars are lost. The library keeps its secrets.",
+    start_line = "Wounded scholars call from the stacks -- find them, break the beguilers, and take Gordak's price.",
+}
+D.missions.phalanx = {
+    task = 304122, zone = "oldkurn", version = 62, controller = 478900,
+    name = "Defeat the Dragonbane Phalanx", mode = "phased",
+    static_actors = {
+        { npc = 478913, pos = { -243.5, -139.875, 45.75, 0.0 } },
+        { npc = 478913, pos = { -239.1, -139.875, 45.75, 0.0 } },
+        { npc = 478913, pos = { -248.5, -139.875, 45.75, 0.0 } },
+        { npc = 478914, pos = { -243.5, -144.875, 45.75, 0.0 } },
+        { npc = 478914, pos = { -243.5, -134.875, 45.75, 0.0 } },
+        { npc = 478914, pos = { -239.1, -144.875, 45.75, 0.0 } },
+        { npc = 478914, pos = { -239.1, -134.875, 45.75, 0.0 } },
+        { npc = 478915, pos = { -248.5, -144.875, 45.75, 0.0 } },
+        { npc = 478916, pos = { -244.25, 120.75, 45.75, 0.0 } },
+        { npc = 478916, pos = { -249.25, 120.75, 45.75, 0.0 } },
+        { npc = 478916, pos = { -244.25, 115.75, 45.75, 0.0 } },
+        { npc = 478916, pos = { -244.25, 125.75, 45.75, 0.0 } },
+        { npc = 478917, pos = { -239.25, 120.75, 45.75, 0.0 } },
+        { npc = 478917, pos = { -249.25, 115.75, 45.75, 0.0 } },
+        { npc = 478917, pos = { -249.25, 125.75, 45.75, 0.0 } },
+    },
+    win_line  = "The phalanx breaks -- Jaled`Dar will hear of this field.",
+    fail_line = "The phalanx holds. Withdraw and return with sharper blades.",
+    start_line = "The Dragonbane Phalanx stands in ranks -- shatter them!",
+}
+D.missions.shield = {
+    task = 304123, zone = "oldkaesorab", version = 62, controller = 478901,
+    name = "An Impenetrable Shield", mode = "phased",
+    static_actors = {
+        { npc = 478918, pos = { 18.125, -34.75, 3.86, 426.0 } },
+        { npc = 478919, pos = { 516.0, 184.375, -50.24, 381.0 } },
+        { npc = 478920, pos = { 487.0, -10.875, -85.94, 380.0 } },
+        { npc = 478921, pos = { 410.0, 67.75, -95.77, 321.0 } },
+    },
+    boss = { npc = 478922, pos = { 672.625, -3.75, -20.37, 0.0 } },
+    win_line  = "The guardian falls -- the Shimmering Dragonbane Shield is won.",
+    fail_line = "The guardians hold the hatchery. The shield stays theirs.",
+    start_line = "Four protectors guard the hatchery's prize -- break them and face the guardian!",
+}
+
 D.controller_for = function(zone, version)
     for key, cfg in pairs(D.missions) do
         if cfg.zone == zone and cfg.version == version then

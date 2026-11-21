@@ -92,9 +92,131 @@ local function spawn_wave(e, run)
     end
 end
 
+
+-- ---- phased missions (v472): their five FoS group-mission controllers ----
+-- Static actors spawn at scene start; a boss stays invul until its gate set
+-- is dead; Brood runs its wave sequence. Win = boss dead or waves exhausted;
+-- kill/talk/loot credit rides the engine task activities.
+local function actor_dead(el, ent_id)
+    local mob = el:GetNPCByID(ent_id)
+    return (not mob) or (not mob.valid) or (mob:GetHP() <= 0)
+end
+
+local function gates_cleared(run, el)
+    for _, ent_id in ipairs(run.gate_ids or {}) do
+        if not actor_dead(el, ent_id) then return false end
+    end
+    return (run.gate_ids and #run.gate_ids > 0) and true or false
+end
+
+function M.on_spawn_phased(e, cfg)
+    local inst = e.self:GetID()
+    local run = {
+        key = "phased", cfg = cfg, done = false, started = false,
+        gate_ids = {}, boss_id = nil, boss_released = false,
+        wave_idx = 0, wave_alive = {}, wave_spawned = 0, waves_sent = 0,
+    }
+    for _, a in ipairs(cfg.static_actors or {}) do
+        local pos = a.pos
+        local mob = eq.unique_spawn(a.npc, 0, 0, pos[1], pos[2], pos[3],
+                                    pos[4] or 0)
+        if mob then
+            if a.gate then run.gate_ids[#run.gate_ids + 1] = mob:GetID() end
+            if a.beguiler then run.beguiler_ids = run.beguiler_ids or {}
+                run.beguiler_ids[#run.beguiler_ids + 1] = mob:GetID() end
+        end
+    end
+    if cfg.boss then
+        local pos = cfg.boss.pos
+        local mob = eq.unique_spawn(cfg.boss.npc, 0, 0, pos[1], pos[2],
+                                    pos[3], pos[4] or 0)
+        if mob then
+            run.boss_id = mob:GetID()
+            if #run.gate_ids > 0 then
+                M.set_invul(mob, true)
+                run.boss_released = false
+            else
+                run.boss_released = true
+            end
+        end
+    end
+    M.RUN[inst] = run
+    e.self:SetEntityVariable("done", "0")
+    eq.set_timer("startcheck", 5000)
+end
+
+function M.on_tick_phased(e)
+    local run = M.RUN[e.self:GetID()]
+    if not run or run.done then return end
+    local cfg = run.cfg
+    local el = eq.get_entity_list()
+
+    if not run.started then
+        local near = alive_clients_near(e.self:GetX(), e.self:GetY(), 600)
+        if #near >= (cfg.start_players or 1) then
+            run.started = true
+            eq.set_timer("scene", 5000)
+            eq.zone_emote(15, cfg.start_line)
+        end
+        return
+    end
+
+    -- boss release: all gate actors dead
+    if cfg.boss and not run.boss_released and #run.gate_ids > 0
+        and gates_cleared(run, el) then
+        run.boss_released = true
+        local mob = el:GetNPCByID(run.boss_id)
+        if mob and mob.valid then
+            M.set_invul(mob, false)
+            eq.zone_emote(15, "The honor guard falls -- the true fight begins!")
+        end
+    end
+
+    -- brood wave sequence: next wave when the field is clear of the last
+    if cfg.waves and run.wave_idx <= #cfg.waves then
+        local last_alive = false
+        for _, ent_id in ipairs(run.wave_alive) do
+            if not actor_dead(el, ent_id) then last_alive = true break end
+        end
+        if not last_alive and run.waves_sent > 0 then
+            run.wave_idx = run.wave_idx + 1
+            run.wave_alive = {}
+        end
+        if run.wave_idx <= #cfg.waves and not last_alive then
+            for _, b in ipairs(cfg.waves[run.wave_idx]) do
+                local pos = b.pos
+                local mob = eq.unique_spawn(b.npc, 0, 0, pos[1], pos[2],
+                                            pos[3], pos[4] or 0)
+                if mob then
+                    run.wave_alive[#run.wave_alive + 1] = mob:GetID()
+                    run.wave_spawned = run.wave_spawned + 1
+                end
+            end
+            run.waves_sent = run.waves_sent + 1
+            eq.zone_emote(15, "A defender wave charges from the hatchery!")
+        end
+    end
+
+    -- win: boss dead (phases with one) or the wave list exhausted
+    local won = false
+    if cfg.boss and run.boss_id then
+        won = actor_dead(el, run.boss_id) and run.boss_released
+    elseif cfg.waves then
+        won = run.wave_idx > #cfg.waves
+    end
+    if won then
+        run.done = true
+        e.self:SetEntityVariable("done", "1")
+        eq.stop_all_timers()
+        eq.zone_emote(15, cfg.win_line)
+        return
+    end
+end
+
 function M.on_spawn(e, mission_key)
     local cfg = missions.missions[mission_key]
     if not cfg then return end
+    if cfg.mode == "phased" then return M.on_spawn_phased(e, cfg) end
     local inst = e.self:GetID()
     local run = {
         key       = mission_key,
@@ -129,6 +251,10 @@ end
 
 -- the tick: start gate, waves, marching, escape accounting, win/fail
 function M.on_tick(e)
+    if M.RUN[e.self:GetID()] and M.RUN[e.self:GetID()].cfg
+        and M.RUN[e.self:GetID()].cfg.mode == "phased" then
+        return M.on_tick_phased(e)
+    end
     local inst = e.self:GetID()
     local run = M.RUN[inst]
     if not run or run.done then return end
