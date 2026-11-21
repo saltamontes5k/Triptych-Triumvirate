@@ -277,8 +277,15 @@ function event_click_door(e)
         enter_xeb_expedition(e)
 
     elseif door_id == 2 then -- OBJ_VOIDPORTAL: SoD void entry
+        -- Land in the player's earned Void version. The bucket is written
+        -- by plugins/NMS_sod_utils.pl on every theme/flag change and
+        -- backfilled on every zone-in; default thevoida covers
+        -- pre-feature accounts (SodMercTierBackfill runs on this same
+        -- zone-in, before the door can be clicked).
         e.self:Message(MT.Yellow, "You step through the timeshear rift...")
-        e.self:MovePC(Zone.thevoida, -79, -158, 33, 0)
+        local ver = tonumber(eq.get_data(e.self:AccountID() .. "-sod-void-version")) or 1
+        if ver < 1 then ver = 1 elseif ver > 7 then ver = 7 end
+        e.self:MovePC(Zone["thevoid" .. string.char(96 + ver)], -79, -158, 33, 0)
 
     elseif door_id == 1 then
         e.self:Message(MT.Yellow, "You step through time in to a conflux of ages.")
