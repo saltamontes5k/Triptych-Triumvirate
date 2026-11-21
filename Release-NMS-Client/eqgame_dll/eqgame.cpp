@@ -227,8 +227,11 @@ static void InitializeEvolvingTabPatch() {
 typedef void *(__thiscall *EvoLookup_t)(void *thiz, void **out, unsigned int uidLo,
                                         unsigned int uidHi, void *slotOut);
 typedef void   (__thiscall *EvoAccessor_t)(void *arrThis, void **out, int index);
-typedef int    (__stdcall  *EvoRowAdd_t)(void *cx, int insertAt, int tag, int arg4,
-                                         const char *src);
+// sub_8580C0 is __thiscall: ecx = the list control, five stack args
+// (stock: mov ecx,[esi+2ACh] ... push 0,0,tag,-1,&cxstr). Calling it without
+// ecx faults inside the control.
+typedef int    (__thiscall *EvoRowAdd_t)(void *ctrl, void *cx, int insertAt, int tag,
+                                         int arg4, const char *src);
 typedef void   (__thiscall *EvoColIcon_t)(void *ctrl, int row, int col, unsigned int iconRes);
 typedef void   (__thiscall *EvoColText_t)(void *ctrl, int row, int col, void *cx);
 typedef void * (__thiscall *EvoStrFromCstr_t)(void *cx, const char *cstr);
@@ -343,6 +346,7 @@ static void EvoReleaseItem(void *item) {
 
 static void EvolveAppendRow(void *ctrl, void *item, int tag, int pctOv,
                             int actOv) {
+  __try {
   const char *empty      = (const char *)EvoRebase(0x00A17E80); // Directory ""
   void *iconMgr          = (void *)*(DWORD *)EvoRebase(0x00F71398);
   void *strTbl           = (void *)*(DWORD *)EvoRebase(0x00DD25C4);
@@ -358,9 +362,14 @@ static void EvolveAppendRow(void *ctrl, void *item, int tag, int pctOv,
   EvoStrTbl_t      strOf = (EvoStrTbl_t)EvoRebase(0x007D0660);
   EvoFmtPct_t      fmt = (EvoFmtPct_t)EvoRebase(0x008079C0);
 
+  if (!iconMgr || !strTbl) {
+    EvoDiag("icon/string table not ready - not appending");
+    return;
+  }
+
   void *cxRow = nullptr;
   build(&cxRow, empty);
-  int row = rowAdd(&cxRow, -1, tag, 0, nullptr);
+  int row = rowAdd(ctrl, &cxRow, -1, tag, 0, nullptr);
   if (cxRow) {
     release(cxRow);
   }
@@ -406,6 +415,10 @@ static void EvolveAppendRow(void *ctrl, void *item, int tag, int pctOv,
     release(cx);
   }
   cx = nullptr;
+  }
+  __except (EXCEPTION_EXECUTE_HANDLER) {
+    EvoDiag("row build FAULTED (tag %d pct %d)", tag, pctOv);
+  }
 }
 
 // --- socketed-augment child rows -------------------------------------------
