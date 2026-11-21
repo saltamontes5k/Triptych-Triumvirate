@@ -2104,7 +2104,11 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 								this, estate_id, row_id, item_id, model, zone->GetZoneID(),
 								pos_x, pos_y, pos_z, heading, scale > 0.0f ? scale : 1.0f
 							);
-							SendRealEstateItemRowAdd(this, estate_id, row_id);
+							// ItemRowAdd (0x2cf7) withheld: the fork's wire reference marks it
+							// "mapped: false" (no confirmed client handler, they never send it),
+							// and the only client-tested commit burst died inside the client's
+							// estate-object code with it in flight (2026-11-21 Holgresh crash).
+							// The full list resend below already carries the new row.
 							SendRealEstateItemList(this, estate_id);
 							SendRealEstateOperationResult(this, 0);
 
@@ -2282,7 +2286,8 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 			scale > 0.0f ? scale : 1.0f
 		);
 
-		SendRealEstateItemRowAdd(this, estate_id, row_id);
+		// ItemRowAdd withheld -- see the yard commit above for the crash rationale;
+		// the list resend below carries the row.
 		SendRealEstateItemList(this, estate_id);
 		SendRealEstateOperationResult(this, 0);
 
@@ -2558,7 +2563,8 @@ void Client::Handle_OP_RealEstateItemOperation(const EQApplicationPacket *app)
 	}
 
 	// One row for the pane, then the whole list (the list stays the authoritative refresh).
-	SendRealEstateItemRowAdd(this, door_id, static_cast<uint32_t>(insert.LastInsertedID()));
+	// ItemRowAdd withheld -- see the yard commit for the crash rationale; the list
+	// resend below carries the row.
 
 	// Refresh the window's list and close the operation.
 	SendRealEstateItemList(this, door_id);

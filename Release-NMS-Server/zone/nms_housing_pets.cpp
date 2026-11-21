@@ -454,20 +454,30 @@ void ClientProcess(Client *c)
 	}
 	bound_zone_id = zone->GetZoneID();
 
-	// Zone-settle reconcile + publish, once per character per zone stay (the same shape
-	// as the neighborhood burst in nms_housing.cpp, without its long-absence reset --
-	// interiors are short visits).
+	// Zone-settle reconcile + publish, once per character per zone stay, plus a slow shared
+	// periodic reconcile: the once-per-stay pass missed rows placed mid-session (the 2026-11-21
+	// Holgresh placement spawned no actor until the next zone-in). LoadWanted is one small
+	// indexed query; 3s keeps new placements appearing without any burst.
 	static std::unordered_map<uint32_t, std::pair<uint32_t, bool>> settled; // char -> (zone id, published)
+	static std::chrono::steady_clock::time_point last_reconcile{};
 	const uint32_t char_id = c->CharacterID();
 	auto st = settled.find(char_id);
 	if (st == settled.end() || st->second.first != bound_zone_id) {
 		settled[char_id] = {bound_zone_id, false};
 		st = settled.find(char_id);
 	}
-	if (!st->second.second && c->ClientDataLoaded()) {
+	const bool initial = !st->second.second && c->ClientDataLoaded();
+	const auto now = std::chrono::steady_clock::now();
+	const bool periodic = c->ClientDataLoaded() &&
+	    (last_reconcile == std::chrono::steady_clock::time_point{} ||
+	     now - last_reconcile > std::chrono::seconds(3));
+	if (initial || periodic) {
 		Reconcile();
-		PublishAll(c);
-		st->second.second = true;
+		if (initial) {
+			PublishAll(c);
+			st->second.second = true;
+		}
+		last_reconcile = now;
 	}
 
 	ProcessTick();
