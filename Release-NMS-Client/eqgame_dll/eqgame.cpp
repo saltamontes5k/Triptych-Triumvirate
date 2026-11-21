@@ -449,8 +449,19 @@ static int EvoChildCount(void *parent) {
   return n > 0x14 ? 0x14 : n;
 }
 
+// The item definition is reached through vtable slot 2 (byte offset 8): the
+// icon getter does exactly this before reading ITEMINFO::IconNumber at +0xf8.
+typedef void *(__thiscall *EvoGetDef_t)(void *item);
+static void *EvoItemDef(void *item) {
+  void *vtable = *(void **)item;
+  if (!vtable) {
+    return nullptr;
+  }
+  return ((EvoGetDef_t)(*(void **)((char *)vtable + 8)))(item);
+}
+
 static int EvoItemDefId(void *item) {
-  void *def = *(void **)((char *)item + 0x9C); // CONTENTS::Item1
+  void *def = EvoItemDef(item);
   if (!def) {
     return 0;
   }
@@ -630,18 +641,22 @@ static void EvolveTabAppendPass() {
           if (!cuid) {
             continue;
           }
-          // The uid map resolves every top-level item (bag contents included)
-          // and misses only nested augment children, so it is the discriminator
-          // between "already listed by the stock loop" and "socketed augment".
-          void *mapped = nullptr;
-          struct {
-            unsigned int lo;
-            unsigned short hi;
-          } mappedSlot = {0, 0};
-          lookup(mgr, &mapped, (unsigned int)cuid, (unsigned int)(cuid >> 32),
-                 &mappedSlot);
-          if (mapped) {
-            EvoReleaseItem(mapped);
+          // A bag's contents are separate client copies, so pointer identity
+          // with the array entry fails; the shared ITEM DEFINITION does not.
+          // Skip any child whose definition a listed item already represents:
+          // bag contents duplicate a row, a socketed augment does not.
+          void *def = EvoItemDef(child);
+          bool inArray = false;
+          for (int k = 0; k < listedCount && !inArray; k++) {
+            inArray = EvoItemDef(listed[k]) == def;
+          }
+          static int scanned = 0;
+          if (scanned < 16) {
+            scanned++;
+            EvoDiag("childscan uid %I64u child %p def %p inArray %d", cuid, child, def,
+                    inArray ? 1 : 0);
+          }
+          if (inArray) {
             continue;
           }
           bool seen = false;
