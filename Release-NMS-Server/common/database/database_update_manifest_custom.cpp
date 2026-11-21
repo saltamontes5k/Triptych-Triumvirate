@@ -68408,4 +68408,54 @@ SELECT 'ctrl_spawns' k, COUNT(*) c FROM spawn2 WHERE zone IN ('oldkurn','oldkaes
 	)DEFLAIR473_O",
 			.content_schema_update = false,
 		},
+	// ------------------------------------------------------------------
+	// v474 (2026-11-21) -- housing trophies: tribute catalogue the client's trophy
+	// window reads (fixes the empty Available Trophy Benefits list).
+	// Twin: utils/sql/20261121_housing_trophy_tribute_catalogue_v474.sql (keep in sync).
+	// Rollback: utils/sql/20261121_housing_trophy_tribute_catalogue_v474_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 474,
+		.description = "20261121_housing_trophy_tribute_catalogue_v474",
+		.check = "SELECT 1 FROM tributes WHERE id = 216 AND `unknown` = 1 AND isguild = 0 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"DEFLAIR474(
+-- v474 (2026-11-21) -- housing trophies: seed the tribute catalogue the client's trophy
+-- window reads.
+-- Twin of the manifest v474 entry (common/database/database_update_manifest_custom.cpp).
+-- BUG FIX (in-game test 2026-11-21): the Real Estate Trophies window's "Available Trophy
+-- Benefits" list was empty. The client builds that list from the OP_TributeInfo packets the
+-- zone sends at char load (Client::SendTributes, zone/tribute.cpp) -- one packet per
+-- non-guild tribute, where tributes.`unknown` is serialized as the tribute's TIER COUNT and
+-- tribute_levels rows are the tiers (level = minimum level, cost = favor, item_id = the
+-- benefit's stat item). The v465 catalogue only seeded our own nms_housing_trophy_benefits
+-- server-side table; the client-side catalogue rows never existed, so the window had
+-- nothing to list and no benefit could be selected.
+-- Rows mirror the reconstructed upstream profile (nightstalker6669/EQEmu
+-- trophy_supported_catalogue.sql): ids 213/216 are the wire benefit ids our handlers already
+-- key on; unknown=1 = one tier; level 95; costs 75/250 are the DISPLAYED favor prices -- our
+-- activation remains free (nms_housing_trophy_benefits.favor_cost = 0; paid billing is still
+-- the separate follow-up). Server-side selection/benefit logic is unchanged.
+-- Idempotent: delete-guarded inserts.
+-- Rollback: utils/sql/20261121_housing_trophy_tribute_catalogue_v474_rollback.sql
+
+DELETE FROM `tributes` WHERE `id` IN (213, 216) AND `isguild` = 0;
+INSERT INTO `tributes` (`id`, `unknown`, `name`, `descr`, `isguild`) VALUES
+  (216, 1, 'Trophy of the Giant',   'Estate trophy: +400 HP, mana and endurance while active. Requires a placed Trophy of the Giant.', 0),
+  (213, 1, 'Trophy of the Landing', 'Estate trophy: +45 AC and +20 heroic stamina while active. Requires a placed Trophy of the Landing.', 0);
+
+DELETE FROM `tribute_levels` WHERE `tribute_id` IN (213, 216);
+INSERT INTO `tribute_levels` (`tribute_id`, `level`, `cost`, `item_id`) VALUES
+  (216, 95, 75,  68736),
+  (213, 95, 250, 68733);
+
+-- verification: expect 1 / 1 / 1 / 1
+SELECT 't216' k, COUNT(*) c FROM `tributes` WHERE `id` = 216 AND `unknown` = 1
+UNION ALL SELECT 't213', COUNT(*) FROM `tributes` WHERE `id` = 213 AND `unknown` = 1
+UNION ALL SELECT 'l216', COUNT(*) FROM `tribute_levels` WHERE `tribute_id` = 216 AND `level` = 95 AND `cost` = 75 AND `item_id` = 68736
+UNION ALL SELECT 'l213', COUNT(*) FROM `tribute_levels` WHERE `tribute_id` = 213 AND `level` = 95 AND `cost` = 250 AND `item_id` = 68733;
+	)DEFLAIR474",
+		.content_schema_update = true,
+	},
 };

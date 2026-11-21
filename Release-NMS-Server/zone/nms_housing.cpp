@@ -517,7 +517,10 @@ bool DecodeInventorySource(const EQApplicationPacket *app, uint32_t &slot_out, u
 
 	// Each word packs (sub << 16) | main. sub 0 is a top-level item; a non-zero sub is the
 	// index inside the bag sitting in the main slot -- observed live as 0x0006001A = bag 26,
-	// item 6, which the old decoder read as "take the bag itself".
+	// item 6, which the old decoder read as "take the bag itself". The live client also
+	// sends sub 0xffff for an item sitting DIRECTLY in the main slot (no bag) -- observed
+	// 2026-11-21 as loc1 0xffff001c (slot 28, no bag), which the old decode passed through
+	// as bag index 65535 and refused every main-slot placement with result 9.
 	if (loc0 != 0 && (loc0 & 0xFFFF0000u) != 0xFFFF0000u) {
 		slot = loc0 & 0xFFFFu;   // live client: slot in location[0] low
 		sub  = loc0 >> 16;
@@ -526,6 +529,10 @@ bool DecodeInventorySource(const EQApplicationPacket *app, uint32_t &slot_out, u
 		sub  = loc1 >> 16;
 	} else {
 		return false;
+	}
+
+	if (sub == 0xFFFFu) {
+		sub = 0;                 // 0xffff = no bag: the item sits directly in the main slot
 	}
 
 	if (slot < 23 || slot > 33) {
