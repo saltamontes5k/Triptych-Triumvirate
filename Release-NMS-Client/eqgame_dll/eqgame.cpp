@@ -799,6 +799,39 @@ __declspec(naked) void EvolvePopulate_Shim() {
   }
 }
 
+// Deactivated evolving items are drawn in red. The inventory item-button
+// update (sub_694D20) picks a colour pair from +0x10c (evolving) and +0x132
+// (activated) and stores it on the button:
+//   694ef6  cmp byte ptr [eax+10Ch], 0
+//   694efd  jz  not-evolving
+//   694eff  cmp byte ptr [eax+132h], 0
+//   694f09  jz  loc_694F17
+//   694f0b  push 0FF00FF00h / push 0FF009600h   (activated: green)
+//   694f17  push 0FFFF0000h / push 0FF960000h   (deactivated: red)
+//   694f21  call sub_69A680                     (store the pair on the button)
+// Give the deactivated branch the same neutral pair a non-evolving item gets,
+// so "switched off" no longer paints the inventory red. Active stays green.
+static void PatchEvolvingTint() {
+  __try {
+    const unsigned char want[10] = {0x68, 0x00, 0x00, 0xFF, 0xFF,
+                                    0x68, 0x00, 0x00, 0x96, 0xFF};
+    unsigned char have[10] = {};
+    DWORD at = EvoRebase(0x00694F17);
+    memcpy(have, (const void *)at, sizeof(have));
+    if (memcmp(have, want, sizeof(want)) != 0) {
+      EvoDiag("tint patch: signature mismatch, left stock");
+      return;
+    }
+    const unsigned char neutral[10] = {0x68, 0x00, 0xFF, 0xFF, 0xFF,
+                                       0x68, 0x00, 0xFF, 0xFF, 0xFF};
+    PatchA((LPVOID)at, neutral, sizeof(neutral));
+    EvoDiag("tint patch: deactivated evolving items render neutral");
+  }
+  __except (EXCEPTION_EXECUTE_HANDLER) {
+    EvoDiag("tint patch FAULTED (SEH swallowed)");
+  }
+}
+
 static void InitializeEvolvingTabDetours() {
   if (!baseAddress) {
     return;
@@ -812,6 +845,7 @@ static void InitializeEvolvingTabDetours() {
                        (PBYTE)EvolvePopulate_Trampoline, 20);
   EvoDiag("attach handler 0x461120 -> %d, populate 0x692050 -> %d (base %p)",
           (int)tap, (int)pop, (void *)baseAddress);
+  PatchEvolvingTint();
 }
 
 
