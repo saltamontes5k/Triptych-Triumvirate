@@ -252,6 +252,9 @@ void Client::NormalizeEvolvingItemActivation()
 		row.activated = 0;
 		CharacterEvolvingItemsRepository::ReplaceOne(database, row);
 		SetEvolvingItemActivatedForItem(row.item_id, false);
+		// Tell the client, or its Active column keeps the state it received in
+		// the zone-in item packets.
+		SendEvolvingPacket(EvolvingItems::Actions::UPDATE_ITEMS, row);
 		++cleared;
 	}
 
