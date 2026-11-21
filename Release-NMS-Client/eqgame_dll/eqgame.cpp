@@ -611,12 +611,8 @@ static void EvolveTabAppendPass() {
     // every evolving child a row: live pct/activated from the tracked push when
     // one has arrived, else the child's own values. A child whose uid is in the
     // array already is a bagged item the stock loop listed - skip it.
+    EvoLookup_t lookup = (EvoLookup_t)EvoRebase(0x00586180);
     {
-      static unsigned __int64 listedUid[1024];
-      int lu = 0;
-      for (int i = 0; i < listedCount && lu < 1024; i++) {
-        listedUid[lu++] = *(unsigned __int64 *)((char *)listed[i] + 0xF8);
-      }
       for (int i = 0; i <= bound && childAppended < 256; i++) {
         void *parent = nullptr;
         accessor(arrThis, &parent, i);
@@ -634,10 +630,21 @@ static void EvolveTabAppendPass() {
           if (!cuid) {
             continue;
           }
-          bool seen = false;
-          for (int k = 0; k < lu && !seen; k++) {
-            seen = listedUid[k] == cuid;
+          // The uid map resolves every top-level item (bag contents included)
+          // and misses only nested augment children, so it is the discriminator
+          // between "already listed by the stock loop" and "socketed augment".
+          void *mapped = nullptr;
+          struct {
+            unsigned int lo;
+            unsigned short hi;
+          } mappedSlot = {0, 0};
+          lookup(mgr, &mapped, (unsigned int)cuid, (unsigned int)(cuid >> 32),
+                 &mappedSlot);
+          if (mapped) {
+            EvoReleaseItem(mapped);
+            continue;
           }
+          bool seen = false;
           for (int k = 0; k < childAppended && !seen; k++) {
             seen = childUids[k] == cuid;
           }
@@ -654,7 +661,7 @@ static void EvolveTabAppendPass() {
             }
           }
           childUids[childAppended++] = cuid;
-          EvolveAppendRow(ctrl, child, -1, pct, act);
+          EvolveAppendRow(ctrl, child, i, pct, act);
           appended = true;
           bool once = true;
           for (int k = 0; k < childLoggedCount; k++) {
@@ -662,8 +669,8 @@ static void EvolveTabAppendPass() {
           }
           if (once && childLoggedCount < 128) {
             childLogged[childLoggedCount++] = cuid;
-            EvoDiag("child row uid %I64u parent idx=%d slot=%d pct=%d act=%d src=%s",
-                    cuid, i, s, pct, act, pct < 0 ? "child" : "push");
+            EvoDiag("child row uid %I64u parent idx=%d slot=%d tag=%d pct=%d act=%d src=%s",
+                    cuid, i, s, i, pct, act, pct < 0 ? "child" : "push");
           }
         }
         EvoReleaseItem(parent);
@@ -676,7 +683,6 @@ static void EvolveTabAppendPass() {
       }
     }
 
-    EvoLookup_t lookup = (EvoLookup_t)EvoRebase(0x00586180);
     for (int n = 0; n < g_evolveUidCount; n++) {
       unsigned __int64 uid = g_evolveUids[n];
       // Already given a row by the child walk (a socketed aug with a push).
