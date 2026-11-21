@@ -48,7 +48,8 @@ struct NmsLootOffer {
 	int         expire_remaining = 0;
 };
 
-// Custom:LootSystem: 0 off (native looting), 1 offers, 2 roll-off, 3 random, 4 one looter.
+// Custom:LootSystem: 0 off (native looting), 1 offers, 2 roll-off, 3 random, 4 one looter,
+// 5 personal replay rolls (spawn-time tape; corpse keeps quest loot and coin; raids exempt).
 int NmsLootSystemMode();
 bool NmsLootOfferTablesReady();
 

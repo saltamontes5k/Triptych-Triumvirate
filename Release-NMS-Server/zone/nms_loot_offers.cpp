@@ -488,8 +488,10 @@ namespace {
 		auto outapp = new EQApplicationPacket(OP_PersonalLootSettings, sizeof(PersonalLootSettings_Struct));
 		memset(outapp->pBuffer, 0, outapp->size);
 		auto *s = reinterpret_cast<PersonalLootSettings_Struct *>(outapp->pBuffer);
-		// The Hailstone window's "offers on" flag follows the mode: only mode 1 has a list to show.
-		s->flags = NmsLootSystemMode() == 1 ? 1 : 0;
+		// The Hailstone window's "offers on" flag follows the mode: modes 1 and 5 have an
+		// offer list to show.
+		const int mode = NmsLootSystemMode();
+		s->flags = (mode == 1 || mode == 5) ? 1 : 0;
 		s->timeout_seconds = static_cast<uint32>(std::max(0, RuleI(Custom, NmsLootOfferExpireSeconds)));
 		c->QueuePacket(outapp);
 		safe_delete(outapp);
@@ -855,11 +857,12 @@ LootItems RemoveCorpseLootTableItems(Corpse *corpse)
 namespace {
 
 	enum LootMode : int {
-		LootModeOff          = 0, // native corpse looting
-		LootModeOffers       = 1, // /nmsloot personal offers
-		LootModeRollOff      = 2, // 1-100 roll per item; the winner is offered it
-		LootModeRandom       = 3, // random recipient per item, straight to bags
-		LootModeSingleLooter = 4  // leader takes everything, straight to bags
+		LootModeOff            = 0, // native corpse looting
+		LootModeOffers         = 1, // /nmsloot personal offers
+		LootModeRollOff        = 2, // 1-100 roll per item; the winner is offered it
+		LootModeRandom         = 3, // random recipient per item, straight to bags
+		LootModeSingleLooter   = 4, // leader takes everything, straight to bags
+		LootModePersonalReplay = 5  // per-recipient replay of the spawn-time loot tape
 	};
 
 	void BroadcastTo(const std::vector<Client *> &pool, const std::string &line)
@@ -1231,6 +1234,110 @@ namespace {
 		corpse->RemoveCash();
 	}
 
+	// ---------------------------------------------------------------------------
+	// Mode 5 (Custom:LootSystem): personal replay rolls.
+	//
+	// Every eligible group member gets an independent replay of the loot tape the NPC
+	// captured at SPAWN time (not a re-roll of the corpse's items), the corpse is stripped of
+	// loot-table items so it only ever holds quest/script loot, coin stays native on the
+	// corpse, and raids are exempt -- a killer inside a raid always uses normal loot.
+	// Staging is all-or-nothing: nothing is stripped until every recipient has rolled,
+	// upgraded and validated. An NPC with no spawn-time tape (zone-suspend restore,
+	// script-only loot) fails safe: physical loot preserved.
+	// ---------------------------------------------------------------------------
+	struct StagedPersonalRoll {
+		Client *recipient = nullptr;
+		NPC::PersonalLootRoll roll;
+	};
+
+	void DistributePersonalReplay(Corpse *corpse, Client *credit, NPC *source)
+	{
+		// Raid override first: personal replay is a group/solo feature.
+		if (credit->GetRaid()) {
+			return;
+		}
+
+		// Recipients: the credited killer plus group members, alive and in this zone. Sorted
+		// by CharacterID ascending (immutable, unique) so the shared zone->random stream is
+		// consumed in a deterministic order and a bug report replays faithfully.
+		std::set<Client *> unique;
+		auto add = [&](Client *c) {
+			if (c && c->GetHP() > 0 && c->GetZoneID() == zone->GetZoneID()) {
+				unique.insert(c);
+			}
+		};
+		add(credit);
+		if (auto *g = credit->GetGroup()) {
+			for (const auto &m : g->members) {
+				if (m && m->IsClient()) {
+					add(m->CastToClient());
+				}
+			}
+		}
+
+		std::vector<Client *> recipients;
+		recipients.assign(unique.begin(), unique.end());
+		std::sort(recipients.begin(), recipients.end(), [](const Client *a, const Client *b) {
+			return a->CharacterID() < b->CharacterID();
+		});
+		if (recipients.empty()) {
+			return;
+		}
+
+		const bool loot_buff   = database.LootBuffEnabled();
+		const bool seasonal_hc = corpse->IsSeasonal() || corpse->IsHardcore();
+
+		// Stage every recipient before touching the corpse. Every FINAL id must be
+		// deliverable before any physical row is destroyed, because stripped rows cannot be
+		// restored; any failure abandons the whole staged vector and leaves the corpse alone.
+		std::vector<StagedPersonalRoll> staged;
+		staged.reserve(recipients.size());
+		for (auto *c : recipients) {
+			auto roll = source->RollPersonalLoot();
+			if (!roll.source_history_available) {
+				LogLootDetail("NPC [{}] has no captured loot-source history, personal replay unavailable", source->GetCleanName());
+				return;
+			}
+
+			source->ApplyPersonalDeathUpgrades(roll.items, loot_buff, seasonal_hc);
+			if (!source->ValidatePersonalLootItems(roll)) {
+				LogError("[NMSLoot] personal replay for NPC [{}] has an undeliverable item id - abandoning personal loot", source->GetCleanName());
+				return;
+			}
+
+			staged.push_back({c, std::move(roll)});
+		}
+
+		// Commit: the corpse keeps quest/script rows (lootdrop_id == 0) and coin only. The
+		// stripped copies are not delivered -- mode 5 hands out the freshly rolled sets.
+		LootItems removed = RemoveCorpseLootTableItems(corpse);
+		LogInfo(
+			"NmsLootOffers: mode [5] replayed loot for [{}] recipient(s); corpse [{}] keeps script loot only ([{}] table item(s) stripped)",
+			recipients.size(),
+			corpse->GetID(),
+			removed.size()
+		);
+		FreeLootItems(removed);
+
+		for (auto &s : staged) {
+			// Convert the value-semantic roll into delivery items. Rolled items carry no
+			// augment state and are not corpse rows.
+			LootItems rolled;
+			for (const auto &r : s.roll.items) {
+				auto *li = new LootItem{};
+				li->item_id     = r.item_id;
+				li->charges     = r.charges;
+				li->lootdrop_id = r.source_lootdrop_id;
+				li->equip_slot  = EQ::invslot::SLOT_INVALID;
+				rolled.push_back(li);
+			}
+			CreateOffersFromItems(s.recipient, corpse, rolled);
+			FreeLootItems(rolled);
+		}
+
+		// Coin is deliberately left on the corpse for native looting (no SplitCorpseCoin).
+	}
+
 } // namespace
 
 void NmsLootOfferOnCorpseCreated(Corpse *corpse, Client *credit, NPC *source)
@@ -1242,20 +1349,25 @@ void NmsLootOfferOnCorpseCreated(Corpse *corpse, Client *credit, NPC *source)
 		return;
 	}
 
-	// Mode 0 is native corpse looting. Modes 1 and 2 need the offers table (mode 2 hands the
-	// winner a normal offer); 3 and 4 deliver straight to bags and never touch it, so a missing
-	// table must not disable them.
+	// Mode 0 is native corpse looting. Modes 1, 2 and 5 need the offers table (mode 2 hands the
+	// winner a normal offer, mode 5 creates one offer set per recipient); 3 and 4 deliver
+	// straight to bags and never touch it, so a missing table must not disable them.
 	const int mode = NmsLootSystemMode();
-	if (mode < LootModeOffers || mode > LootModeSingleLooter) {
+	if (mode < LootModeOffers || mode > LootModePersonalReplay) {
 		return;
 	}
-	if (mode <= LootModeRollOff && !EnsureTables()) {
+	if ((mode == LootModeOffers || mode == LootModeRollOff || mode == LootModePersonalReplay) && !EnsureTables()) {
 		return;
 	}
 
 	std::vector<Client *> recipients;
 	CollectPartyClientsInZone(credit, recipients);
 	if (recipients.empty()) {
+		return;
+	}
+
+	if (mode == LootModePersonalReplay) {
+		DistributePersonalReplay(corpse, credit, source);
 		return;
 	}
 
