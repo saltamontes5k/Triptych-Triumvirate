@@ -384,7 +384,15 @@ namespace {
 			entries[i].charges = active[i]->charges;
 			entries[i].item_id = active[i]->item_id;
 			entries[i].bonus = active[i]->bonus;
-			strn0cpy(entries[i].name, active[i]->name.c_str(), sizeof(entries[i].name));
+			// A stackable offer that folded several drops shows the total unit count in the row
+			// name; the stored name stays plain so matching and logs key on the item itself.
+			// Charged non-stackables keep the plain name: their charges are uses, not units.
+			std::string display_name = active[i]->name;
+			const auto *entry_item = database.GetItem(active[i]->item_id);
+			if (entry_item && entry_item->Stackable && active[i]->charges > 1) {
+				display_name = fmt::format("{} (x{})", active[i]->name, active[i]->charges);
+			}
+			strn0cpy(entries[i].name, display_name.c_str(), sizeof(entries[i].name));
 			if (!active[i]->passed_from.empty()) {
 				strn0cpy(entries[i].name2, active[i]->passed_from.c_str(), sizeof(entries[i].name2));
 			}
@@ -965,6 +973,30 @@ namespace {
 		return credit;
 	}
 
+	// Claiming an offer must not reset a clicky's cooldown: restore the recipient's recast
+	// timestamps on the granted instance exactly like Corpse::LootCorpseItem does for corpse
+	// looting (unlinked recast types key on the item id, linked types on the recast type).
+	void ApplyRecastToLootInstance(Client *c, EQ::ItemInstance *inst)
+	{
+		if (!c || !inst) {
+			return;
+		}
+		const auto *data = inst->GetItem();
+		if (!data || data->RecastDelay == 0) {
+			return;
+		}
+		const auto timestamps = database.GetItemRecastTimestamps(c->CharacterID());
+		if (data->RecastType != RECAST_TYPE_UNLINKED_ITEM && timestamps.count(data->RecastType)) {
+			inst->SetRecastTimestamp(timestamps.at(data->RecastType));
+		}
+		else if (data->RecastType == RECAST_TYPE_UNLINKED_ITEM && timestamps.count(data->ID)) {
+			inst->SetRecastTimestamp(timestamps.at(data->ID));
+		}
+		else {
+			inst->SetRecastTimestamp(0);
+		}
+	}
+
 	enum class BagApply : uint8 { None, Partial, Full };
 
 	// Puts up to qty charges of this loot item into the character's bags (cursor last, exactly
@@ -1001,6 +1033,7 @@ namespace {
 		inst->SetOrnamentIcon(item->ornamenticon);
 		inst->SetOrnamentationIDFile(item->ornamentidfile);
 		inst->SetOrnamentHeroModel(item->ornament_hero_model);
+		ApplyRecastToLootInstance(c, inst);
 
 		const int16 before = qty;
 		const bool cursor_ok = c->GetInv().CursorSize() < EQ::invbag::CURSOR_BAG_COUNT;
@@ -1715,6 +1748,7 @@ bool NmsLootOfferApply(Client *c, const NmsLootOffer &offer, NmsLootAction actio
 			c->Message(Chat::Red, "[NMS] Could not create %s.", item_name.c_str());
 			return false;
 		}
+		ApplyRecastToLootInstance(c, inst);
 		const int16 before = inst->GetCharges();
 		const bool cursor_ok = c->GetInv().CursorSize() < EQ::invbag::CURSOR_BAG_COUNT;
 		if (!c->AutoPutLootInInventory(*inst, false, cursor_ok)) {

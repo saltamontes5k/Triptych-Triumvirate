@@ -419,7 +419,10 @@ void NPC::AddLootDrop(
 		return;
 	}
 
-	if (RuleB(Custom, DoItemUpgrades) && item2->ID <= 1000000 && !IsPet()) {
+	// Null guard: the independent loot path (droplimit 0) passes through whatever GetItem
+	// returned, and a lootdrop entry can reference a deleted item id. AddLootDropFixed
+	// null-checks below, so a null here is a safe no-op, not a crash.
+	if (item2 && RuleB(Custom, DoItemUpgrades) && item2->ID <= 1000000 && !IsPet()) {
 		item2 = database.GetItem(DoUpgradeLoot(item2->ID));
 	}
 
