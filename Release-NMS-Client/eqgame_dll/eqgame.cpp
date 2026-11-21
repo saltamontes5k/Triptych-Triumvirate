@@ -353,8 +353,8 @@ static void EvoReleaseItem(void *item) {
   }
 }
 
-static void EvolveAppendRow(void *ctrl, void *item, int tag, int pctOv,
-                            int actOv) {
+static int EvolveAppendRow(void *ctrl, void *item, int tag, int pctOv,
+                           int actOv) {
   __try {
   const char *empty      = (const char *)EvoRebase(0x00A17E80); // Directory ""
   void *iconMgr          = (void *)*(DWORD *)EvoRebase(0x00F71398);
@@ -373,7 +373,7 @@ static void EvolveAppendRow(void *ctrl, void *item, int tag, int pctOv,
 
   if (!iconMgr || !strTbl) {
     EvoDiag("icon/string table not ready - not appending");
-    return;
+    return -1;
   }
 
   void *cxRow = nullptr;
@@ -424,10 +424,12 @@ static void EvolveAppendRow(void *ctrl, void *item, int tag, int pctOv,
     release(cx);
   }
   cx = nullptr;
+  return row;
   }
   __except (EXCEPTION_EXECUTE_HANDLER) {
     EvoDiag("row build FAULTED (tag %d pct %d)", tag, pctOv);
   }
+  return -1;
 }
 
 // --- socketed-augment child rows -------------------------------------------
@@ -714,8 +716,8 @@ static void EvolveTabAppendPass() {
           const int slot = childAppended;
           childUids[childAppended++] = cuid;
           g_childRowUids[slot] = cuid;
-          EvolveAppendRow(ctrl, child, (int)(0x40000000u | (unsigned)slot), pct,
-                          act);
+          int rowIdx = EvolveAppendRow(
+              ctrl, child, (int)(0x40000000u | (unsigned)slot), pct, act);
           appended = true;
           bool once = true;
           for (int k = 0; k < childLoggedCount; k++) {
@@ -723,8 +725,11 @@ static void EvolveTabAppendPass() {
           }
           if (once && childLoggedCount < 128) {
             childLogged[childLoggedCount++] = cuid;
-            EvoDiag("child row uid %I64u parent idx=%d slot=%d tag=%d pct=%d act=%d src=%s",
-                    cuid, i, s, i, pct, act, pct < 0 ? "child" : "push");
+            EvoItemCstr_t nameFn = (EvoItemCstr_t)EvoRebase(0x007B06E0);
+            const char *nm = nameFn(child);
+            EvoDiag("child row uid %I64u parent idx=%d slot=%d row=%d tag=%08x pct=%d act=%d name=%s",
+                    cuid, i, s, rowIdx, (unsigned)(0x40000000u | (unsigned)slot), pct,
+                    act, nm ? nm : "(null)");
           }
         }
         EvoReleaseItem(parent);
