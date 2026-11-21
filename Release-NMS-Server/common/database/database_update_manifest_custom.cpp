@@ -68497,4 +68497,92 @@ WHERE `tribute_id` IN (213, 216) AND `level` = 65;
 	)DEFLAIR475",
 		.content_schema_update = true,
 	},
+	// ------------------------------------------------------------------
+	// v476 (2026-11-21) -- dual-charm pets: absolute cap 9 -> 15 + per-pet
+	// Syncrosatchels for bard/enchanter dual charm.
+	// Twin: utils/sql/20261121_dual_charm_pets_v476.sql (keep in sync).
+	// Rollback: utils/sql/20261121_dual_charm_pets_v476_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 476,
+		.description = "20261121_dual_charm_pets_v476",
+		.check = "SELECT 'v476_all' AS k WHERE EXISTS (SELECT 1 FROM `rule_values` WHERE `rule_name` = 'Custom:AbsolutePetLimit' AND `rule_value` = '15' AND `ruleset_id` = 1) AND EXISTS (SELECT 1 FROM `items` WHERE `id` = 899989) AND EXISTS (SELECT 1 FROM `items` WHERE `id` = 899990) AND EXISTS (SELECT 1 FROM `merchantlist` WHERE `merchantid` = 408154 AND `item` IN (899989, 899990)) AND EXISTS (SELECT 1 FROM `merchantlist` WHERE `merchantid` = 151204 AND `item` IN (899989, 899990)) AND EXISTS (SELECT 1 FROM `merchantlist` WHERE `merchantid` = 151222 AND `item` IN (899989, 899990)) AND EXISTS (SELECT 1 FROM `merchantlist` WHERE `merchantid` = 151223 AND `item` IN (899989, 899990))",
+		.condition = "empty",
+		.match = "",
+		.sql = R"DEFLAIR476(
+-- v476 (2026-11-21) -- dual-charm pets: absolute cap 9 -> 15 + per-pet Syncrosatchels.
+-- Twin of the manifest v476 entry (common/database/database_update_manifest_custom.cpp).
+-- Three parts:
+--   1. Custom:AbsolutePetLimit 9 -> 15. The compiled default moved to 15 too
+--      (ruletypes.h), so fresh installs match. Bard dual charm (2 charmed
+--      pets) and enchanter two-pet (2 charms, or charm + animation) are
+--      per-class caps enforced by the reworked Mob::IsPetAllowed; the
+--      absolute limit is the only overall cap. The two new rule rows
+--      Custom:BardDualCharmPets / Custom:EnchanterTwoPets are NOT inserted
+--      here -- world boot injects them from the compiled defaults on the
+--      next start.
+--   2. Two new bag items (899989, 899990): wholesale copies of the bard
+--      (899983) and enchanter (899987) Syncrosatchels -- same icon, price
+--      and bagslots, so no client art is needed. With both bags carried,
+--      DoPetBagResync gears pet k from the k-th bag, so a dual-charmed
+--      second pet no longer wears a duplicate of the first pet's gear.
+--   3. merchantlist rows: Shady in the EC tunnel (408154, slots 25-26 --
+--      it already stocks all eight class satchels in slots 17-24) and the
+--      bazaar bag merchants Gliblixl_Rocktok (151204, slots 10-11),
+--      Merchant_Tekrama (151222, slots 81-82) and Dashelo_Dalroshan
+--      (151223, slots 81-82). A_Little_Bird's bard/enchanter starter kits
+--      also carry the new bags (quest script change, not DB).
+-- Items reach zones via the shared-memory segments -- a shared-memory
+-- rebuild is owed before the bags appear in game; merchantlist rows need
+-- the merchant's zone to restart (commonlands, bazaar).
+-- Rollback: utils/sql/20261121_dual_charm_pets_v476_rollback.sql
+
+UPDATE `rule_values` SET `rule_value` = '15'
+WHERE `rule_name` = 'Custom:AbsolutePetLimit' AND `ruleset_id` = 1 AND `rule_value` <> '15';
+
+-- Dual-charm bags: copy the source rows wholesale (keeps icon/price/type),
+-- then stamp the new id + name. Guarded so a re-run cannot duplicate.
+CREATE TEMPORARY TABLE tmp_dual_bag_v476 AS
+SELECT * FROM `items` WHERE `id` IN (899983, 899987);
+UPDATE tmp_dual_bag_v476 SET `id` = 899989, `name` = 'Bard''s Dual Syncrosatchel' WHERE `id` = 899983;
+UPDATE tmp_dual_bag_v476 SET `id` = 899990, `name` = 'Enchanter''s Dual Syncrosatchel' WHERE `id` = 899987;
+DELETE FROM tmp_dual_bag_v476
+WHERE `id` IN (SELECT `id` FROM `items` WHERE `id` IN (899989, 899990));
+INSERT INTO `items` SELECT * FROM tmp_dual_bag_v476;
+DROP TEMPORARY TABLE tmp_dual_bag_v476;
+
+-- Shady (EC tunnel) slots follow its existing satchel block (17-24). Every
+-- row on these vendors carries faction_required = -1100 (never blocks); the
+-- column default of -100 would block scowling-faction characters.
+INSERT INTO `merchantlist` (`merchantid`, `slot`, `item`, `faction_required`)
+SELECT 408154, 25, 899989, -1100 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `merchantlist` WHERE `merchantid` = 408154 AND `item` = 899989);
+INSERT INTO `merchantlist` (`merchantid`, `slot`, `item`, `faction_required`)
+SELECT 408154, 26, 899990, -1100 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `merchantlist` WHERE `merchantid` = 408154 AND `item` = 899990);
+
+-- Bazaar bag merchants.
+INSERT INTO `merchantlist` (`merchantid`, `slot`, `item`, `faction_required`)
+SELECT 151204, 10, 899989, -1100 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `merchantlist` WHERE `merchantid` = 151204 AND `item` = 899989);
+INSERT INTO `merchantlist` (`merchantid`, `slot`, `item`, `faction_required`)
+SELECT 151204, 11, 899990, -1100 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `merchantlist` WHERE `merchantid` = 151204 AND `item` = 899990);
+INSERT INTO `merchantlist` (`merchantid`, `slot`, `item`, `faction_required`)
+SELECT 151222, 81, 899989, -1100 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `merchantlist` WHERE `merchantid` = 151222 AND `item` = 899989);
+INSERT INTO `merchantlist` (`merchantid`, `slot`, `item`, `faction_required`)
+SELECT 151222, 82, 899990, -1100 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `merchantlist` WHERE `merchantid` = 151222 AND `item` = 899990);
+INSERT INTO `merchantlist` (`merchantid`, `slot`, `item`, `faction_required`)
+SELECT 151223, 81, 899989, -1100 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `merchantlist` WHERE `merchantid` = 151223 AND `item` = 899989);
+INSERT INTO `merchantlist` (`merchantid`, `slot`, `item`, `faction_required`)
+SELECT 151223, 82, 899990, -1100 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `merchantlist` WHERE `merchantid` = 151223 AND `item` = 899990);
+
+-- verification: expect one row ('v476_all') when everything landed
+SELECT 'v476_all' AS k
+WHERE EXISTS (SELECT 1 FROM `rule_values` WHERE `rule_name` = 'Custom:AbsolutePetLimit' AND `rule_value` = '15' AND `ruleset_id` = 1)
+  AND EXISTS (SELECT 1 FROM `items` WHERE `id` = 899989)
+  AND EXISTS (SELECT 1 FROM `items` WHERE `id` = 899990)
+  AND EXISTS (SELECT 1 FROM `merchantlist` WHERE `merchantid` = 408154 AND `item` IN (899989, 899990))
+  AND EXISTS (SELECT 1 FROM `merchantlist` WHERE `merchantid` = 151204 AND `item` IN (899989, 899990))
+  AND EXISTS (SELECT 1 FROM `merchantlist` WHERE `merchantid` = 151222 AND `item` IN (899989, 899990))
+  AND EXISTS (SELECT 1 FROM `merchantlist` WHERE `merchantid` = 151223 AND `item` IN (899989, 899990));
+	)DEFLAIR476",
+		.content_schema_update = true,
+	},
 };

@@ -4393,8 +4393,14 @@ void Client::Handle_OP_AugmentItem(const EQApplicationPacket *app)
 	}
 
 	for (int class_id = Class::Warrior; class_id <= Class::Berserker; class_id++) {
-		auto pet_bag_idx = GetActivePetBagSlot(class_id);
-		if (pet_bag_idx >= 0 && EQ::InventoryProfile::CalcSlotId(in_augment->container_slot) == pet_bag_idx) {
+		bool touched_pet_bag = false;
+		for (auto& pet_bag : CollectActivePetBags(class_id)) {
+			if (EQ::InventoryProfile::CalcSlotId(in_augment->container_slot) == pet_bag.first) {
+				touched_pet_bag = true;
+				break;
+			}
+		}
+		if (touched_pet_bag) {
 			DoPetBagResync(class_id);
 			break;
 		}

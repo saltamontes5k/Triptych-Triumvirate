@@ -825,6 +825,15 @@ bool Mob::SpellEffect(Mob* caster, uint16 spell_id, float partial, int level_ove
 						break;
 					}
 
+					// Re-charming a pet we already own is a refresh: AddBuff
+					// above has already refreshed the charm buff, so keep the
+					// pet's current hate and pet order and skip the landing
+					// block. Falling through here used to hit IsPetAllowed's
+					// duplicate-origin rejection and print a spurious failure.
+					if (caster->IsMyPet(this)) {
+						break;
+					}
+
 					if (caster->IsClient() && !caster->IsPetAllowed(spell_id)) {
 						Message(Chat::SpellFailure, "You may not charm an additional creature with this spell.");
 						break;
@@ -4853,6 +4862,12 @@ void Mob::BuffFadeBySlot(int slot, bool iRecalcBonuses, bool suppress, uint32 su
 				{
 					owner->RemovePet(this);
 					owner->ValidatePetList();
+
+					// The pet list shrank, so re-align bag gear to the new
+					// pet ordinals (dual-charm pets each carry their own bag).
+					if (owner->IsClient() && IsNPC()) {
+						owner->CastToClient()->DoPetBagResync(CastToNPC()->GetPetOriginClass());
+					}
 
 					// NPCs can charm too (charm application is caster->AddPet with no
 					// client requirement) -- CastToClient() on an NPC owner is a bad

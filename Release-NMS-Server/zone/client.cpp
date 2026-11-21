@@ -14357,12 +14357,40 @@ int16 Client::GetActivePetBagSlot(int class_id) {
     // Check general inventory slots
     evaluate_bags_in_range(EQ::invslot::GENERAL_BEGIN, EQ::invslot::GENERAL_END);
 
-    // If no bag was found, check bank slots
-    if (!active_bag) {
-        evaluate_bags_in_range(EQ::invslot::BANK_BEGIN, EQ::invslot::BANK_END);
-    }
+	// If no bag was found, check bank slots
+	if (!active_bag) {
+		evaluate_bags_in_range(EQ::invslot::BANK_BEGIN, EQ::invslot::BANK_END);
+	}
 
-    return active_bag_slot;
+	return active_bag_slot;
+}
+
+// Every equipped bag valid for the class, general slots first (bank only
+// when no general-slot bag exists), in slot order. Dual-charm pets are
+// geared by position: pet k carries the k-th bag, pets past the end keep
+// whatever they already have.
+std::vector<std::pair<int16, EQ::ItemInstance*>> Client::CollectActivePetBags(int class_id) {
+	std::vector<std::pair<int16, EQ::ItemInstance*>> bags;
+	if (!RuleB(Custom, EnablePetBags)) {
+		return bags;
+	}
+
+	auto collect_bags_in_range = [&](int start_slot, int end_slot) {
+		for (int slot = start_slot; slot <= end_slot; slot++) {
+			auto potential_bag = GetInv().GetItem(slot);
+			if (potential_bag && IsValidPetBagForClass(potential_bag->GetID(), class_id)) {
+				bags.emplace_back(static_cast<int16>(slot), potential_bag);
+			}
+		}
+	};
+
+	collect_bags_in_range(EQ::invslot::GENERAL_BEGIN, EQ::invslot::GENERAL_END);
+
+	if (bags.empty()) {
+		collect_bags_in_range(EQ::invslot::BANK_BEGIN, EQ::invslot::BANK_END);
+	}
+
+	return bags;
 }
 
 bool Client::IsValidPetBagForClass(int bag_id, int class_id) {
@@ -14402,11 +14430,19 @@ void Client::DoPetBagResync(int class_id) {
 		return;
 	}
 
-	auto pet_bag = GetActivePetBag(class_id);
-	auto pet_bag_slot = GetActivePetBagSlot(class_id);
+	auto pet_bags = CollectActivePetBags(class_id);
+	if (pet_bags.empty()) {
+		return; // no bag equipped for this class -- pets keep their own gear
+	}
+
+	// Pet k carries the k-th bag (pet add order); pets past the bag count
+	// are left alone, same as a class with no bag equipped.
+	int pet_ordinal = 0;
 
 	for (auto pet : GetAllPets()) {
-		if (pet && pet_bag && GetSpellLevel(pet->CastToNPC()->GetPetSpellID(), class_id) < UINT8_MAX) {
+		if (pet && pet_ordinal < static_cast<int>(pet_bags.size()) && GetSpellLevel(pet->CastToNPC()->GetPetSpellID(), class_id) < UINT8_MAX) {
+			auto pet_bag = pet_bags[pet_ordinal].second;
+			auto pet_bag_slot = pet_bags[pet_ordinal].first;
 			NPC* pet_npc = pet->CastToNPC();
 
 			if (IsEffectInSpell(pet_npc->GetPetSpellID(), SE_Charm)) {
@@ -14464,6 +14500,8 @@ void Client::DoPetBagResync(int class_id) {
 			pet->SendWearChange(EQ::textures::weaponSecondary);
 
 			pet_npc->SetAttackTimer();
+
+			pet_ordinal++;
 		}
 	}
 }
