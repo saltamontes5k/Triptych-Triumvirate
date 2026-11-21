@@ -1,5 +1,7 @@
 #include "../common/evolving_items.h"
 
+#include <unordered_set>
+
 #include "../common/events/player_event_logs.h"
 #include "../common/global_define.h"
 
@@ -236,6 +238,20 @@ void Client::NormalizeEvolvingItemActivation()
 {
 	const int cap = RuleI(EvolvingItems, MaxActiveEvolvingItems);
 
+	// Tell our dinput8 dll which listing bound the Evolution tab uses this
+	// zone-in: bound 22 (worn + their socketed augs) when
+	// EvolvingItems:TabExcludeInventoryItems is set, the whole item array
+	// otherwise. TAB_CONFIG is swallowed by the dll's evolve tap; the stock
+	// client handler never sees this action.
+	{
+		auto out        = std::make_unique<EQApplicationPacket>(OP_EvolveItem, sizeof(EvolveItemToggle));
+		const auto data = reinterpret_cast<EvolveItemToggle *>(out->pBuffer);
+		data->action     = EvolvingItems::Actions::TAB_CONFIG;
+		data->unique_id  = 0;
+		data->percentage = RuleB(EvolvingItems, TabExcludeInventoryItems) ? 1 : 0;
+		QueuePacket(out.get());
+	}
+
 	auto rows = CharacterEvolvingItemsRepository::GetWhere(
 		database,
 		fmt::format("`character_id` = {} AND `deleted_at` IS NULL", CharacterID())
@@ -294,6 +310,21 @@ void Client::ProcessEvolvingInstance(
 	LogEvolveItemDetail(
 		"CharacterID <green>[{}] found equipped item ID <yellow>[{}]", CharacterID(), inst->GetID());
 	if (!inst->IsEvolving() || !inst->GetEvolveActivated()) {
+		// The activation cap leaves most worn rows deactivated, and this gate
+		// dropped them with no zone-log line at all - invisible to accrual
+		// diagnosis. Log the first skip per instance serial (evolving items
+		// only; non-evolving worn items are not part of this system).
+		if (inst->IsEvolving()) {
+			static std::unordered_set<uint32> skip_logged;
+			if (skip_logged.size() > 4096) {
+				skip_logged.clear();
+			}
+			if (skip_logged.insert(inst->GetSerialNumber()).second) {
+				LogInfo("EVOACC item [{}] serial [{}] char [{}] uid [{}] SKIP evo [1] act [{}]",
+					inst->GetID(), inst->GetSerialNumber(), CharacterID(),
+					inst->GetEvolveUniqueID(), inst->GetEvolveActivated() ? 1 : 0);
+			}
+		}
 		LogEvolveItemDetail(
 			"CharacterID <green>[{}], item ID <yellow>[{}] not an evolving item.", CharacterID(), inst->GetID()
 		);
@@ -301,6 +332,9 @@ void Client::ProcessEvolvingInstance(
 	}
 
 	if (inst->GetTimers().contains("evolve") && !inst->GetTimers().at("evolve").Check(false)) {
+		LogInfo("EVOACC item [{}] serial [{}] char [{}] uid [{}] BLOCKED by equip timer, [{}] ms left",
+			inst->GetID(), inst->GetSerialNumber(), CharacterID(), inst->GetEvolveUniqueID(),
+			inst->GetTimers().at("evolve").GetRemainingTime());
 		LogEvolveItemDetail(
 			"CharacterID <green>[{}], item ID <yellow>[{}] timer not yet expired. <red>[{}] secs remaining.",
 			CharacterID(),
@@ -329,6 +363,12 @@ void Client::ProcessEvolvingInstance(
 			type,
 			sub_type
 		);
+
+		LogInfo("EVOACC item [{}] serial [{}] char [{}] uid [{}] type [{}] lvl [{}] max [{}] timer [{}] remain [{}]",
+			inst->GetID(), inst->GetSerialNumber(), CharacterID(), inst->GetEvolveUniqueID(),
+			type, (int)inst->GetEvolveLvl(), (int)inst->GetMaxEvolveLvl(),
+			inst->GetTimers().contains("evolve"),
+			inst->GetTimers().contains("evolve") ? inst->GetTimers().at("evolve").GetRemainingTime() : 0u);
 
 		auto sub_types = Strings::Split(sub_type, SUB_TYPE_DELIMITER);
 		auto has_sub_type = [&](uint32_t type) {
@@ -495,6 +535,15 @@ void Client::ProcessEvolvingInstance(
 				// x100 against required_amount (10000 = the old 100% fill).
 				// Raids are skipped exactly as the old hook skipped them.
 				if (!mob || (GetRaid() && GetRaid()->RaidCount())) {
+					static std::unordered_set<uint32> raid_skip_logged;
+					if (raid_skip_logged.size() > 4096) {
+						raid_skip_logged.clear();
+					}
+					if (raid_skip_logged.insert(inst->GetSerialNumber()).second) {
+						LogInfo("EVOACC item [{}] serial [{}] char [{}] uid [{}] SKIP raid [{}] mob [{}]",
+							inst->GetID(), inst->GetSerialNumber(), CharacterID(), inst->GetEvolveUniqueID(),
+							GetRaid() ? (int)GetRaid()->RaidCount() : 0, mob ? 1 : 0);
+					}
 					break;
 				}
 
@@ -503,6 +552,9 @@ void Client::ProcessEvolvingInstance(
 				// evolution - skip them; the retired slot-21 system likewise
 				// never accrued fully-upgraded items.
 				if (inst->GetEvolveLvl() >= inst->GetMaxEvolveLvl()) {
+					LogInfo("EVOACC item [{}] serial [{}] char [{}] uid [{}] BLOCKED as final tier lvl [{}] max [{}]",
+						inst->GetID(), inst->GetSerialNumber(), CharacterID(), inst->GetEvolveUniqueID(),
+						(int)inst->GetEvolveLvl(), (int)inst->GetMaxEvolveLvl());
 					break;
 				}
 

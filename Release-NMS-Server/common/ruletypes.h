@@ -1207,6 +1207,7 @@ RULE_REAL(EvolvingItems, PercentOfRaidExperience, 0.1000000014901, "Percentage o
 RULE_INT(EvolvingItems, DelayUponEquipping, 30000, "Delay in ms before an evolving item will earn rewards after equipping.  Default is 30000ms or 30s.")
 RULE_BOOL(EvolvingItems, DestroyAugmentsOnEvolve, false, "If this is enabled, any augments in an item will be destroyed when the item evolves. Otherwise, send augments to the player via the parcel system (requires that the Parcel System be enabled).")
 RULE_INT(EvolvingItems, MaxActiveEvolvingItems, 3, "Maximum number of evolving items a character may keep activated at once (0 = unlimited). Items at their final evolve tier do not count - they no longer earn progression. Activating past the cap deactivates the least-progressed active item to make room.")
+RULE_BOOL(EvolvingItems, TabExcludeInventoryItems, true, "Hide bag/bank items from the Evolution tab - only worn equipment and their socketed augments list. Delivered to the client dll at zone-in.")
 RULE_CATEGORY_END()
 
 RULE_CATEGORY(Custom)

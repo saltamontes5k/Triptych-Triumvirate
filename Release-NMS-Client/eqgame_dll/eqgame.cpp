@@ -136,10 +136,15 @@ void PatchA(LPVOID address, const void *dwValue, SIZE_T dwBytes) {
 // not reliably load at its preferred base (mandatory ASLR relocates even
 // non-DYNAMIC_BASE images), and an uncorrected read here faults during
 // DllMain, which the loader surfaces as 0xc0000142 at client start.
-static DWORD EvoTabEnumerationBound = 32767; // whole client item array;
-                                             // the accessor bounds-checks and the
-                                             // populate skips nulls, so the wide
-                                             // bound is safe (bank items list too)
+// Listing bound for the Evolution tab populate. 22 = the stock loop's own
+// bound (worn slots only); 32767 = the whole client item array (bag/bank items
+// list too). Which one is live is EvolvingItems:TabExcludeInventoryItems
+// (server rule), delivered by the TAB_CONFIG evolve packet at zone-in; the
+// default here matches the rule's default so the tab behaves the same even
+// before the first packet arrives.
+static DWORD EvoTabEnumerationBound = 22;
+// Mirrors the rule for the uid-path append gate.
+static DWORD g_evoExcludeInventory = 1;
 
 static void InitializeEvolvingTabDetours();
 
@@ -323,6 +328,19 @@ void __cdecl EvolveHandler_Detour(void *pkt, void *arg2) {
   __try {
     if (pkt) {
       unsigned int action = *(unsigned int *)pkt;
+      // TAB_CONFIG (EvolvingItems:TabExcludeInventoryItems): the zone-in
+      // publish tells the dll which listing bound to use. Swallow it - the
+      // stock handler has no case for this action.
+      if (action == 5) {
+        const DWORD exclude = (*(DWORD *)((char *)pkt + 16)) & 1u;
+        if (exclude != g_evoExcludeInventory) {
+          g_evoExcludeInventory = exclude;
+          EvoTabEnumerationBound = exclude ? 22 : 32767;
+          EvoDiag("tab config: exclude inventory %u, bound %u", exclude,
+                  EvoTabEnumerationBound);
+        }
+        return;
+      }
       unsigned __int64 uid = *(unsigned __int64 *)((char *)pkt + 8);
       // EvolveItemToggle: action @0, unknown_004 @4 (spare, now the item id),
       // unique_id @8, percentage @16, activated @20 (u32 on the wire).
@@ -353,16 +371,29 @@ static void EvoReleaseItem(void *item) {
   }
 }
 
-static int EvolveAppendRow(void *ctrl, void *item, int tag, int pctOv,
-                           int actOv) {
-  __try {
+// Locate the row currently carrying this tag (count @ ctrl+0x1d8, row array @
+// ctrl+0x1dc, 0x128 per row, tag @ row+0x10); -1 when absent.
+static int EvolveFindRowByTag(void *ctrl, int tag) {
+  int count = *(int *)((char *)ctrl + 0x1D8);
+  void *rows = *(void **)((char *)ctrl + 0x1DC);
+  for (int r = 0; rows && r < count && r < 4096; r++) {
+    if (*(int *)((char *)rows + 0x128 * r + 0x10) == tag) {
+      return r;
+    }
+  }
+  return -1;
+}
+
+// Column writes for one appended row, shared by the insert path and the
+// post-refresh rewrite (SEH-guarded by the callers).
+static void EvolveWriteColumns(void *ctrl, int row, void *item, int pctOv,
+                               int actOv) {
   const char *empty      = (const char *)EvoRebase(0x00A17E80); // Directory ""
   void *iconMgr          = (void *)*(DWORD *)EvoRebase(0x00F71398);
   void *strTbl           = (void *)*(DWORD *)EvoRebase(0x00DD25C4);
   EvoStrFromCstr_t build = (EvoStrFromCstr_t)EvoRebase(0x00805C20);
   EvoStrFromCstr_t apply = (EvoStrFromCstr_t)EvoRebase(0x00805DE0);
   EvoStrFree_t     release = (EvoStrFree_t)EvoRebase(0x00805B20);
-  EvoRowAdd_t      rowAdd = (EvoRowAdd_t)EvoRebase(0x008580C0);
   EvoColIcon_t     colIcon = (EvoColIcon_t)EvoRebase(0x00857540);
   EvoColText_t     colText = (EvoColText_t)EvoRebase(0x008575B0);
   EvoIconId_t      iconIdOf = (EvoIconId_t)EvoRebase(0x007B2FB0);
@@ -370,28 +401,6 @@ static int EvolveAppendRow(void *ctrl, void *item, int tag, int pctOv,
   EvoItemCstr_t    nameOf = (EvoItemCstr_t)EvoRebase(0x007B06E0);
   EvoStrTbl_t      strOf = (EvoStrTbl_t)EvoRebase(0x007D0660);
   EvoFmtPct_t      fmt = (EvoFmtPct_t)EvoRebase(0x008079C0);
-
-  if (!iconMgr || !strTbl) {
-    EvoDiag("icon/string table not ready - not appending");
-    return -1;
-  }
-
-  void *cxRow = nullptr;
-  build(&cxRow, empty);
-  // sub_857EB0 (the insert behind rowAdd) takes a sorted path when bit 0x40000
-  // of ctrl+0x274 is set: it positions the row by comparing an EMPTY new row,
-  // then re-sorts, so the index it returns is stale - the columns below then
-  // land on the wrong row and one row ends up blank. Insert unsorted (the
-  // post-pass refresh sorts with the columns already in place).
-  DWORD *sortFlag = (DWORD *)((char *)ctrl + 628);
-  DWORD savedFlag = *sortFlag;
-  *sortFlag = savedFlag & ~0x40000u;
-  int row = rowAdd(ctrl, &cxRow, -1, tag, 0, nullptr);
-  *sortFlag = savedFlag;
-  if (cxRow) {
-    release(cxRow);
-  }
-  cxRow = nullptr;
 
   void *cx = nullptr;
   unsigned int res = iconResOf(iconMgr, iconIdOf(item));
@@ -433,6 +442,55 @@ static int EvolveAppendRow(void *ctrl, void *item, int tag, int pctOv,
     release(cx);
   }
   cx = nullptr;
+}
+
+static int EvolveAppendRow(void *ctrl, void *item, int tag, int pctOv,
+                           int actOv) {
+  __try {
+  const char *empty      = (const char *)EvoRebase(0x00A17E80); // Directory ""
+  void *iconMgr          = (void *)*(DWORD *)EvoRebase(0x00F71398);
+  void *strTbl           = (void *)*(DWORD *)EvoRebase(0x00DD25C4);
+  EvoStrFromCstr_t build = (EvoStrFromCstr_t)EvoRebase(0x00805C20);
+  EvoStrFree_t     release = (EvoStrFree_t)EvoRebase(0x00805B20);
+  EvoRowAdd_t      rowAdd = (EvoRowAdd_t)EvoRebase(0x008580C0);
+
+  if (!iconMgr || !strTbl) {
+    EvoDiag("icon/string table not ready - not appending");
+    return -1;
+  }
+
+  void *cxRow = nullptr;
+  build(&cxRow, empty);
+  // sub_857EB0 (the insert behind rowAdd) takes a sorted path when bit 0x40000
+  // of ctrl+0x274 is set: it positions the row by comparing an EMPTY new row,
+  // then re-sorts, so the index it returns is stale - the columns below then
+  // land on the wrong row and one row ends up blank. Insert unsorted (the
+  // post-pass refresh sorts with the columns already in place).
+  DWORD *sortFlag = (DWORD *)((char *)ctrl + 628);
+  DWORD savedFlag = *sortFlag;
+  *sortFlag = savedFlag & ~0x40000u;
+  int row = rowAdd(ctrl, &cxRow, -1, tag, 0, nullptr);
+  *sortFlag = savedFlag;
+  // The control may move the row during the insert; the tag travels with it,
+  // so locate the row that actually carries our tag and write the columns
+  // there.
+  {
+    int found = EvolveFindRowByTag(ctrl, tag);
+    int count = *(int *)((char *)ctrl + 0x1D8);
+    if (row < 64) {
+      EvoDiag("row tag %08x: insert returned %d, scan found %d count %d", tag, row,
+              found, count);
+    }
+    if (found >= 0) {
+      row = found;
+    }
+  }
+  if (cxRow) {
+    release(cxRow);
+  }
+  cxRow = nullptr;
+
+  EvolveWriteColumns(ctrl, row, item, pctOv, actOv);
   return row;
   }
   __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -590,6 +648,15 @@ void __fastcall EvoAccess_Detour(void *arrThis, void *unusedEdx, void **out,
     if (slot >= 0 && slot < g_childRowCount && g_childArrThis) {
       *out = EvolveFindChild((EvoAccessor_t)EvoAccess_Trampoline, g_childArrThis,
                              g_childBound, g_childRowUids[slot], 0, false);
+    } else {
+      // The draw/refresh path resolving an augment tag to null would blank
+      // the row - keep the first few misses so the log can name it.
+      static int misses = 0;
+      if (misses < 20) {
+        misses++;
+        EvoDiag("accessor miss tag %08x slot %d childRowCount %d arrThis %p",
+                (unsigned)index, slot, g_childRowCount, g_childArrThis);
+      }
     }
     return;
   }
@@ -659,6 +726,12 @@ static void EvolveTabAppendPass() {
     static unsigned __int64 childLogged[128];
     static int childLoggedCount = 0;
     int childAppended = 0;
+    // Augment rows this pass appended (slot -> the pct/act overrides used),
+    // for the post-refresh column rewrite.
+    static int rwSlot[256];
+    static int rwPct[256];
+    static int rwAct[256];
+    int rwCount = 0;
     g_childRowCount = 0;
 
     // Socketed evolving augments are CONTENTS children of a parent and are
@@ -669,6 +742,12 @@ static void EvolveTabAppendPass() {
     // array already is a bagged item the stock loop listed - skip it.
     EvoLookup_t lookup = (EvoLookup_t)EvoRebase(0x00586180);
     {
+      // Publish the slot table up front: the control refreshes layout on every
+      // insert and resolves the new row's tag, so the accessor hook must be
+      // able to answer for slot N before that insert happens.
+      g_childArrThis = arrThis;
+      g_childBound = bound;
+      g_childRowCount = 0;
       for (int i = 0; i <= bound && childAppended < 256; i++) {
         void *parent = nullptr;
         accessor(arrThis, &parent, i);
@@ -725,9 +804,16 @@ static void EvolveTabAppendPass() {
           const int slot = childAppended;
           childUids[childAppended++] = cuid;
           g_childRowUids[slot] = cuid;
+          g_childRowCount = slot + 1;
           int rowIdx = EvolveAppendRow(
               ctrl, child, (int)(0x40000000u | (unsigned)slot), pct, act);
           appended = true;
+          if (rowIdx >= 0 && rwCount < 256) {
+            rwSlot[rwCount] = slot;
+            rwPct[rwCount] = pct;
+            rwAct[rwCount] = act;
+            rwCount++;
+          }
           bool once = true;
           for (int k = 0; k < childLoggedCount; k++) {
             once = once && childLogged[k] != cuid;
@@ -799,6 +885,16 @@ static void EvolveTabAppendPass() {
         continue;
       }
 
+      // Inventory exclusion (EvolvingItems:TabExcludeInventoryItems): the uid
+      // lookup below searches the whole item array regardless of the bound,
+      // so a push for a bag/bank item still resolves here. The bound-22 stock
+      // loop already listed every worn item, so skip this append entirely
+      // while the tab is excluding inventory.
+      if (g_evoExcludeInventory) {
+        EvoReleaseItem(item);
+        continue;
+      }
+
       int idx = -1;
       bool dup = false;
       for (int i = 0; i < listedCount; i++) {
@@ -829,6 +925,39 @@ static void EvolveTabAppendPass() {
     if (appended) {
       // Same post-loop refresh the stock populate performs.
       ((EvoCtrlVoid_t)(*(void **)((char *)*(void **)ctrl + 388)))(ctrl);
+
+      // The refresh/draw path clears or bypasses the columns of (at least)
+      // the first appended row: the tag scan proves the writes landed and
+      // the row sorts on its name, yet the row renders blank. Re-write every
+      // augment row's columns after the refresh has run; harmless for the
+      // rows that survived it.
+      __try {
+        int rewritten = 0;
+        for (int k = 0; k < rwCount && k < 256; k++) {
+          const int tag = (int)(0x40000000u | (unsigned)rwSlot[k]);
+          const int row = EvolveFindRowByTag(ctrl, tag);
+          if (row < 0) {
+            continue;
+          }
+          void *child = EvolveFindChild((EvoAccessor_t)EvoRebase(0x0042DEC0),
+                                        arrThis, bound, g_childRowUids[rwSlot[k]],
+                                        0, false);
+          if (child) {
+            EvolveWriteColumns(ctrl, row, child, rwPct[k], rwAct[k]);
+            EvoReleaseItem(child);
+            rewritten++;
+          }
+        }
+        EvoDiag("post-refresh rewrite rows=%d of %d", rewritten, rwCount);
+        // Readback datum: where did the first augment row land after the
+        // refresh, and is the row array still carrying it?
+        const int firstRow = EvolveFindRowByTag(ctrl, (int)0x40000000u);
+        EvoDiag("post-refresh tag 40000000 row=%d count=%d", firstRow,
+                *(int *)((char *)ctrl + 0x1D8));
+      }
+      __except (EXCEPTION_EXECUTE_HANDLER) {
+        EvoDiag("post-refresh rewrite FAULTED (SEH swallowed)");
+      }
     }
     if (appended || g_evolveUidCount != g_evoLastUidCount) {
       g_evoLastUidCount = g_evolveUidCount;
