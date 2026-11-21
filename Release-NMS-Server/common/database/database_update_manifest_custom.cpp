@@ -68458,4 +68458,43 @@ UNION ALL SELECT 'l213', COUNT(*) FROM `tribute_levels` WHERE `tribute_id` = 213
 	)DEFLAIR474",
 		.content_schema_update = true,
 	},
+	// ------------------------------------------------------------------
+	// v475 (2026-11-21) -- housing trophies: benefit level gate 95 -> 65.
+	// Twin: utils/sql/20261121_housing_trophy_min_level_v475.sql (keep in sync).
+	// Rollback: utils/sql/20261121_housing_trophy_min_level_v475_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 475,
+		.description = "20261121_housing_trophy_min_level_v475",
+		.check = "SELECT 1 FROM nms_housing_trophy_benefits WHERE benefit_id IN (213, 216) AND min_level = 65 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"DEFLAIR475(
+-- v475 (2026-11-21) -- housing trophies: the benefit level gate drops from 95 to 65.
+-- Twin of the manifest v475 entry (common/database/database_update_manifest_custom.cpp).
+-- Maintainer call (2026-11-21): the 95 minimum came from upstream's reconstructed profile
+-- and locked every sub-95 character out of the feature; on this server the trophy benefits
+-- belong to the level-65 endgame band like the rest of the multiclass housing content.
+-- Two tables carry the number: nms_housing_trophy_benefits.min_level is the server-side
+-- gate (read live from the DB on every trophy request -- applies without a restart), and
+-- tribute_levels.level is the Level column the client's trophy window displays (zones cache
+-- tributes at boot, so the DISPLAY refreshes at the next zone restart). Pets carry no level
+-- gate. No code change: both numbers are data.
+-- Idempotent: guarded UPDATEs.
+-- Rollback: utils/sql/20261121_housing_trophy_min_level_v475_rollback.sql
+
+UPDATE `nms_housing_trophy_benefits` SET `min_level` = 65
+WHERE `benefit_id` IN (213, 216) AND `min_level` <> 65;
+
+UPDATE `tribute_levels` SET `level` = 65
+WHERE `tribute_id` IN (213, 216) AND `level` <> 65;
+
+-- verification: expect 2 / 2
+SELECT 'benefits_65' k, COUNT(*) c FROM `nms_housing_trophy_benefits`
+WHERE `benefit_id` IN (213, 216) AND `min_level` = 65
+UNION ALL SELECT 'levels_65', COUNT(*) FROM `tribute_levels`
+WHERE `tribute_id` IN (213, 216) AND `level` = 65;
+	)DEFLAIR475",
+		.content_schema_update = true,
+	},
 };
