@@ -67772,4 +67772,65 @@ UNION ALL SELECT 'rule', COUNT(*) FROM `rule_values` WHERE `rule_name` = 'Custom
 	)DEFLAIR465",
 		.content_schema_update = true,
 	},
+	// ------------------------------------------------------------------
+	// v466 (2026-11-21) -- RoF2 housing pets (interior-only v1).
+	// Twin: utils/sql/20261121_housing_pets_v466.sql (keep in sync).
+	// Rollback: utils/sql/20261121_housing_pets_v466_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 466,
+		.description = "20261121_housing_pets_v466",
+		.check = "SELECT 1 FROM nms_housing_placeable WHERE pet_race IS NOT NULL LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"DEFLAIR466(
+-- v466 (2026-11-21) -- RoF2 housing pets: pet profiles on the placeable gate, three seeds,
+-- Custom:HousingPets rule.
+-- Twin of the manifest v466 entry (common/database/database_update_manifest_custom.cpp).
+-- Port of nightstalker6669/EQEmu develop (housing_pets.cpp + pet_commands.h) onto the
+-- nms_housing substrate: a placed interior furniture row whose placeable profile carries a
+-- pet_race spawns a transient noncombat actor bound to that row (0x21ea BindSpawn, row-id
+-- GUID) with the native Stay / Walk Around / Run Around / Follow Me / Play Dead item menu
+-- (action9, params = eqstr category-28 ids 16175-16179 -- the client ships those labels,
+-- no dbstr changes). Interior-only v1: containment is the interior zone bound itself
+-- (the zone IS the property; upstream checks per-plot region volumes we do not carry).
+-- max_npc_items on nms_house_capacity stays NULL = unlimited (their NPC quotas do not
+-- apply); the binding cap stays upstream's 128 per estate.
+-- Seeds: Holgresh House Pet 77408 (race 715, gender 2, size 6 -- upstream's authenticated
+-- model-default profile), Black Bear Cub 107152 (race 43, size 4 -- read off our own
+-- npc_types black bear) and Adventurer's White Nag Harness 51801 (race 116, size 6 --
+-- our warhorse) as the mount-model proof.
+-- Idempotent: IF NOT EXISTS / delete-guarded; safe to re-run.
+-- Rollback: utils/sql/20261121_housing_pets_v466_rollback.sql
+
+ALTER TABLE `nms_housing_placeable`
+  ADD COLUMN IF NOT EXISTS `pet_race`   smallint(5) unsigned NULL DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS `pet_gender` tinyint(3)  unsigned NULL DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS `pet_size`   float NULL DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS `pet_name`   varchar(63) NULL DEFAULT NULL;
+
+INSERT IGNORE INTO `nms_housing_placeable` (`item_id`, `added_by`) VALUES
+  (77408, 0), (107152, 0), (51801, 0);
+
+UPDATE `nms_housing_placeable` SET
+  `pet_race`   = CASE `item_id` WHEN 77408 THEN 715 WHEN 107152 THEN 43 WHEN 51801 THEN 116 END,
+  `pet_gender` = CASE `item_id` WHEN 77408 THEN 2 ELSE 0 END,
+  `pet_size`   = CASE `item_id` WHEN 77408 THEN 6 WHEN 107152 THEN 4 WHEN 51801 THEN 6 END,
+  `pet_name`   = CASE `item_id` WHEN 77408 THEN 'Holgresh' WHEN 107152 THEN 'a bear cub'
+                 WHEN 51801 THEN 'a white nag' END
+WHERE `item_id` IN (77408, 107152, 51801);
+
+-- fail-closed rule: the code default is false; this row turns the feature on
+INSERT INTO `rule_values` (`ruleset_id`, `rule_name`, `rule_value`, `notes`)
+VALUES (1, 'Custom:HousingPets', 'true',
+        'RoF2 housing pets: a placed interior pet-profile item (placeable pet_race set: Holgresh 77408, Black Bear Cub 107152, White Nag Harness 51801) spawns a bound noncombat actor with the native Stay/Walk Around/Run Around/Follow Me/Play Dead item menu (0x51e3). Owner-present authority revalidated every 5s; commands need the owner within 20 units. Code default false (fail-closed).')
+ON DUPLICATE KEY UPDATE `rule_value` = VALUES(`rule_value`), `notes` = VALUES(`notes`);
+
+-- verification: expect 3 / 3 / 1
+SELECT 'pet_rows' k, COUNT(*) c FROM `nms_housing_placeable` WHERE `pet_race` IS NOT NULL
+UNION ALL SELECT 'seeded', COUNT(*) FROM `nms_housing_placeable` WHERE `item_id` IN (77408, 107152, 51801)
+UNION ALL SELECT 'rule', COUNT(*) FROM `rule_values` WHERE `rule_name` = 'Custom:HousingPets';
+	)DEFLAIR466",
+		.content_schema_update = true,
+	},
 };

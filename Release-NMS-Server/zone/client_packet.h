@@ -272,6 +272,7 @@
 	void Handle_OP_RaidClearNPCMarks(const EQApplicationPacket* app);
 	void Handle_OP_RandomReq(const EQApplicationPacket* app);
 	void Handle_OP_RealEstateAction5Request(const EQApplicationPacket *app);
+	void Handle_OP_RealEstateCustomInteraction(const EQApplicationPacket *app);
 	void Handle_OP_RealEstateEscrow(const EQApplicationPacket *app);
 	void Handle_OP_RealEstateExit(const EQApplicationPacket *app);
 	void Handle_OP_RealEstateGo(const EQApplicationPacket *app);

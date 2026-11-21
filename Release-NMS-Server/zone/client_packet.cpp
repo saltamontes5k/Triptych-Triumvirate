@@ -161,7 +161,8 @@ static const LogOnlyOpcode k_log_only_rof2[] = {
 	NMS_LOG_ONLY(OP_RealEstatePlacementSource)
 	NMS_LOG_ONLY(OP_RealEstatePlacementEnd)
 	NMS_LOG_ONLY(OP_RealEstateOperationResult)
-	NMS_LOG_ONLY(OP_RealEstateCustomInteraction)
+	// CustomInteraction now has a real handler (zone/nms_housing_pets.cpp, gated by
+	// RuleB(Custom, HousingPets)); it is the pet command request (0x51e3).
 	// TrophyOpen/Trophy/TrophyToggle now have real handlers (zone/nms_housing_trophies.cpp,
 	// gated by RuleB(Custom, HousingTrophies)); List/Timer/Clear are server->client only.
 	NMS_LOG_ONLY(OP_RealEstateTrophyList)
@@ -511,6 +512,7 @@ void MapOpcodes()
 	ConnectedOpcodes[OP_RaidDelegateAbility] = &Client::Handle_OP_RaidDelegateAbility;
 	ConnectedOpcodes[OP_RaidClearNPCMarks] = &Client::Handle_OP_RaidClearNPCMarks;
 	ConnectedOpcodes[OP_RandomReq] = &Client::Handle_OP_RandomReq;
+	ConnectedOpcodes[OP_RealEstateCustomInteraction] = &Client::Handle_OP_RealEstateCustomInteraction;
 	ConnectedOpcodes[OP_RealEstateExit] = &Client::Handle_OP_RealEstateExit;
 	ConnectedOpcodes[OP_RealEstateHouseSwap] = &Client::Handle_OP_RealEstateHouseSwap;
 	ConnectedOpcodes[OP_RealEstateGo] = &Client::Handle_OP_RealEstateGo;

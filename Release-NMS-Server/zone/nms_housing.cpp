@@ -20,6 +20,7 @@
 #include "nms_housing_actors.h"
 #include "nms_housing_service.h"
 #include "nms_housing_trophies.h"
+#include "nms_housing_pets.h"
 
 #include "../common/strings.h"
 
@@ -1296,6 +1297,22 @@ void Client::Handle_OP_RealEstateItemMenu(const EQApplicationPacket *app)
 		if (owner) {
 			action(2, 1, 5244);       // eqstr 5244: Move -- the client re-places via Begin/Commit
 			action(4, 0, 724);        // eqstr 724: Pick Up -- answered by 0x2036 -> row return
+			// Housing pets (v466): pet-profile rows get the five native pet commands. The
+			// action type is 9 (custom interaction -> 0x51e3) and the menu parameter doubles
+			// as the eqstr label id -- the RoF2 client ships all five texts in dbstr
+			// category 28 (16175 Stay / 16176 Walk Around / 16177 Run Around / 16178
+			// Follow Me / 16179 Play Dead), so no client files change.
+			auto pet = database.QueryDatabase(fmt::format(
+				"SELECT 1 FROM nms_housing_placeable WHERE item_id = {} AND pet_race IS NOT NULL LIMIT 1",
+				Strings::ToUnsignedInt(f[0] ? f[0] : "0")
+			));
+			if (pet.Success() && pet.RowCount()) {
+				action(9, 16175, 16175);
+				action(9, 16176, 16176);
+				action(9, 16177, 16177);
+				action(9, 16178, 16178);
+				action(9, 16179, 16179);
+			}
 		}
 
 		// 748 nonzero hides the edit actions (2/param 1, 3, 4, 11, 14); set it only when we
@@ -3607,6 +3624,12 @@ void HousingClientProcess(Client *c)
 	// a source leaves placement). One branch when nothing is dirty.
 	NmsHousingTrophies::ClientProcess(c);
 
+	// Housing pets: the zone-settle reconcile + binding publish + 250ms movement tick,
+	// interior zones only (the zone is the containment bound). One branch when no pets.
+	if (NmsHousingPets::IsInteriorZone()) {
+		NmsHousingPets::ClientProcess(c);
+	}
+
 	if (!c || !c->Connected() || !zone || std::string(zone->GetShortName()) != "neighborhood") {
 		return;
 	}
@@ -4620,6 +4643,9 @@ void Client::Handle_OP_RealEstatePickup(const EQApplicationPacket *app)
 	if (picked_item) {
 		NmsHousingTrophies::OnSourceRemoved(this, picked_item);
 	}
+
+	// A picked-up pet row despawns its actor (v466).
+	NmsHousingPets::OnRowRemoved(door_id, row_id);
 }
 
 // 0x6917 C2S store-all: the frame carries no application bytes; the estate context is
@@ -4663,6 +4689,14 @@ void Client::Handle_OP_RealEstateStoreAll(const EQApplicationPacket *app)
 		stored_trophy_item = Strings::ToUnsignedInt(trophy_row.begin()[0]);
 	}
 
+	// Stored pet rows despawn their actors (v466).
+	auto pet_rows = database.QueryDatabase(fmt::format(
+		"SELECT h.id FROM nms_house_item h "
+		"JOIN nms_housing_placeable pl ON pl.item_id = h.item_id "
+		"WHERE h.door_id = {} AND h.container = -1 AND pl.pet_race IS NOT NULL",
+		door_id
+	));
+
 	uint32_t room = capacity.max_vault
 		? (closet < capacity.max_vault ? capacity.max_vault - closet : 0)
 		: UINT32_MAX;
@@ -4694,6 +4728,13 @@ void Client::Handle_OP_RealEstateStoreAll(const EQApplicationPacket *app)
 
 	if (stored_trophy_item) {
 		NmsHousingTrophies::OnSourceRemoved(this, stored_trophy_item);
+	}
+
+	// Despawn the pets whose rows just went into the closet (v466).
+	if (pet_rows.Success()) {
+		for (auto prow : pet_rows) {
+			NmsHousingPets::OnRowRemoved(door_id, Strings::ToUnsignedInt(prow[0]));
+		}
 	}
 }
 
