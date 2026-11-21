@@ -43,6 +43,7 @@ constexpr float    kRunspeedRate  = 0.7f;// NPCType runspeed rate, upstream
 constexpr float    kWalkStep      = 0.5f;
 constexpr float    kRunStep       = 1.5f;
 constexpr double   kGoldenAngle   = 2.399963229728653;
+constexpr float    kYardRadius    = 60.0f; // yard pets stay within this of their placed pose
 
 enum class Mode : uint32_t {
 	Stay     = 16175,
@@ -80,6 +81,7 @@ struct Entry {
 	uint16_t  pet_race = 0;
 	uint8_t   pet_gender = 0;
 	std::string pet_name;
+	bool      yard = false; // neighborhood placement: contained by radius, not the zone bound
 	std::chrono::steady_clock::time_point created = std::chrono::steady_clock::now();
 };
 
@@ -129,23 +131,36 @@ bool IsPetInteriorZone()
 		return false;
 	}
 	const std::string name = zone->GetShortName();
-	return name.rfind("phinterior", 0) == 0 || name.rfind("plhogrinteriors", 0) == 0;
+	// Interiors host pets directly; the neighborhood hosts the YARD pets (placement_type 1
+	// rows, contained by a radius around their placed pose instead of the zone bound).
+	return name.rfind("phinterior", 0) == 0 || name.rfind("plhogrinteriors", 0) == 0 ||
+	       name == "neighborhood";
 }
 
 // The zone's placed pet rows: interior furniture whose placeable profile carries a
-// pet_race, with the lot owner for authority.
+// pet_race, with the lot owner for authority. Interior zones take placement_type 0 rows
+// scoped by the house-template zone (each phinterior* hosts its own houses); the
+// neighborhood takes placement_type 1 (yard) rows on its plots.
 bool LoadWanted(std::vector<Entry> &wanted)
 {
+	const bool yard = std::string(zone->GetShortName()) == "neighborhood";
+
 	auto rows = database.QueryDatabase(fmt::format(
 		"SELECT h.door_id, h.id, h.item_id, h.pos_x, h.pos_y, h.pos_z, h.heading, "
 		"       p.owner_char_id, pl.pet_race, pl.pet_gender, pl.pet_size, COALESCE(pl.pet_name, '') "
 		"FROM nms_house_item h "
 		"JOIN nms_plot p ON p.door_id = h.door_id "
-		"JOIN nms_house_template t ON t.item_id = p.house_item_id "
+		"JOIN nms_neighborhood nb ON nb.id = p.neighborhood_id "
 		"JOIN nms_housing_placeable pl ON pl.item_id = h.item_id "
-		"WHERE t.zone_id = {} AND h.container = -1 AND h.stowed = 0 AND h.placement_type = 0 "
-		"  AND pl.pet_race IS NOT NULL",
-		zone->GetZoneID()
+		"WHERE nb.zone = 'neighborhood' AND h.container = -1 AND h.stowed = 0 "
+		"  AND pl.pet_race IS NOT NULL AND h.placement_type = {} "
+		"  {}",
+		yard ? 1 : 0,
+		yard ? "" : fmt::format(
+			"AND EXISTS (SELECT 1 FROM nms_house_template t JOIN nms_plot p2 ON p2.house_item_id = t.item_id "
+			"WHERE p2.door_id = h.door_id AND t.zone_id = {})",
+			zone->GetZoneID()
+		)
 	));
 
 	if (!rows.Success()) {
@@ -165,6 +180,7 @@ bool LoadWanted(std::vector<Entry> &wanted)
 		e.pet_gender  = static_cast<uint8_t>(Strings::ToUnsignedInt(row[9] ? row[9] : "0"));
 		e.size        = Strings::ToFloat(row[10] ? row[10] : "6");
 		e.pet_name    = row[11] ? row[11] : "";
+		e.yard        = yard;
 
 		wanted.push_back(e);
 	}
@@ -401,6 +417,15 @@ void ProcessTick()
 		const float step = std::min(length, e.mode == Mode::Walk ? kWalkStep : kRunStep);
 		const float nx = x + dx / length * step;
 		const float ny = y + dy / length * step;
+
+		// Yard pets live in the shared neighborhood zone: the radius around their placed
+		// pose is the containment bound (the interior's zone bound does not apply here).
+		if (e.yard && std::hypot(nx - e.pose_x, ny - e.pose_y) > kYardRadius) {
+			e.goal_x = x;
+			e.goal_y = y;
+			StopEntry(e);
+			continue;
+		}
 
 		if (!zone->zonemap) {
 			StopEntry(e);

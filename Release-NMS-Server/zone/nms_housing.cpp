@@ -18,9 +18,10 @@
 #include "zonedb.h"
 
 #include "nms_housing_actors.h"
+#include "nms_housing_pets.h"
+#include "nms_housing_portal.h"
 #include "nms_housing_service.h"
 #include "nms_housing_trophies.h"
-#include "nms_housing_pets.h"
 
 #include "../common/strings.h"
 
@@ -1208,11 +1209,14 @@ void Client::Handle_OP_RealEstateItemMenu(const EQApplicationPacket *app)
 
 	// Only the building this server actually placed on the lot is interactive: there is no
 	// furniture custody here, so any other item id would offer actions that cannot be kept.
+	// Zone-agnostic on purpose: inside a house interior the running zone is the interior's
+	// own short name, which matches nothing in nms_neighborhood.zone -- the door id alone
+	// scopes the plot (the interior menu used to dead-end with "unknown estate" here, which
+	// killed every pet and furniture menu inside a house).
 	auto plot = database.QueryDatabase(fmt::format(
 		"SELECT p.house_item_id, p.owner_char_id, p.owner_guild_id "
-		"FROM nms_plot p JOIN nms_neighborhood n ON n.id = p.neighborhood_id "
-		"WHERE n.zone = '{}' AND p.door_id = {} LIMIT 1",
-		Strings::Escape(zone->GetShortName()), door
+		"FROM nms_plot p WHERE p.door_id = {} LIMIT 1",
+		door
 	));
 
 	if (!plot.Success() || !plot.RowCount()) {
@@ -1230,14 +1234,15 @@ void Client::Handle_OP_RealEstateItemMenu(const EQApplicationPacket *app)
 		// Not the building: a furniture row. The frame's item id is the nms_house_item row id
 		// (the identity the item list and world actor carry), and the reply's GUID must be the
 		// row's MakeFurnitureId form so the client correlates the actions to that actor.
+		// Zone-agnostic like the plot lookup above: the door id scopes the row in both the
+		// neighborhood and its interiors.
 		auto furn = database.QueryDatabase(fmt::format(
 			"SELECT h.item_id, h.placed_by, p.owner_char_id, p.owner_guild_id, COALESCE(c.name, '') "
 			"FROM nms_house_item h "
 			"JOIN nms_plot p ON p.door_id = h.door_id "
-			"JOIN nms_neighborhood nb ON nb.id = p.neighborhood_id "
 			"LEFT JOIN character_data c ON c.id = h.placed_by "
-			"WHERE nb.zone = '{}' AND h.door_id = {} AND h.id = {} LIMIT 1",
-			Strings::Escape(zone->GetShortName()), door, item_id
+			"WHERE h.door_id = {} AND h.id = {} LIMIT 1",
+			door, item_id
 		));
 
 		if (!furn.Success() || !furn.RowCount()) {
@@ -1304,6 +1309,7 @@ void Client::Handle_OP_RealEstateItemMenu(const EQApplicationPacket *app)
 		if (owner) {
 			action(2, 1, 5244);       // eqstr 5244: Move -- the client re-places via Begin/Commit
 			action(4, 0, 724);        // eqstr 724: Pick Up -- answered by 0x2036 -> row return
+
 			// Housing pets (v466): pet-profile rows get the five native pet commands. The
 			// action type is 9 (custom interaction -> 0x51e3) and the menu parameter doubles
 			// as the eqstr label id -- the RoF2 client ships all five texts in dbstr
@@ -2281,13 +2287,17 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 	// Consume only once the row exists.
 	RemoveItem(item_id, 1);
 
+	// A purchased assistant contract becomes the assistant it names, anchored on this row. That
+	// is the whole player acquisition path: buy it from Brent Harnak, place it, it appears.
+	NmsHousingService::BindPlacedContract(this, door_id, row_id, item_id);
+
 		SendRealEstateFurnitureWorldItem(
 			this, door_id, row_id, item_id, model, zone->GetZoneID(), pos_x, pos_y, pos_z, heading,
 			scale > 0.0f ? scale : 1.0f
 		);
 
-		// ItemRowAdd withheld -- see the yard commit above for the crash rationale;
-		// the list resend below carries the row.
+		// ItemRowAdd withheld -- see the yard commit above for the crash rationale; the list
+		// resend below carries the row.
 		SendRealEstateItemList(this, estate_id);
 		SendRealEstateOperationResult(this, 0);
 
@@ -2563,9 +2573,8 @@ void Client::Handle_OP_RealEstateItemOperation(const EQApplicationPacket *app)
 	}
 
 	// One row for the pane, then the whole list (the list stays the authoritative refresh).
-	// ItemRowAdd withheld -- see the yard commit for the crash rationale; the list
-	// resend below carries the row.
-
+	// ItemRowAdd withheld -- see the yard commit for the crash rationale; the list resend
+	// below carries the row.
 	// Refresh the window's list and close the operation.
 	SendRealEstateItemList(this, door_id);
 	SendRealEstateOperationResult(this, 0);
@@ -3633,6 +3642,10 @@ static uint32_t HousingNowMs()
 // visit, kHousingSettleDelayMs after the client was first seen in-zone.
 void HousingClientProcess(Client *c)
 {
+	// The guild-hall teleport pad is the only housing feature that reacts to where the player is
+	// standing, so it rides the same per-client tick rather than adding a timer of its own.
+	NmsHousingPortal::ClientProcess(c);
+
 	// Trophies: the lazy per-client refresh (stat-item population after zone-in, prune after
 	// a source leaves placement). One branch when nothing is dirty.
 	NmsHousingTrophies::ClientProcess(c);
@@ -5341,6 +5354,12 @@ void command_housing(Client *c, const Seperator *sep)
 		NmsHousingService::HandleCommand(c, sep);
 		return;
 	}
+
+	// Guild-hall teleport pad (nms_housing_portal.cpp): the hand-in alignment and its status.
+	if (sub == "portal") {
+		NmsHousingPortal::HandleCommand(c, sep);
+		return;
+	}
 	const std::string zone_name = zone ? zone->GetShortName() : "";
 
 	// Places a house item the character is carrying onto a lot: the item is consumed, the
@@ -5591,6 +5610,9 @@ void command_housing(Client *c, const Seperator *sep)
 
 			// Consume only once the row exists.
 			c->RemoveItem(item_id, 1);
+
+			// GM placement takes the same contract path as a player's.
+			NmsHousingService::BindPlacedContract(c, door_id, row_id, item_id);
 
 			SendRealEstateFurnitureWorldItem(
 				c, door_id, row_id, item_id, model, zone->GetZoneID(),

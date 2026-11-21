@@ -68585,4 +68585,58 @@ WHERE EXISTS (SELECT 1 FROM `rule_values` WHERE `rule_name` = 'Custom:AbsolutePe
 	)DEFLAIR476",
 		.content_schema_update = true,
 	},
+	// ------------------------------------------------------------------
+	// v477 (2026-11-21) -- housing trophies: copy the RoF2 placement profile from the
+	// reference furniture item onto the trophy items (fixes sideways placement + the
+	// client's trophy window population).
+	// Twin: utils/sql/20261121_housing_trophy_placement_profile_v477.sql (keep in sync).
+	// Rollback: utils/sql/20261121_housing_trophy_placement_profile_v477_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 477,
+		.description = "20261121_housing_trophy_placement_profile_v477",
+		.check = "SELECT 1 FROM items WHERE id IN (68727, 68730) AND UNK224 = 12 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"DEFLAIR477(
+-- v477 (2026-11-21) -- housing trophies: copy the RoF2 placement profile onto the trophy
+-- items from the reference furniture item the profile was recovered against.
+-- Twin of the manifest v477 entry (common/database/database_update_manifest_custom.cpp).
+-- BUG FIX (in-game round 2, 2026-11-21): the placed Trophy of the Giant lies on its side and
+-- the Real Estate Trophies window never populates. The trophy items' placement-profile fields
+-- (the UNK224/228/229/230/231/233/237/238/240 block and UNK013/014/120) are all 0/NULL: they
+-- carry the client's placement class (UNK224 = the mask value 12), the scale range
+-- (UNK228 ~= 0.095, UNK229 = float 2.5) and the floor/orientation handling. Item 57681 is the
+-- reference furniture row upstream's verified profile was recovered against
+-- (nightstalker6669/EQEmu personal_trophy_placement.md: "mask12, collision-ignore0, floor
+-- type0, scales 0.1-2.5, matching item 57681"); copying its profile onto 68727/68730 gives
+-- the client the same placement contract the working furniture has.
+-- Guarded: only fills fields that are 0/NULL on the trophy rows (upstream's repair requires
+-- exact item identities and empty or already-correct fields).
+-- Rollback: utils/sql/20261121_housing_trophy_placement_profile_v477_rollback.sql
+
+UPDATE `items` dst
+JOIN `items` src ON src.`id` = 57681
+SET
+  dst.`UNK013` = src.`UNK013`,
+  dst.`UNK014` = src.`UNK014`,
+  dst.`UNK120` = src.`UNK120`,
+  dst.`UNK224` = src.`UNK224`,
+  dst.`UNK228` = src.`UNK228`,
+  dst.`UNK229` = src.`UNK229`,
+  dst.`UNK230` = src.`UNK230`,
+  dst.`UNK231` = src.`UNK231`,
+  dst.`UNK233` = src.`UNK233`,
+  dst.`UNK237` = src.`UNK237`,
+  dst.`UNK238` = src.`UNK238`,
+  dst.`UNK240` = src.`UNK240`
+WHERE dst.`id` IN (68727, 68730)
+  AND dst.`UNK224` = 0 AND (dst.`UNK228` = 0 OR dst.`UNK228` IS NULL);
+
+-- verification: expect 2
+SELECT 'profiled' k, COUNT(*) c FROM `items`
+WHERE `id` IN (68727, 68730) AND `UNK224` = 12 AND `UNK229` = 1075838976;
+	)DEFLAIR477",
+		.content_schema_update = true,
+	},
 };
