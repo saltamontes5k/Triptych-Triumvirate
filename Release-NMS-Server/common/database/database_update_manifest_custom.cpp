@@ -68709,4 +68709,51 @@ UNION ALL SELECT 'profiled', COUNT(*) FROM `items` WHERE `id` IN (52999, 60972, 
 	)DEFLAIR478",
 		.content_schema_update = true,
 	},
+	// ------------------------------------------------------------------
+	// v479 (2026-11-21) -- dual-charm satchel fixes from the Drazhek test
+	// round: bagslots 4 -> 8 (the Greater Syncrosatchel line's capacity)
+	// and the two remaining bazaar container vendors stocked.
+	// Twin: utils/sql/20261121_dual_charm_satchel_fixes_v479.sql (keep in sync).
+	// Rollback: utils/sql/20261121_dual_charm_satchel_fixes_v479_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 479,
+		.description = "20261121_dual_charm_satchel_fixes_v479",
+		.check = "SELECT 'v479_all' AS k WHERE EXISTS (SELECT 1 FROM `items` WHERE `id` IN (899989, 899990) AND `bagslots` = 8) AND (SELECT COUNT(*) FROM `merchantlist` WHERE `item` IN (899989, 899990)) >= 12",
+		.condition = "empty",
+		.match = "",
+		.sql = R"DEFLAIR479(
+-- v479 (2026-11-21) -- dual-charm satchel fixes from the Drazhek test round.
+-- Twin of the manifest v479 entry (common/database/database_update_manifest_custom.cpp).
+-- 1. Slot count: the dual satchels shipped at 4 slots (wholesale copies of the
+--    base Syncrosatchel line); the Greater Syncrosatchels (17725/17726/17727)
+--    carry 8, and per maintainer call the dual-charm bags match that capacity.
+-- 2. The two remaining bazaar container vendors (Domalisar = quivers, Dolsoj =
+--    patterns) get the dual satchels so EVERY bag merchant in the bazaar
+--    stocks them. faction_required = -1100 like every row on these vendors.
+--    With this, all six stockists: Shady 408154 (EC tunnel), Gliblixl 151204,
+--    Tekrama 151222, Dashelo 151223, Domalisar 151228, Dolsoj 151229.
+-- Items reach zones via the shared-memory segments -- rebuild shared memory
+-- and restart zones after this lands.
+-- Rollback: utils/sql/20261121_dual_charm_satchel_fixes_v479_rollback.sql
+
+UPDATE `items` SET `bagslots` = 8
+WHERE `id` IN (899989, 899990) AND `bagslots` <> 8;
+
+INSERT INTO `merchantlist` (`merchantid`, `slot`, `item`, `faction_required`)
+SELECT 151228, 13, 899989, -1100 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `merchantlist` WHERE `merchantid` = 151228 AND `item` = 899989);
+INSERT INTO `merchantlist` (`merchantid`, `slot`, `item`, `faction_required`)
+SELECT 151228, 14, 899990, -1100 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `merchantlist` WHERE `merchantid` = 151228 AND `item` = 899990);
+INSERT INTO `merchantlist` (`merchantid`, `slot`, `item`, `faction_required`)
+SELECT 151229, 51, 899989, -1100 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `merchantlist` WHERE `merchantid` = 151229 AND `item` = 899989);
+INSERT INTO `merchantlist` (`merchantid`, `slot`, `item`, `faction_required`)
+SELECT 151229, 52, 899990, -1100 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `merchantlist` WHERE `merchantid` = 151229 AND `item` = 899990);
+
+-- verification: expect one row ('v479_all')
+SELECT 'v479_all' AS k
+WHERE EXISTS (SELECT 1 FROM `items` WHERE `id` IN (899989, 899990) AND `bagslots` = 8)
+  AND (SELECT COUNT(*) FROM `merchantlist` WHERE `item` IN (899989, 899990)) >= 12;
+	)DEFLAIR479",
+		.content_schema_update = true,
+	},
 };

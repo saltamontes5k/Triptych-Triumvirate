@@ -328,5 +328,6 @@ SELECT 'v448 list fear-immune (expect 291)' AS what,
 -- and the two world-boot-injected rule rows
 SELECT 'v476 AbsolutePetLimit (expect 15)' AS what, rule_value AS value FROM rule_values WHERE rule_name = 'Custom:AbsolutePetLimit' AND ruleset_id = 1;
 SELECT 'v476 dual satchels present (expect 2)' AS what, COUNT(*) AS value FROM items WHERE id IN (899989, 899990) AND name LIKE '%Dual Syncrosatchel%';
-SELECT 'v476 dual satchel merchant rows (expect 8)' AS what, COUNT(*) AS value FROM merchantlist WHERE item IN (899989, 899990);
+SELECT 'v476+479 dual satchel merchant rows (expect 12)' AS what, COUNT(*) AS value FROM merchantlist WHERE item IN (899989, 899990);
 SELECT 'v476 dual-charm rules injected (expect 2)' AS what, COUNT(*) AS value FROM rule_values WHERE rule_name IN ('Custom:BardDualCharmPets', 'Custom:EnchanterTwoPets');
+SELECT 'v479 dual satchel slots (expect 2)' AS what, COUNT(*) AS value FROM items WHERE id IN (899989, 899990) AND bagslots = 8;

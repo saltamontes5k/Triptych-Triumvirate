@@ -14397,11 +14397,11 @@ bool Client::IsValidPetBagForClass(int bag_id, int class_id) {
     static const std::unordered_map<int, std::vector<int>> class_to_bag_map = {
         {5,  {899980}},
 		{6,  {899981}},
-		{8,  {899983}},
+		{8,  {899983, 899989}},
 		{10, {899984}},
 		{11, {899985, 17727}},
 		{13, {899986, 900000}},
-		{14, {899987, 17726}},
+		{14, {899987, 17726, 899990}},
 		{15, {899988, 17725}},
     };
 
