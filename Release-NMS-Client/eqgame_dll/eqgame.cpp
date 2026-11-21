@@ -530,7 +530,9 @@ static void *EvolveFindChild(EvoAccessor_t accessor, void *arrThis, int bound,
 
 static void EvolveTabAppendPass() {
   __try {
-    if (!baseAddress || !g_evolveUidCount) {
+    // The child walk does not need any packet: socketed augments must list the
+    // moment the tab opens, before the first push of the session.
+    if (!baseAddress) {
       return;
     }
     void *win = (void *)*(DWORD *)EvoRebase(0x00D1FC8C);
@@ -653,8 +655,12 @@ static void EvolveTabAppendPass() {
         }
         EvoReleaseItem(parent);
       }
-      EvoDiag("child walk listed=%d appended=%d uids=%d", listedCount,
-              childAppended, g_evolveUidCount);
+      static int lastChildAppended = -1;
+      if (childAppended != lastChildAppended) {
+        lastChildAppended = childAppended;
+        EvoDiag("child walk listed=%d appended=%d uids=%d", listedCount,
+                childAppended, g_evolveUidCount);
+      }
     }
 
     EvoLookup_t lookup = (EvoLookup_t)EvoRebase(0x00586180);
