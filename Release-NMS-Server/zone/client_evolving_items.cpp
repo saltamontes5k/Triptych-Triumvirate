@@ -29,7 +29,42 @@ void Client::DoEvolveItemToggle(const EQApplicationPacket *app)
 		return;
 	}
 
+	const bool was_active = item.activated != 0;
 	item.activated = in->activated;
+
+	// Activation cap: keep at most MaxActiveEvolvingItems live items. Turning
+	// one on while at the cap makes room by deactivating the least-progressed
+	// active item (never the one being turned on, never a final-tier item).
+	const int active_cap = RuleI(EvolvingItems, MaxActiveEvolvingItems);
+	if (item.activated && !was_active && active_cap > 0) {
+		for (int guard = 0; guard < 64 && CountActiveEvolvingItems(item.id) >= active_cap; ++guard) {
+			auto victim = FindLeastProgressedActiveEvolvingItem(item.id);
+			if (!victim.id) {
+				break;
+			}
+
+			victim.activated = 0;
+			CharacterEvolvingItemsRepository::ReplaceOne(database, victim);
+			SetEvolvingItemActivatedForItem(victim.item_id, false);
+			SendEvolvingPacket(EvolvingItems::Actions::UPDATE_ITEMS, victim);
+
+			const auto *victim_def = database.GetItem(victim.item_id);
+			Message(
+				Chat::Yellow,
+				"%s was deactivated - you can keep %i evolving item%s active at a time.",
+				victim_def ? victim_def->Name : "An evolving item",
+				active_cap,
+				active_cap == 1 ? "" : "s"
+			);
+			LogEvolveItem(
+				"Character ID <green>[{}] hit the evolving cap [{}] - deactivated item id [{}] uid [{}]",
+				CharacterID(),
+				active_cap,
+				victim.item_id,
+				victim.id
+			);
+		}
+	}
 
 	// The item may be a socketed augment, which HasItem cannot find; search
 	// worn aug sockets as well before giving up (a stale row must not crash).
@@ -98,6 +133,141 @@ void Client::SendEvolvingPacket(const int8 action, const CharacterEvolvingItemsR
 		data->percentage,
 		CharacterID()
 	);
+}
+
+// --- activation cap --------------------------------------------------------
+// Only items that can still earn progression occupy a slot; a final-tier item
+// (EvolvingLevel >= EvolvingMax) is skipped by the accrual path and is dead
+// weight, so it never counts against the cap.
+
+int Client::CountActiveEvolvingItems(uint64 exclude_id)
+{
+	auto rows = CharacterEvolvingItemsRepository::GetWhere(
+		database,
+		fmt::format(
+			"`character_id` = {} AND `activated` = 1 AND `deleted_at` IS NULL",
+			CharacterID()
+		)
+	);
+
+	int count = 0;
+	for (const auto &row : rows) {
+		if (exclude_id && row.id == exclude_id) {
+			continue;
+		}
+
+		const auto *def = database.GetItem(row.item_id);
+		if (!def || def->EvolvingLevel >= def->EvolvingMax) {
+			continue;
+		}
+
+		++count;
+	}
+
+	return count;
+}
+
+CharacterEvolvingItemsRepository::CharacterEvolvingItems
+Client::FindLeastProgressedActiveEvolvingItem(uint64 exclude_id)
+{
+	auto rows = CharacterEvolvingItemsRepository::GetWhere(
+		database,
+		fmt::format(
+			"`character_id` = {} AND `activated` = 1 AND `deleted_at` IS NULL",
+			CharacterID()
+		)
+	);
+
+	auto victim = CharacterEvolvingItemsRepository::NewEntity();
+	bool found  = false;
+
+	for (const auto &row : rows) {
+		if (exclude_id && row.id == exclude_id) {
+			continue;
+		}
+
+		const auto *def = database.GetItem(row.item_id);
+		if (!def || def->EvolvingLevel >= def->EvolvingMax) {
+			continue;
+		}
+
+		if (!found || row.progression < victim.progression) {
+			victim = row;
+			found  = true;
+		}
+	}
+
+	return victim;
+}
+
+void Client::SetEvolvingItemActivatedForItem(uint32 item_id, bool activated)
+{
+	const int16 inst_slot = GetInv().HasItem(item_id);
+	EQ::ItemInstance *inst = (inst_slot != INVALID_INDEX) ? GetInv().GetItem(inst_slot) : nullptr;
+
+	if (!inst) {
+		for (auto &[worn_slot, worn_inst]: GetInv().GetWorn()) {
+			if (!worn_inst) {
+				continue;
+			}
+
+			for (uint8 s = EQ::invaug::SOCKET_BEGIN; s <= EQ::invaug::SOCKET_END; s++) {
+				EQ::ItemInstance *aug = worn_inst->GetAugment(s);
+				if (aug && aug->GetID() == item_id) {
+					inst = aug;
+					break;
+				}
+			}
+
+			if (inst) {
+				break;
+			}
+		}
+	}
+
+	if (inst) {
+		inst->SetEvolveActivated(activated);
+	}
+}
+
+// Characters that predate the cap can log in with more active rows than it
+// allows; reset them all so the player chooses again from a clean slate.
+void Client::NormalizeEvolvingItemActivation()
+{
+	const int cap = RuleI(EvolvingItems, MaxActiveEvolvingItems);
+	if (cap <= 0 || CountActiveEvolvingItems() <= cap) {
+		return;
+	}
+
+	auto rows = CharacterEvolvingItemsRepository::GetWhere(
+		database,
+		fmt::format(
+			"`character_id` = {} AND `activated` = 1 AND `deleted_at` IS NULL",
+			CharacterID()
+		)
+	);
+
+	int cleared = 0;
+	for (auto &row : rows) {
+		row.activated = 0;
+		CharacterEvolvingItemsRepository::ReplaceOne(database, row);
+		SetEvolvingItemActivatedForItem(row.item_id, false);
+		++cleared;
+	}
+
+	if (cleared) {
+		Message(
+			Chat::Yellow,
+			"Your evolving items were deactivated. Activate up to %i at a time.",
+			cap
+		);
+		LogEvolveItem(
+			"Character ID <green>[{}] logged in with [{}] active evolving items (cap [{}]) - all deactivated",
+			CharacterID(),
+			cleared,
+			cap
+		);
+	}
 }
 
 // Per-instance accrual for one evolving item - a worn item or a socketed
@@ -342,6 +512,7 @@ void Client::ProcessEvolvingInstance(
 				safe_delete(max_upgrade);
 
 				const uint64 energy_units = static_cast<uint64>(energy * 100.0f + 0.5f);
+
 
 				inst->SetEvolveAddToCurrentAmount(energy_units);
 				inst->CalculateEvolveProgression();

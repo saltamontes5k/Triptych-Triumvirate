@@ -22,6 +22,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 #include "../common/data_bucket.h"
 #include "../common/evolving_items.h"
 #include "achievement_manager.h"
+#include "nms_housing_portal.h"
 #include "nms_housing_service.h"
 
 #include <iomanip>
@@ -912,6 +913,10 @@ void Client::CompleteConnect()
 	MarkPetListDirty();
 
 	SendAllPackets();
+
+	// Evolving items: reset activations that exceed the cap (legacy characters
+	// could have been lit up before the rule existed).
+	NormalizeEvolvingItemActivation();
 
 	// A character that logged in wearing a form needs its shroud UI packets
 	// (progress, monster points, template stats) — they are not profile fields
@@ -4148,19 +4153,9 @@ void Client::Handle_OP_AugmentItem(const EQApplicationPacket *app)
 									CharacterID(), static_cast<uint16>(item_slot), *aug
 								);
 
-								if (item_slot >= EQ::invslot::EQUIPMENT_BEGIN &&
-									item_slot <= EQ::invslot::EQUIPMENT_END &&
-									!aug->GetEvolveActivated()) {
-									auto row = CharacterEvolvingItemsRepository::FindOne(
-										database, aug->GetEvolveUniqueID()
-									);
-									if (row.id) {
-										row.activated = 1;
-										CharacterEvolvingItemsRepository::ReplaceOne(database, row);
-									}
-
-									aug->SetEvolveActivated(true);
-								}
+								// Activation is the player's choice now that socketed
+								// augs are listed in the Evolution tab; auto-activating
+								// here would bypass MaxActiveEvolvingItems.
 							}
 
 							std::vector<std::any> args;
@@ -12902,6 +12897,12 @@ void Client::Handle_OP_PopupResponse(const EQApplicationPacket *app)
 	}
 
 	PopupResponse_Struct *popup_response = (PopupResponse_Struct *) app->pBuffer;
+
+	// The guild-hall portal offers a destination with the stone id as its popup id; claim it before
+	// the EQEmu-defined ids below so an unrelated handler can never act on that number.
+	if (NmsHousingPortal::HandlePopup(this, popup_response)) {
+		return;
+	}
 
 	//Get Item Details if POPUPID_REPLACE_SPELLWINDOW was used
 

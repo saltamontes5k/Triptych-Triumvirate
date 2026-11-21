@@ -1075,23 +1075,9 @@ bool SharedDatabase::GetInventory(Client *c)
 					aug->SetEvolveFinalItemID(aug_it->final_item_id);
 				}
 
-				// Socketed augs never reach the client's Evolution tab (the
-				// tab lists inventory-slot items only; BulkSendInventoryItems
-				// serializes top-level slots, and the sub-item recursion
-				// covers bags - not aug sockets), so they can never be
-				// toggled there. Auto-activate them while socketed in worn
-				// gear; an unsocketed aug is a normal listed item the player
-				// controls.
-				if (slot_id >= EQ::invslot::EQUIPMENT_BEGIN && slot_id <= EQ::invslot::EQUIPMENT_END &&
-					!aug->GetEvolveActivated()) {
-					auto row = CharacterEvolvingItemsRepository::FindOne(*this, aug->GetEvolveUniqueID());
-					if (row.id) {
-						row.activated = 1;
-						CharacterEvolvingItemsRepository::ReplaceOne(*this, row);
-					}
-
-					aug->SetEvolveActivated(true);
-				}
+				// Socketed augs are now listed in the client's Evolution tab, so
+				// activation is the player's choice there - auto-activating here
+				// would also bypass EvolvingItems:MaxActiveEvolvingItems.
 			}
 		}
 

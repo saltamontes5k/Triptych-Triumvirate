@@ -2392,6 +2392,12 @@ public:
 	void ProcessEvolvingItem(const uint64 exp, const Mob* mob);
 	void ProcessEvolvingInstance(EQ::ItemInstance* inst, const uint64 exp, const Mob* mob, std::vector<EQ::ItemInstance*>& queue);
 	void SendEvolvingPacket(int8 action, const CharacterEvolvingItemsRepository::CharacterEvolvingItems &item);
+	// Activation cap: only items that can still earn progression are counted
+	// (a final-tier item is dead weight and must not hold a slot).
+	int CountActiveEvolvingItems(uint64 exclude_id = 0);
+	CharacterEvolvingItemsRepository::CharacterEvolvingItems FindLeastProgressedActiveEvolvingItem(uint64 exclude_id);
+	void SetEvolvingItemActivatedForItem(uint32 item_id, bool activated);
+	void NormalizeEvolvingItemActivation();
 	void DoEvolveItemToggle(const EQApplicationPacket* app);
 	void DoEvolveItemDisplayFinalResult(const EQApplicationPacket* app);
 	bool DoEvolveCheckProgression(EQ::ItemInstance &inst);
