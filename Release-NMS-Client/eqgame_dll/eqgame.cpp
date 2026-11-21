@@ -378,7 +378,16 @@ static int EvolveAppendRow(void *ctrl, void *item, int tag, int pctOv,
 
   void *cxRow = nullptr;
   build(&cxRow, empty);
+  // sub_857EB0 (the insert behind rowAdd) takes a sorted path when bit 0x40000
+  // of ctrl+0x274 is set: it positions the row by comparing an EMPTY new row,
+  // then re-sorts, so the index it returns is stale - the columns below then
+  // land on the wrong row and one row ends up blank. Insert unsorted (the
+  // post-pass refresh sorts with the columns already in place).
+  DWORD *sortFlag = (DWORD *)((char *)ctrl + 628);
+  DWORD savedFlag = *sortFlag;
+  *sortFlag = savedFlag & ~0x40000u;
   int row = rowAdd(ctrl, &cxRow, -1, tag, 0, nullptr);
+  *sortFlag = savedFlag;
   if (cxRow) {
     release(cxRow);
   }
