@@ -157,6 +157,7 @@ bool LoadWanted(std::vector<Entry> &wanted)
 		"  {}",
 		yard ? 1 : 0,
 		yard ? "" : fmt::format(
+			"AND COALESCE(pl.pet_yard_only, 0) = 0 " // mounts (yard-only profiles) never spawn inside
 			"AND EXISTS (SELECT 1 FROM nms_house_template t JOIN nms_plot p2 ON p2.house_item_id = t.item_id "
 			"WHERE p2.door_id = h.door_id AND t.zone_id = {})",
 			zone->GetZoneID()

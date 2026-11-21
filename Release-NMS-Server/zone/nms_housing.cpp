@@ -1142,6 +1142,8 @@ bool StoreFurnitureRow(Client *c, uint32_t row_id, int container);
 // Client-UI placement (v2): the estate item list that fills the Items window, the placement
 // preview for furniture rows, and the 0x1228 result that closes the preview loop.
 void SendRealEstateItemList(Client *c, uint32_t estate_id);
+// Both panes for one lot -- see the definition for why a single-list refresh is wrong.
+void RefreshEstateLists(Client *c, uint32_t estate_id);
 // Hailstone/roF2 incremental item-summary messages. The list only appends or replaces rows --
 // the client merges them by estate+row key (hailstone-client src/net/real_estate_packets.h,
 // game::RealEstateManager::add_item_rows) -- so a withdrawn row and a wholly emptied estate have
@@ -1983,7 +1985,7 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 				}
 			}
 
-			SendRealEstateItemList(this, estate_id);
+			RefreshEstateLists(this, estate_id);
 			SendRealEstateOperationResult(this, 0);
 			LogInfo(
 				"[Housing] furniture move commit from [{}]: lot [{}], row [{}], pose ({:.1f}, {:.1f}, {:.1f})",
@@ -2024,7 +2026,7 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 					if (!model.empty()) {
 						RemoveItem(item_id, 1);
 						SendRealEstateExteriors(this);
-						SendRealEstateItemList(this, estate_id);
+						RefreshEstateLists(this, estate_id);
 						SendRealEstateOperationResult(this, 0);
 						Message(
 							Chat::White,
@@ -2115,7 +2117,7 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 							// and the only client-tested commit burst died inside the client's
 							// estate-object code with it in flight (2026-11-21 Holgresh crash).
 							// The full list resend below already carries the new row.
-							SendRealEstateItemList(this, estate_id);
+							RefreshEstateLists(this, estate_id);
 							SendRealEstateOperationResult(this, 0);
 
 							LogInfo(
@@ -2150,7 +2152,7 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 
 		if (update.Success() && update.RowsAffected()) {
 			SendRealEstateExteriors(this);
-			SendRealEstateItemList(this, estate_id);
+			RefreshEstateLists(this, estate_id);
 			SendRealEstateOperationResult(this, 0);
 		}
 		return;
@@ -2214,7 +2216,7 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 			}
 		}
 
-		SendRealEstateItemList(this, estate_id);
+		RefreshEstateLists(this, estate_id);
 		SendRealEstateOperationResult(this, 0);
 		LogInfo(
 			"[Housing] furniture move commit from [{}]: interior lot [{}], row [{}], pose ({:.1f}, {:.1f}, {:.1f})",
@@ -2244,6 +2246,19 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 
 	if (!CountItem(item_id)) {
 		LogInfo("[Housing] furniture commit from [{}]: item [{}] not carried", GetName(), item_id);
+		return;
+	}
+
+	// Yard-only pets (v479): mount profiles place on the yard, never inside the house.
+	auto yard_only = database.QueryDatabase(fmt::format(
+		"SELECT pet_yard_only FROM nms_housing_placeable WHERE item_id = {} AND pet_race IS NOT NULL LIMIT 1",
+		item_id
+	));
+	if (yard_only.Success() && yard_only.RowCount() &&
+	    Strings::ToUnsignedInt(yard_only.begin()[0] ? yard_only.begin()[0] : "0") != 0) {
+		LogInfo("[Housing] interior commit from [{}]: item [{}] is a yard-only pet", GetName(), item_id);
+		Message(Chat::White, "[housing] that one lives on your yard - place it outside.");
+		SendRealEstateOperationResult(this, 1);
 		return;
 	}
 
@@ -2298,7 +2313,7 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 
 		// ItemRowAdd withheld -- see the yard commit above for the crash rationale; the list
 		// resend below carries the row.
-		SendRealEstateItemList(this, estate_id);
+		RefreshEstateLists(this, estate_id);
 		SendRealEstateOperationResult(this, 0);
 
 		Message(
@@ -2329,7 +2344,7 @@ void Client::Handle_OP_RealEstateItemQuery(const EQApplicationPacket *app)
 	// The client asks per estate (0x050c body = estate id) when the Items window needs data;
 	// the reply is the 0x1cef list. The sender authorizes and answers empty for estates the
 	// viewer does not own.
-	SendRealEstateItemList(this, estate_id);
+	RefreshEstateLists(this, estate_id);
 }
 
 // 0x3424 C2S item operation: Source(44 bytes) plus a destination action word at 44 -- 2 =
@@ -2395,7 +2410,7 @@ void Client::Handle_OP_RealEstateItemOperation(const EQApplicationPacket *app)
 				return;
 			}
 
-			SendRealEstateItemList(this, source_door);
+			RefreshEstateLists(this, source_door);
 			SendRealEstateOperationResult(this, 0);
 
 			LogInfo("[Housing] stored row [{}] in [{}] on lot [{}] for [{}]",
@@ -2409,7 +2424,7 @@ void Client::Handle_OP_RealEstateItemOperation(const EQApplicationPacket *app)
 			return;
 		}
 
-		SendRealEstateItemList(this, source_door);
+		RefreshEstateLists(this, source_door);
 		SendRealEstateOperationResult(this, 0);
 
 		LogInfo("[Housing] withdraw from [{}]: row [{}] taken out of [{}] on lot [{}]",
@@ -2575,8 +2590,8 @@ void Client::Handle_OP_RealEstateItemOperation(const EQApplicationPacket *app)
 	// One row for the pane, then the whole list (the list stays the authoritative refresh).
 	// ItemRowAdd withheld -- see the yard commit for the crash rationale; the list resend
 	// below carries the row.
-	// Refresh the window's list and close the operation.
-	SendRealEstateItemList(this, door_id);
+	// Refresh both panes and close the operation.
+	RefreshEstateLists(this, door_id);
 	SendRealEstateOperationResult(this, 0);
 
 	const std::string stored_name = (data->Name && *data->Name) ? std::string(data->Name) : std::to_string(item_id);
@@ -4245,6 +4260,18 @@ void SendRealEstateItemList(Client *c, uint32_t estate_id)
 	uint32_t count = 0;
 
 	if (owner) {
+		// Area split. container -1 is placed in the world; 0/1/2 are closet/shed/crate. A
+		// PLACED row's area is the placement_type its commit wrote -- 0 inside the house,
+		// 1 in the yard -- the same word SendRealEstateFurniture already uses to decide what
+		// draws where. The old split had no filter on the yard side, so every row (closet,
+		// shed, indoor furniture) was filed under Yard and the House pane stayed empty.
+		const std::string house_rows =
+			"(COALESCE(h.container, -1) = 0 OR (COALESCE(h.container, -1) = -1 AND h.placement_type = 0))";
+
+		const std::string area_filter = house_list
+			? fmt::format(" AND {}", house_rows)
+			: fmt::format(" AND NOT {}", house_rows);
+
 		auto rows = database.QueryDatabase(fmt::format(
 			"SELECT h.id, h.item_id, h.charges, h.heading, h.pitch, h.roll, h.scale, "
 			"       h.pos_x, h.pos_y, h.pos_z, COALESCE(cd.name, ''), h.stowed, h.container "
@@ -4252,7 +4279,7 @@ void SendRealEstateItemList(Client *c, uint32_t estate_id)
 			"LEFT JOIN character_data cd ON cd.id = h.placed_by "
 			"WHERE h.door_id = {}{} "
 			"ORDER BY h.id",
-			estate_id, house_list ? " AND h.container = 0" : ""
+			estate_id, area_filter
 		));
 
 		if (rows.Success()) {
@@ -4330,6 +4357,24 @@ void SendRealEstateItemList(Client *c, uint32_t estate_id)
 		"[Housing] item list for [{}]: estate [{}], owner [{}], rows [{}], {} bytes",
 		c->GetName(), estate_id, owner, count, buf.size()
 	);
+}
+
+// A lot has two panes and a row can move between them: an indoor placement is a House row
+// (placement_type 0) while the yard commit writes 1, and a closet deposit is a House row while
+// the shed and crate are Yard rows. Refreshing only the Yard list after a mutation therefore
+// left the House pane showing the rows it had before the change -- a trophy or a dresser placed
+// inside the house simply did not appear, and the client answered "the item was not found at
+// the specified location" when it looked for it in the list it had been handed.
+void RefreshEstateLists(Client *c, uint32_t estate_id)
+{
+	const uint32_t door_id = NormalizeEstateDoor(estate_id);
+
+	if (!door_id) {
+		return;
+	}
+
+	SendRealEstateItemList(c, door_id);
+	SendRealEstateItemList(c, kHouseEstateBase + door_id);
 }
 
 // 0x2cf7: one row added or changed. {u32 estate, one row}; the client merges it into that
@@ -4594,28 +4639,50 @@ void Client::Handle_OP_RealEstatePickup(const EQApplicationPacket *app)
 
 	uint32_t guid_zone = 0, door_id = 0, row_id = 0;
 
-	bool resolved = DecodeRealEstateId(guid, guid_zone, door_id, row_id) && row_id != 0;
+	bool resolved = false;
 
-	// The frame also names the estate and the item at 32 and 36 (the same Source the placement
-	// codecs read). When the GUID does not decode -- a shape never captured for a yard actor --
-	// fall back to those, so the pickup resolves to this lot's newest row for that item instead
-	// of dead-ending with no reply at all.
+	// A decodable id is not a resolution: the client composes this handle itself rather than
+	// echoing MakeFurnitureId, and a handle of 0000000000000069 decodes cleanly to "row 8978688
+	// on lot 0" (captured 2026-11-21). Taking that as resolved failed the ownership check on
+	// lot 0, the zone replied with result 9, and the client reported eqstr 5226 "the item was
+	// not found at the specified location" -- the Inventory button appearing to do nothing.
+	// Only an id naming a row that exists on the lot it claims counts.
+	if (DecodeRealEstateId(guid, guid_zone, door_id, row_id) && row_id != 0 && door_id != 0) {
+		auto live_row = database.QueryDatabase(fmt::format(
+			"SELECT 1 FROM nms_house_item WHERE id = {} AND door_id = {} LIMIT 1",
+			row_id, door_id
+		));
+
+		resolved = live_row.Success() && live_row.RowCount();
+	}
+
+	// The frame also names the estate and the row at 32/36 -- the identity the item list and
+	// the item menu hand the client. That row may be STORED (the shed/closet/crate), so this
+	// fallback must not filter on container = -1: a stored trophy resolved to nothing and the
+	// withdraw dead-ended. Row key first, then the item id as the older client shape.
 	if (!resolved && app->size >= 40) {
 		const uint32_t estate_field = NormalizeEstateDoor(ReadU32(app, 32));
-		const uint32_t item_field   = ReadU32(app, 36);
+		const uint32_t row_field    = ReadU32(app, 36);
 
-		if (estate_field && item_field != UINT32_MAX) {
+		if (estate_field && row_field != UINT32_MAX && row_field != 0) {
 			auto row = database.QueryDatabase(fmt::format(
-				"SELECT id FROM nms_house_item WHERE door_id = {} AND item_id = {} AND container = -1 "
-				"ORDER BY id DESC LIMIT 1",
-				estate_field, item_field
+				"SELECT id FROM nms_house_item WHERE id = {} AND door_id = {} LIMIT 1",
+				row_field, estate_field
 			));
+
+			if (!row.Success() || !row.RowCount()) {
+				row = database.QueryDatabase(fmt::format(
+					"SELECT id FROM nms_house_item WHERE door_id = {} AND item_id = {} "
+					"ORDER BY id DESC LIMIT 1",
+					estate_field, row_field
+				));
+			}
 
 			if (row.Success() && row.RowCount() && row.begin()[0]) {
 				door_id  = estate_field;
 				row_id   = Strings::ToUnsignedInt(row.begin()[0]);
 				resolved = true;
-				LogInfo("[Housing] pickup from [{}]: GUID [{}] unresolved, estate/item fields gave row [{}] lot [{}]",
+				LogInfo("[Housing] pickup from [{}]: GUID [{}] did not name a row, estate/row fields gave row [{}] lot [{}]",
 				        GetName(), guid, row_id, door_id);
 			}
 		}
@@ -4664,7 +4731,7 @@ void Client::Handle_OP_RealEstatePickup(const EQApplicationPacket *app)
 
 	// The client closes its pickup on this result and re-reads the list; without it the window
 	// kept the old rows and reported the item as not found at the location.
-	SendRealEstateItemList(this, door_id);
+	RefreshEstateLists(this, door_id);
 	SendRealEstateOperationResult(this, 0);
 	Message(Chat::White, "[housing] item picked up.");
 
@@ -4752,7 +4819,7 @@ void Client::Handle_OP_RealEstateStoreAll(const EQApplicationPacket *app)
 		).c_str()
 	);
 
-	SendRealEstateItemList(this, door_id);
+	RefreshEstateLists(this, door_id);
 
 	if (stored_trophy_item) {
 		NmsHousingTrophies::OnSourceRemoved(this, stored_trophy_item);
@@ -4824,11 +4891,44 @@ void SendRealEstateOwnedList(Client *c)
 		return;
 	}
 
+	// The current zone is only a neighborhood while the player stands in the yard. Inside a
+	// house interior the same query matched nothing, so the burst sent "0 estate(s)" and the
+	// client had no owned estate at all -- the Items window showed "House: N/A" and filed
+	// every indoor row under Yard. Resolve the neighborhood from the interior's own lot, the
+	// way SendRealEstateItemList already does, and fall back to an owner-wide list rather
+	// than sending an empty one.
+	std::string neighborhood_zone = zone->GetShortName();
+
+	auto here = database.QueryDatabase(fmt::format(
+		"SELECT 1 FROM nms_neighborhood WHERE zone = '{}' LIMIT 1",
+		Strings::Escape(zone->GetShortName())
+	));
+
+	if (!here.Success() || !here.RowCount()) {
+		neighborhood_zone.clear();
+
+		uint32_t interior_door = 0, interior_nb = 0;
+
+		if (ResolveOwnedInterior(c, interior_door, interior_nb) && interior_nb) {
+			auto nz = database.QueryDatabase(fmt::format(
+				"SELECT zone FROM nms_neighborhood WHERE id = {} LIMIT 1", interior_nb
+			));
+
+			if (nz.Success() && nz.RowCount() && nz.begin()[0]) {
+				neighborhood_zone = nz.begin()[0];
+			}
+		}
+	}
+
+	const std::string zone_clause = neighborhood_zone.empty()
+		? std::string()
+		: fmt::format(" AND n.zone = '{}'", Strings::Escape(neighborhood_zone));
+
 	auto owned = database.QueryDatabase(fmt::format(
 		"SELECT p.door_id FROM nms_plot p JOIN nms_neighborhood n ON n.id = p.neighborhood_id "
-		"WHERE n.zone = '{}' AND (p.owner_char_id = {} OR (p.owner_guild_id > 0 AND p.owner_guild_id = {})) "
+		"WHERE (p.owner_char_id = {} OR (p.owner_guild_id > 0 AND p.owner_guild_id = {})){} "
 		"ORDER BY p.door_id",
-		Strings::Escape(zone->GetShortName()), c->CharacterID(), c->GuildID()
+		c->CharacterID(), c->GuildID(), zone_clause
 	));
 
 	std::vector<uint32_t> ids;
@@ -4983,10 +5083,26 @@ void Client::SendRealEstateIdentity()
 		plot_def.max_npc_items        = house_def.max_npc_items;
 		plot_def.max_children         = 0;
 
+		// The house-interior definition the window's House pane binds. The Items-window binder
+		// (sub_5AFFC0, per second) walks the plot-underfoot's children for a definition of
+		// kind 2/3 and points RealEstate[+156] at it; with no such child the pane reads N/A and
+		// every indoor row is filed under Yard. Same shape the neighbourhood burst sends, and
+		// the same 8 -> 2 parent/child pair the reference layer requires.
+		EstateDefinition interior_def;
+		interior_def.id                   = kHouseInteriorDefBase + door_id;
+		interior_def.area_id              = nb_id;
+		interior_def.zone_id              = nb_id;
+		interior_def.type                 = 2;   // house interior
+		interior_def.max_items            = house_def.max_items;
+		interior_def.max_non_estate_items = house_def.max_non_estate_items;
+		interior_def.max_children         = 0;
+		interior_def.max_npc_items        = house_def.max_npc_items;
+
 		Writer defs;
-		defs.U32(2);
+		defs.U32(3);
 		WriteEstateDefinition(defs, house_def);
 		WriteEstateDefinition(defs, plot_def);
+		WriteEstateDefinition(defs, interior_def);
 		defs.U32(0);
 
 		const auto &def_bytes = defs.Buffer();
@@ -5025,6 +5141,8 @@ void Client::SendRealEstateIdentity()
 		lot_snapshot.guild_id      = 0;
 		lot_snapshot.owner_name    = GetName();
 		lot_snapshot.dynamic_name  = PlotStreetAddress(door_id);
+		// The binder only walks children, so the lot must name the house estate.
+		lot_snapshot.children.push_back(kHouseEstateBase + door_id);
 
 		Writer lot_w;
 		WriteEstateSnapshot(lot_w, lot_snapshot);
@@ -5034,6 +5152,31 @@ void Client::SendRealEstateIdentity()
 		std::memcpy(lot_packet->pBuffer, lot_buf.data(), lot_buf.size());
 		QueuePacket(lot_packet);
 		safe_delete(lot_packet);
+
+		// The child estate object itself: the id in the lot snapshot has to resolve to a
+		// registered estate whose definition is kind 2, or the binder drops it again.
+		EstateSnapshot house_estate;
+		house_estate.estate_id     = kHouseEstateBase + door_id;
+		house_estate.parent_id     = door_id;
+		house_estate.definition_id = kHouseInteriorDefBase + door_id;
+		house_estate.guild_id      = 0;
+		house_estate.owner_name    = GetName();
+		house_estate.owner_handle  = GetName();
+		house_estate.dynamic_name  = PlotStreetAddress(door_id);
+
+		Writer house_w;
+		WriteEstateSnapshot(house_w, house_estate);
+
+		const auto &house_buf = house_w.Buffer();
+		auto house_packet = new EQApplicationPacket(OP_RealEstateSnapshot, static_cast<uint32>(house_buf.size()));
+		std::memcpy(house_packet->pBuffer, house_buf.data(), house_buf.size());
+		QueuePacket(house_packet);
+		safe_delete(house_packet);
+
+		LogInfo(
+			"[Housing] sent house estate to [{}]: lot [{}], estate [{}], {} bytes",
+			GetName(), door_id, kHouseEstateBase + door_id, house_buf.size()
+		);
 
 		// One region box centred on the player, generous enough to cover any interior room.
 		{
@@ -5070,8 +5213,10 @@ void Client::SendRealEstateIdentity()
 		// neighborhood: the client keeps no copy, so every identity burst re-sends it.
 		SendRealEstateFurniture(this, door_id);
 		// The Items window (and the item menu behind it) needs the estate's rows; it does not
-		// ask for them on its own. Push them with the context.
+		// ask for them on its own. Push both panes: the lot (Yard: placed outdoors, shed,
+		// crate) and the house child (House: the furniture standing in this room, closet).
 		SendRealEstateItemList(this, door_id);
+		SendRealEstateItemList(this, kHouseEstateBase + door_id);
 		return;
 	}
 

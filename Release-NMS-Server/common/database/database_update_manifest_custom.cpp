@@ -68756,4 +68756,114 @@ WHERE EXISTS (SELECT 1 FROM `items` WHERE `id` IN (899989, 899990) AND `bagslots
 	)DEFLAIR479",
 		.content_schema_update = true,
 	},
+	// ------------------------------------------------------------------
+	// v480 (2026-11-21) -- yard mounts (mount profiles, yard-only) + the pets merchant
+	// (Petra_Werlikanin at the hut, pets at 10k plat). Mount client Placeable flags ride in
+	// the compiled HousingPlaceable::MountIds table (266 ids, same spell families).
+	// Twin: utils/sql/20261121_housing_yard_mounts_pets_merchant_v480.sql (keep in sync).
+	// Rollback: utils/sql/20261121_housing_yard_mounts_pets_merchant_v480_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 480,
+		.description = "20261121_housing_yard_mounts_pets_merchant_v480",
+		.check = "SELECT 1 FROM nms_housing_placeable WHERE pet_yard_only = 1 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"DEFLAIR480(
+-- v480 (2026-11-21) -- yard mounts + the pets merchant.
+-- Twin of the manifest v480 entry (common/database/database_update_manifest_custom.cpp).
+-- User request (2026-11-21, pets verified working): "place your mounts on your yard (not in
+-- your house though), also add a pets merchant to the merchant hut, pets cost 10k each".
+-- 1. pet_yard_only on the placeable profile: mount-profile rows spawn their actors in the
+--    neighborhood (yard) only, never inside the house; the interior placement commit refuses
+--    them with a message.
+-- 2. Mount profiles: every item whose clicky is one of the five mount summon families
+--    (Summon Horse -> race 116, Innoruuk's Nightmare / Erollisi's Unicorn -> 124, Summon
+--    Drogmor -> 348, Summon Worg -> 580; races grounded against our own npc_types rows). The
+--    client Placeable flag for all 266 ids (incl. Enchanted/Legendary band variants) rides in
+--    the compiled HousingPlaceable::MountIds table; this migration seeds the server-side
+--    placeable gate + profiles, keyed on the same spell families so the two stay in step.
+--    The White Nag Harness 51801 becomes yard-only (it is a mount, not a house pet).
+-- 3. The pets merchant: npc 345005 "Petra_Werlikanin" (clone of the hut's Yenny Werlikanin
+--    345000), service row on door 19 anchored on hut prop row 17, merchant list 151230 with
+--    the three pets; items.price 10000000 = 10k platinum, the same price point the v454
+--    contract precedent established ("10k" on this server means 10k plat; 1pp = 1000cp).
+-- npc_types / spawnless service / merchantlist are per-zone DB reads: NO shared memory
+-- rebuild needed for the merchant; the items.price edits DO need one for the vendor prices.
+-- Rollback: utils/sql/20261121_housing_yard_mounts_pets_merchant_v480_rollback.sql
+
+ALTER TABLE `nms_housing_placeable`
+  ADD COLUMN IF NOT EXISTS `pet_yard_only` tinyint(1) NOT NULL DEFAULT 0;
+
+-- mount profiles keyed on the spell families (INSERT IGNORE: the gate rows may not exist yet)
+INSERT IGNORE INTO `nms_housing_placeable` (`item_id`, `added_by`)
+SELECT i.`id`, 0
+FROM `items` i
+JOIN `spells_new` s ON s.`id` = i.`clickeffect`
+WHERE s.`name` IN ('Summon Horse', 'Summon Innoruuk''s Nightmare', 'Summon Erollisi''s Unicorn', 'Summon Drogmor', 'Summon Worg');
+
+INSERT INTO `nms_housing_placeable` (`item_id`, `pet_race`, `pet_gender`, `pet_size`, `pet_name`, `pet_yard_only`)
+SELECT i.`id`,
+       CASE s.`name`
+         WHEN 'Summon Horse'                  THEN 116
+         WHEN 'Summon Innoruuk''s Nightmare'  THEN 124
+         WHEN 'Summon Erollisi''s Unicorn'    THEN 124
+         WHEN 'Summon Drogmor'                THEN 348
+         WHEN 'Summon Worg'                   THEN 580
+       END,
+       0,
+       CASE s.`name` WHEN 'Summon Worg' THEN 6 ELSE 7 END,
+       LEFT(i.`name`, 63),
+       1
+FROM `items` i
+JOIN `spells_new` s ON s.`id` = i.`clickeffect`
+WHERE s.`name` IN ('Summon Horse', 'Summon Innoruuk''s Nightmare', 'Summon Erollisi''s Unicorn', 'Summon Drogmor', 'Summon Worg')
+ON DUPLICATE KEY UPDATE
+  `pet_race` = VALUES(`pet_race`), `pet_gender` = VALUES(`pet_gender`),
+  `pet_size` = VALUES(`pet_size`), `pet_yard_only` = 1;
+
+-- the White Nag Harness was seeded v466 as an interior pet; it is a mount
+UPDATE `nms_housing_placeable` SET `pet_yard_only` = 1 WHERE `item_id` = 51801;
+
+-- the pets merchant: clone the hut's Yenny, point her at her own list
+INSERT INTO `npc_types`
+  (`id`, `name`, `lastname`, `level`, `race`, `class`, `bodytype`, `hp`, `mana`, `gender`, `texture`,
+   `helmtexture`, `size`, `hp_regen_rate`, `mana_regen_rate`, `loottable_id`, `merchant_id`, `npc_spells_id`,
+   `npc_faction_id`, `mindmg`, `maxdmg`, `attack_speed`, `attack_delay`, `aggroradius`, `runspeed`,
+   `see_invis`, `AC`, `npc_aggro`, `spawn_limit`, `STR`, `STA`, `DEX`, `AGI`, `_INT`, `WIS`, `CHA`,
+   `findable`, `trackable`, `d_melee_texture1`, `d_melee_texture2`, `prim_melee_type`, `sec_melee_type`,
+   `spellscale`, `healscale`, `no_target_hotkey`, `show_name`, `skip_global_loot`)
+SELECT
+  345005, 'Petra_Werlikanin', `lastname`, `level`, `race`, `class`, `bodytype`, `hp`, `mana`, `gender`,
+  `texture`, `helmtexture`, `size`, `hp_regen_rate`, `mana_regen_rate`, 0, 151230, 0,
+  `npc_faction_id`, `mindmg`, `maxdmg`, `attack_speed`, `attack_delay`, `aggroradius`, `runspeed`,
+  `see_invis`, `AC`, 0, 1, `STR`, `STA`, `DEX`, `AGI`, `_INT`, `WIS`, `CHA`,
+  `findable`, 0, `d_melee_texture1`, `d_melee_texture2`, `prim_melee_type`, `sec_melee_type`,
+  `spellscale`, `healscale`, `no_target_hotkey`, 1, 1
+FROM `npc_types` WHERE `id` = 345000;
+
+INSERT IGNORE INTO `merchantlist` (`merchantid`, `slot`, `item`) VALUES
+  (151230, 0, 77408),
+  (151230, 1, 107152),
+  (151230, 2, 51801);
+
+-- "10k each": the server's 10k-plat price point (v454 contract precedent)
+UPDATE `items` SET `price` = 10000000 WHERE `id` IN (77408, 107152, 51801);
+
+-- the hut service row: door 19, anchored on the hut prop row 17, Vendor service
+DELETE FROM `nms_house_service` WHERE `door_id` = 19 AND `npc_type_id` = 345005;
+INSERT INTO `nms_house_service` (`door_id`, `row_id`, `service`, `npc_type_id`, `guild_id`, `enabled`)
+VALUES (19, 17, 1, 345005, 0, 1);
+
+-- verification: expect 1 / 266 / 1 / 3 / 3 / 1
+SELECT 'yardcol' k, COUNT(*) c FROM information_schema.columns
+  WHERE table_schema = 'peq' AND table_name = 'nms_housing_placeable' AND column_name = 'pet_yard_only'
+UNION ALL SELECT 'mountrows', COUNT(*) FROM `nms_housing_placeable` WHERE `pet_yard_only` = 1
+UNION ALL SELECT 'merchant_npc', COUNT(*) FROM `npc_types` WHERE `id` = 345005 AND `merchant_id` = 151230
+UNION ALL SELECT 'merchantlist', COUNT(*) FROM `merchantlist` WHERE `merchantid` = 151230
+UNION ALL SELECT 'priced', COUNT(*) FROM `items` WHERE `id` IN (77408, 107152, 51801) AND `price` = 10000000
+UNION ALL SELECT 'service_row', COUNT(*) FROM `nms_house_service` WHERE `door_id` = 19 AND `npc_type_id` = 345005;
+	)DEFLAIR480",
+		.content_schema_update = true,
+	},
 };
