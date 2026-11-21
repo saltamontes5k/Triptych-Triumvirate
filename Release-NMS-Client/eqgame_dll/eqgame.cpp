@@ -267,6 +267,15 @@ static void EvoDiag(const char *fmt, ...) {
   fclose(f);
 }
 
+// Rows built from socketed augments carry tag 0x40000000 | slot; the item
+// accessor is hooked to map that back to the augment CONTENTS so the client's
+// "Toggle Selected" acts on the augment instead of resolving the tag as an
+// array index and acting on its parent.
+static unsigned __int64 g_childRowUids[256];
+static int g_childRowCount = 0;
+static void *g_childArrThis = nullptr;
+static int g_childBound = 0;
+
 static unsigned __int64 g_evolveUids[512];
 struct EvoTrackEntry {
   unsigned int pct;
@@ -552,6 +561,30 @@ static void *EvolveFindChild(EvoAccessor_t accessor, void *arrThis, int bound,
   return nullptr;
 }
 
+// The client resolves a row's tag through the item accessor (sub_42DEC0); an
+// augment row's tag is not an array index, so hook it and return the socketed
+// CONTENTS. Everything else goes straight to the trampoline.
+// __thiscall cannot be spelled on a free function here; __fastcall carries the
+// same this-in-ecx / args-on-stack shape (the edx slot is unused).
+DETOUR_TRAMPOLINE_EMPTY(void __fastcall EvoAccess_Trampoline(void *arrThis,
+                                                             void *unusedEdx,
+                                                             void **out,
+                                                             int index));
+
+void __fastcall EvoAccess_Detour(void *arrThis, void *unusedEdx, void **out,
+                                 int index) {
+  if (out && (index & 0x40000000)) {
+    *out = nullptr;
+    const int slot = index & 0x3FFFFFFF;
+    if (slot >= 0 && slot < g_childRowCount && g_childArrThis) {
+      *out = EvolveFindChild((EvoAccessor_t)EvoAccess_Trampoline, g_childArrThis,
+                             g_childBound, g_childRowUids[slot], 0, false);
+    }
+    return;
+  }
+  EvoAccess_Trampoline(arrThis, unusedEdx, out, index);
+}
+
 static void EvolveTabAppendPass() {
   __try {
     // The child walk does not need any packet: socketed augments must list the
@@ -615,6 +648,7 @@ static void EvolveTabAppendPass() {
     static unsigned __int64 childLogged[128];
     static int childLoggedCount = 0;
     int childAppended = 0;
+    g_childRowCount = 0;
 
     // Socketed evolving augments are CONTENTS children of a parent and are
     // never in the item array, so the stock loop cannot list them and the uid
@@ -675,8 +709,13 @@ static void EvolveTabAppendPass() {
               break;
             }
           }
+          // Tag the row with 0x40000000 | slot so the client's "Toggle
+          // Selected" resolves this row to the augment, not to its parent.
+          const int slot = childAppended;
           childUids[childAppended++] = cuid;
-          EvolveAppendRow(ctrl, child, i, pct, act);
+          g_childRowUids[slot] = cuid;
+          EvolveAppendRow(ctrl, child, (int)(0x40000000u | (unsigned)slot), pct,
+                          act);
           appended = true;
           bool once = true;
           for (int k = 0; k < childLoggedCount; k++) {
@@ -696,6 +735,9 @@ static void EvolveTabAppendPass() {
         EvoDiag("child walk listed=%d appended=%d uids=%d", listedCount,
                 childAppended, g_evolveUidCount);
       }
+      g_childRowCount = childAppended;
+      g_childArrThis = arrThis;
+      g_childBound = bound;
     }
 
     for (int n = 0; n < g_evolveUidCount; n++) {
@@ -845,6 +887,9 @@ static void InitializeEvolvingTabDetours() {
                        (PBYTE)EvolvePopulate_Trampoline, 20);
   EvoDiag("attach handler 0x461120 -> %d, populate 0x692050 -> %d (base %p)",
           (int)tap, (int)pop, (void *)baseAddress);
+  BOOL acc = AddDetour(EvoRebase(0x0042DEC0), (PBYTE)EvoAccess_Detour,
+                       (PBYTE)EvoAccess_Trampoline, 20);
+  EvoDiag("attach accessor 0x42DEC0 -> %d", (int)acc);
   PatchEvolvingTint();
 }
 
