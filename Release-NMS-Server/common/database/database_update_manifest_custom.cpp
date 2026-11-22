@@ -68866,4 +68866,170 @@ UNION ALL SELECT 'service_row', COUNT(*) FROM `nms_house_service` WHERE `door_id
 	)DEFLAIR480",
 		.content_schema_update = true,
 	},
+	// ------------------------------------------------------------------
+	// v481 (2026-11-21) -- the pets merchant that v480 failed to create.
+	// v480 inserted "Petra_Werlikanin" at npc id 345005, but that id is already "Bazporter"
+	// (a portal NPC), so the INSERT ... SELECT died on the primary key. The migration still
+	// stamped 480 because its check query only tested the mount profiles, which had applied.
+	// Everything after the rejected insert ran, including the door-19 service row -- so a
+	// VENDOR service is anchored on the portal NPC. This creates Petra at a free id in the
+	// same block (345007) and re-points the anchor.
+	// Twin: utils/sql/20261121_housing_pets_merchant_fix_v481.sql (keep in sync).
+	// Rollback: utils/sql/20261121_housing_pets_merchant_fix_v481_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 481,
+		.description = "20261121_housing_pets_merchant_fix_v481",
+		.check = "SELECT 1 FROM npc_types WHERE id = 345007 AND merchant_id = 151230 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"DEFLAIR481(
+-- v481 (2026-11-21) -- the pets merchant from v480 never landed.
+-- v480 tried to create "Petra_Werlikanin" at npc id 345005, but that id is already
+-- "Bazporter" (a portal NPC), so its INSERT ... SELECT was rejected on the primary key.
+-- The migration still stamped 480 because v480's own check only tested the mount profiles
+-- (nms_housing_placeable.pet_yard_only), which had succeeded. Everything after the rejected
+-- insert did apply, including the door-19 service row -- which therefore anchored a VENDOR
+-- service on the portal NPC instead of on Petra.
+--
+-- Twin of the manifest v481 entry (common/database/database_update_manifest_custom.cpp).
+-- Rollback: utils/sql/20261121_housing_pets_merchant_fix_v481_rollback.sql
+--
+-- 1. Petra gets a free id in the same block (345007; 345005/345006/345008 are taken), a clone
+--    of the hut's Yenny Werlikanin 345000 with her own merchant list 151230.
+-- 2. The v480 service row is re-pointed from 345005 to 345007.
+-- INSERT IGNORE + the UPDATE make a re-run a no-op.
+
+INSERT IGNORE INTO `npc_types`
+  (`id`, `name`, `lastname`, `level`, `race`, `class`, `bodytype`, `hp`, `mana`, `gender`, `texture`,
+   `helmtexture`, `size`, `hp_regen_rate`, `mana_regen_rate`, `loottable_id`, `merchant_id`, `npc_spells_id`,
+   `npc_faction_id`, `mindmg`, `maxdmg`, `attack_speed`, `attack_delay`, `aggroradius`, `runspeed`,
+   `see_invis`, `AC`, `npc_aggro`, `spawn_limit`, `STR`, `STA`, `DEX`, `AGI`, `_INT`, `WIS`, `CHA`,
+   `findable`, `trackable`, `d_melee_texture1`, `d_melee_texture2`, `prim_melee_type`, `sec_melee_type`,
+   `spellscale`, `healscale`, `no_target_hotkey`, `show_name`, `skip_global_loot`)
+SELECT
+  345007, 'Petra_Werlikanin', `lastname`, `level`, `race`, `class`, `bodytype`, `hp`, `mana`, `gender`,
+  `texture`, `helmtexture`, `size`, `hp_regen_rate`, `mana_regen_rate`, 0, 151230, 0,
+  `npc_faction_id`, `mindmg`, `maxdmg`, `attack_speed`, `attack_delay`, `aggroradius`, `runspeed`,
+  `see_invis`, `AC`, 0, 1, `STR`, `STA`, `DEX`, `AGI`, `_INT`, `WIS`, `CHA`,
+  `findable`, 0, `d_melee_texture1`, `d_melee_texture2`, `prim_melee_type`, `sec_melee_type`,
+  `spellscale`, `healscale`, `no_target_hotkey`, 1, 1
+FROM `npc_types` WHERE `id` = 345000;
+
+UPDATE `nms_house_service` SET `npc_type_id` = 345007
+  WHERE `door_id` = 19 AND `npc_type_id` = 345005;
+
+-- stock and prices are v480's and already applied; repeated so the fix stands alone
+INSERT IGNORE INTO `merchantlist` (`merchantid`, `slot`, `item`) VALUES
+  (151230, 0, 77408),
+  (151230, 1, 107152),
+  (151230, 2, 51801);
+
+UPDATE `items` SET `price` = 10000000 WHERE `id` IN (77408, 107152, 51801);
+
+-- verification: expect petra 1 / list 3 / service 1 / stale 0
+SELECT 'petra_npc' k, COUNT(*) c FROM `npc_types` WHERE `id` = 345007 AND `merchant_id` = 151230
+UNION ALL SELECT 'merchantlist', COUNT(*) FROM `merchantlist` WHERE `merchantid` = 151230
+UNION ALL SELECT 'service_row', COUNT(*) FROM `nms_house_service` WHERE `door_id` = 19 AND `npc_type_id` = 345007
+UNION ALL SELECT 'stale_npc', COUNT(*) FROM `nms_house_service` WHERE `door_id` = 19 AND `npc_type_id` = 345005;
+	)DEFLAIR481",
+		.content_schema_update = true,
+	},
+	// ------------------------------------------------------------------
+	// v482 (2026-11-21) -- every mount gets a yard pet profile, keyed on `horses`.
+	// v480 admitted mounts through five hardcoded clicky spell families, which missed ~265
+	// mount items -- the Dragonfly Saddle (57367, clicky "Dragonfly") and every Warhorse among
+	// them, so the client refused to place them. spells_new.teleport_zone names the mount model
+	// and the `horses` table carries that model's race/gender, so seeding through it covers all
+	// 531 mount items / 183 models without another name list.
+	// Twin: utils/sql/20261121_housing_all_mount_profiles_v482.sql (keep in sync).
+	// Rollback: utils/sql/20261121_housing_all_mount_profiles_v482_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 482,
+		.description = "20261121_housing_all_mount_profiles_v482",
+		.check = "SELECT 1 FROM nms_housing_placeable WHERE item_id IN (57367, 1057367, 2057367) AND pet_race = 154 AND pet_yard_only = 1 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"DEFLAIR482(
+-- v482 (2026-11-21) -- every mount gets a yard pet profile, keyed on the horses table.
+-- v480 keyed mount profiles on five hardcoded clicky spell families (Summon Horse /
+-- Innoruuk's Nightmare / Erollisi's Unicorn / Drogmor / Worg). That missed ~265 mount items:
+-- the Dragonfly Saddle (57367) casts "Dragonfly", Warhorse casts "Summon Warhorse", and so on.
+-- The server already owns the authoritative map: spells_new.teleport_zone names the mount
+-- model and the `horses` table carries that model's race/gender (333 rows, 33 races).
+-- Seeding through it covers every family the client can render, band variants included.
+--
+-- Twin of the manifest v482 entry (common/database/database_update_manifest_custom.cpp).
+-- Rollback: utils/sql/20261121_housing_all_mount_profiles_v482_rollback.sql
+
+INSERT INTO `nms_housing_placeable`
+  (`item_id`, `pet_race`, `pet_gender`, `pet_size`, `pet_name`, `pet_yard_only`)
+SELECT i.`id`, h.`race`, h.`gender`, 7, LEFT(i.`name`, 63), 1
+FROM `items` i
+JOIN `spells_new` s ON s.`id` = i.`clickeffect`
+JOIN `horses` h ON h.`filename` = s.`teleport_zone`
+WHERE i.`itemtype` = 68
+ON DUPLICATE KEY UPDATE
+  `pet_race`     = VALUES(`pet_race`),
+  `pet_gender`   = VALUES(`pet_gender`),
+  `pet_size`     = VALUES(`pet_size`),
+  `pet_name`     = VALUES(`pet_name`),
+  `pet_yard_only` = 1;
+
+-- verification: expect >= 531 yard mount profiles and the dragonfly present
+SELECT 'yard_mounts' k, COUNT(*) c FROM `nms_housing_placeable` WHERE `pet_yard_only` = 1
+UNION ALL SELECT 'dragonfly', COUNT(*) FROM `nms_housing_placeable` WHERE `item_id` IN (57367, 1057367, 2057367) AND `pet_race` = 154
+UNION ALL SELECT 'warhorse', COUNT(*) FROM `nms_housing_placeable` pl JOIN `items` i ON i.`id` = pl.`item_id`
+  JOIN `spells_new` s ON s.`id` = i.`clickeffect` WHERE s.`name` = 'Summon Warhorse' AND pl.`pet_yard_only` = 1;
+	)DEFLAIR482",
+		.content_schema_update = true,
+	},
+	// ------------------------------------------------------------------
+	// v483 (2026-11-21) -- the pets merchant stands in the neighborhood by Brent Harnak.
+	// v480/v481 anchored Petra_Werlikanin (345007) as a house service row on lot 19. She is a
+	// vendor, and the maintainer wants her outdoors beside Brent Harnak (spawngroup 712091,
+	// [neighborhood] at 2065,-2825,3). This drops the lot service row and spawns her as a
+	// normal static merchant a few steps east of him.
+	// Twin: utils/sql/20261121_housing_pets_merchant_neighborhood_v483.sql (keep in sync).
+	// Rollback: utils/sql/20261121_housing_pets_merchant_neighborhood_v483_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 483,
+		.description = "20261121_housing_pets_merchant_neighborhood_v483",
+		.check = "SELECT 1 FROM spawn2 WHERE spawngroupID = 345007 AND zone = 'neighborhood' LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"DEFLAIR483(
+-- v483 (2026-11-21) -- the pets merchant belongs in the neighborhood, not on a lot.
+-- v480/v481 anchored Petra_Werlikanin (npc 345007) as a house SERVICE row on lot 19. She is a
+-- bazaar-style vendor and the maintainer wants her outdoors beside Brent Harnak, whose spawn is
+-- spawngroup 712091 in [neighborhood] at (2065, -2825, 3) heading 240.
+-- 1. drop the house service row so she is not a lot vendor.
+-- 2. spawn her as a normal static merchant a few steps from Brent.
+-- Twin of the manifest v483 entry (common/database/database_update_manifest_custom.cpp).
+-- Rollback: utils/sql/20261121_housing_pets_merchant_neighborhood_v483_rollback.sql
+
+DELETE FROM `nms_house_service` WHERE `npc_type_id` = 345007;
+
+INSERT INTO `spawngroup` (`id`, `name`, `spawn_limit`, `dist`, `delay`, `mindelay`)
+VALUES (345007, 'petra_werlikanin_pets', 0, 0, 45000, 15000)
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`);
+
+INSERT INTO `spawnentry` (`spawngroupID`, `npcID`, `chance`)
+VALUES (345007, 345007, 100)
+ON DUPLICATE KEY UPDATE `npcID` = VALUES(`npcID`);
+
+DELETE FROM `spawn2` WHERE `spawngroupID` = 345007;
+INSERT INTO `spawn2`
+  (`spawngroupID`, `zone`, `version`, `x`, `y`, `z`, `heading`, `respawntime`, `variance`, `pathgrid`)
+VALUES (345007, 'neighborhood', 0, 2073.0, -2821.0, 3.0, 200.0, 640, 0, 0);
+
+-- verification: expect service 0 / spawn 1
+SELECT 'service_rows' k, COUNT(*) c FROM `nms_house_service` WHERE `npc_type_id` = 345007
+UNION ALL SELECT 'spawn_rows', COUNT(*) FROM `spawn2` WHERE `spawngroupID` = 345007 AND `zone` = 'neighborhood'
+UNION ALL SELECT 'entry_rows', COUNT(*) FROM `spawnentry` WHERE `spawngroupID` = 345007 AND `npcID` = 345007;
+	)DEFLAIR483",
+		.content_schema_update = true,
+	},
 };

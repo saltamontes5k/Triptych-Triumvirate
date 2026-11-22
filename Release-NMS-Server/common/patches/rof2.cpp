@@ -32,6 +32,7 @@
 #include "../strings.h"
 #include "../inventory_profile.h"
 #include "../housing_placeable.h"
+#include "../nms_housing_item_tail.h"
 #include "rof2_structs.h"
 #include "../reward_selection.h"
 #include "../rulesys.h"
@@ -7533,7 +7534,21 @@ namespace RoF2
 		// 41934 -> 45030 bytes the moment that block shipped; 3096 = 43 records x 72.
 		// Placeable still travels in the body's own byte (+96), set from the furniture
 		// catalog below.
-		ob.write((const char*)&iqbs, sizeof(RoF2::structs::ItemQuaternaryBodyStruct));
+		// Catalogue trophies carry the native housing tail: the client's trophy window keys the
+		// "Available Trophy Benefits" list on the per-item trophy benefit id, which only travels
+		// in that block. The head is 96 bytes (the tail supplies Placeable itself), and the tail
+		// length is fixed for a trophy (no pet filename, no sockets, no estate list) -- see
+		// common/nms_housing_item_tail.h for why the shape is "96 + tail" and not "171 + tail".
+		// Every other item keeps the historic body so this cannot touch ordinary gear.
+		uint32_t trophy_benefit = 0;
+
+		if (NmsHousingItemTail::TrophyBenefit(item->ID, trophy_benefit)) {
+			const auto tail = NmsHousingItemTail::EncodeTrophy(trophy_benefit);
+			ob.write((const char*)&iqbs, 96);
+			ob.write((const char*)tail.data(), tail.size());
+		} else {
+			ob.write((const char*)&iqbs, sizeof(RoF2::structs::ItemQuaternaryBodyStruct));
+		}
 
 		EQ::OutBuffer::pos_type count_pos = ob.tellp();
 		uint32 subitem_count = 0;
