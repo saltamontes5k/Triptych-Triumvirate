@@ -121,3 +121,13 @@ __pycache__/
 
 # MacroQuest-derived map module: local-only, not shipped (2026-11-17)
 /Release-NMS-Client/eqgame_dll/MQ2Map*
+
+# Local reverse-engineering socket: IDA databases, disassembly dumps and the dll bisect clone
+# (contains eqgame.exe / .i64 — compiled binaries never enter git).
+/tmp_re/
+/tmp_dll_bisect/
+/tmp_housing_ida/
+/tmp_ida_steps*.json
+/tmp_populate_disasm.txt
+/tmp_original_zon_authored_actor_catalog.h
+
