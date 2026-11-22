@@ -50,6 +50,25 @@ struct Binding {
 	Service  service     = Service::None;
 };
 
+// A purchasable service contract: the estate item that grants an assistant. Ids 66639-66646 are
+// the original "Friendly Guild ..." contracts the neighbourhood vendor sells (Brent Harnak,
+// Guildhall Accessories, npc 712091); 66644 and 66646 have no npc type of their own in this
+// database yet, so the personal tribute maps to the shipped Summoned Tribute Master (class 63)
+// and the teleport device stays unbound until the portal step exists.
+struct Contract {
+	uint32_t    item_id;
+	Service     service;
+	uint32_t    npc_type_id; // 0 = the device is not an assistant yet
+	const char *label;
+};
+
+const Contract *ContractForItem(uint32_t item_id);
+
+// Turn a just-placed contract item into its assistant. Writes the binding row and reconciles, so
+// buying and placing a contract is the whole acquisition path -- no GM command needed. Guild-only
+// contracts require a guild plot; a personal plot is refused with a message.
+bool BindPlacedContract(Client *c, uint32_t door_id, uint32_t row_id, uint32_t item_id);
+
 // Every enabled binding for one estate, in row order.
 std::vector<Binding> Load(uint32_t door_id);
 
@@ -69,6 +88,15 @@ void PublishFor(Client *c, uint32_t door_id);
 
 bool             Managed(const Mob *mob);
 const Binding   *Find(const Mob *mob);
+
+// One live binding and the actor that carries it. The portal layer needs the pads this way:
+// it walks them by kind instead of looking one up by mob.
+struct LiveBinding {
+	Binding  binding;
+	uint16_t spawn_id = 0;
+};
+
+std::vector<LiveBinding> LiveBindings(Service service);
 bool             Allows(Client *c, const Mob *mob, Service service);
 
 // True for any NPC that is not ours, so ordinary merchants are never affected.

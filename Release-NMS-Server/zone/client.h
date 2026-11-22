@@ -1566,6 +1566,7 @@ public:
 	void DoPetBagResync(int class_id);
 	int16 GetActivePetBagSlot(int class_id);
 	void DoPetBagFlush(Mob* pet);
+	std::vector<std::pair<int16, EQ::ItemInstance*>> CollectActivePetBags(int class_id);
 
 	std::vector<NPC*> GetSwarmPets(bool permanent_only = true);
 

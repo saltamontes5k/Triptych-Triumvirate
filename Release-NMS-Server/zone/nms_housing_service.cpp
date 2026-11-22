@@ -408,6 +408,18 @@ void PublishFor(Client *c, uint32_t door_id)
 	}
 }
 
+std::vector<LiveBinding> LiveBindings(Service service)
+{
+	std::vector<LiveBinding> bindings;
+	for (const auto &[key, entry] : service_registry) {
+		if (entry.binding.service == service && Live(entry)) {
+			bindings.push_back(LiveBinding{entry.binding, entry.entity});
+		}
+	}
+
+	return bindings;
+}
+
 bool Managed(const Mob *mob)
 {
 	if (!mob) {
@@ -478,6 +490,86 @@ std::size_t Count()
 	}
 
 	return live;
+}
+
+// The original "Friendly Guild ..." contract items. The npc type is the assistant a contract
+// becomes; 0 means the item is real but this server spawns no assistant for it yet, which is
+// only the teleport device until the portal step lands.
+const Contract *ContractForItem(uint32_t item_id)
+{
+	static const Contract contracts[] = {
+		{66639, Service::Vendor,           345000, "Friendly Guild General Supply Merchant"},
+		{66640, Service::TeleportMerchant, 345004, "Friendly Guild Teleportation Assistant"},
+		{66641, Service::Banker,           345002, "Friendly Guild Personal-Banker"},
+		{66642, Service::GuildBank,        345003, "Friendly Guild Guild-Banker"},
+		{66643, Service::GuildTribute,     345001, "Friendly Guild Guild-Tribute Master"},
+		{66644, Service::PersonalTribute,  774,    "Friendly Guild Personal-Tribute Master"},
+		{66646, Service::TeleportPad,      345008, "Guild Teleportation Device"},
+	};
+
+	for (const auto &contract : contracts) {
+		if (contract.item_id == item_id) {
+			return &contract;
+		}
+	}
+
+	return nullptr;
+}
+
+bool BindPlacedContract(Client *c, uint32_t door_id, uint32_t row_id, uint32_t item_id)
+{
+	const Contract *contract = ContractForItem(item_id);
+	if (!c || !contract || !door_id || !row_id) {
+		return false;
+	}
+
+	Say(c, fmt::format("[housing] contract: {}.", contract->label));
+
+	if (!contract->npc_type_id) {
+		Say(c, "[housing] this device is not an assistant yet -- it becomes one with the portal step.");
+		return false;
+	}
+
+	const NPCType *base = content_db.LoadNPCTypesData(contract->npc_type_id);
+	if (!base) {
+		Say(c, fmt::format("[housing] contract npc type [{}] does not exist; nothing was bound.",
+			contract->npc_type_id));
+		return false;
+	}
+
+	if (static_cast<uint8_t>(base->class_) != ClassFor(contract->service)) {
+		Say(c, fmt::format("[housing] contract npc type [{}] is class {}, but {} needs class {}.",
+			contract->npc_type_id, static_cast<int>(base->class_), Name(contract->service),
+			static_cast<int>(ClassFor(contract->service))));
+		return false;
+	}
+
+	// Guild-only assistants only make sense on a guild plot, and the binding has to name that
+	// guild or the access check can never pass for anyone but the plot owner.
+	const PlotOwner owner = LookupOwner(door_id);
+	uint32_t guild_id = owner.guild_id;
+	if (GuildOnly(contract->service) && !guild_id) {
+		Say(c, fmt::format("[housing] {} needs a guild plot; this estate has no owning guild.",
+			Name(contract->service)));
+		return false;
+	}
+
+	auto result = database.QueryDatabase(fmt::format(
+		"INSERT INTO nms_house_service (door_id, row_id, service, npc_type_id, guild_id, enabled) "
+		"VALUES ({}, {}, {}, {}, {}, 1) "
+		"ON DUPLICATE KEY UPDATE service = VALUES(service), npc_type_id = VALUES(npc_type_id), "
+		"guild_id = VALUES(guild_id), enabled = 1",
+		door_id, row_id, static_cast<int>(contract->service), contract->npc_type_id, guild_id
+	));
+
+	if (!result.Success()) {
+		LogError("[HousingService] contract bind failed for estate [{}] row [{}]", door_id, row_id);
+		Say(c, "[housing] the contract could not be bound; see the zone log.");
+		return false;
+	}
+
+	// The assistant appears where the contract was just placed.
+	return Reconcile(c, door_id);
 }
 
 bool HandleCommand(Client *c, const Seperator *sep)
