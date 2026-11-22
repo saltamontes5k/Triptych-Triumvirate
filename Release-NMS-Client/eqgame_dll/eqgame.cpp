@@ -247,6 +247,8 @@ typedef unsigned int (__thiscall *EvoIconRes_t)(void *iconMgr, unsigned int icon
 typedef const char *(__thiscall *EvoItemCstr_t)(void *item);
 typedef const char *(__thiscall *EvoStrTbl_t)(void *tbl, unsigned int id, unsigned int arg);
 typedef void   (__thiscall *EvoCtrlVoid_t)(void *ctrl);
+// sub_8582A0: deleteRow - selection fixup (ctrl+0x1f8), removal (0x859ad0), update.
+typedef void   (__thiscall *EvoDeleteRow_t)(void *ctrl, int row);
 typedef void   (__thiscall *EvoItemDtor_t)(void *item, int flag);
 
 static DWORD EvoRebase(DWORD staticVa) {
@@ -497,6 +499,33 @@ static int EvolveAppendRow(void *ctrl, void *item, int tag, int pctOv,
   return -1;
 }
 
+// One throwaway row that absorbs the first append after the stock populate.
+// The row-array grow doubles capacity (count*2+8, sub_8595D0), so the first
+// append is the only realloc, and that one row renders blank no matter how
+// its columns are written (five write strategies all landed on the
+// scan-verified row). The caller deletes this row once the real rows are in.
+static int EvolveAppendSacrificial(void *ctrl) {
+  __try {
+    const char *empty      = (const char *)EvoRebase(0x00A17E80);
+    EvoStrFromCstr_t build = (EvoStrFromCstr_t)EvoRebase(0x00805C20);
+    EvoStrFree_t     release = (EvoStrFree_t)EvoRebase(0x00805B20);
+    EvoRowAdd_t      rowAdd = (EvoRowAdd_t)EvoRebase(0x008580C0);
+    void *cxRow = nullptr;
+    build(&cxRow, empty);
+    // 0x20000000 has no augment-tag bit: the accessor hook passes it to the
+    // stock bounds-checked accessor, which answers null for it.
+    int row = rowAdd(ctrl, &cxRow, -1, 0x20000000, 0, nullptr);
+    if (cxRow) {
+      release(cxRow);
+    }
+    return row;
+  }
+  __except (EXCEPTION_EXECUTE_HANDLER) {
+    EvoDiag("sacrificial append FAULTED");
+  }
+  return -1;
+}
+
 // --- socketed-augment child rows -------------------------------------------
 // Socketed augments are CONTENTS children of their parent's contents array
 // (pContentsArray @+0xa8, count @+0xac, augs in slots 0..5). They are NOT in
@@ -730,6 +759,7 @@ static void EvolveTabAppendPass() {
     static int rwPct[256];
     static int rwAct[256];
     int rwCount = 0;
+    int sacrificialRow = -1;
     g_childRowCount = 0;
 
     // Socketed evolving augments are CONTENTS children of a parent and are
@@ -746,6 +776,10 @@ static void EvolveTabAppendPass() {
       g_childArrThis = arrThis;
       g_childBound = bound;
       g_childRowCount = 0;
+      sacrificialRow = EvolveAppendSacrificial(ctrl);
+      if (sacrificialRow >= 0) {
+        appended = true;
+      }
       for (int i = 0; i <= bound && childAppended < 256; i++) {
         void *parent = nullptr;
         accessor(arrThis, &parent, i);
@@ -920,6 +954,11 @@ static void EvolveTabAppendPass() {
       EvoReleaseItem(item);
     }
 
+    if (sacrificialRow >= 0) {
+      ((EvoDeleteRow_t)EvoRebase(0x008582A0))(ctrl, sacrificialRow);
+      sacrificialRow = -1;
+      EvoDiag("sacrificial row deleted");
+    }
     if (appended) {
       // Same post-loop refresh the stock populate performs.
       ((EvoCtrlVoid_t)(*(void **)((char *)*(void **)ctrl + 388)))(ctrl);
