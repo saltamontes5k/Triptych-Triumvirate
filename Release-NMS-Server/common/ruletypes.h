@@ -1208,6 +1208,7 @@ RULE_INT(EvolvingItems, DelayUponEquipping, 30000, "Delay in ms before an evolvi
 RULE_BOOL(EvolvingItems, DestroyAugmentsOnEvolve, false, "If this is enabled, any augments in an item will be destroyed when the item evolves. Otherwise, send augments to the player via the parcel system (requires that the Parcel System be enabled).")
 RULE_INT(EvolvingItems, MaxActiveEvolvingItems, 3, "Maximum number of evolving items a character may keep activated at once (0 = unlimited). Items at their final evolve tier do not count - they no longer earn progression. Activating past the cap deactivates the least-progressed active item to make room.")
 RULE_BOOL(EvolvingItems, TabExcludeInventoryItems, true, "Hide bag/bank items from the Evolution tab - only worn equipment and their socketed augments list. Delivered to the client dll at zone-in.")
+RULE_REAL(EvolvingItems, EnergyRateFloorTier2, 0.25, "Smallest percentage of an evolving item's bar a white con awards once the item is at chain stage 2 or higher. Replaces the orb curve's Custom:PowerSourceItemTier2RateFloor (0.075) for native evolving items only, so the two systems tune apart. At 0.075 a stage-2 item gained exactly 1/10 of the same family's stage-1 item, which is invisible in the tab's integer percentage.")
 RULE_CATEGORY_END()
 
 RULE_CATEGORY(Custom)

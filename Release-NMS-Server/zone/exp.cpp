@@ -887,7 +887,7 @@ float Client::GetItemStatValue(const EQ::ItemData* item) {
 	return return_value;
 }
 
-float Client::GetBaseExpValueForKill(int conlevel, int target_tier, EQ::ItemInstance* upgrade_item) {
+float Client::GetBaseExpValueForKill(int conlevel, int target_tier, EQ::ItemInstance* upgrade_item, float tier2_rate_floor) {
 	float exp_value   = 0.0f;
 	float norm_val 	  = GetItemStatValue(upgrade_item->GetItem());
 	float clamp_scale = 0.0f;
@@ -937,7 +937,12 @@ float Client::GetBaseExpValueForKill(int conlevel, int target_tier, EQ::ItemInst
 	}
 
 	if (target_tier == 2) {
-		exp_value = EQ::Clamp(exp_value, RuleR(Custom, PowerSourceItemTier2RateFloor) * clamp_scale, 1.0f * clamp_scale);
+		// Orbs keep the Custom floor; native evolving items pass their own
+		// (EvolvingItems:EnergyRateFloorTier2) so the two curves tune apart.
+		const float tier2_floor = tier2_rate_floor >= 0.0f
+			? tier2_rate_floor
+			: RuleR(Custom, PowerSourceItemTier2RateFloor);
+		exp_value = EQ::Clamp(exp_value, tier2_floor * clamp_scale, 1.0f * clamp_scale);
 	}
 
 	exp_value = exp_value * (database.LootBuffEnabled() ? 1.5 : 1);

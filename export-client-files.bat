@@ -38,11 +38,11 @@ if not exist "%EXPORT%" (
 for %%F in (spells_us.txt dbstr_us.txt SkillCaps.txt BaseData.txt) do (
     if exist "!EXPORT!\%%F" (
         copy /Y "!EXPORT!\%%F" "!CLIENT!\%%F" >nul
-        if exist "!CLIENT%\Resources\%%F" (
-            copy /Y "!EXPORT!\%%F" "!CLIENT%\Resources\%%F" >nul
+        if exist "!CLIENT!\Resources\%%F" (
+            copy /Y "!EXPORT!\%%F" "!CLIENT!\Resources\%%F" >nul
         ) else (
-            mkdir "!CLIENT%\Resources" 2>nul
-            copy /Y "!EXPORT!\%%F" "!CLIENT%\Resources\%%F" >nul
+            mkdir "!CLIENT!\Resources" 2>nul
+            copy /Y "!EXPORT!\%%F" "!CLIENT!\Resources\%%F" >nul
         )
         echo Copied %%F
     ) else (

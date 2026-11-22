@@ -18,10 +18,18 @@ void Client::DoEvolveItemToggle(const EQApplicationPacket *app)
 	const auto in   = reinterpret_cast<EvolveItemToggle *>(app->pBuffer);
 	auto       item = CharacterEvolvingItemsRepository::FindOne(database, in->unique_id);
 
+	// The RoF2 client fills only the low byte of the activated dword; the
+	// other three bytes are whatever was in its packet buffer (an ON request
+	// for uid 30 arrived as 0x2DA87601). Reading the dword raw made every
+	// non-zero high byte an ON, so a "turn it off" request carrying
+	// 0x2DA87600 would still store 1. Only the low byte is the boolean.
+	const bool requested_active = (in->activated & 0xFF) != 0;
+
 	LogEvolveItemDetail(
-		"Character ID <green>[{}] requested to set evolve item with unique id <yellow>[{}] to status <yellow>[{}]",
+		"Character ID <green>[{}] requested to set evolve item with unique id <yellow>[{}] to status <yellow>[{}] (raw <yellow>[{}])",
 		CharacterID(),
 		in->unique_id,
+		requested_active ? 1 : 0,
 		in->activated
 	);
 
@@ -32,7 +40,7 @@ void Client::DoEvolveItemToggle(const EQApplicationPacket *app)
 	}
 
 	const bool was_active = item.activated != 0;
-	item.activated = in->activated;
+	item.activated        = requested_active ? 1 : 0;
 
 	// Activation cap: keep at most MaxActiveEvolvingItems live items. Turning
 	// one on while at the cap makes room by deactivating the least-progressed
@@ -307,8 +315,6 @@ void Client::ProcessEvolvingInstance(
 		return;
 	}
 
-	LogEvolveItemDetail(
-		"CharacterID <green>[{}] found equipped item ID <yellow>[{}]", CharacterID(), inst->GetID());
 	if (!inst->IsEvolving() || !inst->GetEvolveActivated()) {
 		// The activation cap leaves most worn rows deactivated, and this gate
 		// dropped them with no zone-log line at all - invisible to accrual
@@ -325,22 +331,24 @@ void Client::ProcessEvolvingInstance(
 					inst->GetEvolveUniqueID(), inst->GetEvolveActivated() ? 1 : 0);
 			}
 		}
-		LogEvolveItemDetail(
-			"CharacterID <green>[{}], item ID <yellow>[{}] not an evolving item.", CharacterID(), inst->GetID()
-		);
 		return;
 	}
 
-	if (inst->GetTimers().contains("evolve") && !inst->GetTimers().at("evolve").Check(false)) {
-		LogInfo("EVOACC item [{}] serial [{}] char [{}] uid [{}] BLOCKED by equip timer, [{}] ms left",
-			inst->GetID(), inst->GetSerialNumber(), CharacterID(), inst->GetEvolveUniqueID(),
-			inst->GetTimers().at("evolve").GetRemainingTime());
-		LogEvolveItemDetail(
-			"CharacterID <green>[{}], item ID <yellow>[{}] timer not yet expired. <red>[{}] secs remaining.",
-			CharacterID(),
-			inst->GetID(),
-			inst->GetTimers().at("evolve").GetRemainingTime() / 1000);
-		return;
+	// EvolvingItems:DelayUponEquipping is a one-shot window after the item is
+	// equipped (or zoned in), not a per-gain cooldown. Several inventory paths
+	// re-mark worn items (SetEvolveEquipped(false) then (true)), which re-arms
+	// the timer on the same instance - observed re-arming inside the same
+	// second as a successful gain. Gating every kill on the timer therefore
+	// held each item to one gain per 30 s, and a stage-2 item (1/10 of the
+	// stage-1 energy) never visibly moved. Latch the window once it has
+	// elapsed for this instance; after that the item gains on every
+	// qualifying kill. A fresh instance (login, zone-in, evolved tier) starts
+	// unlatched and still waits the full delay.
+	if (!inst->GetEvolveDelaySatisfied()) {
+		if (inst->GetTimers().contains("evolve") && !inst->GetTimers().at("evolve").Check(false)) {
+			return;
+		}
+		inst->SetEvolveDelaySatisfied(true);
 	}
 
 	if (!EvolvingItemsManager::Instance()->GetEvolvingItemsCache().contains(inst->GetID())) {
@@ -355,20 +363,6 @@ void Client::ProcessEvolvingInstance(
 
 		auto const type     = EvolvingItemsManager::Instance()->GetEvolvingItemsCache().at(inst->GetID()).type;
 		auto const sub_type = EvolvingItemsManager::Instance()->GetEvolvingItemsCache().at(inst->GetID()).sub_type;
-
-		LogEvolveItemDetail(
-			"CharacterID <green>[{}] item id <green>[{}] type {} sub_type {} is Evolving.  Continue processing...",
-			CharacterID(),
-			inst->GetID(),
-			type,
-			sub_type
-		);
-
-		LogInfo("EVOACC item [{}] serial [{}] char [{}] uid [{}] type [{}] lvl [{}] max [{}] timer [{}] remain [{}]",
-			inst->GetID(), inst->GetSerialNumber(), CharacterID(), inst->GetEvolveUniqueID(),
-			type, (int)inst->GetEvolveLvl(), (int)inst->GetMaxEvolveLvl(),
-			inst->GetTimers().contains("evolve"),
-			inst->GetTimers().contains("evolve") ? inst->GetTimers().at("evolve").GetRemainingTime() : 0u);
 
 		auto sub_types = Strings::Split(sub_type, SUB_TYPE_DELIMITER);
 		auto has_sub_type = [&](uint32_t type) {
@@ -552,23 +546,38 @@ void Client::ProcessEvolvingInstance(
 				// evolution - skip them; the retired slot-21 system likewise
 				// never accrued fully-upgraded items.
 				if (inst->GetEvolveLvl() >= inst->GetMaxEvolveLvl()) {
-					LogInfo("EVOACC item [{}] serial [{}] char [{}] uid [{}] BLOCKED as final tier lvl [{}] max [{}]",
-						inst->GetID(), inst->GetSerialNumber(), CharacterID(), inst->GetEvolveUniqueID(),
-						(int)inst->GetEvolveLvl(), (int)inst->GetMaxEvolveLvl());
+					// One line per instance, not per kill: every final-tier item
+					// that is still activated reaches here on every kill.
+					static std::unordered_set<uint32> final_tier_logged;
+					if (final_tier_logged.size() > 4096) {
+						final_tier_logged.clear();
+					}
+					if (final_tier_logged.insert(inst->GetSerialNumber()).second) {
+						LogInfo("EVOACC item [{}] serial [{}] char [{}] uid [{}] final tier lvl [{}] max [{}]",
+							inst->GetID(), inst->GetSerialNumber(), CharacterID(), inst->GetEvolveUniqueID(),
+							(int)inst->GetEvolveLvl(), (int)inst->GetMaxEvolveLvl());
+					}
 					break;
 				}
 
 				const int conlevel = static_cast<int>(Mob::GetLevelCon(GetLevel(), mob->GetLevel()));
 				// The energy floors key on the UPGRADE TARGET's tier (the
 				// retired slot-21 caller passed the next tier's id), not the
-				// item's own tier: tier+1 = floor 0.75/cap 5.0 from base,
-				// floor 0.075/cap 1.0 from Enchanted. Passing the item's own
-				// tier left base items un-floored, and the gearscore
-				// division crushed their per-kill energy to ~0.
+				// item's own tier: tier+1 from a base item floors at 0.75,
+				// tier+1 from an Enchanted item at the orb curve's 0.075.
+				// The orb floor is 1/10 of the stage-1 floor, so a stage-2
+				// item gained exactly one tenth of the same family's stage-1
+				// item and sat at 0% in the tab's integer percentage. Native
+				// evolving items therefore pass their own stage-2 floor
+				// (EvolvingItems:EnergyRateFloorTier2, 0.25 = the authored
+				// v444 3:1 ratio) instead of the orb rule.
 				const int item_tier = static_cast<int>(inst->GetID() / 1000000) + 1;
 
 				EQ::ItemInstance *max_upgrade = inst->GetMaxUpgrade(database);
-				const float energy = GetBaseExpValueForKill(conlevel, item_tier, max_upgrade ? max_upgrade : inst);
+				const float energy = GetBaseExpValueForKill(
+					conlevel, item_tier, max_upgrade ? max_upgrade : inst,
+					RuleR(EvolvingItems, EnergyRateFloorTier2)
+				);
 				safe_delete(max_upgrade);
 
 				const uint64 energy_units = static_cast<uint64>(energy * 100.0f + 0.5f);

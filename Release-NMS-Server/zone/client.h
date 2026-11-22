@@ -947,7 +947,9 @@ bool RemoveItemByItemUniqueId(const std::string &item_unique_id, uint32 quantity
 	void SendCrystalCounts();
 
 	float GetItemStatValue(const EQ::ItemData* item);
-	float GetBaseExpValueForKill(int conlevel, int tier, EQ::ItemInstance* upgrade_item);
+	// tier2_rate_floor: -1 keeps the orb curve's Custom:PowerSourceItemTier2RateFloor;
+	// native evolving items pass EvolvingItems:EnergyRateFloorTier2 instead.
+	float GetBaseExpValueForKill(int conlevel, int tier, EQ::ItemInstance* upgrade_item, float tier2_rate_floor = -1.0f);
 	bool AddItemExperience(EQ::ItemInstance* item, int conlevel);
 
 	// Power Source (Energeian orb) purity mechanic

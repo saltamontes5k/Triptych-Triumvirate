@@ -2186,7 +2186,9 @@ void EQ::ItemInstance::SetEvolveEquipped(const bool in) const
 		// every accrual. Only a genuine unequip -> equip transition re-arms;
 		// the unequip path disables the timer, and a disabled timer still
 		// sits in the map, so the previous equipped flag is what separates a
-		// transition from a re-mark.
+		// transition from a re-mark. (Callers that mark false and then true in
+		// the same breath - _PutItem, DoLootChecks, the swap paths - therefore
+		// still re-arm; the zone's delay latch is what makes that harmless.)
 		if (!was_equipped) {
 			GetTimers().at("evolve").SetTimer(RuleI(EvolvingItems, DelayUponEquipping));
 		}
