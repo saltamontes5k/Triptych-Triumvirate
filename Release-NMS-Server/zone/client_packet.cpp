@@ -71,6 +71,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 #include "gm_commands/door_manipulation.h"
 #include "gm_commands/object_manipulation.h"
 #include "client.h"
+#include "dodh_brovil_gate.inc"
 #include "nms_vault.h"
 #include "nms_loot_offers.h"
 #include "nms_lon_session.h"
@@ -578,6 +579,11 @@ void MapOpcodes()
 	ConnectedOpcodes[OP_SpiritShroudEquipmentRequest] = &Client::Handle_OP_SpiritShroudPreview;
 	ConnectedOpcodes[OP_SpiritShroudComplete] = &Client::Handle_OP_SpiritShroudComplete;
 	ConnectedOpcodes[OP_SpiritShroudBank] = &Client::Handle_OP_SpiritShroudBank;
+	// Fall of Illsalin monster-mission panel (RoF2 native task journal). The provider
+	// reads fall_shroud_roles and writes fall_shroud_choices; no form/session here.
+	ConnectedOpcodes[OP_FallMonsterCatalogue] = &Client::Handle_OP_FallMonsterSelect;
+	ConnectedOpcodes[OP_FallMonsterDetails] = &Client::Handle_OP_FallMonsterSelect;
+	ConnectedOpcodes[OP_FallMonsterSelectRole] = &Client::Handle_OP_FallMonsterSelect;
 	ConnectedOpcodes[OP_ShopEnd] = &Client::Handle_OP_ShopEnd;
 	ConnectedOpcodes[OP_ShopPlayerBuy] = &Client::Handle_OP_ShopPlayerBuy;
 	ConnectedOpcodes[OP_ShopPlayerSell] = &Client::Handle_OP_ShopPlayerSell;
@@ -1433,6 +1439,7 @@ void Client::Handle_Connect_OP_ClientReady(const EQApplicationPacket *app)
 		SendZoneInPackets();
 	}
 	CompleteConnect();
+	SendFallOfIllsalinCatalogue();
 	SendHPUpdate();
 }
 
@@ -1666,6 +1673,13 @@ void Client::Handle_Connect_OP_ZoneEntry(const EQApplicationPacket *app)
 
 	uint32 cid = CharacterID();
 	character_id = cid; /* Global character_id reference */
+
+	if (!ClaimInventorySession(cid, AccountID(), zone ? zone->GetZoneID() : 0,
+		zone ? zone->GetInstanceID() : 0)) {
+		LogError("Inventory session lease refused for character [{}] account [{}]", cid, AccountID());
+		Disconnect();
+		return;
+	}
 
 	/* Flush and reload factions */
 	database.RemoveTempFactions(this);
@@ -16431,7 +16445,8 @@ void Client::Handle_OP_TrackUnknown(const EQApplicationPacket *app)
 
 void Client::Handle_OP_TradeAcceptClick(const EQApplicationPacket *app)
 {
-	Mob* with = trade->With();
+	Mob* with = trade ? trade->With() : nullptr;
+	if (DodhBrovilGate::HandleTradeAccept(*this, with)) return;
 	trade->state = TradeAccepted;
 
 	if (with && with->IsClient()) {

@@ -336,6 +336,7 @@
 	void Handle_OP_SpiritShroudPreview(const EQApplicationPacket *app);
 	void Handle_OP_SpiritShroudComplete(const EQApplicationPacket *app);
 	void Handle_OP_SpiritShroudBank(const EQApplicationPacket *app);
+	void Handle_OP_FallMonsterSelect(const EQApplicationPacket *app);
 	void Handle_OP_ShopEnd(const EQApplicationPacket *app);
 	void Handle_OP_ShopPlayerBuy(const EQApplicationPacket *app);
 	void Handle_OP_ShopPlayerSell(const EQApplicationPacket *app);

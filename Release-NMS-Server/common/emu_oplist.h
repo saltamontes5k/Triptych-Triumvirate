@@ -787,4 +787,10 @@ N(OP_RealEstateRemove),               // 0x4f09 S2C estate record removal (0x63f
 N(OP_RealEstateItemMenu13),           // 0x64a3 item-menu case 13 (C2S, unresolved semantics)
 N(OP_RealEstateOwnedListToggle),      // 0x76c6 S2C toggle beside the 0x2aa7 owned list
 N(OP_RealEstateItemSummaryForget),    // 0x7d28 S2C forget the item summary
+// Fall of Illsalin monster-mission panel (RoF2 May 10 2013). The four wire values are new;
+// the wire/selector adapter is not ported yet, so these are names only until that phase.
+N(OP_FallMonsterCatalogue),
+N(OP_FallMonsterDetails),
+N(OP_FallMonsterSelectRole),
+N(OP_FallMonsterSelectionResult),
 // mail and chat opcodes located in ../mail_oplist.h

@@ -69032,4 +69032,813 @@ UNION ALL SELECT 'entry_rows', COUNT(*) FROM `spawnentry` WHERE `spawngroupID` =
 	)DEFLAIR483",
 		.content_schema_update = true,
 	},
+	// ------------------------------------------------------------------
+	// v484 (2026-11-22) -- Gates of Discord spell fixes from the upstream GoD fix list.
+	// Bury/Strike of Glory must stun for 1s instead of forcing Feign Death;
+	// Bazu Infection / Murk Poison damage focuses raised to 350%; Spiritual
+	// Possession poison counters lowered from 99 to 1 in each of six slots.
+	// Twin: utils/sql/20261122_god_spell_fixes_v484.sql (keep in sync).
+	// Rollback: utils/sql/20261122_god_spell_fixes_v484_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 484,
+		.description = "20261122_god_spell_fixes_v484",
+		.check = "SELECT 1 FROM spells_new WHERE (id = 5001 AND effectid2 = 74) OR (id = 5010 AND effectid2 = 74) OR (id = 6458 AND effect_base_value1 = 35) OR (id = 6457 AND effect_base_value1 = 35) OR (id = 891 AND effect_base_value7 = 99) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"DEFLAIR484(
+-- v484 (2026-11-22) -- Gates of Discord spell fixes from the upstream GoD fix list.
+-- Twin of the manifest v484 entry (common/database/database_update_manifest_custom.cpp).
+-- Rollback: utils/sql/20261122_god_spell_fixes_v484_rollback.sql
+
+UPDATE `spells_new` SET `effectid2` = 21, `effect_base_value2` = 1000
+WHERE `id` = 5001 AND `effectid2` = 74 AND `effect_base_value2` = 87;
+
+UPDATE `spells_new` SET `effectid2` = 21, `effect_base_value2` = 1000
+WHERE `id` = 5010 AND `effectid2` = 74 AND `effect_base_value2` = 87;
+
+UPDATE `spells_new` SET `effect_base_value1` = 350
+WHERE `id` = 6458 AND `effectid1` = 124 AND `effect_base_value1` = 35;
+
+UPDATE `spells_new` SET `effect_base_value1` = 350
+WHERE `id` = 6457 AND `effectid1` = 124 AND `effect_base_value1` = 35;
+
+UPDATE `spells_new`
+SET `effect_base_value7` = 1,
+    `effect_base_value8` = 1,
+    `effect_base_value9` = 1,
+    `effect_base_value10` = 1,
+    `effect_base_value11` = 1,
+    `effect_base_value12` = 1
+WHERE `id` = 891
+  AND `effectid7` = 36 AND `effectid8` = 36 AND `effectid9` = 36
+  AND `effectid10` = 36 AND `effectid11` = 36 AND `effectid12` = 36
+  AND `effect_base_value7` = 99 AND `effect_base_value8` = 99 AND `effect_base_value9` = 99
+  AND `effect_base_value10` = 99 AND `effect_base_value11` = 99 AND `effect_base_value12` = 99;
+
+-- verification: expect all zero
+SELECT 'bury_fd' k, COUNT(*) c FROM `spells_new` WHERE `id` = 5001 AND `effectid2` = 74
+UNION ALL SELECT 'strike_fd', COUNT(*) FROM `spells_new` WHERE `id` = 5010 AND `effectid2` = 74
+UNION ALL SELECT 'bazu_not_350', COUNT(*) FROM `spells_new` WHERE `id` = 6458 AND `effect_base_value1` <> 350
+UNION ALL SELECT 'murk_not_350', COUNT(*) FROM `spells_new` WHERE `id` = 6457 AND `effect_base_value1` <> 350
+UNION ALL SELECT 'spirit_counters_99', COUNT(*) FROM `spells_new` WHERE `id` = 891 AND `effect_base_value7` = 99;
+	)DEFLAIR484",
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v485 (2026-11-22) -- GoD task text corrections. BIC: Tipt named the Vxed
+	// item, Purifying Plant step 2 duplicated step 1, Vxed had a typo, and the
+	// Tipt completion emote still referenced Vxed. Text only, no activities.
+	// Twin: utils/sql/20261122_god_task_text_fixes_v485.sql (keep in sync).
+	// Rollback: utils/sql/20261122_god_task_text_fixes_v485_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 485,
+		.description = "20261122_god_task_text_fixes_v485",
+		.check = "SELECT 1 FROM tasks WHERE (id = 15 AND description LIKE '%successfully created the Clockwork Scout Shell%') OR (id = 27 AND description LIKE '%[2,High Priest Diru Riwirn has asked you to enter the Purifying Plant and seek out Ansharu.]%') OR (id = 32 AND description LIKE '%Stonespiritst%') OR (id = 33 AND completion_emote LIKE '%made your way through Vxed%') LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"DEFLAIR485(
+-- v485 (2026-11-22) -- GoD task text fixes from the upstream GoD fix list.
+-- Twin of the manifest v485 entry (common/database/database_update_manifest_custom.cpp).
+-- Rollback: utils/sql/20261122_god_task_text_fixes_v485_rollback.sql
+
+UPDATE `tasks`
+SET `description` = REPLACE(`description`,
+  '[2,You have successfully created the Clockwork Scout Shell.  Return this to Vaifan Cogswin.]',
+  '[2,You have restored power to the Depleted Clockwork Power Pack using Vaifan''s Temporary Power Cells from Tipt. Return the fully charged pack to Vaifan Cogswin.]')
+WHERE `id` = 15
+  AND `description` LIKE '%You have successfully created the Clockwork Scout Shell%';
+
+UPDATE `tasks`
+SET `description` = REPLACE(`description`,
+  '[2,High Priest Diru Riwirn has asked you to enter the Purifying Plant and seek out Ansharu.]',
+  '[2,Enter the Purifying Plant and locate Ansharu within.]')
+WHERE `id` = 27
+  AND `description` LIKE '%[2,High Priest Diru Riwirn has asked you to enter the Purifying Plant and seek out Ansharu.]%';
+
+UPDATE `tasks`
+SET `description` = REPLACE(`description`, 'Stonespiritst Ekikoa', 'Stonespiritist Ekikoa')
+WHERE `id` = 32 AND `description` LIKE '%Stonespiritst Ekikoa%';
+
+UPDATE `tasks`
+SET `completion_emote` = 'You have made your way through Tipt and spoken to the Master Stonespiritist there, who has shown you the way to the mountain temples.'
+WHERE `id` = 33 AND `completion_emote` LIKE '%made your way through Vxed%';
+
+-- verification: expect all zero
+SELECT 'tipt_shell' k, COUNT(*) c FROM `tasks` WHERE `id` = 15 AND `description` LIKE '%successfully created the Clockwork Scout Shell%'
+UNION ALL SELECT 'plant_dup', COUNT(*) FROM `tasks` WHERE `id` = 27 AND `description` LIKE '%[2,High Priest Diru Riwirn has asked you to enter the Purifying Plant and seek out Ansharu.]%'
+UNION ALL SELECT 'vxed_typo', COUNT(*) FROM `tasks` WHERE `id` = 32 AND `description` LIKE '%Stonespiritst%'
+UNION ALL SELECT 'tipt_emote_vxed', COUNT(*) FROM `tasks` WHERE `id` = 33 AND `completion_emote` LIKE '%made your way through Vxed%';
+	)DEFLAIR485",
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v486 (2026-11-22) -- GoD item and NPC flags. Destructive Protection items
+	// become unequippable; Kod'taz progression NPCs see through all invisibility.
+	// Twin: utils/sql/20261122_god_flags_v486.sql (keep in sync).
+	// Rollback: utils/sql/20261122_god_flags_v486_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 486,
+		.description = "20261122_god_flags_v486",
+		.check = "SELECT 1 FROM items WHERE id IN (67736,1067736,2067736) AND slots = 18432 LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"DEFLAIR486(
+-- v486 (2026-11-22) -- GoD item and NPC flags from the upstream GoD fix list.
+-- Twin of the manifest v486 entry (common/database/database_update_manifest_custom.cpp).
+-- Rollback: utils/sql/20261122_god_flags_v486_rollback.sql
+
+UPDATE `items` SET `slots` = 0
+WHERE `id` IN (67736, 67737, 67738, 67739,
+               1067736, 1067737, 1067738, 1067739,
+               2067736, 2067737, 2067738, 2067739)
+  AND `slots` = 18432;
+
+UPDATE `npc_types`
+SET `see_invis` = 100,
+    `see_invis_undead` = 100,
+    `see_hide` = 1,
+    `see_improved_hide` = 1
+WHERE `id` IN (293114, 293115, 293116, 293117, 293118, 293119)
+  AND (`see_invis` <> 100 OR `see_hide` <> 1 OR `see_improved_hide` <> 1);
+
+-- verification: expect 12 blocked items and 6 see-all NPCs
+SELECT 'destructive_equippable' k, COUNT(*) c FROM `items`
+  WHERE `id` IN (67736,67737,67738,67739,1067736,1067737,1067738,1067739,2067736,2067737,2067738,2067739)
+    AND `slots` <> 0
+UNION ALL SELECT 'kodtaz_blind_npcs', COUNT(*) FROM `npc_types`
+  WHERE `id` IN (293114,293115,293116,293117,293118,293119) AND `see_invis` <> 100;
+	)DEFLAIR486",
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v487 (2026-11-22) -- GoD task turn-ins for Enchanted/Legendary items (part 1/2).
+	// Twin: utils/sql/20261122_task_variant_turnins_v487.sql (keep in sync).
+	// Rollback: utils/sql/20261122_task_variant_turnins_v487_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 487,
+		.description = "20261122_task_variant_turnins_v487",
+		.check = "SELECT 1 FROM task_activities WHERE taskid = 10 AND activityid = 3 AND item_id_list = '64001' LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"DEFLAIR487(
+-- v487 (2026-11-22) -- GoD task turn-ins for Enchanted/Legendary items (part 1/2).
+-- Tasks now update when an Enchanted or Legendary item is turned in. EQEmu
+-- matches task turn-ins with an exact string comparison against
+-- task_activities.item_id_list; these activities listed only the base item id,
+-- so the +1000000 (Enchanted) and +2000000 (Legendary) variants never matched.
+-- Add both variants where the corresponding item row exists.
+--
+-- Twin of the manifest v487 entry (common/database/database_update_manifest_custom.cpp).
+-- Rollback: utils/sql/20261122_task_variant_turnins_v487_rollback.sql
+
+UPDATE `task_activities` SET `item_id_list` = '64001,1064001,2064001' WHERE `taskid` = 10 AND `activityid` = 3 AND `item_id_list` = '64001';
+UPDATE `task_activities` SET `item_id_list` = '64008,1064008,2064008' WHERE `taskid` = 10 AND `activityid` = 12 AND `item_id_list` = '64008';
+UPDATE `task_activities` SET `item_id_list` = '4001,1004001,2004001' WHERE `taskid` = 74 AND `activityid` = 0 AND `item_id_list` = '4001';
+UPDATE `task_activities` SET `item_id_list` = '16873,1016873,2016873' WHERE `taskid` = 74 AND `activityid` = 1 AND `item_id_list` = '16873';
+UPDATE `task_activities` SET `item_id_list` = '16862,1016862,2016862' WHERE `taskid` = 75 AND `activityid` = 4 AND `item_id_list` = '16862';
+UPDATE `task_activities` SET `item_id_list` = '1002,1001002,2001002' WHERE `taskid` = 154 AND `activityid` = 0 AND `item_id_list` = '1002';
+UPDATE `task_activities` SET `item_id_list` = '1002,1001002,2001002' WHERE `taskid` = 154 AND `activityid` = 1 AND `item_id_list` = '1002';
+UPDATE `task_activities` SET `item_id_list` = '52303,1052303,2052303' WHERE `taskid` = 208 AND `activityid` = 3 AND `item_id_list` = '52303';
+UPDATE `task_activities` SET `item_id_list` = '52303,1052303,2052303' WHERE `taskid` = 208 AND `activityid` = 4 AND `item_id_list` = '52303';
+UPDATE `task_activities` SET `item_id_list` = '16875,1016875,2016875' WHERE `taskid` = 272 AND `activityid` = 0 AND `item_id_list` = '16875';
+UPDATE `task_activities` SET `item_id_list` = '16875,1016875,2016875' WHERE `taskid` = 272 AND `activityid` = 1 AND `item_id_list` = '16875';
+UPDATE `task_activities` SET `item_id_list` = '8500,1008500,2008500' WHERE `taskid` = 1396 AND `activityid` = 0 AND `item_id_list` = '8500';
+UPDATE `task_activities` SET `item_id_list` = '16875,1016875,2016875' WHERE `taskid` = 2244 AND `activityid` = 0 AND `item_id_list` = '16875';
+UPDATE `task_activities` SET `item_id_list` = '16875,1016875,2016875' WHERE `taskid` = 2244 AND `activityid` = 1 AND `item_id_list` = '16875';
+UPDATE `task_activities` SET `item_id_list` = '88093,1088093,2088093' WHERE `taskid` = 3002 AND `activityid` = 3 AND `item_id_list` = '88093';
+UPDATE `task_activities` SET `item_id_list` = '88094,1088094,2088094' WHERE `taskid` = 3002 AND `activityid` = 4 AND `item_id_list` = '88094';
+UPDATE `task_activities` SET `item_id_list` = '88095,1088095,2088095' WHERE `taskid` = 3002 AND `activityid` = 5 AND `item_id_list` = '88095';
+UPDATE `task_activities` SET `item_id_list` = '88096,1088096,2088096' WHERE `taskid` = 3002 AND `activityid` = 6 AND `item_id_list` = '88096';
+UPDATE `task_activities` SET `item_id_list` = '88097,1088097,2088097' WHERE `taskid` = 3002 AND `activityid` = 7 AND `item_id_list` = '88097';
+UPDATE `task_activities` SET `item_id_list` = '16393,1016393,2016393' WHERE `taskid` = 4428 AND `activityid` = 1 AND `item_id_list` = '16393';
+UPDATE `task_activities` SET `item_id_list` = '16393,1016393,2016393' WHERE `taskid` = 4428 AND `activityid` = 4 AND `item_id_list` = '16393';
+UPDATE `task_activities` SET `item_id_list` = '48146,1048146,2048146' WHERE `taskid` = 4929 AND `activityid` = 4 AND `item_id_list` = '48146';
+UPDATE `task_activities` SET `item_id_list` = '48146,1048146,2048146' WHERE `taskid` = 4930 AND `activityid` = 4 AND `item_id_list` = '48146';
+UPDATE `task_activities` SET `item_id_list` = '48146,1048146,2048146' WHERE `taskid` = 4931 AND `activityid` = 4 AND `item_id_list` = '48146';
+UPDATE `task_activities` SET `item_id_list` = '48146,1048146,2048146' WHERE `taskid` = 4932 AND `activityid` = 4 AND `item_id_list` = '48146';
+UPDATE `task_activities` SET `item_id_list` = '48146,1048146,2048146' WHERE `taskid` = 4933 AND `activityid` = 4 AND `item_id_list` = '48146';
+UPDATE `task_activities` SET `item_id_list` = '48146,1048146,2048146' WHERE `taskid` = 4934 AND `activityid` = 4 AND `item_id_list` = '48146';
+UPDATE `task_activities` SET `item_id_list` = '48143,1048143,2048143' WHERE `taskid` = 5000 AND `activityid` = 1 AND `item_id_list` = '48143';
+UPDATE `task_activities` SET `item_id_list` = '48143,1048143,2048143' WHERE `taskid` = 5000 AND `activityid` = 2 AND `item_id_list` = '48143';
+UPDATE `task_activities` SET `item_id_list` = '48143,1048143,2048143' WHERE `taskid` = 5001 AND `activityid` = 1 AND `item_id_list` = '48143';
+UPDATE `task_activities` SET `item_id_list` = '48143,1048143,2048143' WHERE `taskid` = 5001 AND `activityid` = 2 AND `item_id_list` = '48143';
+UPDATE `task_activities` SET `item_id_list` = '48143,1048143,2048143' WHERE `taskid` = 5002 AND `activityid` = 1 AND `item_id_list` = '48143';
+UPDATE `task_activities` SET `item_id_list` = '48143,1048143,2048143' WHERE `taskid` = 5002 AND `activityid` = 2 AND `item_id_list` = '48143';
+UPDATE `task_activities` SET `item_id_list` = '48143,1048143,2048143' WHERE `taskid` = 5003 AND `activityid` = 1 AND `item_id_list` = '48143';
+UPDATE `task_activities` SET `item_id_list` = '48143,1048143,2048143' WHERE `taskid` = 5003 AND `activityid` = 2 AND `item_id_list` = '48143';
+UPDATE `task_activities` SET `item_id_list` = '48143,1048143,2048143' WHERE `taskid` = 5004 AND `activityid` = 1 AND `item_id_list` = '48143';
+UPDATE `task_activities` SET `item_id_list` = '48143,1048143,2048143' WHERE `taskid` = 5004 AND `activityid` = 2 AND `item_id_list` = '48143';
+UPDATE `task_activities` SET `item_id_list` = '48143,1048143,2048143' WHERE `taskid` = 5005 AND `activityid` = 1 AND `item_id_list` = '48143';
+UPDATE `task_activities` SET `item_id_list` = '48143,1048143,2048143' WHERE `taskid` = 5005 AND `activityid` = 2 AND `item_id_list` = '48143';
+UPDATE `task_activities` SET `item_id_list` = '48143,1048143,2048143' WHERE `taskid` = 5006 AND `activityid` = 1 AND `item_id_list` = '48143';
+UPDATE `task_activities` SET `item_id_list` = '48143,1048143,2048143' WHERE `taskid` = 5006 AND `activityid` = 2 AND `item_id_list` = '48143';
+UPDATE `task_activities` SET `item_id_list` = '48143,1048143,2048143' WHERE `taskid` = 5007 AND `activityid` = 1 AND `item_id_list` = '48143';
+UPDATE `task_activities` SET `item_id_list` = '48143,1048143,2048143' WHERE `taskid` = 5007 AND `activityid` = 2 AND `item_id_list` = '48143';
+UPDATE `task_activities` SET `item_id_list` = '52507,1052507,2052507' WHERE `taskid` = 5590 AND `activityid` = 3 AND `item_id_list` = '52507';
+UPDATE `task_activities` SET `item_id_list` = '52506,1052506,2052506' WHERE `taskid` = 5590 AND `activityid` = 4 AND `item_id_list` = '52506';
+UPDATE `task_activities` SET `item_id_list` = '52508,1052508,2052508' WHERE `taskid` = 5590 AND `activityid` = 7 AND `item_id_list` = '52508';
+UPDATE `task_activities` SET `item_id_list` = '52507,1052507,2052507' WHERE `taskid` = 5590 AND `activityid` = 9 AND `item_id_list` = '52507';
+UPDATE `task_activities` SET `item_id_list` = '52506,1052506,2052506' WHERE `taskid` = 5590 AND `activityid` = 10 AND `item_id_list` = '52506';
+UPDATE `task_activities` SET `item_id_list` = '52508,1052508,2052508' WHERE `taskid` = 5590 AND `activityid` = 11 AND `item_id_list` = '52508';
+UPDATE `task_activities` SET `item_id_list` = '52507,1052507,2052507' WHERE `taskid` = 5591 AND `activityid` = 3 AND `item_id_list` = '52507';
+UPDATE `task_activities` SET `item_id_list` = '52506,1052506,2052506' WHERE `taskid` = 5591 AND `activityid` = 4 AND `item_id_list` = '52506';
+UPDATE `task_activities` SET `item_id_list` = '52508,1052508,2052508' WHERE `taskid` = 5591 AND `activityid` = 7 AND `item_id_list` = '52508';
+UPDATE `task_activities` SET `item_id_list` = '52507,1052507,2052507' WHERE `taskid` = 5591 AND `activityid` = 9 AND `item_id_list` = '52507';
+UPDATE `task_activities` SET `item_id_list` = '52506,1052506,2052506' WHERE `taskid` = 5591 AND `activityid` = 10 AND `item_id_list` = '52506';
+UPDATE `task_activities` SET `item_id_list` = '52508,1052508,2052508' WHERE `taskid` = 5591 AND `activityid` = 11 AND `item_id_list` = '52508';
+UPDATE `task_activities` SET `item_id_list` = '52507,1052507,2052507' WHERE `taskid` = 5592 AND `activityid` = 3 AND `item_id_list` = '52507';
+UPDATE `task_activities` SET `item_id_list` = '52506,1052506,2052506' WHERE `taskid` = 5592 AND `activityid` = 4 AND `item_id_list` = '52506';
+UPDATE `task_activities` SET `item_id_list` = '52508,1052508,2052508' WHERE `taskid` = 5592 AND `activityid` = 7 AND `item_id_list` = '52508';
+UPDATE `task_activities` SET `item_id_list` = '52507,1052507,2052507' WHERE `taskid` = 5592 AND `activityid` = 9 AND `item_id_list` = '52507';
+UPDATE `task_activities` SET `item_id_list` = '52506,1052506,2052506' WHERE `taskid` = 5592 AND `activityid` = 10 AND `item_id_list` = '52506';
+
+-- verification: expect >0 rows carrying both variants
+SELECT COUNT(*) c FROM `task_activities` WHERE `item_id_list` REGEXP '(^|,)1[0-9]{6}' AND `item_id_list` REGEXP '(^|,)2[0-9]{6}';
+	)DEFLAIR487",
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v488 (2026-11-22) -- GoD task turn-ins for Enchanted/Legendary items (part 2/2).
+	// Twin: utils/sql/20261122_task_variant_turnins_v488.sql (keep in sync).
+	// Rollback: utils/sql/20261122_task_variant_turnins_v488_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 488,
+		.description = "20261122_task_variant_turnins_v488",
+		.check = "SELECT 1 FROM task_activities WHERE taskid = 5592 AND activityid = 11 AND item_id_list = '52508' LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"DEFLAIR488(
+-- v488 (2026-11-22) -- GoD task turn-ins for Enchanted/Legendary items (part 2/2).
+-- Tasks now update when an Enchanted or Legendary item is turned in. EQEmu
+-- matches task turn-ins with an exact string comparison against
+-- task_activities.item_id_list; these activities listed only the base item id,
+-- so the +1000000 (Enchanted) and +2000000 (Legendary) variants never matched.
+-- Add both variants where the corresponding item row exists.
+--
+-- Twin of the manifest v488 entry (common/database/database_update_manifest_custom.cpp).
+-- Rollback: utils/sql/20261122_task_variant_turnins_v488_rollback.sql
+
+UPDATE `task_activities` SET `item_id_list` = '52508,1052508,2052508' WHERE `taskid` = 5592 AND `activityid` = 11 AND `item_id_list` = '52508';
+UPDATE `task_activities` SET `item_id_list` = '54725,1054725,2054725' WHERE `taskid` = 5652 AND `activityid` = 0 AND `item_id_list` = '54725';
+UPDATE `task_activities` SET `item_id_list` = '54721,1054721,2054721' WHERE `taskid` = 5653 AND `activityid` = 0 AND `item_id_list` = '54721';
+UPDATE `task_activities` SET `item_id_list` = '54720,1054720,2054720' WHERE `taskid` = 5653 AND `activityid` = 1 AND `item_id_list` = '54720';
+UPDATE `task_activities` SET `item_id_list` = '54718,1054718,2054718' WHERE `taskid` = 5653 AND `activityid` = 2 AND `item_id_list` = '54718';
+UPDATE `task_activities` SET `item_id_list` = '54719,1054719,2054719' WHERE `taskid` = 5653 AND `activityid` = 3 AND `item_id_list` = '54719';
+UPDATE `task_activities` SET `item_id_list` = '54604,1054604,2054604' WHERE `taskid` = 5702 AND `activityid` = 0 AND `item_id_list` = '54604';
+UPDATE `task_activities` SET `item_id_list` = '54603,1054603,2054603' WHERE `taskid` = 5703 AND `activityid` = 0 AND `item_id_list` = '54603';
+UPDATE `task_activities` SET `item_id_list` = '54603,1054603,2054603' WHERE `taskid` = 5703 AND `activityid` = 1 AND `item_id_list` = '54603';
+UPDATE `task_activities` SET `item_id_list` = '36233,1036233,2036233' WHERE `taskid` = 301200 AND `activityid` = 3 AND `item_id_list` = '36233';
+UPDATE `task_activities` SET `item_id_list` = '36233,1036233,2036233' WHERE `taskid` = 301200 AND `activityid` = 4 AND `item_id_list` = '36233';
+UPDATE `task_activities` SET `item_id_list` = '36234,1036234,2036234' WHERE `taskid` = 301202 AND `activityid` = 1 AND `item_id_list` = '36234';
+UPDATE `task_activities` SET `item_id_list` = '36234,1036234,2036234' WHERE `taskid` = 301204 AND `activityid` = 1 AND `item_id_list` = '36234';
+UPDATE `task_activities` SET `item_id_list` = '36236,1036236,2036236' WHERE `taskid` = 301204 AND `activityid` = 3 AND `item_id_list` = '36236';
+UPDATE `task_activities` SET `item_id_list` = '36237,1036237,2036237' WHERE `taskid` = 301204 AND `activityid` = 6 AND `item_id_list` = '36237';
+UPDATE `task_activities` SET `item_id_list` = '36237,1036237,2036237' WHERE `taskid` = 301204 AND `activityid` = 7 AND `item_id_list` = '36237';
+UPDATE `task_activities` SET `item_id_list` = '17490,1017490,2017490' WHERE `taskid` = 304123 AND `activityid` = 2 AND `item_id_list` = '17490';
+UPDATE `task_activities` SET `item_id_list` = '12268,1012268,2012268' WHERE `taskid` = 500005 AND `activityid` = 0 AND `item_id_list` = '12268';
+UPDATE `task_activities` SET `item_id_list` = '7100,1007100,2007100' WHERE `taskid` = 500005 AND `activityid` = 1 AND `item_id_list` = '7100';
+UPDATE `task_activities` SET `item_id_list` = '12268,1012268,2012268' WHERE `taskid` = 500005 AND `activityid` = 2 AND `item_id_list` = '12268';
+UPDATE `task_activities` SET `item_id_list` = '7100,1007100,2007100' WHERE `taskid` = 500005 AND `activityid` = 3 AND `item_id_list` = '7100';
+UPDATE `task_activities` SET `item_id_list` = '1001,1001001,2001001' WHERE `taskid` = 500144 AND `activityid` = 0 AND `item_id_list` = '1001';
+UPDATE `task_activities` SET `item_id_list` = '1001,1001001,2001001' WHERE `taskid` = 500144 AND `activityid` = 1 AND `item_id_list` = '1001';
+UPDATE `task_activities` SET `item_id_list` = '1001,1001001,2001001' WHERE `taskid` = 500146 AND `activityid` = 0 AND `item_id_list` = '1001';
+UPDATE `task_activities` SET `item_id_list` = '1001,1001001,2001001' WHERE `taskid` = 500146 AND `activityid` = 1 AND `item_id_list` = '1001';
+UPDATE `task_activities` SET `item_id_list` = '1002,1001002,2001002' WHERE `taskid` = 500154 AND `activityid` = 0 AND `item_id_list` = '1002';
+UPDATE `task_activities` SET `item_id_list` = '1002,1001002,2001002' WHERE `taskid` = 500154 AND `activityid` = 1 AND `item_id_list` = '1002';
+UPDATE `task_activities` SET `item_id_list` = '1003,1001003,2001003' WHERE `taskid` = 500155 AND `activityid` = 0 AND `item_id_list` = '1003';
+UPDATE `task_activities` SET `item_id_list` = '1003,1001003,2001003' WHERE `taskid` = 500155 AND `activityid` = 1 AND `item_id_list` = '1003';
+UPDATE `task_activities` SET `item_id_list` = '1004,1001004,2001004' WHERE `taskid` = 500156 AND `activityid` = 0 AND `item_id_list` = '1004';
+UPDATE `task_activities` SET `item_id_list` = '1004,1001004,2001004' WHERE `taskid` = 500156 AND `activityid` = 1 AND `item_id_list` = '1004';
+UPDATE `task_activities` SET `item_id_list` = '5017,1005017,2005017' WHERE `taskid` = 500178 AND `activityid` = 1 AND `item_id_list` = '5017';
+UPDATE `task_activities` SET `item_id_list` = '5017,1005017,2005017' WHERE `taskid` = 500178 AND `activityid` = 2 AND `item_id_list` = '5017';
+UPDATE `task_activities` SET `item_id_list` = '10314,1010314,2010314' WHERE `taskid` = 500178 AND `activityid` = 5 AND `item_id_list` = '10314';
+UPDATE `task_activities` SET `item_id_list` = '52027,1052027,2052027' WHERE `taskid` = 500223 AND `activityid` = 2 AND `item_id_list` = '52027';
+UPDATE `task_activities` SET `item_id_list` = '52027,1052027,2052027' WHERE `taskid` = 500223 AND `activityid` = 4 AND `item_id_list` = '52027';
+UPDATE `task_activities` SET `item_id_list` = '85536,1085536,2085536' WHERE `taskid` = 505784 AND `activityid` = 0 AND `item_id_list` = '85536';
+UPDATE `task_activities` SET `item_id_list` = '85536,1085536,2085536' WHERE `taskid` = 505784 AND `activityid` = 1 AND `item_id_list` = '85536';
+UPDATE `task_activities` SET `item_id_list` = '36162,1036162,2036162' WHERE `taskid` = 600070 AND `activityid` = 1 AND `item_id_list` = '36162';
+UPDATE `task_activities` SET `item_id_list` = '36162,1036162,2036162' WHERE `taskid` = 600070 AND `activityid` = 3 AND `item_id_list` = '36162';
+UPDATE `task_activities` SET `item_id_list` = '53493,1053493,2053493' WHERE `taskid` = 600093 AND `activityid` = 1 AND `item_id_list` = '53493';
+UPDATE `task_activities` SET `item_id_list` = '53630,1053630,2053630' WHERE `taskid` = 600216 AND `activityid` = 0 AND `item_id_list` = '53630';
+UPDATE `task_activities` SET `item_id_list` = '53630,1053630,2053630' WHERE `taskid` = 600216 AND `activityid` = 1 AND `item_id_list` = '53630';
+UPDATE `task_activities` SET `item_id_list` = '36149,1036149,2036149' WHERE `taskid` = 600435 AND `activityid` = 1 AND `item_id_list` = '36149';
+UPDATE `task_activities` SET `item_id_list` = '36149,1036149,2036149' WHERE `taskid` = 600435 AND `activityid` = 2 AND `item_id_list` = '36149';
+UPDATE `task_activities` SET `item_id_list` = '46286,1046286,2046286' WHERE `taskid` = 600446 AND `activityid` = 0 AND `item_id_list` = '46286';
+UPDATE `task_activities` SET `item_id_list` = '46286,1046286,2046286' WHERE `taskid` = 600446 AND `activityid` = 1 AND `item_id_list` = '46286';
+UPDATE `task_activities` SET `item_id_list` = '49061,1049061,2049061' WHERE `taskid` = 620006 AND `activityid` = 0 AND `item_id_list` = '49061';
+UPDATE `task_activities` SET `item_id_list` = '49060,1049060,2049060' WHERE `taskid` = 620010 AND `activityid` = 0 AND `item_id_list` = '49060';
+UPDATE `task_activities` SET `item_id_list` = '87331,1087331,2087331' WHERE `taskid` = 625028 AND `activityid` = 0 AND `item_id_list` = '87331';
+UPDATE `task_activities` SET `item_id_list` = '87329,1087329,2087329' WHERE `taskid` = 625028 AND `activityid` = 1 AND `item_id_list` = '87329';
+UPDATE `task_activities` SET `item_id_list` = '87330,1087330,2087330' WHERE `taskid` = 625028 AND `activityid` = 2 AND `item_id_list` = '87330';
+UPDATE `task_activities` SET `item_id_list` = '87328,1087328,2087328' WHERE `taskid` = 625028 AND `activityid` = 3 AND `item_id_list` = '87328';
+UPDATE `task_activities` SET `item_id_list` = '87331,1087331,2087331' WHERE `taskid` = 625028 AND `activityid` = 4 AND `item_id_list` = '87331';
+UPDATE `task_activities` SET `item_id_list` = '87329,1087329,2087329' WHERE `taskid` = 625028 AND `activityid` = 5 AND `item_id_list` = '87329';
+UPDATE `task_activities` SET `item_id_list` = '87330,1087330,2087330' WHERE `taskid` = 625028 AND `activityid` = 6 AND `item_id_list` = '87330';
+UPDATE `task_activities` SET `item_id_list` = '87328,1087328,2087328' WHERE `taskid` = 625028 AND `activityid` = 7 AND `item_id_list` = '87328';
+UPDATE `task_activities` SET `item_id_list` = '36162,1036162,2036162' WHERE `taskid` = 3039806 AND `activityid` = 2 AND `item_id_list` = '36162';
+UPDATE `task_activities` SET `item_id_list` = '36162,1036162,2036162' WHERE `taskid` = 3039806 AND `activityid` = 4 AND `item_id_list` = '36162';
+UPDATE `task_activities` SET `item_id_list` = '36149,1036149,2036149' WHERE `taskid` = 3040713 AND `activityid` = 0 AND `item_id_list` = '36149';
+
+-- verification: expect >0 rows carrying both variants
+SELECT COUNT(*) c FROM `task_activities` WHERE `item_id_list` REGEXP '(^|,)1[0-9]{6}' AND `item_id_list` REGEXP '(^|,)2[0-9]{6}';
+	)DEFLAIR488",
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v489 (2026-11-22) -- Qvic waypoint moves to the Madronoa landing point.
+	// Twin: utils/sql/20261122_qvic_waypoint_v489.sql (keep in sync).
+	// Rollback: utils/sql/20261122_qvic_waypoint_v489_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 489,
+		.description = "20261122_qvic_waypoint_v489",
+		.check = "SELECT 1 FROM nms_waypoints WHERE shortname = 'qvic' AND x = -1018 AND y = -1403 LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"DEFLAIR489(
+-- v489 (2026-11-22) -- Move the Qvic waypoint to the Madronoa landing point.
+-- natimbi/#Madronoa.lua sends players to Qvic at (-124, -651, -422), but the
+-- Qvic waypoint marker sat at (-1018, -1403, -490). Align the marker with the
+-- actual arrival point.
+--
+-- Twin of the manifest v489 entry (common/database/database_update_manifest_custom.cpp).
+-- Rollback: utils/sql/20261122_qvic_waypoint_v489_rollback.sql
+
+UPDATE `nms_waypoints`
+SET `x` = -124, `y` = -651, `z` = -422
+WHERE `shortname` = 'qvic' AND `x` = -1018 AND `y` = -1403 AND `z` = -490;
+
+-- verification: expect 1
+SELECT 'qvic_waypoint_landing' k, COUNT(*) c FROM `nms_waypoints`
+ WHERE `shortname` = 'qvic' AND `x` = -124 AND `y` = -651 AND `z` = -422;
+	)DEFLAIR489",
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v490 (2026-11-22) -- remove the Feign Death component from Wrath of the
+	// Ikaav (spell 888), cast by Tacvi's Ikaav casters.
+	// Twin: utils/sql/20261122_wrath_of_the_ikaav_no_fd_v490.sql (keep in sync).
+	// Rollback: utils/sql/20261122_wrath_of_the_ikaav_no_fd_v490_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 490,
+		.description = "20261122_wrath_of_the_ikaav_no_fd_v490",
+		.check = "SELECT 1 FROM spells_new WHERE id = 888 AND effectid3 = 74 LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"DEFLAIR490(
+-- v490 (2026-11-22) -- "Pixtt Riel Tavas's spells will no longer cause you to FD."
+-- The FD component is spell 888 "Wrath of the Ikaav" (cast by Tacvi's Ikaav
+-- casters), which carries SE_FeignDeath (74) with base 87 in effect slot 3.
+-- Remove the effect; its -7000 damage and 5s stun are unchanged.
+--
+-- Twin of the manifest v490 entry (common/database/database_update_manifest_custom.cpp).
+-- Rollback: utils/sql/20261122_wrath_of_the_ikaav_no_fd_v490_rollback.sql
+
+UPDATE `spells_new`
+SET `effectid3` = 254, `effect_base_value3` = 0
+WHERE `id` = 888 AND `effectid3` = 74 AND `effect_base_value3` = 87;
+
+-- verification: expect 0
+SELECT 'wrath_fd' k, COUNT(*) c FROM `spells_new` WHERE `id` = 888 AND `effectid3` = 74;
+	)DEFLAIR490",
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v491 (2026-11-22) -- GoD item heroic stats, following the Time/Planar
+	// convention: base and Enchanted variants share the Legendary heroic profile.
+	// Twin: utils/sql/20261122_god_item_heroics_v491.sql (keep in sync).
+	// Rollback: utils/sql/20261122_god_item_heroics_v491_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 491,
+		.description = "20261122_god_item_heroics_v491",
+		.check = "SELECT 1 FROM items WHERE id = 68810 AND heroic_str = 0 AND heroic_sta = 0 LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"DEFLAIR491(
+-- v491 (2026-11-22) -- GoD item heroic stats, echoing the Time/Planar gear
+-- convention already used on this server: the base and Enchanted variants of
+-- an item carry the same heroic stat profile, while Legendary carries its own.
+-- GoD base and Enchanted items all had heroic stats of 0; copy the existing
+-- Legendary profile onto both for the 64 GoD raid-zone item families.
+-- Only heroic stats change -- no AC or other stats are touched.
+--
+-- Twin of the manifest v491 entry (common/database/database_update_manifest_custom.cpp).
+-- Rollback: utils/sql/20261122_god_item_heroics_v491_rollback.sql
+
+CREATE TEMPORARY TABLE `tmp_god_heroics` (
+  `id` INT(11) NOT NULL,
+  `heroic_str` SMALLINT(6) NOT NULL,
+  `heroic_sta` SMALLINT(6) NOT NULL,
+  `heroic_agi` SMALLINT(6) NOT NULL,
+  `heroic_dex` SMALLINT(6) NOT NULL,
+  `heroic_wis` SMALLINT(6) NOT NULL,
+  `heroic_int` SMALLINT(6) NOT NULL,
+  `heroic_cha` SMALLINT(6) NOT NULL,
+  `heroic_pr` SMALLINT(6) NOT NULL,
+  `heroic_dr` SMALLINT(6) NOT NULL,
+  `heroic_fr` SMALLINT(6) NOT NULL,
+  `heroic_cr` SMALLINT(6) NOT NULL,
+  `heroic_mr` SMALLINT(6) NOT NULL,
+  `heroic_svcorrup` SMALLINT(6) NOT NULL,
+
+  PRIMARY KEY (`id`)
+);
+
+INSERT INTO `tmp_god_heroics` (`id`, `heroic_str`, `heroic_sta`, `heroic_agi`, `heroic_dex`, `heroic_wis`, `heroic_int`, `heroic_cha`, `heroic_pr`, `heroic_dr`, `heroic_fr`, `heroic_cr`, `heroic_mr`, `heroic_svcorrup`) VALUES
+  (68810, 10, 0, 0, 10, 8, 8, 0, 0, 5, 8, 8, 8, 0),
+  (1068810, 10, 0, 0, 10, 8, 8, 0, 0, 5, 8, 8, 8, 0),
+  (68811, 8, 8, 8, 0, 5, 5, 0, 5, 8, 8, 8, 0, 0),
+  (1068811, 8, 8, 8, 0, 5, 5, 0, 5, 8, 8, 8, 0, 0),
+  (68812, 10, 10, 0, 0, 0, 0, 8, 8, 8, 0, 8, 5, 0),
+  (1068812, 10, 10, 0, 0, 0, 0, 8, 8, 8, 0, 8, 5, 0),
+  (68813, 5, 8, 0, 8, 8, 8, 0, 8, 8, 5, 0, 8, 0),
+  (1068813, 5, 8, 0, 8, 8, 8, 0, 8, 8, 5, 0, 8, 0),
+  (68814, 0, 0, 10, 10, 8, 8, 0, 8, 0, 8, 5, 8, 0),
+  (1068814, 0, 0, 10, 10, 8, 8, 0, 8, 0, 8, 5, 8, 0),
+  (68815, 0, 10, 8, 0, 0, 0, 10, 0, 5, 8, 8, 8, 0),
+  (1068815, 0, 10, 8, 0, 0, 0, 10, 0, 5, 8, 8, 8, 0),
+  (68816, 10, 0, 0, 10, 8, 8, 0, 5, 8, 8, 8, 0, 0),
+  (1068816, 10, 0, 0, 10, 8, 8, 0, 5, 8, 8, 8, 0, 0),
+  (68817, 0, 8, 8, 8, 5, 5, 0, 8, 8, 0, 8, 5, 0),
+  (1068817, 0, 8, 8, 8, 5, 5, 0, 8, 8, 0, 8, 5, 0),
+  (68818, 8, 8, 8, 0, 5, 5, 0, 8, 8, 5, 0, 8, 0),
+  (1068818, 8, 8, 8, 0, 5, 5, 0, 8, 8, 5, 0, 8, 0),
+  (68819, 10, 10, 0, 0, 8, 8, 0, 8, 0, 8, 5, 8, 0),
+  (1068819, 10, 10, 0, 0, 8, 8, 0, 8, 0, 8, 5, 8, 0),
+  (68820, 0, 0, 8, 8, 5, 5, 8, 0, 5, 8, 8, 8, 0),
+  (1068820, 0, 0, 8, 8, 5, 5, 8, 0, 5, 8, 8, 8, 0),
+  (68821, 10, 0, 10, 0, 8, 8, 0, 5, 8, 8, 8, 0, 0),
+  (1068821, 10, 0, 10, 0, 8, 8, 0, 5, 8, 8, 8, 0, 0),
+  (68822, 8, 5, 8, 8, 0, 0, 0, 8, 8, 0, 8, 5, 0),
+  (1068822, 8, 5, 8, 8, 0, 0, 0, 8, 8, 0, 8, 5, 0),
+  (68823, 0, 10, 10, 0, 8, 8, 0, 8, 8, 5, 0, 8, 0),
+  (1068823, 0, 10, 10, 0, 8, 8, 0, 8, 8, 5, 0, 8, 0),
+  (68834, 8, 8, 13, 13, 5, 5, 0, 0, 10, 8, 13, 8, 0),
+  (1068834, 8, 8, 13, 13, 5, 5, 0, 0, 10, 8, 13, 8, 0),
+  (68835, 10, 13, 8, 8, 8, 8, 0, 10, 13, 8, 8, 0, 0),
+  (1068835, 10, 13, 8, 8, 8, 8, 0, 10, 13, 8, 8, 0, 0),
+  (68838, 10, 10, 8, 8, 8, 8, 8, 13, 13, 0, 13, 13, 0),
+  (1068838, 10, 10, 8, 8, 8, 8, 8, 13, 13, 0, 13, 13, 0),
+  (68845, 5, 10, 0, 10, 13, 13, 8, 8, 8, 10, 0, 13, 0),
+  (1068845, 5, 10, 0, 10, 13, 13, 8, 8, 8, 10, 0, 13, 0),
+  (68846, 0, 10, 13, 13, 10, 10, 0, 8, 0, 13, 10, 8, 0),
+  (1068846, 0, 10, 13, 13, 10, 10, 0, 8, 0, 13, 10, 8, 0),
+  (68847, 10, 13, 8, 0, 8, 8, 8, 0, 10, 8, 13, 8, 0),
+  (1068847, 10, 13, 8, 0, 8, 8, 8, 0, 10, 8, 13, 8, 0),
+  (68848, 8, 8, 8, 8, 8, 8, 8, 10, 13, 8, 8, 0, 0),
+  (1068848, 8, 8, 8, 8, 8, 8, 8, 10, 13, 8, 8, 0, 0),
+  (68930, 10, 0, 0, 10, 5, 5, 0, 0, 5, 8, 8, 8, 0),
+  (1068930, 10, 0, 0, 10, 5, 5, 0, 0, 5, 8, 8, 8, 0),
+  (68931, 8, 0, 5, 10, 3, 3, 0, 8, 0, 8, 5, 8, 0),
+  (1068931, 8, 0, 5, 10, 3, 3, 0, 8, 0, 8, 5, 8, 0),
+  (68932, 8, 10, 10, 0, 8, 8, 0, 8, 8, 5, 0, 8, 0),
+  (1068932, 8, 10, 10, 0, 8, 8, 0, 8, 8, 5, 0, 8, 0),
+  (68933, 0, 5, 0, 8, 0, 10, 8, 8, 8, 0, 8, 5, 0),
+  (1068933, 0, 5, 0, 8, 0, 10, 8, 8, 8, 0, 8, 5, 0),
+  (69040, 10, 13, 10, 5, 8, 8, 0, 0, 10, 13, 0, 13, 0),
+  (1069040, 10, 13, 10, 5, 8, 8, 0, 0, 10, 13, 0, 13, 0),
+  (69041, 13, 10, 5, 13, 5, 5, 0, 10, 0, 13, 13, 0, 0),
+  (1069041, 13, 10, 5, 13, 5, 5, 0, 10, 0, 13, 13, 0, 0),
+  (69044, 18, 10, 10, 8, 8, 8, 0, 15, 18, 0, 18, 8, 0),
+  (1069044, 18, 10, 10, 8, 8, 8, 0, 15, 18, 0, 18, 8, 0),
+  (69046, 0, 10, 10, 0, 0, 13, 13, 10, 0, 0, 13, 13, 0),
+  (1069046, 0, 10, 10, 0, 0, 13, 13, 10, 0, 0, 13, 13, 0),
+  (69048, 10, 10, 13, 0, 8, 8, 0, 9, 9, 9, 0, 9, 0),
+  (1069048, 10, 10, 13, 0, 8, 8, 0, 9, 9, 9, 0, 9, 0),
+  (69051, 13, 13, 0, 0, 13, 13, 8, 0, 15, 10, 10, 0, 0),
+  (1069051, 13, 13, 0, 0, 13, 13, 8, 0, 15, 10, 10, 0, 0),
+  (69052, 10, 10, 8, 20, 0, 0, 0, 0, 0, 13, 10, 13, 0),
+  (1069052, 10, 10, 8, 20, 0, 0, 0, 0, 0, 13, 10, 13, 0),
+  (69053, 13, 10, 10, 0, 13, 13, 0, 0, 10, 13, 13, 0, 0),
+  (1069053, 13, 10, 10, 0, 13, 13, 0, 0, 10, 13, 13, 0, 0),
+  (69056, 0, 15, 0, 0, 15, 15, 15, 0, 13, 10, 13, 0, 0),
+  (1069056, 0, 15, 0, 0, 15, 15, 15, 0, 13, 10, 13, 0, 0),
+  (69061, 0, 15, 13, 10, 8, 8, 0, 15, 13, 13, 10, 0, 0),
+  (1069061, 0, 15, 13, 10, 8, 8, 0, 15, 13, 13, 10, 0, 0),
+  (69062, 0, 0, 10, 10, 15, 15, 10, 13, 10, 0, 13, 15, 0),
+  (1069062, 0, 0, 10, 10, 15, 15, 10, 13, 10, 0, 13, 15, 0),
+  (69064, 8, 8, 8, 8, 13, 13, 0, 13, 0, 13, 15, 10, 0),
+  (1069064, 8, 8, 8, 8, 13, 13, 0, 13, 0, 13, 15, 10, 0),
+  (69065, 15, 13, 0, 10, 5, 5, 10, 0, 15, 10, 13, 13, 0),
+  (1069065, 15, 13, 0, 10, 5, 5, 10, 0, 15, 10, 13, 13, 0),
+  (69066, 13, 10, 10, 0, 8, 8, 8, 15, 13, 13, 10, 0, 0),
+  (1069066, 13, 10, 10, 0, 8, 8, 8, 15, 13, 13, 10, 0, 0),
+  (69068, 8, 10, 0, 15, 13, 13, 0, 0, 13, 13, 13, 13, 0),
+  (1069068, 8, 10, 0, 15, 13, 13, 0, 0, 13, 13, 13, 13, 0),
+  (69070, 10, 8, 10, 8, 10, 10, 0, 13, 13, 0, 13, 13, 0),
+  (1069070, 10, 8, 10, 8, 10, 10, 0, 13, 13, 0, 13, 13, 0),
+  (69071, 8, 0, 8, 10, 10, 10, 10, 13, 13, 13, 0, 13, 0),
+  (1069071, 8, 0, 8, 10, 10, 10, 10, 13, 13, 13, 0, 13, 0),
+  (69072, 0, 10, 8, 8, 10, 10, 10, 13, 0, 13, 13, 13, 0),
+  (1069072, 0, 10, 8, 8, 10, 10, 10, 13, 0, 13, 13, 13, 0),
+  (69073, 10, 0, 10, 8, 13, 13, 5, 0, 13, 13, 13, 13, 0),
+  (1069073, 10, 0, 10, 8, 13, 13, 5, 0, 13, 13, 13, 13, 0),
+  (69076, 10, 8, 10, 13, 10, 0, 0, 8, 13, 13, 13, 0, 0),
+  (1069076, 10, 8, 10, 13, 10, 0, 0, 8, 13, 13, 13, 0, 0),
+  (69077, 8, 10, 10, 13, 10, 0, 0, 13, 8, 8, 13, 13, 0),
+  (1069077, 8, 10, 10, 13, 10, 0, 0, 13, 8, 8, 13, 13, 0),
+  (69078, 0, 13, 13, 0, 0, 10, 15, 13, 10, 10, 0, 13, 0),
+  (1069078, 0, 13, 13, 0, 0, 10, 15, 13, 10, 10, 0, 13, 0),
+  (69079, 10, 8, 13, 13, 8, 8, 0, 13, 0, 10, 13, 3, 0),
+  (1069079, 10, 8, 13, 13, 8, 8, 0, 13, 0, 10, 13, 3, 0),
+  (69080, 13, 10, 0, 8, 8, 0, 13, 10, 0, 13, 10, 3, 0),
+  (1069080, 13, 10, 0, 8, 8, 0, 13, 10, 0, 13, 10, 3, 0),
+  (69081, 10, 13, 10, 10, 8, 0, 0, 0, 13, 13, 0, 10, 0),
+  (1069081, 10, 13, 10, 10, 8, 0, 0, 0, 13, 13, 0, 10, 0),
+  (69083, 8, 0, 10, 10, 13, 13, 10, 15, 15, 15, 0, 3, 0),
+  (1069083, 8, 0, 10, 10, 13, 13, 10, 15, 15, 15, 0, 3, 0),
+  (69085, 13, 0, 0, 15, 13, 0, 10, 8, 0, 10, 15, 15, 0),
+  (1069085, 13, 0, 0, 15, 13, 0, 10, 8, 0, 10, 15, 15, 0),
+  (69086, 8, 10, 10, 10, 0, 13, 0, 15, 8, 0, 10, 15, 0),
+  (1069086, 8, 10, 10, 10, 0, 13, 0, 15, 8, 0, 10, 15, 0),
+  (69087, 10, 15, 15, 0, 10, 10, 0, 10, 13, 13, 0, 10, 0),
+  (1069087, 10, 15, 15, 0, 10, 10, 0, 10, 13, 13, 0, 10, 0),
+  (69088, 8, 10, 13, 10, 10, 0, 0, 13, 10, 10, 0, 13, 0),
+  (1069088, 8, 10, 13, 10, 10, 0, 0, 13, 10, 10, 0, 13, 0),
+  (69090, 10, 15, 8, 8, 0, 10, 0, 10, 13, 13, 10, 0, 0),
+  (1069090, 10, 15, 8, 8, 0, 10, 0, 10, 13, 13, 10, 0, 0),
+  (69095, 13, 10, 8, 0, 10, 10, 0, 8, 10, 8, 8, 8, 0),
+  (1069095, 13, 10, 8, 0, 10, 10, 0, 8, 10, 8, 8, 8, 0),
+  (69096, 13, 8, 13, 8, 13, 13, 0, 0, 10, 10, 13, 13, 0),
+  (1069096, 13, 8, 13, 8, 13, 13, 0, 0, 10, 10, 13, 13, 0),
+  (69097, 10, 10, 0, 0, 13, 13, 13, 15, 13, 13, 8, 5, 0),
+  (1069097, 10, 10, 0, 0, 13, 13, 13, 15, 13, 13, 8, 5, 0),
+  (69098, 0, 13, 0, 10, 15, 15, 0, 8, 8, 8, 10, 8, 0),
+  (1069098, 0, 13, 0, 10, 15, 15, 0, 8, 8, 8, 10, 8, 0),
+  (69099, 13, 8, 10, 8, 8, 8, 0, 15, 13, 13, 10, 0, 0),
+  (1069099, 13, 8, 10, 8, 8, 8, 0, 15, 13, 13, 10, 0, 0),
+  (69100, 8, 8, 8, 0, 13, 13, 10, 13, 10, 0, 13, 15, 0),
+  (1069100, 8, 8, 8, 0, 13, 13, 10, 13, 10, 0, 13, 15, 0),
+  (69106, 8, 8, 10, 5, 15, 15, 0, 13, 15, 10, 13, 0, 0),
+  (1069106, 8, 8, 10, 5, 15, 15, 0, 13, 15, 10, 13, 0, 0),
+  (69154, 0, 10, 8, 13, 0, 8, 13, 13, 13, 13, 0, 10, 0),
+  (1069154, 0, 10, 8, 13, 0, 8, 13, 13, 13, 13, 0, 10, 0);
+
+UPDATE `items` i JOIN `tmp_god_heroics` t ON i.`id` = t.`id`
+SET i.`heroic_str` = t.`heroic_str`, i.`heroic_sta` = t.`heroic_sta`, i.`heroic_agi` = t.`heroic_agi`, i.`heroic_dex` = t.`heroic_dex`, i.`heroic_wis` = t.`heroic_wis`, i.`heroic_int` = t.`heroic_int`, i.`heroic_cha` = t.`heroic_cha`, i.`heroic_pr` = t.`heroic_pr`, i.`heroic_dr` = t.`heroic_dr`, i.`heroic_fr` = t.`heroic_fr`, i.`heroic_cr` = t.`heroic_cr`, i.`heroic_mr` = t.`heroic_mr`, i.`heroic_svcorrup` = t.`heroic_svcorrup`;
+
+-- verification: expect 0 GoD base/enchanted rows with all-zero heroics
+SELECT 'god_heroics_missing' k, COUNT(*) c FROM `items` i
+  JOIN `tmp_god_heroics` t ON i.`id` = t.`id`
+ WHERE i.`heroic_str` = 0 AND i.`heroic_sta` = 0 AND i.`heroic_agi` = 0;
+
+DROP TEMPORARY TABLE `tmp_god_heroics`;
+	)DEFLAIR491",
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v492 (2026-11-22) -- clicky Gates of Discord progression guide item,
+	// handed out by Saney Jakis and scripted in global/items/9015301.lua.
+	// Twin: utils/sql/20261122_god_guide_item_v492.sql (keep in sync).
+	// Rollback: utils/sql/20261122_god_guide_item_v492_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 492,
+		.description = "20261122_god_guide_item_v492",
+		.check = "SELECT 1 FROM items WHERE id = 9015301 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = R"DEFLAIR492(
+-- v492 (2026-11-22) -- clicky Gates of Discord progression guide.
+-- Saney Jakis in the Abysmal Sea hands out this item when asked about a guide;
+-- right-clicking it prints the shared walkthrough from lua_modules/god_guide.lua.
+-- Cloned from the existing clicky item 36577 so every required item column is
+-- populated; the click effect reuses the harmless "Use Ability" spell (7652).
+--
+-- Twin of the manifest v492 entry (common/database/database_update_manifest_custom.cpp).
+-- Rollback: utils/sql/20261122_god_guide_item_v492_rollback.sql
+
+CREATE TEMPORARY TABLE `tmp_god_guide_item` AS SELECT * FROM `items` WHERE `id` = 36577;
+
+UPDATE `tmp_god_guide_item`
+SET `id` = 9015301,
+    `Name` = 'Wayfarer''s GoD Progression Guide',
+    `clickeffect` = 7652,
+    `clicktype` = 1,
+    `clicklevel` = 1;
+
+INSERT INTO `items` SELECT * FROM `tmp_god_guide_item`;
+
+DROP TEMPORARY TABLE `tmp_god_guide_item`;
+
+-- verification: expect 1
+SELECT 'god_guide_item' k, COUNT(*) c FROM `items`
+ WHERE `id` = 9015301 AND `clickeffect` = 7652;
+	)DEFLAIR492",
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v493 (2026-11-22) -- Kod'taz event timers to 16h, ground spawns in all
+	// instance versions, and more Forlorn Relic Devotee spawn points.
+	// Twin: utils/sql/20261122_god_spawns_v493.sql (keep in sync).
+	// Rollback: utils/sql/20261122_god_spawns_v493_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 493,
+		.description = "20261122_god_spawns_v493",
+		.check = "SELECT 1 FROM spawn2 WHERE id = 264345 AND respawntime = 108000 LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"DEFLAIR493(
+-- v493 (2026-11-22) -- GoD spawn fixes.
+-- 1. Kod'taz static event respawns -> 16 hours (57600s), per maintainer.
+-- 2. Kod'taz ground spawns -> version -1 so they load in every instance version
+--    (including respawning instances), instead of only versions 0 and 100.
+-- 3. Pit of the Lost: add eight more Forlorn Relic Devotee spawn points (the
+--    guide describes them as a rare spawn with more than one up at a time).
+--
+-- Twin of the manifest v493 entry (common/database/database_update_manifest_custom.cpp).
+-- Rollback: utils/sql/20261122_god_spawns_v493_rollback.sql
+
+UPDATE `spawn2` SET `respawntime` = 57600
+WHERE `id` IN (264345, 45000632, 137085) AND `respawntime` <> 57600;
+
+UPDATE `ground_spawns` SET `version` = -1
+WHERE `zoneid` = 293 AND `version` IN (0, 100);
+
+INSERT INTO `spawngroup` (`id`, `name`, `delay`, `mindelay`, `despawn_timer`)
+VALUES
+  (39040, 'kodtaz_forlorn_devotee_8', 0, 15000, 9656),
+  (39041, 'kodtaz_forlorn_devotee_9', 0, 15000, 9656),
+  (39042, 'kodtaz_forlorn_devotee_10', 0, 15000, 9656),
+  (39043, 'kodtaz_forlorn_devotee_11', 0, 15000, 9656),
+  (39044, 'kodtaz_forlorn_devotee_12', 0, 15000, 9656),
+  (39045, 'kodtaz_forlorn_devotee_13', 0, 15000, 9656),
+  (39046, 'kodtaz_forlorn_devotee_14', 0, 15000, 9656),
+  (39047, 'kodtaz_forlorn_devotee_15', 0, 15000, 9656)
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`);
+
+INSERT INTO `spawnentry` (`spawngroupID`, `npcID`, `chance`) VALUES
+  (39040, 293139, 100),
+  (39041, 293143, 100),
+  (39042, 293139, 100),
+  (39043, 293143, 100),
+  (39044, 293139, 100),
+  (39045, 293143, 100),
+  (39046, 293139, 100),
+  (39047, 293143, 100)
+ON DUPLICATE KEY UPDATE `npcID` = VALUES(`npcID`);
+
+INSERT INTO `spawn2`
+  (`spawngroupID`, `zone`, `version`, `x`, `y`, `z`, `heading`, `respawntime`, `variance`, `pathgrid`)
+VALUES
+  (39040, 'kodtaz', 0, 1875.0, 2085.0, -476.125, 0, 640, 0, 0),
+  (39041, 'kodtaz', 0, 2325.0, 2135.0, -476.125, 0, 640, 0, 0),
+  (39042, 'kodtaz', 0, 1995.0, 2395.0, -428.125, 0, 640, 0, 0),
+  (39043, 'kodtaz', 0, 2205.0, 2285.0, -476.125, 0, 640, 0, 0),
+  (39044, 'kodtaz', 0, 1915.0, 2195.0, -474.875, 0, 640, 0, 0),
+  (39045, 'kodtaz', 0, 2375.0, 2305.0, -476.125, 0, 640, 0, 0),
+  (39046, 'kodtaz', 0, 2055.0, 2015.0, -476.125, 0, 640, 0, 0),
+  (39047, 'kodtaz', 0, 2265.0, 2205.0, -474.875, 0, 640, 0, 0);
+
+-- verification: expect 3 / 0 / 8
+SELECT 'event_16h' k, COUNT(*) c FROM `spawn2`
+ WHERE `id` IN (264345,45000632,137085) AND `respawntime` = 57600
+UNION ALL SELECT 'ground_wrong_version', COUNT(*) FROM `ground_spawns` WHERE `zoneid` = 293 AND `version` <> -1
+UNION ALL SELECT 'new_devotees', COUNT(*) FROM `spawn2` WHERE `spawngroupID` BETWEEN 39040 AND 39047;
+	)DEFLAIR493",
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v502 (2026-11-22) -- Darkhollow Normal progression routes (9 tasks).
+	// Twin: utils/sql/20261122_dodh_normal_routes_v502.sql (keep in sync).
+	// Rollback: utils/sql/20261122_dodh_normal_routes_v502_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 502,
+		.description = "20261122_dodh_normal_routes_v502",
+		.check = "SELECT 1 FROM (SELECT COUNT(*) c FROM tasks WHERE id IN (920236,920237,920238,920239,920240,920241,920242,920244,920245)) a JOIN (SELECT COUNT(*) c FROM task_activities WHERE taskid IN (920236,920237,920238,920239,920240,920241,920242,920244,920245)) b JOIN (SELECT COUNT(*) c FROM dynamic_zone_templates WHERE id IN (920236,920237,920238,920239,920240,920241,920242,920245)) d WHERE a.c < 9 OR b.c < 60 OR d.c < 8",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"DEFLAIR502(
+-- Darkhollow (DoDH) Normal progression routes - v502 forward migration.
+-- Source: peq-rof2-2026-11-20-darkhollow-normal (fork release 2026-11-20),
+--   migrations/darkhollow-normal68-70/:
+--     11-LEVEL68-70-DISABLED-CONTENT.sql  (task / DZ / activity definitions)
+--     14-SCOUTING-COURTYARD.sql           (final courtyard volume for 920237/1)
+--     15-ENABLE-SEVEN-EARLY-ROUTES.sql, 30-ENABLE-FINAL-ROUTES.sql
+--     32-VERIFY-COMBINED-DEFINITIONS.sql  (final-state postimages, hex decoded)
+-- Task IDs added here (9): 920236, 920237, 920238, 920239, 920240, 920241, 920242, 920244, 920245
+-- Task 920243 (The Fall of Illsalin) is deliberately NOT included: EQS has its own
+--   custom Fall implementation, and 920243 already exists in the live database.
+-- The 7 Brovil tasks already present in EQS are also unchanged.
+-- All rows are inserted with enabled=1. Re-running is a no-op (ON DUPLICATE KEY UPDATE).
+-- DZ template coordinates are copied verbatim in EQEmu X,Y,Z order (no axis swap).
+
+
+INSERT INTO `tasks`
+  (`id`,`type`,`duration`,`title`,`description`,`min_players`,`max_players`,`repeatable`,`dz_template_id`,`enabled`)
+VALUES
+  (920236,1,21600,'A Rogue''s Trust','Enter Xill, survey the gate, and bring Kelliad the hearts recovered from the city''s drachnids.',3,6,1,920236,1),
+  (920237,1,21600,'Scouting the City','Scout the courtyard and defeat Warlord Drellak. Return to Kelliad with the Tome of the Deep Waters.',3,6,1,920237,1),
+  (920238,1,21600,'Building the Disguise','Collect the disguise materials in Xill, defeat the Chamber Guardian, and return the materials and helm to Kelliad.',3,6,1,920238,1),
+  (920239,1,21600,'The Search for Ilsuras','Find Ilsuras in the Chambers of Xill, escape, and bring his dagger back to Kelliad.',3,6,1,920239,1),
+  (920240,1,21600,'The Rage of Kelliad','Confront Prince Drillien in the Chambers of Xill and bring proof of his defeat to Kelliad.',3,6,1,920240,1),
+  (920241,1,21600,'Preemptive Strike','Retrieve the key in the Nargilor Pits, defeat the Guardian of the Pit, and fight through the Shilgrave Shades.',3,6,1,920241,1),
+  (920242,1,21600,'The Praetorian Guard','Hunt the Shiliskin Praetorians in the temple and return six skulls to Jarzarrad.',3,6,1,920242,1),
+  (920244,1,21600,'Flights of the Seeker','Gather outside Jarzarrad''s hut and defeat the Seeker sent to attack your group.',3,6,1,0,1),
+  (920245,1,21600,'Into the Shadows','Drain the Soul Cages, defeat the shadows in the tower, and escape Shadowspine.',3,6,1,920245,1)
+ON DUPLICATE KEY UPDATE `id` = VALUES(`id`);
+
+-- 8 DZ templates: 920236-920242 plus 920245. Task 920244 has no DZ template (dz_template_id=0).
+INSERT INTO `dynamic_zone_templates`
+  (`id`,`zone_id`,`zone_version`,`name`,`min_players`,`max_players`,`duration_seconds`,
+   `return_zone_id`,`return_x`,`return_y`,`return_z`,`return_h`,`override_zone_in`,
+   `zone_in_x`,`zone_in_y`,`zone_in_z`,`zone_in_h`)
+VALUES
+  (920236,358,1,'A Rogue''s Trust',3,6,21600,358,-1734,-207,25.5,170,1,-1730.0,-337.0,4.0,0),
+  (920237,358,3,'Scouting the City',3,6,21600,358,-1734,-207,25.5,170,1,-1730.0,-337.0,4.0,0),
+  (920238,358,2,'Building the Disguise',3,6,21600,358,-1734,-207,25.5,170,1,-1730.0,-337.0,4.0,0),
+  (920239,359,2,'The Search for Ilsuras',3,6,21600,358,-1734,-207,25.5,170,1,-1391.0,-727.0,3.0,0),
+  (920240,359,1,'The Rage of Kelliad',3,6,21600,358,-1734,-207,25.5,170,1,-1549.0,577.0,4.0,0),
+  (920241,350,3,'Preemptive Strike',3,6,21600,362,637,-957,84.5,138,1,0.0,0.0,-15.0,0),
+  (920242,349,4,'The Praetorian Guard',3,6,21600,362,637,-957,84.5,138,1,1.0,2.0,-21.0,0),
+  (920245,364,1,'Into the Shadows',3,6,21600,362,719,-1031,83.75,214,1,2.0,408.0,72.0,0)
+ON DUPLICATE KEY UPDATE `id` = VALUES(`id`);
+
+-- 60 activity rows across the 9 tasks. Task 920237/activity 1 uses the final
+-- courtyard volume from 14-SCOUTING-COURTYARD.sql (min_z=32, max_z=46).
+INSERT INTO `task_activities`
+  (`taskid`,`activityid`,`step`,`activitytype`,`goalmethod`,`goalcount`,
+   `description_override`,`npc_match_list`,`item_id_list`,`zones`,`zone_version`,
+   `min_x`,`max_x`,`min_y`,`max_y`,`min_z`,`max_z`)
+VALUES
+  (920236,0,0,11,2,1,'Enter the City of Xill','','','358',1,0,0,0,0,0,0),
+  (920236,1,1,5,0,1,'Approach the City of Xill gate','','','358',1,-742,-700,-821,-779,19,35),
+  (920236,2,1,2,0,25,'Defeat drachnids in Xill','358161|358162|358163|358170|358171|358172|358173|358174|358175|358176|358177','','358',1,0,0,0,0,0,0),
+  (920236,3,1,3,0,4,'Recover drachnid hearts','358161|358162|358163|358170|358171|358172|358173|358174|358175|358176|358177','85029','358',1,0,0,0,0,0,0),
+  (920236,4,2,1,0,4,'Deliver the hearts to Kelliad','358020','85029','358',0,0,0,0,0,0,0),
+  (920237,0,0,11,2,1,'Enter the City of Xill','','','358',3,0,0,0,0,0,0),
+  (920237,1,1,5,0,1,'Explore the City of Xill courtyard','','','358',3,-442,-394,-1106,-1058,32,46),
+  (920237,2,1,2,0,25,'Defeat drachnids in the city','358202|358203|358204|358206|358208|358209|358210|358211|358213|358215|358216|358217|358218|358219','','358',3,0,0,0,0,0,0),
+  (920237,3,2,2,0,1,'Defeat Warlord Drellak','358900','','358',3,0,0,0,0,0,0),
+  (920237,4,2,3,0,1,'Recover the Tome of the Deep Waters','358900','85030','358',3,0,0,0,0,0,0),
+  (920237,5,4,1,0,1,'Deliver the tome to Kelliad','358020','85030','358',0,0,0,0,0,0,0),
+  (920238,0,0,11,2,1,'Enter the City of Xill','','','358',2,0,0,0,0,0,0),
+  (920238,1,1,2,0,10,'Defeat witherans','358188|358189','','358',2,0,0,0,0,0,0),
+  (920238,2,1,3,0,1,'Recover a chunk of witheran meat','358188|358189','85032','358',2,0,0,0,0,0,0),
+  (920238,3,1,2,0,25,'Defeat drachnids','358182|358183|358184|358194|358195|358196|358197','','358',2,0,0,0,0,0,0),
+  (920238,4,1,3,0,4,'Recover layers of drachnid skin','358182|358183|358184|358194|358195|358196|358197','85033','358',2,0,0,0,0,0,0),
+  (920238,5,1,2,0,10,'Defeat diligent silkweavers','358180|358181|358185','','358',2,0,0,0,0,0,0),
+  (920238,6,1,3,0,4,'Recover drachnid silk','358180|358181|358185','85031','358',2,0,0,0,0,0,0),
+  (920238,7,2,2,0,1,'Defeat the Chamber Guardian','358901','','358',2,0,0,0,0,0,0),
+  (920238,8,2,3,0,1,'Recover the Drachnid War Helmet','358901','85034','358',2,0,0,0,0,0,0),
+  (920238,9,3,1,0,1,'Deliver the collected materials to Kelliad','358020','85032','358',0,0,0,0,0,0,0),
+  (920238,10,3,1,0,4,'Deliver the collected materials to Kelliad','358020','85033','358',0,0,0,0,0,0,0),
+  (920238,11,3,1,0,4,'Deliver the collected materials to Kelliad','358020','85031','358',0,0,0,0,0,0,0),
+  (920238,12,3,1,0,1,'Deliver the collected materials to Kelliad','358020','85034','358',0,0,0,0,0,0,0),
+  (920239,0,0,11,2,1,'Enter the Chambers of Xill','','','359',2,0,0,0,0,0,0),
+  (920239,1,1,4,2,1,'Speak with Overseer Renok','359028','','359',2,0,0,0,0,0,0),
+  (920239,2,2,0,2,1,'Follow Renok to Commander Hithrav','','','359',2,0,0,0,0,0,0),
+  (920239,3,3,2,0,2,'Defeat Commander Hithrav and Overseer Renok','359026|359028','','359',2,0,0,0,0,0,0),
+  (920239,4,4,0,2,1,'Activate the underwater monolith','','','359',2,0,0,0,0,0,0),
+  (920239,5,5,2,2,2,'Defeat the monolith defenders','359012','','359',2,0,0,0,0,0,0),
+  (920239,6,6,0,2,1,'Investigate the chest in the jail','','','359',2,0,0,0,0,0,0),
+  (920239,7,7,2,0,2,'Defeat Protector Iknar and Protector Vrek','359014|359015','','359',2,0,0,0,0,0,0),
+  (920239,8,7,3,0,1,'Recover Ilsuras''s dagger','358178','87001','359',2,0,0,0,0,0,0),
+  (920239,9,8,0,2,1,'Escape the Chambers of Xill','','','359',2,0,0,0,0,0,0),
+  (920239,10,9,1,0,1,'Deliver Ilsuras'' dagger to Kelliad','358020','87001','358',0,0,0,0,0,0,0),
+  (920240,0,0,11,2,1,'Enter the Chambers of Xill','','','359',1,0,0,0,0,0,0),
+  (920240,1,1,0,2,1,'Confront Prince Drillien','','','359',1,0,0,0,0,0,0),
+  (920240,2,2,2,0,1,'Defeat Prince Drillien','359008','','359',1,0,0,0,0,0,0),
+  (920240,3,2,3,0,1,'Recover Prince Drillien''s head','359008','87002','359',1,0,0,0,0,0,0),
+  (920240,4,3,1,0,1,'Deliver Drillien''s head to Kelliad','358020','87002','358',0,0,0,0,0,0,0),
+  (920241,0,0,11,2,1,'Enter the Nargilor Pits','','','350',3,0,0,0,0,0,0),
+  (920241,1,1,3,0,1,'Recover the Carved Nargil Triangle','350052','86025','350',3,0,0,0,0,0,0),
+  (920241,2,1,2,0,1,'Defeat the Guardian of the Pit','350070','','350',3,0,0,0,0,0,0),
+  (920241,3,2,0,2,1,'Open the pit gate with the Carved Nargil Triangle','','','350',3,0,0,0,0,0,0),
+  (920241,4,3,2,0,10,'Defeat the Shilgrave Shades','350902','','350',3,0,0,0,0,0,0),
+  (920241,5,4,4,0,1,'Report back to Jarzarrad','362092','','362',0,0,0,0,0,0,0),
+  (920242,0,0,11,2,1,'Enter the Temple of the Korlach','','','349',4,0,0,0,0,0,0),
+  (920242,1,1,2,0,6,'Defeat Praetorian guards','349059','','349',4,0,0,0,0,0,0),
+  (920242,2,1,3,0,6,'Recover Praetorian skulls','349059','86015','349',4,0,0,0,0,0,0),
+  (920242,3,2,1,0,6,'Deliver the skulls to Jarzarrad','362092','86015','362',0,0,0,0,0,0,0),
+  (920244,0,0,5,2,1,'Gather outside Jarzarrad''s hut','','','362',0,0,0,0,0,0,0),
+  (920244,1,1,2,2,1,'Defeat the Shattered Seeker','362902','','362',0,0,0,0,0,0,0),
+  (920245,0,0,11,2,1,'Enter Shadowspine','','','364',1,0,0,0,0,0,0),
+  (920245,1,1,2,2,3,'Drain the entrance Soul Cage','364022','','364',1,0,0,0,0,0,0),
+  (920245,2,2,2,2,1,'Drain the Harvester''s Soul Cage','364900','','364',1,0,0,0,0,0,0),
+  (920245,3,2,2,2,1,'Drain the Blades'' Soul Cage','364901','','364',1,0,0,0,0,0,0),
+  (920245,4,3,2,0,1,'Defeat the Fragment of Vishimtar','364015','','364',1,0,0,0,0,0,0),
+  (920245,5,4,2,0,1,'Defeat Emperor Draygun''s Shadow','364016','','364',1,0,0,0,0,0,0),
+  (920245,6,5,0,2,1,'Escape Shadowspine after the tower clears','','','364',1,0,0,0,0,0,0),
+  (920245,7,6,4,0,1,'Report back to Jarzarrad','362092','','362',0,0,0,0,0,0,0)
+ON DUPLICATE KEY UPDATE `taskid` = VALUES(`taskid`);
+
+
+-- Expected: dodh_normal_tasks=9, dodh_normal_activities=60, dodh_normal_dz_templates=8.
+SELECT 'dodh_normal_tasks' AS k, COUNT(*) AS c FROM `tasks` WHERE `id` IN (920236,920237,920238,920239,920240,920241,920242,920244,920245);
+SELECT 'dodh_normal_activities' AS k, COUNT(*) AS c FROM `task_activities` WHERE `taskid` IN (920236,920237,920238,920239,920240,920241,920242,920244,920245);
+SELECT 'dodh_normal_dz_templates' AS k, COUNT(*) AS c FROM `dynamic_zone_templates` WHERE `id` IN (920236,920237,920238,920239,920240,920241,920242,920245);
+
+	)DEFLAIR502",
+		.content_schema_update = false,
+	},
 };

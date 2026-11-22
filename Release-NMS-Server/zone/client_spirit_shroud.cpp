@@ -758,13 +758,15 @@ void Client::ChangeSpiritShroud(uint32_t id)
 // ownership only in memory (m_pp.aa_array) never reached the client's profile
 // after the reload, which is why the window listed nothing the form owned.
 // ------------------------------------------------------------------
-void PersistFormAAOwnership(Client &c, const SpiritShroud::Template &t)
+void PersistFormAAOwnership(Client &c, const SpiritShroud::Template &t, bool park = true)
 {
-	Q(database, "CREATE TABLE IF NOT EXISTS shroud_original_character_alternate_abilities "
-		"LIKE character_alternate_abilities");
-	Q(database, "DELETE FROM shroud_original_character_alternate_abilities WHERE id=" + S(c.CharacterID()));
-	Q(database, "INSERT INTO shroud_original_character_alternate_abilities "
-		"SELECT * FROM character_alternate_abilities WHERE id=" + S(c.CharacterID()));
+	if (park) {
+		Q(database, "CREATE TABLE IF NOT EXISTS shroud_original_character_alternate_abilities "
+			"LIKE character_alternate_abilities");
+		Q(database, "DELETE FROM shroud_original_character_alternate_abilities WHERE id=" + S(c.CharacterID()));
+		Q(database, "INSERT INTO shroud_original_character_alternate_abilities "
+			"SELECT * FROM character_alternate_abilities WHERE id=" + S(c.CharacterID()));
+	}
 	Q(database, "DELETE FROM character_alternate_abilities WHERE id=" + S(c.CharacterID()));
 	std::set<uint32_t> granted;
 	for (auto rank_id : t.free_abilities) {
@@ -779,8 +781,8 @@ void PersistFormAAOwnership(Client &c, const SpiritShroud::Template &t)
 			S(c.CharacterID()) + "," + S(rank->base_ability->first_rank_id) + "," +
 			S(rank->current_value) + ",0)");
 	}
-	LogInfo("Client [{}] form [{}]: [{}] AA grants persisted; original rows parked",
-		c.GetCleanName(), t.id, granted.size());
+	LogInfo("Client [{}] form [{}]: [{}] AA grants persisted; original rows {}",
+		c.GetCleanName(), t.id, granted.size(), park ? "parked" : "already in escrow");
 }
 
 void RestoreFormAAOwnership(Client &c)
@@ -842,7 +844,9 @@ void Client::EnterNativeShroud(uint32_t template_id, bool script_granted)
 	m_shroud_saved_texture     = texture;
 	m_shroud_saved_helmtexture = helmtexture;
 	m_shroud_saved_size        = size;
-	SaveShroudSnapshot(t.id, true);
+	if (!m_fall_escrow) {
+		SaveShroudSnapshot(t.id, true);
+	}
 
 	m_shrouded            = true;
 	m_shroud_id           = 0; // native forms are keyed by m_spirit_shroud_template
@@ -954,17 +958,21 @@ void Client::EnterNativeShroud(uint32_t template_id, bool script_granted)
 		"REPLACE INTO spirit_shroud_experience_state(character_id," + std::string(ExperienceColumns) +
 		") VALUES (" + S(CharacterID()) + "," + ExperienceValues(database, experience) + ")");
 
-	Q(database,
-		"INSERT INTO spirit_shroud_state(character_id) VALUES (" + S(CharacterID()) +
-		") ON DUPLICATE KEY UPDATE character_id=character_id");
-	Q(database,
-		"UPDATE spirit_shroud_state SET template_id=" + S(t.id) + ",revision=revision+1 WHERE character_id=" +
-		S(CharacterID()));
+	if (!m_fall_escrow) {
+		Q(database,
+			"INSERT INTO spirit_shroud_state(character_id) VALUES (" + S(CharacterID()) +
+			") ON DUPLICATE KEY UPDATE character_id=character_id");
+		Q(database,
+			"UPDATE spirit_shroud_state SET template_id=" + S(t.id) + ",revision=revision+1 WHERE character_id=" +
+			S(CharacterID()));
+	}
 	auto state = Q(database,
 		"SELECT revision FROM spirit_shroud_state WHERE character_id=" + S(CharacterID()));
 	m_spirit_shroud_revision = state.RowCount() ? N(state.begin()[0]) : 0;
 
-	SnapshotInventoryForForm(*this);
+	if (!m_fall_escrow) {
+		SnapshotInventoryForForm(*this);
+	}
 	IssueNativeStarterItems(t);
 
 	// Appearance + transform (same order as the quest path).
@@ -993,7 +1001,7 @@ void Client::EnterNativeShroud(uint32_t template_id, bool script_granted)
 
 	// Ownership must exist in the database before the reload, or the character
 	// load hands the client its old AA set (upstream model).
-	PersistFormAAOwnership(*this, t);
+	PersistFormAAOwnership(*this, t, !m_fall_escrow);
 
 	// Same-zone reload: the client rebuilds from the zone-in profile, which the
 	// connect path marshals from the form m_pp set above. No transform packet.
@@ -1006,6 +1014,10 @@ void Client::EnterNativeShroud(uint32_t template_id, bool script_granted)
 
 void Client::RestoreNativeShroud(bool send_updates)
 {
+	if (m_fall_escrow) {
+		RestoreFallEscrow(send_updates);
+		return;
+	}
 	if (!IsSpiritShrouded() || !m_shroud_saved_valid) {
 		throw std::runtime_error("shroud state changed");
 	}
@@ -1552,6 +1564,11 @@ bool Client::LoadSpiritShroudState()
 {
 	m_spirit_shroud_template    = 0;
 	m_spirit_shroud_revision    = 0;
+	m_spirit_shroud_session_id  = 0;
+	m_fall_escrow               = false;
+	m_fall_shrouded             = false;
+	m_fall_run                  = 0;
+	m_fall_instance             = 0;
 	m_spirit_shroud_definition.reset();
 	m_spirit_shroud_aa_ranks.clear();
 	m_pp.shroud_native_stats_valid    = false;
@@ -1562,7 +1579,7 @@ bool Client::LoadSpiritShroudState()
 	}
 	try {
 		auto r = database.QueryDatabase(
-			"SELECT template_id,revision FROM spirit_shroud_state WHERE character_id=" +
+			"SELECT template_id,revision,active_session_id FROM spirit_shroud_state WHERE character_id=" +
 			S(CharacterID()), false);
 		// Missing storage is only tolerable while the feature is disabled;
 		// an enabled server with missing tables is a deployment error.
@@ -1582,8 +1599,24 @@ bool Client::LoadSpiritShroudState()
 			throw std::runtime_error("shroud invalid active identity");
 		}
 		const auto revision = N(row[1]);
+		const auto session = row[2] ? N(row[2]) : 0;
 		if (!id) {
 			return true; // not shrouded
+		}
+		if (session) {
+			try {
+				auto active = Q(database, "SELECT inventory_policy,template_id,phase FROM spirit_shroud_sessions WHERE id=" + S(session));
+				if (active.RowCount() == 1 && N(active.begin()[0]) == 2 && N(active.begin()[1]) == id &&
+					active.begin()[2] && std::string(active.begin()[2]) == "active") {
+					m_spirit_shroud_session_id = session;
+					m_fall_escrow = true;
+					m_fall_shrouded = true;
+					m_fall_run = uint64_t(GetSharedTaskId());
+					m_fall_instance = zone ? zone->GetInstanceID() : 0;
+					ReapplyNativeShroud(uint32_t(id));
+					return true;
+				}
+			} catch (const std::exception &) {}
 		}
 		auto definitions = Catalog(uint32_t(id), true);
 		if (definitions.size() != 1) {
@@ -2006,3 +2039,6 @@ void Client::Handle_OP_SpiritShroudBank(const EQApplicationPacket *p)
 	};
 	decline();
 }
+
+#include "fall_selector.inc"
+#include "fall_escrow.inc"

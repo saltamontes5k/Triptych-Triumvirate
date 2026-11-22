@@ -30,6 +30,8 @@ class ExpeditionRequest;
 class Group;
 class ClientAchievementState;
 class NPC;
+class Corpse;
+class InventorySessionLease;
 class Object;
 class Raid;
 class Seperator;
@@ -695,6 +697,25 @@ bool RemoveItemByItemUniqueId(const std::string &item_unique_id, uint32 quantity
 	bool CanAcceptSpiritShroudResurrection(uint32_t corpse_id);
 	bool SettleSpiritShroudResurrection(uint32_t corpse_id, uint32_t spell_id, uint64_t offered_loss, bool &handled);
 	bool ProcessSpiritShroudCompletion();
+	// Fall of Illsalin monster-mission panel (RoF2 native task journal; the four
+	// OP_FallMonster* opcodes). The provider reads the Fall role table and writes
+	// only fall_shroud_choices; it does not enter a form or touch a session.
+	void SendFallOfIllsalinCatalogue();
+	std::optional<uint32_t> FallShroudSelectedTemplate(uint64_t run);
+	bool SelectFallShroudRole(uint64_t run, uint32_t template_id);
+	// Fall 920243 full escrow (sessions + 17 shroud_original_* tables).
+	bool EnterFallEscrow(uint32_t template_id, uint64_t run, uint32_t instance);
+	bool RestoreFallEscrow(bool send_updates);
+	bool HasFallOfIllsalinProfile(uint64_t run, uint32_t instance);
+	bool EnterFallOfIllsalin(NPC &stillpool);
+	bool ExitFallOfIllsalin(uint64_t run, uint32_t instance, NPC &draygun);
+	bool RegisterFallOfIllsalinCommanderCorpse(uint64_t run, uint32_t instance, Corpse &corpse);
+	bool ApplyFallEscrow(uint64_t run, uint32_t template_id);
+	// Inventory admission lease (housing_inventory_sessions). Claimed before the
+	// character profile loads; released only after full Client teardown.
+	bool ClaimInventorySession(uint32 character_id, uint32 account_id, uint32 zone_id, uint16 instance_id);
+	bool HasInventorySessionReservation() const;
+	void ReleaseInventorySession();
 
 	void SetPetCommandState(int button, int state);
 
@@ -2838,6 +2859,12 @@ private:
 	uint8                m_spirit_shroud_resource_refreshes = 0;
 	std::set<uint32_t>   m_spirit_shroud_aa_ranks;
 	std::shared_ptr<const SpiritShroud::Template> m_spirit_shroud_definition;
+	uint64_t             m_spirit_shroud_session_id = 0;
+	bool                 m_fall_escrow = false;
+	bool                 m_fall_shrouded = false;
+	uint64_t             m_fall_run = 0;
+	uint32_t             m_fall_instance = 0;
+	std::shared_ptr<InventorySessionLease> m_inventory_session_lease;
 	uint32               m_shroud_points_spent       = 0;
 	// Lower-cased /friend list names (friends table, type 1); loaded at zone-in
 	// and refreshed on OP_FriendsWho. Empty when the rule is off.
