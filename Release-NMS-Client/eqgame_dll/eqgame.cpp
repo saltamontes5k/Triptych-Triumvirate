@@ -461,16 +461,14 @@ static int EvolveAppendRow(void *ctrl, void *item, int tag, int pctOv,
 
   void *cxRow = nullptr;
   build(&cxRow, empty);
-  // sub_857EB0 (the insert behind rowAdd) takes a sorted path when bit 0x40000
-  // of ctrl+0x274 is set: it positions the row by comparing an EMPTY new row,
-  // then re-sorts, so the index it returns is stale - the columns below then
-  // land on the wrong row and one row ends up blank. Insert unsorted (the
-  // post-pass refresh sorts with the columns already in place).
-  DWORD *sortFlag = (DWORD *)((char *)ctrl + 628);
-  DWORD savedFlag = *sortFlag;
-  *sortFlag = savedFlag & ~0x40000u;
+  // Insert exactly like the stock populate does (sort flag untouched). The
+  // sorted path positions an EMPTY new row and returns a stale index, but the
+  // tag scan below locates the row wherever it landed, so the stale index no
+  // longer matters. The unsorted append this replaced skips the control's
+  // cell-storage path: three column writes (insert-time, tag-scanned, and the
+  // post-refresh rewrite) all landed on the scan-verified row and the first
+  // appended row still rendered blank - the cells themselves never existed.
   int row = rowAdd(ctrl, &cxRow, -1, tag, 0, nullptr);
-  *sortFlag = savedFlag;
   // The control may move the row during the insert; the tag travels with it,
   // so locate the row that actually carries our tag and write the columns
   // there.
