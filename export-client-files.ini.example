@@ -1,0 +1,3 @@
+; Copy this file to export-client-files.ini and set your EQ client folder.
+; export-client-files.bat reads CLIENT_DIR when no argument is given.
+CLIENT_DIR=C:\Path\To\EverQuest

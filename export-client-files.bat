@@ -1,16 +1,40 @@
 @echo off
 REM export-client-files.bat — generates the 4 DB-derived client data files
 REM and copies them into <client>\ and <client>\Resources\
-REM Usage: export-client-files.bat ^<your-EQ-client-folder^>
+REM Usage: export-client-files.bat [^<EQ-client-folder^>]
+REM   The folder can also live in export-client-files.ini next to this script:
+REM       CLIENT_DIR=<client-root>
+REM   A command-line argument always wins over the ini value.
 
 setlocal enabledelayedexpansion
 
-if "%~1"=="" (
+set "INIFILE=%~dp0export-client-files.ini"
+set "CLIENT="
+
+REM 1) command-line argument
+if not "%~1"=="" set "CLIENT=%~1"
+
+REM 2) ini fallback
+if not defined CLIENT if exist "%INIFILE%" (
+    for /f "usebackq tokens=1,* delims==" %%A in ("%INIFILE%") do (
+        if /i "%%A"=="CLIENT_DIR" if not "%%B"=="" set "CLIENT=%%B"
+    )
+)
+
+REM strip surrounding quotes and up to four trailing spaces from the ini value
+if defined CLIENT set "CLIENT=%CLIENT:"=%"
+for /l %%I in (1,1,4) do if defined CLIENT if "!CLIENT:~-1!"==" " set "CLIENT=!CLIENT:~0,-1!"
+
+if not defined CLIENT (
     echo Usage: export-client-files.bat ^<EQ-client-folder^>
+    echo    or set CLIENT_DIR in "%INIFILE%"
     exit /b 1
 )
 
-set "CLIENT=%~1"
+if not exist "%CLIENT%\" (
+    echo ERROR: client folder [%CLIENT%] does not exist.
+    exit /b 1
+)
 set "EXEDIR=%~dp0Release-NMS-Server\Build\bin\Release"
 set "EXPORT=%EXEDIR%\export"
 

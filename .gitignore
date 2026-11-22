@@ -130,4 +130,5 @@ __pycache__/
 /tmp_ida_steps*.json
 /tmp_populate_disasm.txt
 /tmp_original_zon_authored_actor_catalog.h
-
+# Local client path for export-client-files.bat (per machine)
+/export-client-files.ini
