@@ -50,14 +50,26 @@ if exist "%PERL_DIR%\bin\perl.exe" (
 
 rem ---- MariaDB client tools for the manifest auto-updater (needs mysql/mysqldump on PATH) ----
 set "MYSQL_BIN="
-if exist "%ProgramFiles%\MariaDB 12.3\bin\mysql.exe" set "MYSQL_BIN=%ProgramFiles%\MariaDB 12.3\bin"
-if not defined MYSQL_BIN if exist "%ProgramFiles%\MariaDB 11.4\bin\mysql.exe" set "MYSQL_BIN=%ProgramFiles%\MariaDB 11.4\bin"
-if not defined MYSQL_BIN if exist "%ProgramFiles%\MariaDB\bin\mysql.exe" set "MYSQL_BIN=%ProgramFiles%\MariaDB\bin"
+rem ---- mysqldump.exe is the binary the migration updater actually spawns for its
+rem ---- pre-migration backup; mysql.exe alone is not enough. Under a non-interactive
+rem ---- launch (task scheduler / WMI) the WARNING below is never seen, so a miss also
+rem ---- writes logs\mariadb_tools_missing.txt. A stuck backup here hung the whole boot
+rem ---- on 2026-11-21; the world-side updater now bounds and skips, but resolving the
+rem ---- binary here keeps the backup path working.
+if exist "%ProgramFiles%\MariaDB 12.3\bin\mysqldump.exe" set "MYSQL_BIN=%ProgramFiles%\MariaDB 12.3\bin"
+if not defined MYSQL_BIN if exist "%ProgramFiles%\MariaDB 11.4\bin\mysqldump.exe" set "MYSQL_BIN=%ProgramFiles%\MariaDB 11.4\bin"
+if not defined MYSQL_BIN if exist "%ProgramFiles%\MariaDB\bin\mysqldump.exe" set "MYSQL_BIN=%ProgramFiles%\MariaDB\bin"
+if not defined MYSQL_BIN for /d %%D in ("%ProgramFiles%\MariaDB*") do (
+    if not defined MYSQL_BIN if exist "%%D\bin\mysqldump.exe" set "MYSQL_BIN=%%D\bin"
+)
 if defined MYSQL_BIN (
     set "PATH=%MYSQL_BIN%;%PATH%"
     echo MariaDB client tools found at %MYSQL_BIN%
 ) else (
-    echo WARNING: MariaDB client tools not found - manifest DB backups will fail
+    echo WARNING: MariaDB client tools ^(mysqldump.exe^) not found - the migration
+    echo WARNING: updater may stall or skip its pre-migration backup.
+    echo WARNING: See logs\mariadb_tools_missing.txt
+    > "%~dp0Release-NMS-Server\Build\bin\Release\logs\mariadb_tools_missing.txt" echo MariaDB client tools ^(mysqldump.exe^) were not found when start-servers.bat ran at %DATE% %TIME%. The migration updater may hang or skip its pre-migration backup. Install the MariaDB client tools or fix the MYSQL_BIN block in start-servers.bat.
 )
 
 rem ---- Each service gets its own window so you can watch it, and nothing is
