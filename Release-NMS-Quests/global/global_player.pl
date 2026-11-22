@@ -151,6 +151,17 @@ sub EVENT_ENTERZONE {
         $client->BuffFadeBySpellID(44034); # Clay Toughening II
         $client->RemoveShroudSilent();
     }
+
+    # NMS: Defending the Lair cleanup. The dragon shroud (spirit template
+    # 140555, race 49) that leaves soldungb v44 -- zone-out, bind release,
+    # instance expiry -- is restored here. The dragon hull is only ever worn
+    # inside the version 44 expedition (kept in sync with
+    # #Defending_the_Lair_Controller.lua).
+    if (!$client->GetGM()
+        && $client->GetShroudID() == 140555
+        && !($zonesn eq 'soldungb' && $client->GetZoneInstanceVersion() == 44)) {
+        $client->RemoveShroudSilent();
+    }
 }
 
 sub EVENT_RESPAWN {
