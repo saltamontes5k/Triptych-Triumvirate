@@ -753,8 +753,8 @@ static void EvolveTabAppendPass() {
     static unsigned __int64 childLogged[128];
     static int childLoggedCount = 0;
     int childAppended = 0;
-    // Augment rows this pass appended (slot -> the pct/act overrides used),
-    // for the post-refresh column rewrite.
+    // Augment rows this pass appended (tag slot -> the pct/act overrides
+    // used), for the post-refresh column rewrite.
     static int rwSlot[256];
     static int rwPct[256];
     static int rwAct[256];
@@ -831,21 +831,27 @@ static void EvolveTabAppendPass() {
               break;
             }
           }
-          // Tag the row with 0x40000000 | slot so the client's "Toggle
-          // Selected" resolves this row to the augment, not to its parent.
-          const int slot = childAppended;
-          childUids[childAppended++] = cuid;
-          g_childRowUids[slot] = cuid;
-          g_childRowCount = slot + 1;
-          int rowIdx = EvolveAppendRow(
-              ctrl, child, (int)(0x40000000u | (unsigned)slot), pct, act);
-          appended = true;
-          if (rowIdx >= 0 && rwCount < 256) {
-            rwSlot[rwCount] = slot;
-            rwPct[rwCount] = pct;
-            rwAct[rwCount] = act;
-            rwCount++;
-          }
+            // Tag the row with 0x40000000 | (slot + 1) so the client's
+            // "Toggle Selected" resolves this row to the augment, not to its
+            // parent. The +1 is load-bearing: the stock paint loop
+            // (sub_856D10) special-cases a row whose tag is EXACTLY
+            // 0x40000000 and routes it to vtable+364 instead of the cell
+            // draw, which silently blanked the first appended row in every
+            // build before this one.
+            const int slot = childAppended;
+            const int tagSlot = slot + 1;
+            childUids[childAppended++] = cuid;
+            g_childRowUids[tagSlot] = cuid;
+            g_childRowCount = tagSlot + 1;
+            int rowIdx = EvolveAppendRow(
+                ctrl, child, (int)(0x40000000u | (unsigned)tagSlot), pct, act);
+            appended = true;
+            if (rowIdx >= 0 && rwCount < 256) {
+              rwSlot[rwCount] = tagSlot;
+              rwPct[rwCount] = pct;
+              rwAct[rwCount] = act;
+              rwCount++;
+            }
           bool once = true;
           for (int k = 0; k < childLoggedCount; k++) {
             once = once && childLogged[k] != cuid;
@@ -867,7 +873,7 @@ static void EvolveTabAppendPass() {
         EvoDiag("child walk listed=%d appended=%d uids=%d", listedCount,
                 childAppended, g_evolveUidCount);
       }
-      g_childRowCount = childAppended;
+      g_childRowCount = childAppended ? childAppended + 1 : 0;
       g_childArrThis = arrThis;
       g_childBound = bound;
     }
