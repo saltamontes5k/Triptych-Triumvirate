@@ -309,7 +309,14 @@ static DWORD EvoRebase(DWORD staticVa) {
 }
 
 // Phase-2 diagnostics: nms_client_evolve.log records the tap/append chain so
-// a missing aug row names the stage that dropped it.
+// a missing aug row names the stage that dropped it. Off in shipped builds -
+// the log grows by tens of KB per login and only matters while the tab itself
+// is being debugged. Build with /DNMS_EVOLVE_DIAG=1 to get it back.
+#ifndef NMS_EVOLVE_DIAG
+#define NMS_EVOLVE_DIAG 0
+#endif
+
+#if NMS_EVOLVE_DIAG
 static void EvoDiag(const char *fmt, ...) {
   FILE *f = fopen("nms_client_evolve.log", "a");
   if (!f) {
@@ -326,6 +333,11 @@ static void EvoDiag(const char *fmt, ...) {
   fprintf(f, "\n");
   fclose(f);
 }
+#else
+// Diagnostics compiled out: the call sites stay in the source, the shipped
+// build makes every one of them a no-op and no log file is ever opened.
+#define EvoDiag(...) ((void)0)
+#endif
 
 // Rows built from socketed augments carry tag 0x40000000 | slot; the item
 // accessor is hooked to map that back to the augment CONTENTS so the client's
