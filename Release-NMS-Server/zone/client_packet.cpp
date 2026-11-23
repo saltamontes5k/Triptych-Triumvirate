@@ -10171,7 +10171,10 @@ void Client::Handle_OP_Ignore(const EQApplicationPacket *app)
 
 void Client::Handle_OP_Illusion(const EQApplicationPacket *app)
 {
-	if (app->size != sizeof(Illusion_Struct)) {
+	// RoF2+ clients send the SoF-era 256-byte Illusion_Struct with 80 trailing
+	// bytes appended (336 total). The prefix layout is unchanged and only the
+	// race field (offset 68) is read here.
+	if (app->size != sizeof(Illusion_Struct) && app->size != 336) {
 		LogError("Received invalid sized OP_Illusion: got [{}], expected [{}]", app->size, sizeof(Illusion_Struct));
 		DumpPacket(app);
 		return;
@@ -10186,17 +10189,22 @@ void Client::Handle_OP_Illusion(const EQApplicationPacket *app)
 		return;
 	}
 
-	Illusion_Struct* bnpc = (Illusion_Struct*)app->pBuffer;
+	Illusion_Struct bnpc;
+	memcpy(&bnpc, app->pBuffer, sizeof(bnpc));
 	//these need to be implemented
 	/*
-	texture		= bnpc->texture;
-	helmtexture	= bnpc->helmtexture;
-	luclinface	= bnpc->luclinface;
+	texture		= bnpc.texture;
+	helmtexture	= bnpc.helmtexture;
+	luclinface	= bnpc.luclinface;
 	*/
-	race = bnpc->race;
+	race = bnpc.race;
 	size = 0;
 
-	entity_list.QueueClients(this, app);
+	// rebroadcast at the canonical 256-byte size every client version accepts
+	auto outapp = new EQApplicationPacket(OP_Illusion, sizeof(Illusion_Struct));
+	memcpy(outapp->pBuffer, &bnpc, sizeof(Illusion_Struct));
+	entity_list.QueueClients(this, outapp);
+	safe_delete(outapp);
 	return;
 }
 

@@ -1,5 +1,629 @@
 #include "database_update.h"
 
+static const std::string kDodhProgressionSQL = [] {
+	std::string s;
+	s += R"DODH503P0(-- Depths of Darkhollow progression - additive EQS port (v503 candidate).
+-- Source release: peq-rof2-2026-11-21-darkhollow-progression (nightstalker6669/EQEmu-Database).
+-- Source migrations: migrations/darkhollow-progression/10-ADD-PROGRESSION-SCHEMA.sql
+--                    migrations/darkhollow-progression/20-APPLY-PROGRESSION.sql
+-- Task IDs: 920251, 920252, 920253, 920254, 920255, 920270, 920271, 920272,
+--           920273, 920275, 920276, 920277, 920278, 920279, 920280, 920281,
+--           920282, 920283, 920284.
+-- Additive only: stock PEQ rows are never deleted or updated. The fork's
+--   DELETE spawn2 260808 / DELETE loottable_entries (91494,107161) and its
+--   UPDATEs of task_activities 505745 and npc_types 354311/363064 are
+--   intentionally NOT ported.
+-- All fork coordinates are EQEmu X,Y,Z and are preserved as-is.
+-- Every string is decoded from the fork's HEX encoding to readable UTF-8.
+-- Section 1: 18 new dodh_* tables from the fork schema (idempotent DDL).
+CREATE TABLE IF NOT EXISTS `dodh_longshadow_item_sources` (
+  `item_guid` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `character_id` int(10) unsigned NOT NULL,
+  `shared_task_id` bigint(20) unsigned NOT NULL,
+  `accepted_time` int(10) unsigned NOT NULL,
+  `task_id` int(10) unsigned NOT NULL,
+  `instance_id` int(10) unsigned NOT NULL,
+  `item_id` int(10) unsigned NOT NULL,
+  `source_kind` enum('dustspirit_note','shadowspin_corpse','poisonmaster_corpse','ryianna_orb','traitor_chest','bellfast_mines_memory','bellfast_clicktok_gem','bellfast_therimel_gem','bellfast_zlixtil_gem','bellfast_bilitan_gem','bellfast_alpha_larva_meat') NOT NULL,
+  `inventory_guid` int(10) unsigned DEFAULT NULL,
+  PRIMARY KEY (`item_guid`),
+  UNIQUE KEY `one_original_source` (`shared_task_id`,`source_kind`),
+  KEY `sources_by_occurrence` (`shared_task_id`,`source_kind`),
+  CONSTRAINT `longshadow_inventory_guid_valid` CHECK (`inventory_guid` > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+CREATE TABLE IF NOT EXISTS `dodh_longshadow_turnins` (
+  `shared_task_id` bigint(20) unsigned NOT NULL,
+  `task_id` int(10) unsigned NOT NULL,
+  `activity_id` int(10) unsigned NOT NULL,
+  `character_id` int(10) unsigned NOT NULL,
+  `item_guid` int(10) unsigned NOT NULL,
+  `request_key` char(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `effect_applied` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`shared_task_id`,`activity_id`),
+  UNIQUE KEY `one_settlement_per_item` (`item_guid`),
+  UNIQUE KEY `one_settlement_per_request` (`request_key`),
+  CONSTRAINT `dodh_longshadow_turnins_ibfk_1` FOREIGN KEY (`item_guid`) REFERENCES `dodh_longshadow_item_sources` (`item_guid`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+CREATE TABLE IF NOT EXISTS `dodh_longshadow_scene_effects` (
+  `request_key` char(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `shared_task_id` bigint(20) unsigned NOT NULL,
+  `task_id` int(10) unsigned NOT NULL,
+  `activity_id` int(10) unsigned NOT NULL,
+  `source_item_guid` int(10) unsigned NOT NULL,
+  `character_id` int(10) unsigned NOT NULL,
+  `instance_id` int(10) unsigned NOT NULL,
+  `actor_type` int(10) unsigned NOT NULL,
+  `materialized` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `terminal` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `prepared_item_id` int(10) unsigned DEFAULT NULL,
+  `death_character_id` int(10) unsigned DEFAULT NULL,
+  `death_x` float DEFAULT NULL,
+  `death_y` float DEFAULT NULL,
+  `death_z` float DEFAULT NULL,
+  `death_heading` float DEFAULT NULL,
+  `loot_item_id` int(10) unsigned DEFAULT NULL,
+  `loot_character_id` int(10) unsigned DEFAULT NULL,
+  `loot_item_guid` int(10) unsigned DEFAULT NULL,
+  PRIMARY KEY (`request_key`),
+  UNIQUE KEY `one_run_effect` (`shared_task_id`,`activity_id`),
+  UNIQUE KEY `dodh_scene_run_loot_guid` (`shared_task_id`,`loot_character_id`,`loot_item_guid`),
+  KEY `dodh_scene_exact_source` (`source_item_guid`),
+  CONSTRAINT `dodh_scene_exact_source` FOREIGN KEY (`source_item_guid`) REFERENCES `dodh_longshadow_item_sources` (`item_guid`),
+  CONSTRAINT `dodh_scene_exact_turnin` FOREIGN KEY (`request_key`) REFERENCES `dodh_longshadow_turnins` (`request_key`),
+  CONSTRAINT `dodh_scene_valid_state` CHECK (`materialized` in (0,1) and `terminal` in (0,1) and `terminal` <= `materialized`),
+  CONSTRAINT `dodh_scene_prepared_loot` CHECK (`prepared_item_id` is null and `materialized` = 0 or `prepared_item_id` is not null and (`actor_type` = 354920 and `prepared_item_id` = 54607 or `actor_type` = 363035 and `prepared_item_id` in (86568,86569,86570,86571,86572))),
+  CONSTRAINT `dodh_scene_death_shape` CHECK (`death_character_id` is null and `death_x` is null and `death_y` is null and `death_z` is null and `death_heading` is null and `loot_item_id` is null and `terminal` = 0 or `materialized` = 1 and `death_character_id` is not null and `death_character_id` > 0 and `death_x` is not null and `death_y` is not null and `death_z` is not null and `death_heading` is not null and `loot_item_id` is not null and `loot_item_id` = `prepared_item_id` and (`actor_type` = 354920 and `loot_item_id` = 54607 or `actor_type` = 363035 and `loot_item_id` in (86568,86569,86570,86571,86572))),
+  CONSTRAINT `dodh_scene_loot_shape` CHECK (`terminal` = 0 and `loot_character_id` is null and `loot_item_guid` is null or `terminal` = 1 and `death_character_id` is not null and `loot_character_id` is not null and `loot_character_id` > 0 and `loot_item_guid` is not null and `loot_item_guid` between 1 and 2147483647)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+CREATE TABLE IF NOT EXISTS `dodh_bellfast_hive_chests` (
+  `shared_task_id` bigint(20) unsigned NOT NULL,
+  `accepted_time` int(10) unsigned NOT NULL,
+  `instance_id` int(10) unsigned NOT NULL,
+  `killed_by` int(10) unsigned NOT NULL,
+  `x` float NOT NULL,
+  `y` float NOT NULL,
+  `z` float NOT NULL,
+  `heading` float NOT NULL,
+  `opened_by` int(10) unsigned DEFAULT NULL,
+  PRIMARY KEY (`shared_task_id`),
+  CONSTRAINT `dodh_bellfast_hive_chest_identity` CHECK (`shared_task_id` > 0 and `accepted_time` > 0 and `instance_id` > 0 and `killed_by` > 0 and (`opened_by` is null or `opened_by` > 0))
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+CREATE TABLE IF NOT EXISTS `dodh_bellfast_korlach_kills` (
+  `shared_task_id` bigint(20) unsigned NOT NULL,
+  `accepted_time` int(10) unsigned NOT NULL,
+  `instance_id` int(10) unsigned NOT NULL,
+  `spawn_id` int(10) unsigned NOT NULL,
+  `npc_type_id` int(10) unsigned NOT NULL,
+  `killed_by` int(10) unsigned NOT NULL,
+  PRIMARY KEY (`shared_task_id`,`spawn_id`),
+  CONSTRAINT `dodh_bellfast_korlach_kill_identity` CHECK (`shared_task_id` > 0 and `accepted_time` > 0 and `instance_id` > 0 and `spawn_id` > 0 and `killed_by` > 0 and `npc_type_id` between 349033 and 349043)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+CREATE TABLE IF NOT EXISTS `dodh_bellfast_korlach_settings` (
+  `task_id` int(10) unsigned NOT NULL,
+  `required_kills` int(10) unsigned NOT NULL,
+  PRIMARY KEY (`task_id`),
+  CONSTRAINT `dodh_bellfast_korlach_settings_exact` CHECK (`task_id` = 920273 and `required_kills` between 1 and 55)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+CREATE TABLE IF NOT EXISTS `dodh_bellfast_neran_crossings` (
+  `shared_task_id` bigint(20) unsigned NOT NULL,
+  `accepted_time` int(10) unsigned NOT NULL,
+  `instance_id` int(10) unsigned NOT NULL,
+  `character_id` int(10) unsigned NOT NULL,
+  `caster_entity_id` smallint(5) unsigned NOT NULL,
+  `spell_id` int(10) unsigned NOT NULL,
+  `from_x` float NOT NULL,
+  `from_y` float NOT NULL,
+  `from_z` float NOT NULL,
+  `to_x` float NOT NULL,
+  `to_y` float NOT NULL,
+  `to_z` float NOT NULL,
+  PRIMARY KEY (`shared_task_id`,`character_id`),
+  CONSTRAINT `dodh_bellfast_neran_crossing_exact` CHECK (`accepted_time` > 0 and `instance_id` > 0 and `character_id` > 0 and `caster_entity_id` > 0 and `spell_id` = 8403 and `to_y` < `from_y`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+CREATE TABLE IF NOT EXISTS `dodh_bellfast_neran_runs` (
+  `shared_task_id` bigint(20) unsigned NOT NULL,
+  `accepted_time` int(10) unsigned NOT NULL,
+  `instance_id` int(10) unsigned NOT NULL,
+  `opened_by` int(10) unsigned NOT NULL,
+  `phase` tinyint(3) unsigned NOT NULL,
+  PRIMARY KEY (`shared_task_id`),
+  CONSTRAINT `dodh_bellfast_neran_run_exact` CHECK (`shared_task_id` > 0 and `accepted_time` > 0 and `instance_id` > 0 and `opened_by` > 0 and `phase` in (0,1,2))
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+CREATE TABLE IF NOT EXISTS `dodh_longshadow_note_events` (
+  `shared_task_id` bigint(20) unsigned NOT NULL,
+  `character_id` int(10) unsigned NOT NULL,
+  `accepted_time` int(10) unsigned NOT NULL,
+  PRIMARY KEY (`shared_task_id`)
+)DODH503P0";
+	s += R"DODH503P1() ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+CREATE TABLE IF NOT EXISTS `dodh_longshadow_orb_deaths` (
+  `shared_task_id` bigint(20) unsigned NOT NULL,
+  `actor_type` int(10) unsigned NOT NULL,
+  `spawn_id` int(10) unsigned NOT NULL,
+  `character_id` int(10) unsigned NOT NULL,
+  `accepted_time` int(10) unsigned NOT NULL,
+  `instance_id` int(10) unsigned NOT NULL,
+  `x` float NOT NULL,
+  `y` float NOT NULL,
+  `z` float NOT NULL,
+  `heading` float NOT NULL,
+  PRIMARY KEY (`shared_task_id`),
+  CONSTRAINT `dodh_orb_death_source` CHECK (`actor_type` = 354311 and `spawn_id` = 262895),
+  CONSTRAINT `dodh_orb_death_scope` CHECK (`shared_task_id` > 0 and `character_id` > 0 and `accepted_time` > 0 and `instance_id` > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+CREATE TABLE IF NOT EXISTS `dodh_longshadow_scene_fixtures` (
+  `actor_type` int(10) unsigned NOT NULL,
+  `zone_id` smallint(5) unsigned NOT NULL,
+  `zone_version` tinyint(3) unsigned NOT NULL,
+  `x` float NOT NULL,
+  `y` float NOT NULL,
+  `z` float NOT NULL,
+  `heading` float NOT NULL,
+  `loottable_id` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`actor_type`),
+  CONSTRAINT `dodh_scene_fixture_route` CHECK (`actor_type` = 354920 and `zone_id` = 354 and `zone_version` = 1 and `loottable_id` = 0 or `actor_type` = 363035 and `zone_id` = 363 and `zone_version` = 1 and `loottable_id` > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+CREATE TABLE IF NOT EXISTS `dodh_longshadow_tail_tuning` (
+  `id` int(10) unsigned NOT NULL,
+  `near_radius` float NOT NULL,
+  `far_radius` float NOT NULL,
+  `lost_seconds` int(10) unsigned NOT NULL,
+  `spotted_seconds` int(10) unsigned NOT NULL,
+  PRIMARY KEY (`id`),
+  CONSTRAINT `CONSTRAINT_1` CHECK (`id` = 1 and `near_radius` > 0 and `far_radius` > `near_radius` and `lost_seconds` > 0 and `spotted_seconds` > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+CREATE TABLE IF NOT EXISTS `dodh_longshadow_tail_wave_types` (
+  `stop` int(10) unsigned NOT NULL,
+  `ordinal` int(10) unsigned NOT NULL,
+  `npc_type_id` int(10) unsigned NOT NULL,
+  PRIMARY KEY (`stop`,`ordinal`),
+  CONSTRAINT `CONSTRAINT_1` CHECK (`stop` between 1 and 7 and `ordinal` between 1 and 4 and `npc_type_id` > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+CREATE TABLE IF NOT EXISTS `dodh_longshadow_traitor_chests` (
+  `shared_task_id` bigint(20) unsigned NOT NULL,
+  `accepted_time` int(10) unsigned NOT NULL,
+  `instance_id` int(10) unsigned NOT NULL,
+  `chamber` int(10) unsigned NOT NULL,
+  `x` float NOT NULL,
+  `y` float NOT NULL,
+  `z` float NOT NULL,
+  `heading` float NOT NULL,
+  `opened_by` int(10) unsigned DEFAULT NULL,
+  `first_boss_chamber` int(10) unsigned NOT NULL,
+  PRIMARY KEY (`shared_task_id`),
+  CONSTRAINT `CONSTRAINT_1` CHECK (`first_boss_chamber` between 1 and 3),
+  CONSTRAINT `CONSTRAINT_2` CHECK (`shared_task_id` > 0 and `accepted_time` > 0 and `instance_id` > 0 and `chamber` between 1 and 3),
+  CONSTRAINT `CONSTRAINT_3` CHECK (`opened_by` is null or `opened_by` > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+CREATE TABLE IF NOT EXISTS `dodh_longshadow_traitor_rooms` (
+  `chamber` int(10) unsigned NOT NULL,
+  `x` float NOT NULL,
+  `y` float NOT NULL,
+  `z` float NOT NULL,
+  `heading` float NOT NULL,
+  `boss_x` float NOT NULL,
+  `boss_y` float NOT NULL,
+  `boss_z` float NOT NULL,
+  `boss_heading` float NOT NULL,
+  PRIMARY KEY (`chamber`),
+  CONSTRAINT `CONSTRAINT_1` CHECK (`chamber` between 1 and 3)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+CREATE TABLE IF NOT EXISTS `dodh_longshadow_travel_events` (
+  `shared_task_id` bigint(20) unsigned NOT NULL,
+  `task_id` int(10) unsigned NOT NULL,
+  `activity_id` int(10) unsigned NOT NULL,
+  `character_id` int(10) unsigned NOT NULL,
+  `accepted_time` int(10) unsigned NOT NULL,
+  `instance_id` int(10) unsigned NOT NULL,
+  PRIMARY KEY (`shared_task_id`,`activity_id`,`character_id`),
+  CONSTRAINT `dodh_longshadow_travel_positive_scope` CHECK (`shared_task_id` > 0 and `character_id` > 0 and `accepted_time` > 0 and `instance_id` > 0),
+  CONSTRAINT `dodh_longshadow_travel_exact_activity` CHECK (`task_id` in (920251,920252) and `activity_id` = 0 or `task_id` = 920253 and `activity_id` in (1,4) or `task_id` = 920254 and `activity_id` in (0,1,2) or `task_id` = 920255 and `activity_id` in (0,2,3) or `task_id` = 920270 and `activity_id` = 0 or `task_id` in (920271,920272) and `activity_id` in (0,1,2) or `task_id` = 920273 and `activity_id` in (0,1,2,3))
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+
+CREATE TABLE IF NOT EXISTS `dodh_rakban_claims` (
+  `character_id` int(10) unsigned NOT NULL,
+  `route_id` tinyint(3) unsigned NOT NULL,
+  `class_id` tinyint(3) unsigned NOT NULL,
+  `item_id` int(10) unsigned NOT NULL,
+  `spell_id` int(10) unsigned NOT NULL,
+  `item_serial` int(11) NOT NULL,
+  PRIMARY KEY (`character_id`,`route_id`),
+  CONSTRAINT `dodh_rakban_claim_values` CHECK (`character_id` > 0 and `class_id` between 1 and 16 and `spell_id` = 0 and `item_serial` > 0 and (`route_id` between 1 and 5 and `item_id` = 85565 + `route_id` or `route_id` = 6 and `item_id` = 85575))
+) ENGINE=InnoDB DEFAULT CHARSET=ascii COLLATE=ascii_general_ci;
+
+CREATE TABLE IF NOT EXISTS `dodh_rakban_combines` (
+  `character_id` int(10) unsigned NOT NULL,
+  `recipe_id` int(10) unsigned NOT NULL,
+  `shroud_serial` int(11) NOT NULL,
+  `skull_serial` int(11) NOT NULL,
+  PRIMARY KEY (`character_id`),
+  CONSTRAINT `dodh_rakban_combine_values` CHECK (`character_id` > 0 and `recipe_id` > 0 and `shroud_serial` > 0 and `skull_serial` > 0 and `shroud_serial` <> `skull_serial`)
+) ENGINE=InnoDB DEFAULT CHARSET=ascii COLLATE=ascii_general_ci;
+
+
+-- Supporting table: the fork treats shared_task_average_level_policies as
+-- pre-existing, but EQS does not have it. Created here so the four policy
+-- rows below can be inserted without touching shared_task_admission_policies.
+CREATE TABLE IF NOT EXISTS `shared_task_average_level_policies` (
+  `task_id` INT UNSIGNED NOT NULL,
+  `minimum_average_level` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  `enabled` TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  PRIMARY KEY (`task_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+START TRANSACTION;
+
+-- Section 2: static content payload (idempotent inserts).
+
+-- tasks (19 rows)
+INSERT INTO `tasks` (`id`,`type`,`duration`,`duration_code`,`title`,`description`,`reward_text`,`reward_id_list`,`cash_reward`,`exp_reward`,`reward_method`,`reward_points`,`reward_point_type`,`min_level`,`max_level`,`level_spread`,`min_players`,`max_players`,`repeatable`,`faction_reward`,`completion_emote`,`replay_timer_group`,`replay_timer_seconds`,`request_timer_group`,`request_timer_seconds`,`dz_template_id`,`lock_activity_id`,`faction_amount`,`enabled`) VALUES
+(920251,1,21600,0,'Freeing an Elder','','',NULL,0,0,0,0,0,0,0,0,3,6,1,0,'',0,0,0,0,920251,-1,0,1),
+(920252,1,21600,0,'The Orb of Subversion','','',NULL,0,0,0,0,0,0,0,0,3,6,1,0,'',0,0,0,0,920252,-1,0,1),
+(920253,1,21600,0,'A Plea for Help','','',NULL,0,0,0,0,0,0,0,0,3,6,1,0,'',0,0,0,0,920253,-1,0,1),
+(920254,1,21600,0,'Trailing Longshadow','','',NULL,0,0,0,0,0,0,0,0,3,6,1,0,'',0,0,0,0,920254,-1,0,1),
+(920255,1,21600,0,'Confronting a Traitor','','',NULL,0,0,0,0,0,0,0,0,3,6,1,0,'',0,0,0,0,920255,-1,0,1),
+(920270,1,21600,0,'Find Fibblebrap, The Mines','','',NULL,0,0,0,0,0,0,0,0,3,6,1,0,'',0,0,0,0,920270,-1,0,1),
+(920271,1,21600,0,'Find Fibblebrap, Lost Caverns','','',NULL,0,0,0,0,0,0,0,0,3,6,1,0,'',0,0,0,0,920271,-1,0,1),
+(920272,1,21600,0,'Find Fibblebrap, The Hive','','',NULL,0,0,0,0,0,0,0,0,3,6,1,0,'',0,0,0,0,920272,-1,0,1),
+(920273,1,21600,0,'Find Fibblebrap, The Korlach','','',NULL,0,0,0,0,0,0,0,0,3,6,1,0,'',0,0,0,0,920273,-1,0,1),
+(920275,1,21600,0,'The Search for Coral','Enter the Lair of the Korlach and recover a coral sample from the ritual chamber.','','86685|86686',0,0,0,0,0,65,0,10,3,6,1,0,'',0,0,0,0,920275,-1,0,1),
+(920276,1,21600,0,'Learning the Power','Take the magical coral into the lair and use it on a young witheran.','','86705|86706',0,0,0,0,0,65,0,10,3,6,1,0,'',0,0,0,0,920276,-1,0,1),
+(920277,1,21600,0,'Discovering the Secret','Bring Widdlethorpe samples of witheran skin, basilisk tongue and witheran feeder guts.','','86733|86734',0,0,0,0,0,65,0,10,3,6,1,0,'',0,0,0,0,920277,-1,0,1),
+(920278,1,21600,0,'Taking Control','Discover who controls the Korlach, break their hold and return to Widdlethorpe.','','86753|86754',0,0,0,0,0,65,0,10,3,6,1,0,'',0,0,0,0,920278,-1,0,1),
+(920279,2,0,0,'The Depths of Darkhollow','Earn five fragments through the Darkhollow mission arcs and return to the fortune teller for the reconstruction shroud.','',NULL,0,0,0,0,0,0,0,0,0,0,0,0,'',0,0,0,0,0,-1,0,1),
+)DODH503P1";
+	s += R"DODH503P2((920280,1,21600,0,'Check Out a Library Book','Check Out a Library Book in the public Darkhollow zones.','','88019',0,0,0,0,0,65,0,0,3,6,1,0,'',0,0,0,0,0,-1,0,1),
+(920281,1,21600,0,'Eyes Wide Open','Eyes Wide Open in the public Darkhollow zones.','','88020',0,0,0,0,0,65,0,0,3,6,1,0,'',0,0,0,0,0,-1,0,1),
+(920282,1,21600,0,'Memories Lost','Memories Lost in the public Darkhollow zones.','','',0,0,0,0,0,65,0,0,3,6,1,0,'',0,0,0,0,0,-1,0,1),
+(920283,1,21600,0,'Misty for You','Misty for You in the public Darkhollow zones.','','88021',0,0,0,0,0,65,0,0,3,6,1,0,'',0,0,0,0,0,-1,0,1),
+(920284,1,21600,0,'Eye Bound','Eye Bound in the public Darkhollow zones.','','88034',0,0,0,0,0,65,0,0,3,6,1,0,'',0,0,0,0,0,-1,0,1) ON DUPLICATE KEY UPDATE `id` = `id`;
+
+-- task_activities (85 rows)
+INSERT INTO `task_activities` (`taskid`,`activityid`,`req_activity_id`,`step`,`activitytype`,`target_name`,`goalmethod`,`goalcount`,`description_override`,`npc_match_list`,`item_id_list`,`item_list`,`dz_switch_id`,`min_x`,`min_y`,`min_z`,`max_x`,`max_y`,`max_z`,`skill_list`,`spell_list`,`zones`,`zone_version`,`optional`,`list_group`) VALUES
+(920251,0,-1,0,11,'',2,1,'Find the cave entrance to the Hive','','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','354',1,0,0),
+(920251,1,-1,1,1,'',2,1,'Deliver the note from Dustspirit','354150','54606','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','354',1,0,0),
+(920251,2,-1,2,2,'',0,1,'Slay Taskmaster Shadowspin','354920','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','354',1,0,0),
+(920251,3,-1,2,3,'',0,1,'Loot the Drachnid Shackle Key','354920','54607','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','354',1,0,0),
+(920251,4,-1,3,1,'',2,1,'Deliver the key to Elder Longshadow','354150','54607','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','354',1,0,0),
+(920252,0,-1,0,11,'',2,1,'Find the cave entrance to the Hive','','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','354',5,0,0),
+(920252,1,-1,1,2,'',0,1,'Destroy the Drachnid Poisonmaster','354311','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','354',5,0,0),
+(920252,2,-1,1,3,'',0,1,'Loot the Orb of Subversion','354311','54608','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','354',5,0,0),
+(920252,3,-1,2,1,'',2,1,'Deliver the orb to Shadowalker Dustspirit','358123','54608','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','358',0,0,0),
+(920253,0,-1,0,4,'',2,1,'Speak with Spiritualist Ryianna','358128','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','358',0,0,0),
+(920253,1,-1,1,11,'',2,1,'Travel to the entrance to Snarlstone Dens','','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','363',1,0,0),
+(920253,2,-1,2,2,'',0,20,'Kill twenty Ragepaws','363018|363019|363020|363021|363022|363023|363024|363025|363026|363027|363028|363030|363031|363032','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','363',1,0,0),
+(920253,3,-1,3,1,'',2,1,'Deliver the Enshrouded Orb to Bloodeye','363029','54609','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','363',1,0,0),
+(920253,4,-1,4,4,'',0,1,'Report to Spiritualist Ryianna','358128','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','358',0,0,0),
+(920254,0,-1,0,4,'',2,1,'Speak to Scout Whiteclaw','358120','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','358',0,0,0),
+(920254,1,-1,1,0,'',2,1,'Trail Elder Ritualist Longshadow','','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','362',1,0,0),
+(920254,2,-1,2,2,'',0,1,'Slay the drachnid informant','362940','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','362',1,0,0),
+(920255,0,-1,0,11,'',2,1,'Enter the Ragepaw den','','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','363',3,0,0),
+(920255,1,-1,1,3,'',0,1,'Find the orb','363053','54608','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','363',3,0,0),
+(920255,2,-1,2,0,'',2,1,'Find and confront Elder Ritualist Longshadow','363064','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','363',3,0,0),
+(920255,3,-1,3,2,'',0,1,'Kill Elder Ritualist Longshadow','363064','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','363',3,0,0),
+(920255,4,-1,4,1,'',2,1,'Return the orb to Shadowalker Dustspirit','358123','54608','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','358',0,0,0),
+(920270,0,-1,0,11,'',2,1,'Locate the entrance to the mines','','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','367',1,0,0),
+(920270,1,-1,1,3,'',2,1,'Find Fibblebrap''s Memory Fragment','','87005','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','367',1,0,0),
+(920270,2,-1,1,3,'',2,1,'Find Fibblebrap''s Gem Fragment','','87004','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','367',1,0,0),
+(920271,0,-1,0,5,'',2,1,'Locate the entrance to the Caverns of the Lost','','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','358',0,0,0),
+(920271,1,-1,1,11,'',2,1,'Enter the Caverns of the Lost','','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','360',1,0,0),
+(920271,2,-1,2,5,'',2,1,'Search for Warlock Therigal''s quarters','','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','360',1,0,0),
+(920271,3,-1,3,2,'',0,1,'Slay Captain Therimel','360056','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','360',1,0,0),
+(920271,4,-1,3,3,'',0,1,'Retrieve the gem fragment from Captain Therimel','360056','87008','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','360',1,0,0),
+(920272,0,-1,0,5,'',2,1,'Search for the hidden lair that Bellfast envisioned','','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','354',0,0,0),
+(920272,1,-1,1,11,'',2,1,'Enter the Living Larder','','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','355',1,0,0),
+(920272,2,-1,2,5,'',2,1,'Search for Fibblebrap''s fragment','','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','355',1,0,0),
+(920272,3,-1,3,2,'',0,1,'Defeat Foreman Zlixtil','355073','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','355',1,0,0),
+(920272,4,-1,4,3,'',2,1,'Recover the Fibblebrap gem fragment','','87009','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','355',1,0,0),
+(920273,0,-1,0,4,'',2,1,'Locate Neran Sporestomp','347940','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','347',0,0,0),
+(920273,1,-1,1,0,'',2,1,'Help Neran track down Bilitan the Alchemist','347940','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','347',0,0,0),
+(920273,2,-1,2,11,'',2,1,'Enter the Temple of the Korlach','','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','349',2,0,0),
+(920273,3,-1,3,0,'',2,1,'Search for Bilitan the Alchemist','','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','349',2,0,0),
+(920273,4,-1,4,2,'',0,1,'Slay Bilitan the Alchemist','349940','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','349',2,0,0),
+(920273,5,-1,4,3,'',0,1,'Secure Fibblebrap''s fragment','349940','87010','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','349',2,0,0),
+(920275,0,-1,0,11,'',2,1,'Find the entrance to the Lair of the Korlach','','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','361',6,0,0),
+(920275,1,-1,1,5,'',2,1,'Find the priests that hold the power of control','','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','361',6,0,0),
+(920275,2,-1,2,2,'',2,6,'Weaken the priests by removing their guards','361120|361121|361122','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','361',6,0,0),
+(920275,3,-1,3,0,'',2,1,'End Trelikin''s ceremony and defeat the summoned guardians','361116','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','361',6,0,0),
+(920275,4,-1,4,3,'',0,1,'Loot Enchanted Corathus Coral from the chest','361118','85024','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','361',6,0,0),
+(920275,5,-1,5,1,'',0,1,'Give the coral sample to Widdlethorpe','358051','85024','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','358',0,0,0),
+(920276,0,-1,0,11,'',2,1,'Find the entrance to the Lair of the Korlach','','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','361',4,0,0),
+(920276,1,-1,1,5,'',2,1,'Find the young witheran','361065','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','361',4,0,0),
+(920276,2,-1,2,0,'',2,1,'Take control of the young witheran using the magical coral','361065','85025','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','361',4,0,0),
+(920276,3,-1,3,2,'',2,4,'Defend against the witheran protectors','361940','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','361',4,0,0),
+(920276,4,-1,4,5,'',2,1,'Find the entrance to the lair and exit','','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','361',4,0,0),
+(920276,5,-1,5,4,'',2,1,'Return to Widdlethorpe with what you learned','358051','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','358',0,0,0),
+(920277,0,-1,0,11,'',2,1,'Find the entrance to the Lair of the Korlach','','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','361',1,0,0),
+(920277,1,-1,1,3,'',0,4,'Collect aged witheran larva skins','361029|361030','85026','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','361',1,0,0),
+(920277,2,-1,1,3,'',0,4,'Collect withered basilisk tongues','361032|361033|361034','85027','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','361',1,0,0),
+(920277,3,-1,1,3,'',0,4,'Collect witheran feeder guts','361039|361044|361045','85028','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','361',1,0,0),
+(920277,4,-1,2,1,'',0,4,'Give the witheran skins to Widdlethorpe','358051','85026','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','358',0,0,0),
+(920277,5,-1,2,1,'',0,4,'Give the basilisk tongues to Widdlethorpe','358051','85027','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','358',0,0,0),
+(920277,6,-1,2,1,'',0,4,'Give the feeder guts to Widdlethorpe','358051','85028','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','358',0,0,0),
+(920278,0,-1,0,11,'',2,1,'Find the entrance to the Lair of the Korlach','','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','361',5,0,0),
+)DODH503P2";
+	s += R"DODH503P3((920278,1,-1,1,5,'',2,1,'Search for what is controlling the Korlach','361087','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','361',5,0,0),
+(920278,2,-1,2,2,'',2,1,'Defeat Chancellor Prellius after breaking his hold','361086','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','361',5,0,0),
+(920278,3,-1,3,4,'',2,1,'Report your findings to Widdlethorpe','358051','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','358',0,0,0),
+(920279,0,-1,0,4,'',2,1,'Earn the Bellfast fragment','362165',NULL,'',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','362',0,0,0),
+(920279,1,-1,0,4,'',2,1,'Earn the Longshadow fragment','362165',NULL,'',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','362',0,0,0),
+(920279,2,-1,0,4,'',2,1,'Earn the Widdlethorpe fragment','362165',NULL,'',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','362',0,0,0),
+(920279,3,-1,0,4,'',2,1,'Earn the Jarzarrad fragment','362165',NULL,'',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','362',0,0,0),
+(920279,4,-1,0,4,'',2,1,'Earn the Brovil fragment','362165',NULL,'',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','362',0,0,0),
+(920279,5,-1,1,4,'',2,1,'Collect the reconstruction shroud','362165',NULL,'',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','362',0,0,0),
+(920280,0,-1,1,4,'',2,1,'Obtain the Study of Mystical Vision from the Official Cataloguer','351096','88007','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','351',0,0,0),
+(920280,1,0,2,1,'',2,1,'Give the study and shard to Treddlehoop','365284','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','365',0,0,0),
+(920281,0,-1,1,3,'',0,1,'Loot a Funeral Donation Pouch','351040','88016','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','351',0,0,0),
+(920281,1,0,2,6,'',2,1,'Combine the Elixir and Crypt Dust in the pouch','','88017','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','351',0,0,0),
+(920281,2,1,3,3,'',0,1,'Loot a Bloody Cloth Eye Patch from Gronk','351063','88018','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','351',0,0,0),
+(920281,3,2,4,1,'',2,1,'Give the slurry, patch and polished shard to Treddlehoop','365284','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','365',0,0,0),
+(920282,0,-1,1,5,'',0,1,'Investigate the Seneschal''s quarters','','','',0,-15.0,-105.0,-1108.0,42.0,-55.0,-1086.0,'-1','0','351',0,0,0),
+(920282,1,0,2,3,'',0,1,'Loot the Daily Log from Keleborn Redwave','351021','88023','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','351',0,0,0),
+(920282,2,1,3,1,'',2,1,'Return the Daily Log to the Doorman','351108','88023','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','351',0,0,0),
+(920283,0,-1,1,5,'',2,1,'Reach the lower spire','','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','351',0,0,0),
+(920283,1,0,2,5,'',2,1,'Find Misty Blackfoot','351920','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','351',0,0,0),
+(920283,2,1,3,4,'',2,1,'Speak to Misty Blackfoot','351920','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','351',0,0,0),
+(920283,3,2,4,2,'',2,1,'Defeat Misty Blackfoot for the pendant','351920','88022','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','351',0,0,0),
+(920283,4,3,5,1,'',2,1,'Give the pendant and Blurry Lens to Coldwind','25920','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','25',0,0,0),
+(920284,0,-1,1,1,'',2,1,'Give Vule''s Eye and the Lens of Bound Eyes to Coldwind','25920','','',0,0.0,0.0,0.0,0.0,0.0,0.0,'-1','0','25',0,0,0) ON DUPLICATE KEY UPDATE `taskid` = `taskid`;
+
+-- dynamic_zone_templates (13 rows)
+INSERT INTO `dynamic_zone_templates` (`id`,`zone_id`,`zone_version`,`name`,`min_players`,`max_players`,`duration_seconds`,`dz_switch_id`,`compass_zone_id`,`compass_x`,`compass_y`,`compass_z`,`return_zone_id`,`return_x`,`return_y`,`return_z`,`return_h`,`override_zone_in`,`zone_in_x`,`zone_in_y`,`zone_in_z`,`zone_in_h`) VALUES
+(920251,354,1,'Freeing an Elder',3,6,21600,0,0,0.0,0.0,0.0,358,-432.0,-65.0,61.0,357.0,1,499.86,-1273.8,47.0,0.0),
+(920252,354,5,'The Orb of Subversion',3,6,21600,0,0,0.0,0.0,0.0,358,-432.0,-65.0,61.0,357.0,1,499.86,-1273.8,47.0,0.0),
+(920253,363,1,'A Plea for Help',3,6,21600,0,0,0.0,0.0,0.0,362,757.0,1247.0,132.0,0.0,1,16.0,3.0,-12.0,0.0),
+(920254,362,1,'Trailing Longshadow',3,6,21600,0,0,0.0,0.0,0.0,358,797.0,-647.0,42.0,442.0,1,-953.87,-1128.98,184.13,0.0),
+(920255,363,3,'Confronting a Traitor',3,6,21600,0,0,0.0,0.0,0.0,362,757.0,1247.0,132.0,0.0,1,0.0,0.0,-15.0,0.0),
+(920270,367,1,'Find Fibblebrap, The Mines',3,6,21600,0,0,0.0,0.0,0.0,365,918.976,-818.948,-59.435,132.0,1,2.0,90.0,-15.0,0.0),
+(920271,360,1,'Find Fibblebrap, Lost Caverns',3,6,21600,0,0,0.0,0.0,0.0,358,1319.33,545.273,74.06,340.0,1,0.0,4.0,4.0,0.0),
+(920272,355,1,'Find Fibblebrap, The Hive',3,6,21600,0,0,0.0,0.0,0.0,354,1369.59,148.583,268.861,360.0,1,-12.0,-36.0,-18.0,0.0),
+(920273,349,2,'Find Fibblebrap, The Korlach',3,6,21600,0,0,0.0,0.0,0.0,347,-511.31,-1656.33,108.44,256.0,1,8.279,-0.057,-22.78,0.0),
+(920275,361,6,'The Search for Coral',3,6,21600,0,0,0.0,0.0,0.0,358,-1020.0,872.0,-65.0,0.0,1,-57.0,197.0,43.0,0.0),
+(920276,361,4,'Learning the Power',3,6,21600,0,0,0.0,0.0,0.0,358,-1020.0,872.0,-65.0,0.0,1,-57.0,197.0,43.0,0.0),
+(920277,361,1,'Discovering the Secret',3,6,21600,0,0,0.0,0.0,0.0,358,-1020.0,872.0,-65.0,0.0,1,-57.0,197.0,43.0,0.0),
+(920278,361,5,'Taking Control',3,6,21600,0,0,0.0,0.0,0.0,358,-1020.0,872.0,-65.0,0.0,1,-57.0,197.0,43.0,0.0) ON DUPLICATE KEY UPDATE `id` = `id`;
+
+-- achievement_criteria (15 rows)
+INSERT INTO `achievement_criteria` (`id`,`achievement_id`,`component_type`,`component_sequence`,`component_id`,`event_type`,`progress_mode`,`behavior`,`target_id`,`target_id2`,`target_value`,`required_count`,`enabled`) VALUES
+(23265,500990060,1,1,59900600,8,3,0,30752007,0,1,1,1),
+(23266,500990060,2,10,59900607,4,3,4,920251,0,1,1,1),
+(23267,500990060,2,11,59900608,4,3,4,920252,0,1,1,1),
+(23268,500990060,2,12,59900609,4,3,4,920253,0,1,1,1),
+(23269,500990060,2,13,59900610,4,3,4,920254,0,1,1,1),
+(23270,500990060,2,2,59900601,4,3,4,920279,0,1,1,1),
+(23271,500990060,2,14,59900611,4,3,4,920255,0,1,1,1),
+(23272,500990060,2,4,59900602,4,3,4,920270,0,1,1,1),
+(23273,500990060,2,5,59900603,4,3,4,920271,0,1,1,1),
+(23274,500990060,2,6,59900604,4,3,4,920272,0,1,1,1),
+(23275,500990060,2,7,59900605,4,3,4,920273,0,1,1,1),
+(23276,500990060,2,16,59900612,4,3,4,920275,0,1,1,1),
+(23277,500990060,2,17,59900613,4,3,4,920276,0,1,1,1),
+(23278,500990060,2,18,59900614,4,3,4,920277,0,1,1,1),
+(23279,500990060,2,19,59900615,4,3,4,920278,0,1,1,1) ON DUPLICATE KEY UPDATE `id` = `id`;
+
+-- shared_task_average_level_policies (4 rows)
+INSERT INTO `shared_task_average_level_policies` (`task_id`,`minimum_average_level`,`enabled`) VALUES
+(920275,68,1),
+(920276,68,1),
+(920277,68,1),
+(920278,68,1) ON DUPLICATE KEY UPDATE `task_id` = `task_id`;
+
+-- npc_types (36 rows)
+INSERT INTO `npc_types` (`id`,`name`,`lastname`,`level`,`race`,`class`,`bodytype`,`hp`,`mana`,`gender`,`texture`,`helmtexture`,`herosforgemodel`,`size`,`hp_regen_rate`,`hp_regen_per_second`,`mana_regen_rate`,`loottable_id`,`merchant_id`,`greed`,`alt_currency_id`,`npc_spells_id`,`npc_spells_effects_id`,`npc_faction_id`,`adventure_template_id`,`trap_template`,`mindmg`,`maxdmg`,`attack_count`,`npcspecialattks`,`special_abilities`,`aggroradius`,`assistradius`,`face`,`luclin_hairstyle`,`luclin_haircolor`,`luclin_eyecolor`,`luclin_eyecolor2`,`luclin_beardcolor`,`luclin_beard`,`drakkin_heritage`,`drakkin_tattoo`,`drakkin_details`,`armortint_id`,`armortint_red`,`armortint_green`,`armortint_blue`,`d_melee_texture1`,`d_melee_texture2`,`ammo_idfile`,`prim_melee_type`,`sec_melee_type`,`ranged_type`,`runspeed`,`MR`,`CR`,`DR`,`FR`,`PR`,`Corrup`,`PhR`,`see_invis`,`see_invis_undead`,`qglobal`,`AC`,`npc_aggro`,`spawn_limit`,`attack_speed`,`attack_delay`,`findable`,`STR`,`STA`,`DEX`,`AGI`,`_INT`,`WIS`,`CHA`,`see_hide`,`see_improved_hide`,`trackable`,`isbot`,`exclude`,`ATK`,`Accuracy`,`Avoidance`,`slow_mitigation`,`version`,`maxlevel`,`scalerate`,`private_corpse`,`unique_spawn_by_name`,`underwater`,`isquest`,`emoteid`,`spellscale`,`healscale`,`no_target_hotkey`,`raid_target`,`armtexture`,`bracertexture`,`handtexture`,`legtexture`,`feettexture`,`light`,`walkspeed`,`peqid`,`unique_`,`fixed`,`ignore_despawn`,`show_name`,`untargetable`,`charm_ac`,`charm_min_dmg`,`charm_max_dmg`,`charm_attack_delay`,`charm_accuracy_rating`,`charm_avoidance_rating`,`charm_atk`,`skip_global_loot`,`rare_spawn`,`stuck_behavior`,`model`,`flymode`,`always_aggro`,`exp_mod`,`heroic_strikethrough`,`faction_amount`,`keeps_sold_items`,`is_parcel_merchant`,`multiquest_enabled`,`npc_tint_id`) VALUES
+(25920,'#Coldwind_Blackfoot','',72,454,10,1,92540,0,2,2,2,0,9.0,0,0,0,0,0,0,0,518,0,0,0,0,550,1124,-1,'SFTQmCNIDW','1,1^5,1^6,1^7,1^10,1^14,1^15,1^16,1^17,1^23,1',70,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.25,10,10,10,10,10,15,68,0,1,0,300,0,0,0.0,30,0,226,226,226,226,226,226,226,0,0,1,0,1,230,225,0,0,0,74,300,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+)DODH503P3";
+	s += R"DODH503P4((347940,'Neran_Sporestomp','',70,456,1,1,50728,0,2,2,8,0,13.0,82,0,0,0,0,0,0,0,0,0,0,0,296,1177,-1,'','1,1^8,1^13,1^14,1^21,1^24,1^35,1',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.25,42,42,42,42,42,67,62,0,0,0,383,0,0,0.0,17,0,300,300,300,300,300,300,300,0,0,0,0,1,131,149,0,35,0,0,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,-1,0,100,0,0,1,0,0,0),
+(349940,'Bilitan_the_Alchemist','',74,471,1,23,0,0,0,0,0,0,9.0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,'',NULL,0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,1,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,2,74,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,-1,0,100,0,0,1,0,0,0),
+(350920,'a_lost_soul','',72,467,1,23,0,0,2,1,0,0,7.0,0,0,0,0,0,0,0,0,0,0,0,0,0,1700,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,1,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,2,72,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(350921,'Emperor_Draygun','',75,467,1,23,0,0,2,0,0,0,9.0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,2,75,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(351920,'#Misty_Blackfoot','',73,454,10,1,185000,0,1,2,2,0,9.0,0,0,0,0,0,0,0,0,0,0,0,0,250,4000,-1,'SFTQmCNIDW','1,1^5,1^6,1^7,1^10,1^14,1^15,1^16,1^17,1^23,1',70,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.25,10,10,10,10,10,15,68,0,1,0,300,0,0,0.0,30,0,226,226,226,226,226,226,226,0,0,1,0,1,230,225,0,0,0,74,300,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(351921,'Zi-Thuuli_of_the_Granite_Claw','',80,464,1,23,0,0,2,0,0,0,9.0,0,0,0,0,0,0,0,0,0,0,0,0,0,7000,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,1,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,80,100,0,0,0,0,0,100.0,100.0,0,1,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(351922,'Sanguimanus_the_Redfang','',80,416,1,23,0,0,2,0,0,0,2.0,0,0,0,0,0,0,0,0,0,0,0,0,0,5000,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,1,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,80,100,0,0,0,0,0,100.0,100.0,0,1,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(351923,'a_blooddrinker','',74,416,1,23,0,0,2,0,0,0,2.0,0,0,0,0,0,0,0,0,0,0,0,0,0,2200,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,1,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,74,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(351924,'a_voracious_bat','',72,416,1,23,0,0,2,0,0,0,2.0,0,0,0,0,0,0,0,0,0,0,0,0,0,1200,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,1,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,72,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(351925,'Sister`s_handbag','',70,378,62,23,0,0,2,2,0,0,3.0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,70,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(351926,'Devlin_Rochester','',80,360,1,23,0,0,1,0,0,0,6.0,0,0,0,0,0,0,0,0,0,0,0,0,0,5400,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,1,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,80,100,0,0,0,0,0,100.0,100.0,0,1,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(351927,'Tris_Wallow_III','',80,1,1,23,0,0,1,0,0,0,6.0,0,0,0,0,0,0,0,0,0,0,0,0,0,4500,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,1,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,80,100,0,0,0,0,0,100.0,100.0,0,1,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(351928,'Roley_DeFarge','',80,360,1,23,0,0,1,0,0,0,6.0,0,0,0,0,0,0,0,0,0,0,0,0,0,5000,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,1,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,80,100,0,0,0,0,0,100.0,100.0,0,1,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(351929,'Adrianna','',80,360,1,23,0,0,1,0,0,0,6.0,0,0,0,0,0,0,0,0,0,0,0,0,0,4500,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,1,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,80,100,0,0,0,0,0,100.0,100.0,0,1,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(351930,'The_Performer','',80,367,1,23,0,0,2,1,0,0,6.0,0,0,0,0,0,0,0,0,0,0,0,0,0,1000,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,1,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,80,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(351931,'Blueblood','',77,458,1,23,0,0,2,9,0,0,9.0,0,0,0,0,0,0,0,0,0,0,0,0,0,4500,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,1,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,77,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(351932,'The_Spinstress','',77,461,1,23,0,0,0,0,0,0,6.0,0,0,0,0,0,0,0,0,0,0,0,0,0,4500,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,1,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,77,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(354920,'#Taskmaster_Shadowspin',NULL,72,461,1,23,185000,0,0,0,0,0,6.0,0,0,0,0,0,0,0,3401,0,0,0,0,366,1432,-1,'','1,1^13,1^16,1',0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.25,46,46,46,46,46,0,0,0,0,0,403,0,0,0.0,17,0,75,75,75,75,80,75,75,0,0,1,0,1,0,0,0,0,1,0,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,-1,0,100,0,0,1,0,0,0),
+(354921,'an_enslaved_corpse',NULL,70,471,1,3,46091,0,0,0,0,0,6.0,0,0,0,0,0,0,0,0,0,0,0,0,281,1108,-1,'','13,1^16,1',0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.25,36,36,36,36,36,0,0,0,0,0,328,0,0,0.0,17,0,75,75,75,75,80,75,75,0,0,1,0,1,0,0,0,0,1,0,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,-1,0,100,0,0,1,0,0,0),
+(355940,'a_chest','',65,378,62,33,180,0,2,0,0,0,5.0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,-1,'UMCNIDBHg','12,1^13,1^14,1^15,1^16,1^17,1^20,1^24,1^26,1',0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,0.0,0,0,0,0,0,0,40,0,0,0,303,0,0,0.0,17,0,236,236,236,236,236,236,236,0,0,0,0,1,150,100,0,0,1,0,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,-1,0,100,0,0,1,0,0,0),
+(357920,'a_warded_drone','',70,461,1,23,0,0,0,0,0,0,6.0,0,0,0,0,0,0,0,0,0,0,0,0,0,2200,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,10019,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,70,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(357921,'a_venomous_drone','',70,461,1,23,0,0,0,0,0,0,6.0,0,0,0,0,0,0,0,0,0,0,0,0,0,2200,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,10019,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,70,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(357922,'an_enchanted_drone','',70,461,1,23,0,0,0,0,0,0,6.0,0,0,0,0,0,0,0,0,0,0,0,0,0,2200,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,10019,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,70,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(357923,'a_devoted_acolyte','',72,461,1,23,0,0,0,0,0,0,6.0,0,0,0,0,0,0,0,0,0,0,0,0,0,2300,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,10019,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,72,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(357924,'a_drachnid_handmaiden','',72,461,1,23,0,0,0,0,0,0,6.0,0,0,0,0,0,0,0,0,0,0,0,0,0,2300,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,10019,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,72,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(357925,'a_drachnid_adept','',72,461,1,23,0,0,0,0,0,0,6.0,0,0,0,0,0,0,0,0,0,0,0,0,0,2300,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,10019,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,72,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+)DODH503P4";
+	s += R"DODH503P5((357926,'a_royal_defender','',72,461,1,23,0,0,0,0,0,0,6.0,0,0,0,0,0,0,0,0,0,0,0,0,0,2300,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,10019,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,72,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(357927,'a_royal_guardian','',72,461,1,23,0,0,0,0,0,0,6.0,0,0,0,0,0,0,0,0,0,0,0,0,0,2300,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,10019,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,72,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(357928,'a_risen_ancient','',74,461,1,23,0,0,0,0,0,0,6.0,0,0,0,0,0,0,0,0,0,0,0,0,0,2800,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,10019,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,74,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(357929,'a_vengeful_ancient','',74,461,1,23,0,0,0,0,0,0,6.0,0,0,0,0,0,0,0,0,0,0,0,0,0,2800,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,10019,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,74,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(357930,'an_enraged_ancient','',74,461,1,23,0,0,0,0,0,0,6.0,0,0,0,0,0,0,0,0,0,0,0,0,0,2800,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,10019,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,1,74,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0),
+(361940,'a_witheran_protector','',67,465,1,23,0,0,2,0,0,0,8.0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,'',NULL,0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,4,70,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,-1,0,100,0,0,1,0,0,0),
+(362940,'a_drachnid_informant',NULL,72,461,9,1,57600,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,0,366,1432,-1,'',NULL,0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,0.0,46,46,46,46,46,0,0,0,0,0,403,0,0,0.0,17,0,75,75,75,75,80,75,75,0,0,1,0,1,0,0,0,40,1,0,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,-1,0,100,0,0,1,0,0,0),
+(362942,'a_drachnid_assailant',NULL,70,461,1,1,46091,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,0,281,1108,-1,'',NULL,0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,0.0,36,36,36,36,36,0,0,0,0,0,328,0,0,0.0,17,0,75,75,75,75,80,75,75,0,0,1,0,1,0,0,0,30,1,0,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,-1,0,100,0,0,1,0,0,0),
+(363920,'a_Bloodeye_commander','',73,454,1,23,0,0,2,1,0,0,13.0,0,0,0,0,0,0,0,0,0,0,0,0,0,3300,-1,'','',0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.325,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,2,73,100,0,0,0,0,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,100,0,0,1,0,0,0) ON DUPLICATE KEY UPDATE `id` = `id`;
+
+-- npc_spells (2 rows)
+INSERT INTO `npc_spells` (`id`,`name`,`parent_list`,`attack_proc`,`proc_chance`,`range_proc`,`rproc_chance`,`defensive_proc`,`dproc_chance`,`fail_recast`,`engaged_no_sp_recast_min`,`engaged_no_sp_recast_max`,`engaged_b_self_chance`,`engaged_b_other_chance`,`engaged_d_chance`,`pursue_no_sp_recast_min`,`pursue_no_sp_recast_max`,`pursue_d_chance`,`idle_no_sp_recast_min`,`idle_no_sp_recast_max`,`idle_b_chance`) VALUES
+(304072000,'dodh_orb_normal_poisonmaster',0,-1,3,-1,0,-1,0,0,0,0,0,0,0,0,0,0,0,0,0),
+(304072008,'dodh_traitor_normal_longshadow',0,-1,3,-1,0,-1,0,0,0,0,0,0,0,0,0,0,0,0,0) ON DUPLICATE KEY UPDATE `id` = `id`;
+
+-- npc_spells_entries (4 rows)
+INSERT INTO `npc_spells_entries` (`id`,`npc_spells_id`,`spellid`,`type`,`minlevel`,`maxlevel`,`manacost`,`recast_delay`,`priority`,`resist_adjust`,`min_hp`,`max_hp`,`min_expansion`,`max_expansion`,`content_flags`,`content_flags_disabled`) VALUES
+(304072001,304072000,7063,1,72,72,0,180,1,NULL,0,0,-1,-1,NULL,NULL),
+(304072002,304072000,7316,1,72,72,0,30,1,NULL,0,0,-1,-1,NULL,NULL),
+(304072003,304072000,6539,1,72,72,0,20,1,NULL,0,0,-1,-1,NULL,NULL),
+(304072009,304072008,2910,256,73,73,0,36,1,NULL,0,0,-1,-1,NULL,NULL) ON DUPLICATE KEY UPDATE `id` = `id`;
+
+-- spawn2 (1 rows)
+INSERT INTO `spawn2` (`id`,`spawngroupID`,`zone`,`version`,`x`,`y`,`z`,`heading`,`respawntime`,`variance`,`pathgrid`,`path_when_zone_idle`,`_condition`,`cond_value`,`animation`,`min_expansion`,`max_expansion`,`content_flags`,`content_flags_disabled`) VALUES
+(304066072,304066072,'nektulos',0,-320.0,650.0,-3.872,185.75,640,0,0,0,0,1,0,-1,-1,NULL,NULL) ON DUPLICATE KEY UPDATE `id` = `id`;
+
+-- spawngroup (1 rows)
+INSERT INTO `spawngroup` (`id`,`name`,`spawn_limit`,`dist`,`max_x`,`min_x`,`max_y`,`min_y`,`delay`,`mindelay`,`despawn`,`despawn_timer`,`wp_spawns`) VALUES
+(304066072,'DoDH Coldwind v0',0,0.0,0.0,0.0,0.0,0.0,45000,15000,0,100,0) ON DUPLICATE KEY UPDATE `id` = `id`;
+
+-- spawnentry (1 rows)
+INSERT INTO `spawnentry` (`spawngroupID`,`npcID`,`chance`,`condition_value_filter`,`min_time`,`max_time`,`min_expansion`,`max_expansion`,`content_flags`,`content_flags_disabled`) VALUES
+(304066072,25920,100,1,0,0,-1,-1,NULL,NULL) ON DUPLICATE KEY UPDATE `spawngroupID` = `spawngroupID`;
+
+-- loottable (1 rows)
+INSERT INTO `loottable` (`id`,`name`,`mincash`,`maxcash`,`avgcoin`,`done`,`min_expansion`,`max_expansion`,`content_flags`,`content_flags_disabled`) VALUES
+(304070103,'dodh_plea_normal_chest',0,0,0,0,-1,-1,NULL,NULL) ON DUPLICATE KEY UPDATE `id` = `id`;
+
+-- loottable_entries (1 rows)
+INSERT INTO `loottable_entries` (`loottable_id`,`lootdrop_id`,`multiplier`,`droplimit`,`mindrop`,`probability`) VALUES
+(304070103,304070104,1,1,1,100.0) ON DUPLICATE KEY UPDATE `loottable_id` = `loottable_id`;
+
+-- lootdrop (1 rows)
+INSERT INTO `lootdrop` (`id`,`name`,`min_expansion`,`max_expansion`,`content_flags`,`content_flags_disabled`) VALUES
+(304070104,'dodh_plea_normal_one',-1,-1,NULL,NULL) ON DUPLICATE KEY UPDATE `id` = `id`;
+
+-- lootdrop_entries (5 rows)
+INSERT INTO `lootdrop_entries` (`lootdrop_id`,`item_id`,`item_charges`,`equip_item`,`chance`,`disabled_chance`,`trivial_min_level`,`trivial_max_level`,`multiplier`,`npc_min_level`,`npc_max_level`,`min_expansion`,`max_expansion`,`content_flags`,`content_flags_disabled`) VALUES
+(304070104,86568,1,0,20.0,0.0,0,0,1,0,0,-1,-1,NULL,NULL),
+(304070104,86569,1,0,20.0,0.0,0,0,1,0,0,-1,-1,NULL,NULL),
+(304070104,86570,1,0,20.0,0.0,0,0,1,0,0,-1,-1,NULL,NULL),
+(304070104,86571,1,0,20.0,0.0,0,0,1,0,0,-1,-1,NULL,NULL),
+(304070104,86572,1,0,20.0,0.0,0,0,1,0,0,-1,-1,NULL,NULL) ON DUPLICATE KEY UPDATE `lootdrop_id` = `lootdrop_id`;
+
+-- ground_spawns (2 rows)
+INSERT INTO `ground_spawns` (`id`,`zoneid`,`version`,`max_x`,`max_y`,`max_z`,`min_x`,`min_y`,`heading`,`name`,`item`,`max_allowed`,`comment`,`respawn_timer`,`fix_z`,`min_expansion`,`max_expansion`,`content_flags`,`content_flags_disabled`) VALUES
+(304067002,351,0,202.455,3004.03,84.0,202.455,3004.03,0.0,'IT10806_ACTORDEF',88014,1,'Dreadspire laboratory Elixir',300,1,-1,-1,NULL,NULL),
+(304067003,367,1,0.0,55.0,-14.0,0.0,55.0,256.0,'IT10724_ACTORDEF',87005,1,'Bellfast Mines memory fragment',300,1,-1,-1,NULL,NULL) ON DUPLICATE KEY UPDATE `id` = `id`;
+
+-- doors (8 rows)
+INSERT INTO `doors` (`id`,`doorid`,`zone`,`version`,`name`,`pos_y`,`pos_x`,`pos_z`,`heading`,`opentype`,`guild`,`lockpick`,`keyitem`,`nokeyring`,`triggerdoor`,`triggertype`,`disable_timer`,`doorisopen`,`door_param`,`dest_zone`,`dest_instance`,`dest_x`,`dest_y`,`dest_z`,`dest_heading`,`invert_state`,`incline`,`size`,`buffer`,`client_version_mask`,`is_ldon_door`,`close_timer_ms`,`dz_switch_id`,`min_expansion`,`max_expansion`,`content_flags`,`content_flags_disabled`) VALUES
+(304070113,37,'dreadspire',1,'OBJ_TORTURE_TRAP_',3006.59,403.696,-64.1409,194.0,58,0,0,0,0,0,0,0,0,-1,'NONE',0,0.0,0.0,0.0,0.0,0,0,100,0.0,4294967295,0,5000,0,-1,-1,NULL,NULL),
+(304070114,38,'dreadspire',1,'OBJ_TORTURE_TRAP_',2954.99,438.061,-64.2117,452.0,58,0,0,0,0,0,0,0,0,-1,'NONE',0,0.0,0.0,0.0,0.0,0,0,100,0.0,4294967295,0,5000,0,-1,-1,NULL,NULL),
+(304070115,39,'dreadspire',1,'OBJ_TORTURE_TRAP_',3058.3,440.052,-64.1539,244.0,58,0,0,0,0,0,0,0,0,-1,'NONE',0,0.0,0.0,0.0,0.0,0,0,100,0.0,4294967295,0,5000,0,-1,-1,NULL,NULL),
+(304070116,40,'dreadspire',1,'OBJ_TORTURE_TRAP_',3007.57,344.275,-64.123,128.0,58,0,0,0,0,0,0,0,0,-1,'NONE',0,0.0,0.0,0.0,0.0,0,0,100,0.0,4294967295,0,5000,0,-1,-1,NULL,NULL),
+(304070117,41,'dreadspire',1,'OBJ_TORTURE_COFFIN_',2913.59,338.405,-60.2479,308.0,58,0,0,0,0,0,0,0,0,-1,'NONE',0,0.0,0.0,0.0,0.0,0,0,50,0.0,4294967295,0,5000,0,-1,-1,NULL,NULL),
+(304070118,42,'dreadspire',1,'OBJ_TORTURE_COFFIN_',3100.46,356.334,-60.2479,46.0,58,0,0,0,0,0,0,0,0,-1,'NONE',0,0.0,0.0,0.0,0.0,0,0,50,0.0,4294967295,0,5000,0,-1,-1,NULL,NULL),
+)DODH503P5";
+	s += R"DODH503P6((304070119,43,'dreadspire',1,'OBJ_TORTURE_COFFIN_',3099.91,451.826,-60.4076,454.0,58,0,0,0,0,0,0,0,0,-1,'NONE',0,0.0,0.0,0.0,0.0,0,0,50,0.0,4294967295,0,5000,0,-1,-1,NULL,NULL),
+(304070120,44,'dreadspire',1,'OBJ_TORTURE_COFFIN_',2949.01,478.238,-60.0141,74.0,58,0,0,0,0,0,0,0,0,-1,'NONE',0,0.0,0.0,0.0,0.0,0,0,50,0.0,4294967295,0,5000,0,-1,-1,NULL,NULL) ON DUPLICATE KEY UPDATE `id` = `id`;
+
+-- tradeskill_recipe (2 rows)
+INSERT INTO `tradeskill_recipe` (`id`,`name`,`tradeskill`,`skillneeded`,`trivial`,`nofail`,`replace_container`,`notes`,`must_learn`,`learned_by_item_id`,`quest`,`enabled`,`min_expansion`,`max_expansion`,`content_flags`,`content_flags_disabled`) VALUES
+(30752006,'Crypt Blood Slurry',75,0,0,1,1,NULL,0,0,0,1,-1,-1,NULL,NULL),
+(30752007,'Ancient Werewolf Skull',75,0,0,1,0,NULL,16,0,0,1,-1,-1,NULL,NULL) ON DUPLICATE KEY UPDATE `id` = `id`;
+
+-- tradeskill_recipe_entries (11 rows)
+INSERT INTO `tradeskill_recipe_entries` (`id`,`recipe_id`,`item_id`,`successcount`,`failcount`,`componentcount`,`salvagecount`,`iscontainer`) VALUES
+(30524367,30752006,88016,0,0,0,0,1),
+(30524368,30752006,88014,0,0,1,0,0),
+(30524369,30752006,88015,0,0,1,0,0),
+(30524370,30752006,88017,1,0,0,0,0),
+(30524371,30752007,85575,0,0,0,0,1),
+(30524372,30752007,85566,0,0,1,0,0),
+(30524373,30752007,85567,0,0,1,0,0),
+(30524374,30752007,85568,0,0,1,0,0),
+(30524375,30752007,85569,0,0,1,0,0),
+(30524376,30752007,85570,0,0,1,0,0),
+(30524377,30752007,85571,1,0,0,0,0) ON DUPLICATE KEY UPDATE `id` = `id`;
+
+-- dodh_longshadow_tail_wave_types (24 rows)
+INSERT INTO `dodh_longshadow_tail_wave_types` (`stop`,`ordinal`,`npc_type_id`) VALUES
+(1,1,362942),
+(1,2,362942),
+(2,1,362942),
+(2,2,362942),
+(2,3,362942),
+(3,1,362942),
+(3,2,362942),
+(3,3,362942),
+(4,1,362942),
+(4,2,362942),
+(4,3,362942),
+(4,4,362942),
+(5,1,362942),
+(5,2,362942),
+(5,3,362942),
+(5,4,362942),
+(6,1,362942),
+(6,2,362942),
+(6,3,362942),
+(6,4,362942),
+(7,1,362942),
+(7,2,362942),
+(7,3,362942),
+(7,4,362942) ON DUPLICATE KEY UPDATE `stop` = `stop`;
+
+-- dodh_longshadow_scene_fixtures (2 rows)
+INSERT INTO `dodh_longshadow_scene_fixtures` (`actor_type`,`zone_id`,`zone_version`,`x`,`y`,`z`,`heading`,`loottable_id`) VALUES
+(354920,354,1,905.0,-669.0,85.0,0.0,0),
+(363035,363,1,1459.0,472.0,-94.375,240.0,304070103) ON DUPLICATE KEY UPDATE `actor_type` = `actor_type`;
+
+-- dodh_longshadow_tail_tuning (1 rows)
+INSERT INTO `dodh_longshadow_tail_tuning` (`id`,`near_radius`,`far_radius`,`lost_seconds`,`spotted_seconds`) VALUES
+(1,45.0,185.0,20,3) ON DUPLICATE KEY UPDATE `id` = `id`;
+
+-- dodh_longshadow_traitor_rooms (3 rows)
+INSERT INTO `dodh_longshadow_traitor_rooms` (`chamber`,`x`,`y`,`z`,`heading`,`boss_x`,`boss_y`,`boss_z`,`boss_heading`) VALUES
+(1,709.0,-252.0,20.75,459.0,691.0,-237.0,19.514,459.0),
+(2,1129.0,427.676,18.839,0.0,1129.0,427.676,18.839,0.0),
+(3,658.745,456.497,-97.221,0.0,658.745,456.497,-97.221,0.0) ON DUPLICATE KEY UPDATE `chamber` = `chamber`;
+
+-- dodh_bellfast_korlach_settings (1 rows)
+INSERT INTO `dodh_bellfast_korlach_settings` (`task_id`,`required_kills`) VALUES
+(920273,35) ON DUPLICATE KEY UPDATE `task_id` = `task_id`;
+
+COMMIT;
+
+-- Section 3: post-apply count verification (expected values in the last column).
+SELECT 'tasks' AS k, COUNT(*) AS c, 19 AS expected FROM `tasks` WHERE `id` IN (920251,920252,920253,920254,920255,920270,920271,920272,920273,920275,920276,920277,920278,920279,920280,920281,920282,920283,920284);
+SELECT 'task_activities' AS k, COUNT(*) AS c, 85 AS expected FROM `task_activities` WHERE `taskid` IN (920251,920252,920253,920254,920255,920270,920271,920272,920273,920275,920276,920277,920278,920279,920280,920281,920282,920283,920284);
+SELECT 'dynamic_zone_templates' AS k, COUNT(*) AS c, 13 AS expected FROM `dynamic_zone_templates` WHERE `id` IN (920251,920252,920253,920254,920255,920270,920271,920272,920273,920275,920276,920277,920278);
+SELECT 'achievement_criteria' AS k, COUNT(*) AS c, 15 AS expected FROM `achievement_criteria` WHERE `id` IN (23265,23266,23267,23268,23269,23270,23271,23272,23273,23274,23275,23276,23277,23278,23279);
+SELECT 'shared_task_average_level_policies' AS k, COUNT(*) AS c, 4 AS expected FROM `shared_task_average_level_policies` WHERE `task_id` IN (920275,920276,920277,920278);
+SELECT 'npc_types' AS k, COUNT(*) AS c, 36 AS expected FROM `npc_types` WHERE `id` IN (25920,347940,349940,350920,350921,351920,351921,351922,351923,351924,351925,351926,351927,351928,351929,351930,351931,351932,354920,354921,355940,357920,357921,357922,357923,357924,357925,357926,357927,357928,357929,357930,361940,362940,362942,363920);
+SELECT 'npc_spells' AS k, COUNT(*) AS c, 2 AS expected FROM `npc_spells` WHERE `id` IN (304072000,304072008);
+SELECT 'npc_spells_entries' AS k, COUNT(*) AS c, 4 AS expected FROM `npc_spells_entries` WHERE `id` IN (304072001,304072002,304072003,304072009);
+SELECT 'spawn2' AS k, COUNT(*) AS c, 1 AS expected FROM `spawn2` WHERE `id` = 304066072;
+SELECT 'spawngroup' AS k, COUNT(*) AS c, 1 AS expected FROM `spawngroup` WHERE `id` = 304066072;
+SELECT 'spawnentry' AS k, COUNT(*) AS c, 1 AS expected FROM `spawnentry` WHERE `spawngroupID` = 304066072 AND `npcID` = 25920;
+SELECT 'loottable' AS k, COUNT(*) AS c, 1 AS expected FROM `loottable` WHERE `id` = 304070103;
+SELECT 'loottable_entries' AS k, COUNT(*) AS c, 1 AS expected FROM `loottable_entries` WHERE `loottable_id` = 304070103 AND `lootdrop_id` = 304070104;
+SELECT 'lootdrop' AS k, COUNT(*) AS c, 1 AS expected FROM `lootdrop` WHERE `id` = 304070104;
+SELECT 'lootdrop_entries' AS k, COUNT(*) AS c, 5 AS expected FROM `lootdrop_entries` WHERE `lootdrop_id` = 304070104;
+SELECT 'ground_spawns' AS k, COUNT(*) AS c, 2 AS expected FROM `ground_spawns` WHERE `id` IN (304067002,304067003);
+SELECT 'doors' AS k, COUNT(*) AS c, 8 AS expected FROM `doors` WHERE `id` IN (304070113,304070114,304070115,304070116,304070117,304070118,304070119,304070120);
+SELECT 'tradeskill_recipe' AS k, COUNT(*) AS c, 2 AS expected FROM `tradeskill_recipe` WHERE `id` IN (30752006,30752007);
+SELECT 'tradeskill_recipe_entries' AS k, COUNT(*) AS c, 11 AS expected FROM `tradeskill_recipe_entries` WHERE `id` IN (30524367,30524368,30524369,30524370,30524371,30524372,30524373,30524374,30524375,30524376,30524377);
+SELECT 'dodh_longshadow_tail_wave_types' AS k, COUNT(*) AS c, 24 AS expected FROM `dodh_longshadow_tail_wave_types`;
+SELECT 'dodh_longshadow_scene_fixtures' AS k, COUNT(*) AS c, 2 AS expected FROM `dodh_longshadow_scene_fixtures`;
+SELECT 'dodh_longshadow_tail_tuning' AS k, COUNT(*) AS c, 1 AS expected FROM `dodh_longshadow_tail_tuning`;
+SELECT 'dodh_longshadow_traitor_rooms' AS k, COUNT(*) AS c, 3 AS expected FROM `dodh_longshadow_traitor_rooms`;
+SELECT 'dodh_bellfast_korlach_settings' AS k, COUNT(*) AS c, 1 AS expected FROM `dodh_bellfast_korlach_settings`;
+SELECT 'dodh_tables_created' AS k, COUNT(*) AS c, 18 AS expected FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE 'dodh_%' AND table_name <> 'dodh_brovil_receipts';
+)DODH503P6";
+	return s;
+}();
+
+
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -69707,6 +70331,7 @@ UNION ALL SELECT 'new_devotees', COUNT(*) FROM `spawn2` WHERE `spawngroupID` BET
 		.content_schema_update = false,
 	},
 	// ------------------------------------------------------------------
+	// ------------------------------------------------------------------
 	// v502 (2026-11-22) -- Darkhollow Normal progression routes (9 tasks).
 	// Twin: utils/sql/20261122_dodh_normal_routes_v502.sql (keep in sync).
 	// Rollback: utils/sql/20261122_dodh_normal_routes_v502_rollback.sql
@@ -69714,14 +70339,14 @@ UNION ALL SELECT 'new_devotees', COUNT(*) FROM `spawn2` WHERE `spawngroupID` BET
 	ManifestEntry{
 		.version = 502,
 		.description = "20261122_dodh_normal_routes_v502",
-		.check = "SELECT 1 FROM (SELECT COUNT(*) c FROM tasks WHERE id IN (920236,920237,920238,920239,920240,920241,920242,920244,920245)) a JOIN (SELECT COUNT(*) c FROM task_activities WHERE taskid IN (920236,920237,920238,920239,920240,920241,920242,920244,920245)) b JOIN (SELECT COUNT(*) c FROM dynamic_zone_templates WHERE id IN (920236,920237,920238,920239,920240,920241,920242,920245)) d WHERE a.c < 9 OR b.c < 60 OR d.c < 8",
+		.check = "SELECT 1 FROM (SELECT COUNT(*) c FROM tasks WHERE id IN (920236,920237,920238,920239,920240,920241,920242,920244,920245)) a JOIN (SELECT COUNT(*) c FROM task_activities WHERE taskid IN (920236,920237,920238,920239,920240,920241,920242,920244,920245)) b JOIN (SELECT COUNT(*) c FROM dynamic_zone_templates WHERE id IN (920236,920237,920238,920239,920240,920241,920242,920245)) d JOIN (SELECT COUNT(*) c FROM npc_types WHERE id IN (350902,358900,358901,362900,362901,362902,364900,364901)) e JOIN (SELECT COUNT(*) c FROM loottable WHERE id IN (304070100,304070101,304070102)) f JOIN (SELECT COUNT(*) c FROM achievement_criteria WHERE achievement_id=500990060 AND component_sequence IN (21,22,24,25)) g WHERE a.c < 9 OR b.c < 60 OR d.c < 8 OR e.c < 8 OR f.c < 3 OR g.c < 4",
 		.condition = "not_empty",
 		.match = "",
-		.sql = R"DEFLAIR502(
+		.sql = R"DODH502A(
 -- Darkhollow (DoDH) Normal progression routes - v502 forward migration.
 -- Source: peq-rof2-2026-11-20-darkhollow-normal (fork release 2026-11-20),
 --   migrations/darkhollow-normal68-70/:
---     11-LEVEL68-70-DISABLED-CONTENT.sql  (task / DZ / activity definitions)
+--     11-LEVEL68-70-DISABLED-CONTENT.sql  (task / DZ / activity / NPC / loot / achievement definitions)
 --     14-SCOUTING-COURTYARD.sql           (final courtyard volume for 920237/1)
 --     15-ENABLE-SEVEN-EARLY-ROUTES.sql, 30-ENABLE-FINAL-ROUTES.sql
 --     32-VERIFY-COMBINED-DEFINITIONS.sql  (final-state postimages, hex decoded)
@@ -69729,8 +70354,10 @@ UNION ALL SELECT 'new_devotees', COUNT(*) FROM `spawn2` WHERE `spawngroupID` BET
 -- Task 920243 (The Fall of Illsalin) is deliberately NOT included: EQS has its own
 --   custom Fall implementation, and 920243 already exists in the live database.
 -- The 7 Brovil tasks already present in EQS are also unchanged.
--- All rows are inserted with enabled=1. Re-running is a no-op (ON DUPLICATE KEY UPDATE).
+-- All inserted task rows are enabled=1. Re-running is a no-op (guarded inserts).
 -- DZ template coordinates are copied verbatim in EQEmu X,Y,Z order (no axis swap).
+-- Supporting actors, loot and guarded stock-row updates were pre-checked read-only on EQS live.
+-- No spawnentry/spawn2 rows are added: the quest scripts spawn the dynamic actors.
 
 
 INSERT INTO `tasks`
@@ -69818,8 +70445,8 @@ VALUES
   (920241,5,4,4,0,1,'Report back to Jarzarrad','362092','','362',0,0,0,0,0,0,0),
   (920242,0,0,11,2,1,'Enter the Temple of the Korlach','','','349',4,0,0,0,0,0,0),
   (920242,1,1,2,0,6,'Defeat Praetorian guards','349059','','349',4,0,0,0,0,0,0),
-  (920242,2,1,3,0,6,'Recover Praetorian skulls','349059','86015','349',4,0,0,0,0,0,0),
-  (920242,3,2,1,0,6,'Deliver the skulls to Jarzarrad','362092','86015','362',0,0,0,0,0,0,0),
+)DODH502A" R"DODH502B(
+  (920242,2,1,3,0,6,'Recover Praetorian skulls','349059','86015','349',4,0,0,0,0,0,0),  (920242,3,2,1,0,6,'Deliver the skulls to Jarzarrad','362092','86015','362',0,0,0,0,0,0,0),
   (920244,0,0,5,2,1,'Gather outside Jarzarrad''s hut','','','362',0,0,0,0,0,0,0),
   (920244,1,1,2,2,1,'Defeat the Shattered Seeker','362902','','362',0,0,0,0,0,0,0),
   (920245,0,0,11,2,1,'Enter Shadowspine','','','364',1,0,0,0,0,0,0),
@@ -69832,13 +70459,109 @@ VALUES
   (920245,7,6,4,0,1,'Report back to Jarzarrad','362092','','362',0,0,0,0,0,0,0)
 ON DUPLICATE KEY UPDATE `taskid` = VALUES(`taskid`);
 
+-- Supporting dynamic actors. All eight IDs were verified absent from EQS live (read-only).
+-- All 37 columns from the source INSERT are supplied explicitly.
+-- No spawnentry / spawn2 rows: the fork's verifiers require none and quest scripts spawn them.
+INSERT INTO `npc_types`
+  (`id`,`name`,`version`,`race`,`gender`,`texture`,`face`,`helmtexture`,`size`,`bodytype`,`class`,`level`,`hp`,`mana`,`mindmg`,`maxdmg`,`attack_delay`,`attack_count`,`runspeed`,`AC`,`MR`,`CR`,`DR`,`FR`,`PR`,`special_abilities`,`loottable_id`,`skip_global_loot`,`npc_spells_id`,`npc_spells_effects_id`,`npc_faction_id`,`merchant_id`,`npc_aggro`,`always_aggro`,`trackable`,`d_melee_texture1`,`d_melee_texture2`)
+VALUES
+  (358900,'#Warlord_Drellak',3,461,0,2,0,2,8,1,1,72,157600,0,366,2300,17,-1,1.325,403,46,46,46,46,46,'5,1',0,1,0,0,0,0,0,0,0,0,0),
+  (358901,'#The_Chamber_Guardian',2,461,0,2,0,2,8,1,1,72,157600,0,366,1050,17,-1,1.325,403,46,46,46,46,46,NULL,0,1,0,0,0,0,0,0,0,0,0),
+  (350902,'a_Shilgrave_Shade',3,467,2,1,0,0,7,23,1,72,72000,0,280,1450,24,-1,1.325,330,45,45,45,45,45,NULL,0,1,0,0,0,0,0,0,0,0,0),
+  (362900,'#The_Seeker',0,464,2,2,0,0,10,23,1,72,125000,0,310,1700,22,-1,1.325,370,45,45,45,45,45,'1,1^3,1',0,1,0,0,0,0,0,0,0,0,0),
+  (362901,'a_Swirling_Stone',0,428,2,1,0,0,3,23,1,60,18500,0,90,470,28,-1,1.325,180,25,25,25,25,25,NULL,0,1,0,0,0,0,0,0,0,0,0),
+  (362902,'#The_Shattered_Seeker',0,464,2,2,0,0,10,23,1,73,145000,0,345,2000,20,-1,1.325,400,50,50,50,50,50,'1,1^5,1',0,1,0,0,0,0,0,0,0,0,0),
+  (364900,'#The_Harvester_of_Souls',1,467,2,1,0,0,7,23,1,72,114000,0,285,1300,24,-1,1.325,340,45,45,45,45,45,'3,1',0,1,0,0,0,0,0,0,0,153,0),
+  (364901,'#Vampiric_Blades',1,467,2,1,0,0,7,23,1,72,114000,0,285,1300,24,-1,1.325,340,45,45,45,45,45,'5,1',0,1,0,0,0,0,0,0,0,10792,10792)
+ON DUPLICATE KEY UPDATE `id` = VALUES(`id`);
 
--- Expected: dodh_normal_tasks=9, dodh_normal_activities=60, dodh_normal_dz_templates=8.
+-- Three dedicated loot tables. Donor lootdrops 107564 / 106962 / 107021 and their
+-- donor loottable_entries (91655 / 91413 / 91430) were verified present in EQS live.
+INSERT INTO `loottable` (`id`,`name`,`mincash`,`maxcash`,`avgcoin`) VALUES
+  (304070100,'DoDH Normal - Rage - Drillien Head',0,0,0),
+  (304070101,'DoDH Normal - Praetorian Guard - Skull',0,0,0),
+  (304070102,'DoDH Normal - Preemptive Strike - Triangle',0,0,0)
+ON DUPLICATE KEY UPDATE `id` = VALUES(`id`);
+
+INSERT INTO `loottable_entries`
+  (`loottable_id`,`lootdrop_id`,`multiplier`,`droplimit`,`mindrop`,`probability`)
+VALUES
+  (304070100,107564,1,0,0,100.0),
+  (304070101,106962,1,0,0,100.0),
+  (304070102,107021,1,0,0,100.0)
+ON DUPLICATE KEY UPDATE `loottable_id` = VALUES(`loottable_id`);
+
+-- Guarded stock-row updates. Every preimage below was verified read-only on EQS live
+-- (door id 40100: keyitem=0, lockpick=0, nokeyring=0; each NPC loottable_id=0 at the
+-- stated version). The guards make re-runs affect zero rows. No other stock row is touched.
+UPDATE `doors`
+SET `keyitem`=86025, `lockpick`=-1, `nokeyring`=1
+WHERE `id`=40100 AND `zone`='illsalinc' AND `version`=3 AND `doorid`=2
+  AND `opentype`=22 AND `keyitem`=0 AND `lockpick`=0 AND `nokeyring`=0;
+
+UPDATE `npc_types` SET `loottable_id`=304070100
+WHERE `id`=359008 AND `version`=1 AND `loottable_id`=0;
+
+UPDATE `npc_types` SET `loottable_id`=304070101
+WHERE `id`=349059 AND `version`=4 AND `loottable_id`=0;
+
+UPDATE `npc_types` SET `loottable_id`=304070102
+WHERE `id`=350052 AND `version`=3 AND `loottable_id`=0;
+
+-- Achievement wiring. achievement 500990060 exists in EQS live (disabled, enabled=0),
+-- so these criteria are latent until that achievement is enabled by an operator.
+-- achievement_components sequences 21-25 / component_ids 59900616-59900620 already exist
+-- in EQS live with the decoded names below; no component row is inserted (collision avoided).
+-- achievement_criteria has an auto-increment id PK and no natural unique key, so each
+-- insert uses an explicit NOT EXISTS guard on the natural column combination.
+-- The fork's sequence 23 criterion targets 920243 and is deliberately SKIPPED: EQS has its
+-- own custom Fall implementation and 920243 is outside this migration's task scope.
+INSERT INTO `achievement_criteria`
+  (`achievement_id`,`component_type`,`component_sequence`,`component_id`,`event_type`,`progress_mode`,`behavior`,`target_id`,`target_id2`,`target_value`,`required_count`,`enabled`)
+SELECT 500990060,2,21,59900616,4,3,4,920241,0,1,1,1 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `achievement_criteria` c WHERE c.`achievement_id`=500990060 AND c.`component_type`=2 AND c.`component_sequence`=21 AND c.`component_id`=59900616 AND c.`target_id`=920241);
+
+INSERT INTO `achievement_criteria`
+  (`achievement_id`,`component_type`,`component_sequence`,`component_id`,`event_type`,`progress_mode`,`behavior`,`target_id`,`target_id2`,`target_value`,`required_count`,`enabled`)
+SELECT 500990060,2,22,59900617,4,3,4,920242,0,1,1,1 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `achievement_criteria` c WHERE c.`achievement_id`=500990060 AND c.`component_type`=2 AND c.`component_sequence`=22 AND c.`component_id`=59900617 AND c.`target_id`=920242);
+
+INSERT INTO `achievement_criteria`
+  (`achievement_id`,`component_type`,`component_sequence`,`component_id`,`event_type`,`progress_mode`,`behavior`,`target_id`,`target_id2`,`target_value`,`required_count`,`enabled`)
+SELECT 500990060,2,24,59900619,4,3,4,920244,0,1,1,1 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `achievement_criteria` c WHERE c.`achievement_id`=500990060 AND c.`component_type`=2 AND c.`component_sequence`=24 AND c.`component_id`=59900619 AND c.`target_id`=920244);
+
+INSERT INTO `achievement_criteria`
+  (`achievement_id`,`component_type`,`component_sequence`,`component_id`,`event_type`,`progress_mode`,`behavior`,`target_id`,`target_id2`,`target_value`,`required_count`,`enabled`)
+SELECT 500990060,2,25,59900620,4,3,4,920245,0,1,1,1 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `achievement_criteria` c WHERE c.`achievement_id`=500990060 AND c.`component_type`=2 AND c.`component_sequence`=25 AND c.`component_id`=59900620 AND c.`target_id`=920245);
+
+
+-- Expected: tasks=9, activities=60, dz_templates=8, npcs=8, loottables=3,
+--   loottable_entries=3, jarzarrad_criteria=4, gate_keyitem_rows=1, loot_attach_rows=3.
 SELECT 'dodh_normal_tasks' AS k, COUNT(*) AS c FROM `tasks` WHERE `id` IN (920236,920237,920238,920239,920240,920241,920242,920244,920245);
 SELECT 'dodh_normal_activities' AS k, COUNT(*) AS c FROM `task_activities` WHERE `taskid` IN (920236,920237,920238,920239,920240,920241,920242,920244,920245);
 SELECT 'dodh_normal_dz_templates' AS k, COUNT(*) AS c FROM `dynamic_zone_templates` WHERE `id` IN (920236,920237,920238,920239,920240,920241,920242,920245);
-
-	)DEFLAIR502",
+SELECT 'dodh_normal_npcs' AS k, COUNT(*) AS c FROM `npc_types` WHERE `id` IN (350902,358900,358901,362900,362901,362902,364900,364901);
+SELECT 'dodh_normal_loottables' AS k, COUNT(*) AS c FROM `loottable` WHERE `id` IN (304070100,304070101,304070102);
+SELECT 'dodh_normal_loottable_entries' AS k, COUNT(*) AS c FROM `loottable_entries` WHERE `loottable_id` IN (304070100,304070101,304070102);
+SELECT 'dodh_normal_jarzarrad_criteria' AS k, COUNT(*) AS c FROM `achievement_criteria` WHERE `achievement_id`=500990060 AND `component_type`=2 AND `component_sequence` IN (21,22,24,25) AND `target_id` IN (920241,920242,920244,920245);
+SELECT 'dodh_normal_gate_keyitem_rows' AS k, COUNT(*) AS c FROM `doors` WHERE `id`=40100 AND `zone`='illsalinc' AND `version`=3 AND `doorid`=2 AND `opentype`=22 AND `keyitem`=86025 AND `lockpick`=-1 AND `nokeyring`=1;
+SELECT 'dodh_normal_loot_attach_rows' AS k, COUNT(*) AS c FROM `npc_types` WHERE (`id`=359008 AND `version`=1 AND `loottable_id`=304070100) OR (`id`=349059 AND `version`=4 AND `loottable_id`=304070101) OR (`id`=350052 AND `version`=3 AND `loottable_id`=304070102);)DODH502B",
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v503 (2026-11-22) -- Darkhollow completed progression (19 tasks, 18 tables).
+	// Twin: utils/sql/20261122_dodh_progression_v503.sql (keep in sync).
+	// Rollback: utils/sql/20261122_dodh_progression_v503_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 503,
+		.description = "20261122_dodh_progression_v503",
+		.check = "SELECT 1 FROM (SELECT COUNT(*) c FROM tasks WHERE id IN (920251,920252,920253,920254,920255,920270,920271,920272,920273,920275,920276,920277,920278,920279,920280,920281,920282,920283,920284)) a JOIN (SELECT COUNT(*) c FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name LIKE 'dodh_%' AND table_name <> 'dodh_brovil_receipts') b WHERE a.c < 19 OR b.c < 19",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kDodhProgressionSQL,
 		.content_schema_update = false,
 	},
 };
