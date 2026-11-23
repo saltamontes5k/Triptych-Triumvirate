@@ -11,7 +11,20 @@ char* __fastcall InjectCustomNPCs_Detour(char*pThis, char* pPtr, int raceID, int
 	
 	
 	if (!raceID) return InjectCustomNPCs_Trampoline(pThis, pPtr, raceID, genderID, modelName, raceMask, dbStrID);
-	if (raceID == 1) { // Trigger on Human load (very early)
+	if (areRetroRacesEnabled) {
+		// Retro Races: swap the model code the race table registers for select races.
+		// vah shir 130 KEM/KEF -> CPM/CPF (kerran), drakkin 522 DKM/DKF -> SRW (sarnak),
+		// froglok 330 FRM/FRF -> FRO (classic froglok; also fixes old-models froglok visibility).
+		const char* retroModel = nullptr;
+		if (raceID == 130) retroModel = (genderID == 1) ? "CPF" : "CPM";
+		else if (raceID == 522) retroModel = "SRW";
+		else if (raceID == 330) retroModel = "FRO";
+		if (retroModel) {
+			SimpleLog("Retro Races: race %d gender %d model %s -> %s", raceID, genderID, modelName, retroModel);
+			return InjectCustomNPCs_Trampoline(pThis, pPtr, raceID, genderID, retroModel, raceMask, dbStrID);
+		}
+	}
+	if (areCustomNPCsEnabled && raceID == 1) { // Trigger on Human load (very early)
 		for (auto&& npc : NPCs) {
 			char* modelNameUpper = _strdup(npc.modelName);
 			SimpleLog("Injecting custom race: %d Model: %s Mask: %d (This=0x%p, Ptr=0x%p)", npc.raceID, modelNameUpper, npc.raceMask, pThis, pPtr);
