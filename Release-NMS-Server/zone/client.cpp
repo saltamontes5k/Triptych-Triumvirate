@@ -10232,8 +10232,6 @@ FACTION_VALUE Client::_GetFactionLevel(uint32 char_id, uint32 npc_id, uint32 pla
 
 	if (GetFeigned())
 		return FACTION_INDIFFERENTLY;
-	if(!zone->CanDoCombat())
-		return FACTION_INDIFFERENTLY;
 	if (invisible_undead && tnpc && !tnpc->SeeInvisibleUndead())
 		return FACTION_INDIFFERENTLY;
 	if (IsInvisible(tnpc))
@@ -10245,6 +10243,9 @@ FACTION_VALUE Client::_GetFactionLevel(uint32 char_id, uint32 npc_id, uint32 pla
 		else
 			return FACTION_INDIFFERENTLY;
 	}
+	// pet branch above this so cities (cancombat = 0) still show owner pets as Amiably
+	if(!zone->CanDoCombat())
+		return FACTION_INDIFFERENTLY;
 
 	//First get the NPC's Primary faction
 	if(pFaction > 0)
