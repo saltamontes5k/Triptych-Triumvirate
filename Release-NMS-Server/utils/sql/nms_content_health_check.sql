@@ -371,3 +371,16 @@ SELECT 'v493 Kod'taz ground spawns all versions (expect 14)' AS what, COUNT(*) A
   FROM ground_spawns WHERE zoneid = 293 AND version = -1;
 SELECT 'v493 Forlorn Relic Devotees (expect 8 new spawns)' AS what, COUNT(*) AS value
   FROM spawn2 WHERE spawngroupID BETWEEN 39040 AND 39047;
+
+
+SELECT 'v504 craft hoard table (expect 1)' AS what, COUNT(*) AS value
+  FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'character_nms_craft_hoard';
+SELECT 'v504 craft hoard primary key named cols (expect 2)' AS what, COUNT(*) AS value
+  FROM information_schema.statistics
+  WHERE table_schema = DATABASE() AND table_name = 'character_nms_craft_hoard'
+    AND index_name = 'PRIMARY'
+    AND column_name IN ('character_id', 'item_id');
+SELECT 'v504 craft hoard primary key total cols (expect 2)' AS what, COUNT(*) AS value
+  FROM information_schema.statistics
+  WHERE table_schema = DATABASE() AND table_name = 'character_nms_craft_hoard'
+    AND index_name = 'PRIMARY';

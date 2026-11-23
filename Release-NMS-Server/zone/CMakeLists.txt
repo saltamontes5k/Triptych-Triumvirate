@@ -116,6 +116,7 @@ SET(zone_sources
     titles.cpp
     nms_waypoints.cpp
     nms_vault.cpp
+    nms_craft_hoard.cpp
     nms_loot_offers.cpp
     nms_starvation.cpp
     nms_lon_session.cpp
@@ -349,6 +350,7 @@ set(gm_command_sources
     gm_commands/advnpcspawn.cpp
     gm_commands/aggrozone.cpp
     gm_commands/ai.cpp
+    gm_commands/craft.cpp
     gm_commands/appearance.cpp
     gm_commands/appearanceeffects.cpp
     gm_commands/attack.cpp

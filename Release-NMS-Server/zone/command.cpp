@@ -252,6 +252,9 @@ int command_init(void)
 		command_add("vault_merchant", "Open a merchant from the Nautilus Vault", AccountStatus::Player, command_vault_merchant) ||
 		command_add("vault_deposit_bagitem_specific", "Deposit the cursor item into a vault bag slot", AccountStatus::Player, command_vault_deposit_bagitem_specific) ||
 		command_add("vault_withdraw_bagitem", "Withdraw an item from a vault bag slot", AccountStatus::Player, command_vault_withdraw_bagitem) ||
+		command_add("craft_page", "Open a Craft Hoard page of the Nautilus Vault", AccountStatus::Player, command_craft_page) ||
+		command_add("craft_deposit", "Deposit the cursor item into the Craft Hoard", AccountStatus::Player, command_craft_deposit) ||
+		command_add("craft_withdraw", "Withdraw a stack from the Craft Hoard by item id", AccountStatus::Player, command_craft_withdraw) ||
 		command_add("nmsloot_decide", "Apply a /nmsloot decision (offer_id action [pass_to])", AccountStatus::GMAdmin, command_nmsloot_decide) ||
 		command_add("undye", "Remove dye from all of your or your target's armor slots", AccountStatus::GMAdmin, command_undye) ||
 		command_add("unmemspell", "[Spell ID] - Unmemorize a Spell by ID for you or your target", AccountStatus::Guide, command_unmemspell) ||

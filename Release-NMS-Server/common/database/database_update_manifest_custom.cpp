@@ -622,6 +622,30 @@ SELECT 'dodh_tables_created' AS k, COUNT(*) AS c, 18 AS expected FROM informatio
 	return s;
 }();
 
+// v504 (2026-11-23) -- Craft Hoard per-character tradeskill-only storage table.
+// Twin: utils/sql/20261123_craft_hoard_v504.sql (keep in sync).
+// Rollback: utils/sql/20261123_craft_hoard_v504_rollback.sql
+static const std::string kCraftHoardSQL = [] {
+	std::string s;
+	s += R"CRAFTHOARD504(-- Craft Hoard - per-character tradeskill-only item storage (v504).
+-- One row per distinct item id; qty accumulates on repeat deposits and the
+-- row is deleted when qty reaches 0. Access is via the Nautilus vault
+-- window's Craft tab and the loot-offer Craft action; the table holds only
+-- plain instances (no augs, no attunement) so a row can be rebuilt from
+-- item_id + qty + charges alone.
+-- Feature gates: Custom:CraftHoard (bool), Custom:CraftHoardCapacity (int,
+-- default 5000 distinct stacks).
+-- Idempotent: world skips this migration once the table exists.
+CREATE TABLE IF NOT EXISTS `character_nms_craft_hoard` (
+  `character_id` int(10) unsigned NOT NULL,
+  `item_id` int(10) unsigned NOT NULL,
+  `qty` int(10) unsigned NOT NULL DEFAULT 0,
+  `charges` smallint(5) unsigned NOT NULL DEFAULT 1,
+  PRIMARY KEY (`character_id`, `item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;)CRAFTHOARD504";
+	return s;
+}();
+
 
 
 std::vector<ManifestEntry> manifest_entries_custom = {
@@ -70329,7 +70353,7 @@ UNION ALL SELECT 'ground_wrong_version', COUNT(*) FROM `ground_spawns` WHERE `zo
 UNION ALL SELECT 'new_devotees', COUNT(*) FROM `spawn2` WHERE `spawngroupID` BETWEEN 39040 AND 39047;
 	)DEFLAIR493",
 		.content_schema_update = false,
-	},
+	},
 	// ------------------------------------------------------------------
 	// ------------------------------------------------------------------
 	// v502 (2026-11-22) -- Darkhollow Normal progression routes (9 tasks).
@@ -70549,7 +70573,7 @@ SELECT 'dodh_normal_jarzarrad_criteria' AS k, COUNT(*) AS c FROM `achievement_cr
 SELECT 'dodh_normal_gate_keyitem_rows' AS k, COUNT(*) AS c FROM `doors` WHERE `id`=40100 AND `zone`='illsalinc' AND `version`=3 AND `doorid`=2 AND `opentype`=22 AND `keyitem`=86025 AND `lockpick`=-1 AND `nokeyring`=1;
 SELECT 'dodh_normal_loot_attach_rows' AS k, COUNT(*) AS c FROM `npc_types` WHERE (`id`=359008 AND `version`=1 AND `loottable_id`=304070100) OR (`id`=349059 AND `version`=4 AND `loottable_id`=304070101) OR (`id`=350052 AND `version`=3 AND `loottable_id`=304070102);)DODH502B",
 		.content_schema_update = false,
-	},
+	},
 	// ------------------------------------------------------------------
 	// v503 (2026-11-22) -- Darkhollow completed progression (19 tasks, 18 tables).
 	// Twin: utils/sql/20261122_dodh_progression_v503.sql (keep in sync).
@@ -70562,6 +70586,20 @@ SELECT 'dodh_normal_loot_attach_rows' AS k, COUNT(*) AS c FROM `npc_types` WHERE
 		.condition = "not_empty",
 		.match = "",
 		.sql = kDodhProgressionSQL,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v504 (2026-11-23) -- Craft Hoard per-character tradeskill-only storage.
+	// Twin: utils/sql/20261123_craft_hoard_v504.sql (keep in sync).
+	// Rollback: utils/sql/20261123_craft_hoard_v504_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 504,
+		.description = "20261123_craft_hoard_v504",
+		.check = "SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='character_nms_craft_hoard'",
+		.condition = "empty",
+		.match = "",
+		.sql = kCraftHoardSQL,
 		.content_schema_update = false,
 	},
 };

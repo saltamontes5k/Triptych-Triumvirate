@@ -4,11 +4,12 @@
 #include "../../common/eq_packet_structs.h"
 
 // GM test path: apply a decision exactly as if the window had sent it
-// (module actions: 1 Keep, 2 Sell, 3 Tribute, 4 Bank, 5 Vault, 6 Destroy, 7 Pass, 9 Return)
+// (module actions: 1 Keep, 2 Sell, 3 Tribute, 4 Bank, 5 Vault, 6 Destroy, 7 Pass, 9 Return;
+//  10 Craft = store in the character's Craft Hoard, EQS extension)
 void command_nmsloot_decide(Client *c, const Seperator *sep)
 {
 	if (!sep->IsNumber(1) || !sep->IsNumber(2)) {
-		c->Message(Chat::White, "Usage: #nmsloot_decide [offer_id] [action 1-7 or 9] [pass_to]");
+		c->Message(Chat::White, "Usage: #nmsloot_decide [offer_id] [action 1-7, 9 or 10] [pass_to]");
 		return;
 	}
 

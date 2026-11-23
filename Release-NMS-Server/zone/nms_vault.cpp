@@ -892,6 +892,22 @@ bool NmsVaultEnabled()
 	return RuleB(Custom, NautilusVault);
 }
 
+// Public wrappers over the anonymous-namespace helpers, for the Craft Hoard. See nms_vault.h.
+EQ::ItemInstance *NmsVaultTakeCursorIfPersisted(Client *c)
+{
+	return TakeCursorIfPersisted(c);
+}
+
+void NmsVaultRestoreTakenCursor(Client *c, EQ::ItemInstance *copy)
+{
+	RestoreTakenCursor(c, copy);
+}
+
+bool NmsVaultDeliverToPlayer(Client *c, EQ::ItemInstance *inst)
+{
+	return DeliverToPlayer(c, inst);
+}
+
 int NmsVaultPageForSlot(int slot)
 {
 	if (slot < NMS_VAULT_SLOT_MIN || slot > NMS_VAULT_SLOT_MAX) {

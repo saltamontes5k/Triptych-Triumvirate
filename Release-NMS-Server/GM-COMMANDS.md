@@ -257,7 +257,7 @@ Block or allow illusions landing on you from other players/bots.
 Benchmark simulator over the real loot logic for an NPC type / loottable id / iterations; reports global-loot and drop data without spawning.
 
 ### #nmsloot_decide — GMAdmin
-Apply a personal loot offer decision exactly as a window click would: `#nmsloot_decide <offer_id> <action> [pass_to]`. Actions (module numbering): 1 Keep, 2 Sell, 3 Tribute, 4 Bank, 5 Vault, 6 Destroy, 7 Pass (needs pass_to), 9 return a passed item. Offers exist in loot modes 1 and 2 only; claiming keeps working after the mode flips, so a pending offer is never stranded. The Hailstone window uses its own action numbering (Keep=1, Sell=3) and is mapped server-side.
+Apply a personal loot offer decision exactly as a window click would: `#nmsloot_decide <offer_id> <action> [pass_to]`. Actions (module numbering): 1 Keep, 2 Sell, 3 Tribute, 4 Bank, 5 Vault, 6 Destroy, 7 Pass (needs pass_to), 9 return a passed item, 10 Craft (store in the character's Craft Hoard; refuses anything that is not a tradeskill recipe component). Offers exist in loot modes 1 and 2 only; claiming keeps working after the mode flips, so a pending offer is never stranded. The Hailstone window uses its own action numbering (Keep=1, Sell=3) and is mapped server-side.
 
 ### Loot distribution — `Custom:LootSystem` (migration v415)
 One rule picks the whole loot style; `#rules reload` in a zone switches it hot. `Custom:NmsLootOffers` is superseded and no longer read.
@@ -273,6 +273,15 @@ One rule picks the whole loot style; `#rules reload` in a zone switches it hot. 
 Modes 1-4 strip the corpse's loot-table items (quest-added items stay) and split the corpse coin; 2-4 never fall back to native corpse loot, and anything a recipient cannot hold goes to the next candidate and finally back onto the corpse. Modes 2 and 3 roll/assign inside the raid loot-policy set (`#raidloot`) plus the credited killer.
 
 Note: the vault bag-item commands (`#vault_deposit_bagitem_specific`, `#vault_withdraw_bagitem`) now take the bag slot **0-based** (the add-ons count bag slots from 0; the vault maps +1 server-side). Our dll window never sends them — they are the Hailstone add-on's bag-window buttons.
+
+### Craft Hoard — `Custom:CraftHoard` (migration v504)
+A per-character, tradeskill-only storage tab of the Nautilus Vault window (table `character_nms_craft_hoard`; capacity `Custom:CraftHoardCapacity` = 5000 distinct stacks; identical items merge into one stack). Player-level commands, gated on the rule:
+
+- `#craft_page [n]` — send the Craft tab's page n (1 row per distinct item, 10 per page).
+- `#craft_deposit` — deposit the cursor item; refuses non-recipe components, containers, augs, attuned items, and the vault key.
+- `#craft_withdraw [item_id]` — withdraw a full stack (stack-size units, or one instance for non-stackables).
+
+The loot window's **Craft** button (action 10) runs the same deposit against a kill offer. The hoard is storage only — withdraw delivers the stack to your inventory for the combine.
 
 ### #soulmark — GMAdmin
 Add/remove the account CheaterFlag with a reason (#soulmark Add/Remove [Character] [Reason]).

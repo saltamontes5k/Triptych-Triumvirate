@@ -1297,6 +1297,11 @@ RULE_BOOL(Custom, 	NautilusVault,						true, "Enable the Nautilus Vault (#vault_
 RULE_BOOL(Custom, 	ProcLockerStacks,					true, "When true, the Nautilus Vault Proc Locker procs independently of the held weapon and its augs (all can proc in one swing). When false, the locker item replaces the held weapon's proc and suppresses its aug procs (reference behavior).")
 RULE_BOOL(Custom, 	ProcLockerModSlots,					true, "When true, Nautilus Vault slots 84-87 (the Foci/Skill Mod placeholders on the Proc Locker page) lend their item's skill mods, instrument mods, and focus effects - never stats or procs. Free-form: any non-container item can be parked, which is how a bard parks a second instrument.")
 
+// Craft Hoard (per-character tradeskill-only storage; Craft tab of the Nautilus Vault window,
+// #craft_* commands, and the loot-offer Craft action)
+RULE_BOOL(Custom, 	CraftHoard,							true, "Enable the Craft Hoard: the tradeskill-only storage behind the Nautilus Vault window's Craft tab (#craft_* commands) and the /nmsloot Craft action. Off = no hoard commands, no Craft tab data, and loot offers refuse the action.")
+RULE_INT(Custom, 	CraftHoardCapacity,					5000, "Maximum distinct stacks (rows) in one character's Craft Hoard. Identical items merge into one stack, so this caps variety, not unit count.")
+
 // Loot distribution master rule: one switch for every loot style this server runs.
 //   0 = off: native corpse looting, nothing is stripped, no offers exist.
 //   1 = /nmsloot personal offers (needs the v375 table and a loot window client: our dinput8
