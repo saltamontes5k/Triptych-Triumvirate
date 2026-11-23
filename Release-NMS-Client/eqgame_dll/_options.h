@@ -110,8 +110,10 @@ static int Shields[] = {
 bool areCustomNPCsEnabled = false;
 
 // areRetroRacesEnabled if set to true remaps the race->model table at registration time
-// (CRaceGenderInfoManager::AddRaceGender): vah shir 130 renders as kerran (CPM/CPF),
-// drakkin 522 as sarnak (SRW), froglok 330 as the classic froglok (FRO).
+// (CRaceGenderInfoManager::AddRaceGender) for clients in classic/old-models mode:
+// vah shir 130 renders as kerran (CPM/CPF, keyed off UseLuclinVahShirMale/Female),
+// drakkin 522 as sarnak (SRW) and froglok 330 as the classic froglok (FRO), both
+// governed by AllLuclinPcModelsOff. New-models clients keep the standard models.
 // Requires the matching code registrations in the client's GlobalLoad_chr.txt files.
 bool areRetroRacesEnabled = true;
 
