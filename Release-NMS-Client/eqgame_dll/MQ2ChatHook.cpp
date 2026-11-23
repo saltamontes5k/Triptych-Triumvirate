@@ -37,9 +37,15 @@ public:
         BOOL Filtered=FALSE;
 
         // NMS: Nautilus Vault protocol lines (VAULTDATA|...) are machine data for the
-        // client add-on - consume them here and never show them in chat.
+        // client add-on - consume them here and never show them in chat. CRAFTDATA| is the
+        // Craft Hoard tab's burst and is consumed the same way.
         if (szMsg && !strncmp(szMsg, "VAULTDATA|", 10)) {
             VaultWnd::OnIncomingChat(szMsg);
+            gbInChat = FALSE;
+            return;
+        }
+        if (szMsg && !strncmp(szMsg, "CRAFTDATA|", 10)) {
+            VaultWnd::OnCraftChat(szMsg);
             gbInChat = FALSE;
             return;
         }

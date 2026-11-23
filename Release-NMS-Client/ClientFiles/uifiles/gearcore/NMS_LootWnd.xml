@@ -325,6 +325,40 @@
     <Disabled>A_EQLS_LargeBtnDisabled</Disabled>
     <PressedFlyby>A_EQLS_LargeBtnPressedHover</PressedFlyby>
   </ButtonDrawTemplate>
+</Button><Button item="NMSLootCraftBtn">
+  <ScreenID>NMSLootCraftBtn</ScreenID>
+  <Font>3</Font>
+  <RelativePosition>true</RelativePosition>
+  <Location>
+    <X>348</X>
+    <Y>312</Y>
+  </Location>
+  <Size>
+    <CX>64</CX>
+    <CY>24</CY>
+  </Size>
+  <TopAnchorToTop>false</TopAnchorToTop>
+  <BottomAnchorToTop>false</BottomAnchorToTop>
+  <LeftAnchorToLeft>true</LeftAnchorToLeft>
+  <RightAnchorToLeft>true</RightAnchorToLeft>
+  <TopAnchorOffset>128</TopAnchorOffset>
+  <BottomAnchorOffset>104</BottomAnchorOffset>
+  <LeftAnchorOffset>348</LeftAnchorOffset>
+  <RightAnchorOffset>412</RightAnchorOffset>
+  <Style_Checkbox>false</Style_Checkbox>
+  <Text>Craft</Text>
+  <TextColor>
+    <R>255</R>
+    <G>255</G>
+    <B>255</B>
+  </TextColor>
+  <ButtonDrawTemplate>
+    <Normal>A_EQLS_LargeBtnNormal</Normal>
+    <Pressed>A_EQLS_LargeBtnPressed</Pressed>
+    <Flyby>A_EQLS_LargeBtnHover</Flyby>
+    <Disabled>A_EQLS_LargeBtnDisabled</Disabled>
+    <PressedFlyby>A_EQLS_LargeBtnPressedHover</PressedFlyby>
+  </ButtonDrawTemplate>
 </Button><Button item="NMSLootDestroyBtn">
   <ScreenID>NMSLootDestroyBtn</ScreenID>
   <Font>3</Font>
@@ -1064,6 +1098,7 @@
     <Pieces>NMSLootSellBtn</Pieces>
     <Pieces>NMSLootTributeBtn</Pieces>
     <Pieces>NMSLootVaultBtn</Pieces>
+    <Pieces>NMSLootCraftBtn</Pieces>
     <Pieces>NMSLootDestroyBtn</Pieces>
     <Pieces>NMSLootPassBtn</Pieces>
     <Pieces>NMSLootAlwaysCheck</Pieces>
