@@ -646,7 +646,22 @@ CREATE TABLE IF NOT EXISTS `character_nms_craft_hoard` (
 	return s;
 }();
 
-
+// v505 (2026-11-23) -- Legends of Norrath card-game PvP enabled.
+// Twin: utils/sql/20261123_lon_pvp_enabled_v505.sql (keep in sync).
+// Rollback: set Custom:LoNPvPEnabled back to 'false' (no schema change).
+static const std::string kLonPvpEnabledSQL = [] {
+	std::string s;
+	s += R"LONPVP505(-- Legends of Norrath card-game PvP enabled (v505).
+-- Flips rule Custom:LoNPvPEnabled false -> true. That one rule opens casual
+-- skirmish vs other players, the PvP result relay and LoN tournaments
+-- (world/lon_service.cpp gates Custom:LoNPvPEnabled on all three paths).
+-- Applied to the live peq database by direct SQL on 2026-11-23; this
+-- migration carries the same flip for installs that update code but keep
+-- their existing database. The next release snapshot ships the flipped row.
+-- Idempotent: the manifest check is satisfied once the rule reads 'true'.
+UPDATE `rule_values` SET `rule_value` = 'true' WHERE `ruleset_id` = 1 AND `rule_name` = 'Custom:LoNPvPEnabled';)LONPVP505";
+	return s;
+}();
 
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
@@ -70600,6 +70615,20 @@ SELECT 'dodh_normal_loot_attach_rows' AS k, COUNT(*) AS c FROM `npc_types` WHERE
 		.condition = "empty",
 		.match = "",
 		.sql = kCraftHoardSQL,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v505 (2026-11-23) -- LoN card-game PvP enabled (Custom:LoNPvPEnabled true).
+	// Twin: utils/sql/20261123_lon_pvp_enabled_v505.sql (keep in sync).
+	// Rollback: set Custom:LoNPvPEnabled back to 'false' (no schema change).
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 505,
+		.description = "20261123_lon_pvp_enabled_v505",
+		.check = "SELECT 1 FROM rule_values WHERE ruleset_id=1 AND rule_name='Custom:LoNPvPEnabled' AND rule_value<>'true'",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kLonPvpEnabledSQL,
 		.content_schema_update = false,
 	},
 };
