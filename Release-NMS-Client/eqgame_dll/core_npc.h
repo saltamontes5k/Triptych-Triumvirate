@@ -35,7 +35,10 @@ char* __fastcall InjectCustomNPCs_Detour(char*pThis, char* pPtr, int raceID, int
 			char buf[8] = {0};
 			GetPrivateProfileStringA("Defaults", (genderID == 1) ? "UseLuclinVahShirFemale" : "UseLuclinVahShirMale",
 				"TRUE", buf, sizeof(buf), ".\\eqclient.ini");
-			retro = !(buf[0] == 'T' || buf[0] == 't' || buf[0] == '1');
+			bool ownKeyOff = !(buf[0] == 'T' || buf[0] == 't' || buf[0] == '1');
+			// The stock client special-cases race 130 BEFORE the master switch, but a player
+			// who sets AllLuclinPcModelsOff=TRUE expects every race old-school - honor both.
+			retro = ownKeyOff || RetroRaces_ClassicMasterOff();
 		}
 		else if (raceID == 522) {
 			retroModel = "SRW";
