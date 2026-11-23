@@ -206,6 +206,59 @@ static void InitializeEvolvingTabPatch() {
   }
 }
 
+// --- Friend consider display patch ------------------------------------------
+// The consider renderer (sub_522E20, the OP_Consider 0x742b S->C handler's
+// worker) reads the faction byte at packet+8 and owns the full
+// faction->phrase switch (string ids 12212-12220, ally..scowls, 1:1 with the
+// server's FACTION_VALUE) -- but the switch is gated on SpawnType != 0
+// (spawn+0x125), so player targets always fall to the stock Indifferent line
+// and the server's consider byte (4 = Amiably for /friend targets, 1 reserved
+// for the spouse round) is never rendered. Full decode:
+// Release-NMS-Deploy/consider-display-re-findings.md. The gate is exactly
+// one conditional jump:
+//
+//   0x522FA1  80 BA 25 01 00 00 00   cmp byte ptr [edx+125h], 0
+//   0x522FA8  0F 84 C6 00 00 00      jz 0x523074   (indifferent line)
+//   0x522FAE  83 FF 01               cmp edi, 1    (faction switch begins)
+//
+// NOPing the 6-byte jz drops players into the switch too; the next
+// instruction re-sets flags with its own cmp, so no stale state leaks.
+// Faction 5 -- the stock Indifferent byte -- matches no case and lands on
+// the same 12216 string as before, so stranger cons are byte-for-byte
+// unchanged. Corpses never reach this renderer (the 0x742b dispatcher
+// answers them first), NPC cons keep their stock switch path, and the
+// level-phrase/con-color path reads the real SpawnType elsewhere, so only
+// the regards line can differ. A stock EQEmu server sends faction 1
+// (Ally) for every player con, so this dll would show warmly cons there --
+// it ships with the NMS client package and is supported on the NMS server.
+static void InitializeConsiderGatePatch() {
+  __try {
+    const DWORD base = baseAddress;
+    if (!base) {
+      return;
+    }
+    const DWORD ConsiderGateCmpAddr = 0x00522FA1 - 0x400000 + base; // cmp byte [edx+125h],0
+    const DWORD ConsiderGateJzAddr  = 0x00522FA8 - 0x400000 + base; // 0F 84 rel32
+
+    // Signature guard: only patch the known build, skip gracefully otherwise.
+    unsigned char expected[] = {
+        0x80, 0xBA, 0x25, 0x01, 0x00, 0x00, 0x00, // cmp byte ptr [edx+125h], 0
+        0x0F, 0x84, 0xC6, 0x00, 0x00, 0x00,       // jz 0x523074 (indifferent line)
+    };
+    unsigned char actual[sizeof(expected)] = {};
+    memcpy(actual, (const void *)ConsiderGateCmpAddr, sizeof(expected));
+    if (memcmp(actual, expected, sizeof(expected)) != 0) {
+      return;
+    }
+
+    BYTE nops[6] = {0x90, 0x90, 0x90, 0x90, 0x90, 0x90};
+    PatchA((LPVOID)ConsiderGateJzAddr, nops, 6);
+  }
+  __except (EXCEPTION_EXECUTE_HANDLER) {
+    // A patch fault must never fail client load; the con stays stock.
+  }
+}
+
 // --- Evolution tab socketed-aug rows (Phase 2) ------------------------------
 // The populate only lists client item-ARRAY entries; socketed augments live
 // nested inside their parent, so no loop bound can reach them. The server's
@@ -2828,6 +2881,7 @@ void InitHooks() {
   GetEQPath(gszEQPath);
   InitializeCriticalSection(&gDetourCS);
   InitializeEvolvingTabPatch();
+  InitializeConsiderGatePatch();
 
   if (isMQInjectsEnabled) {
     InitializeMQ2Detours();
