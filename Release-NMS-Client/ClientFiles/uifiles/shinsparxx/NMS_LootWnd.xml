@@ -330,8 +330,8 @@
   <Font>3</Font>
   <RelativePosition>true</RelativePosition>
   <Location>
-    <X>348</X>
-    <Y>312</Y>
+    <X>76</X>
+    <Y>342</Y>
   </Location>
   <Size>
     <CX>64</CX>
@@ -341,10 +341,10 @@
   <BottomAnchorToTop>false</BottomAnchorToTop>
   <LeftAnchorToLeft>true</LeftAnchorToLeft>
   <RightAnchorToLeft>true</RightAnchorToLeft>
-  <TopAnchorOffset>128</TopAnchorOffset>
-  <BottomAnchorOffset>104</BottomAnchorOffset>
-  <LeftAnchorOffset>348</LeftAnchorOffset>
-  <RightAnchorOffset>412</RightAnchorOffset>
+  <TopAnchorOffset>98</TopAnchorOffset>
+  <BottomAnchorOffset>74</BottomAnchorOffset>
+  <LeftAnchorOffset>76</LeftAnchorOffset>
+  <RightAnchorOffset>140</RightAnchorOffset>
   <Style_Checkbox>false</Style_Checkbox>
   <Text>Craft</Text>
   <TextColor>
@@ -399,7 +399,7 @@
   <Font>3</Font>
   <RelativePosition>true</RelativePosition>
   <Location>
-    <X>76</X>
+    <X>144</X>
     <Y>342</Y>
   </Location>
   <Size>
@@ -412,8 +412,8 @@
   <RightAnchorToLeft>true</RightAnchorToLeft>
   <TopAnchorOffset>98</TopAnchorOffset>
   <BottomAnchorOffset>74</BottomAnchorOffset>
-  <LeftAnchorOffset>76</LeftAnchorOffset>
-  <RightAnchorOffset>186</RightAnchorOffset>
+  <LeftAnchorOffset>144</LeftAnchorOffset>
+  <RightAnchorOffset>254</RightAnchorOffset>
   <Style_Checkbox>false</Style_Checkbox>
   <Text>Pass to Target</Text>
   <TextColor>
@@ -494,7 +494,7 @@
   <Font>3</Font>
   <RelativePosition>true</RelativePosition>
   <Location>
-    <X>190</X>
+    <X>258</X>
     <Y>342</Y>
   </Location>
   <Size>
@@ -507,8 +507,8 @@
   <RightAnchorToLeft>true</RightAnchorToLeft>
   <TopAnchorOffset>98</TopAnchorOffset>
   <BottomAnchorOffset>74</BottomAnchorOffset>
-  <LeftAnchorOffset>190</LeftAnchorOffset>
-  <RightAnchorOffset>300</RightAnchorOffset>
+  <LeftAnchorOffset>258</LeftAnchorOffset>
+  <RightAnchorOffset>368</RightAnchorOffset>
   <Style_Checkbox>false</Style_Checkbox>
   <Text>Keep All</Text>
   <TextColor>
@@ -529,7 +529,7 @@
   <Font>3</Font>
   <RelativePosition>true</RelativePosition>
   <Location>
-    <X>304</X>
+    <X>372</X>
     <Y>342</Y>
   </Location>
   <Size>
@@ -542,8 +542,8 @@
   <RightAnchorToLeft>true</RightAnchorToLeft>
   <TopAnchorOffset>98</TopAnchorOffset>
   <BottomAnchorOffset>74</BottomAnchorOffset>
-  <LeftAnchorOffset>304</LeftAnchorOffset>
-  <RightAnchorOffset>414</RightAnchorOffset>
+  <LeftAnchorOffset>372</LeftAnchorOffset>
+  <RightAnchorOffset>482</RightAnchorOffset>
   <Style_Checkbox>false</Style_Checkbox>
   <Text>Bank All</Text>
   <TextColor>
@@ -564,7 +564,7 @@
   <Font>3</Font>
   <RelativePosition>true</RelativePosition>
   <Location>
-    <X>418</X>
+    <X>486</X>
     <Y>342</Y>
   </Location>
   <Size>
@@ -577,8 +577,8 @@
   <RightAnchorToLeft>true</RightAnchorToLeft>
   <TopAnchorOffset>98</TopAnchorOffset>
   <BottomAnchorOffset>74</BottomAnchorOffset>
-  <LeftAnchorOffset>418</LeftAnchorOffset>
-  <RightAnchorOffset>568</RightAnchorOffset>
+  <LeftAnchorOffset>486</LeftAnchorOffset>
+  <RightAnchorOffset>636</RightAnchorOffset>
   <Style_Checkbox>false</Style_Checkbox>
   <Text>Sell All</Text>
   <TextColor>
