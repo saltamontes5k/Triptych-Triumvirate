@@ -16,8 +16,6 @@ namespace EQ {
 // from item_id + qty + charges alone. Capacity counts distinct stacks
 // (Custom:CraftHoardCapacity); the feature gate is Custom:CraftHoard.
 
-static constexpr int NMS_CRAFT_HOARD_PAGE_SIZE = 10;
-
 bool NmsCraftHoardEnabled();
 bool NmsCraftHoardTablesReady();
 // Tradeskill-worthy = the item id appears as a component in tradeskill_recipe_entries,
@@ -31,10 +29,11 @@ bool NmsCraftHoardValidateDeposit(Client *c, const EQ::ItemInstance *inst, std::
 // The loot-offer path: validate + write in one call. The instance is not on the cursor.
 bool NmsCraftHoardTryDepositInstance(Client *c, const EQ::ItemInstance *inst, std::string *refuse);
 
+// Opens/refreshes the Craft tab: the whole hoard is sent as one scrolling list (the int
+// page parameters are legacy selectors the list no longer uses).
 void NmsCraftHoardSendRefresh(Client *c, int open_page);
 void NmsCraftHoardHandlePage(Client *c, int page);
 void NmsCraftHoardHandleDeposit(Client *c);
 void NmsCraftHoardHandleWithdraw(Client *c, uint32 item_id);
-void NmsCraftHoardOnClientDestroy(Client *c);
 
 #endif

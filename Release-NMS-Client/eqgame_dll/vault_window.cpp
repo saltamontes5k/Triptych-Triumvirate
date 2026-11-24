@@ -144,6 +144,10 @@ void VaultWnd::OnIncomingChat(const char* line) {
 			s_instance->m_items = s_pending;
 			s_instance->m_open_page = page;
 			s_instance->m_craft_view = false;
+			// The Craft tab retitles the window with its stack/capacity count; a vault page
+			// puts the window's own name back.
+			CXStr title("Nautilus Vault");
+			((CXWnd*)s_instance)->SetWindowTextA(title);
 			s_instance->PopulateList();
 			((CXWnd*)s_instance)->Show(true, true);
 		}
@@ -182,7 +186,13 @@ void VaultWnd::OnCraftChat(const char* line) {
 	}
 
 	if (strncmp(rest, "OPEN|", 5) == 0) {
-		int page = atoi(rest + 5);
+		// OPEN carries page|rows|capacity. The Craft tab is one scrolling list of the whole
+		// hoard, so the page is always 1; rows/capacity only feed the title, which shows how
+		// full the hoard is against Custom:CraftHoardCapacity.
+		int page = 1;
+		int rows = 0;
+		int capacity = 0;
+		sscanf_s(rest + 5, "%d|%d|%d", &page, &rows, &capacity);
 		if (page < 1) {
 			page = 1;
 		}
@@ -201,6 +211,16 @@ void VaultWnd::OnCraftChat(const char* line) {
 			s_instance->m_craft_items = s_craft_pending;
 			s_instance->m_craft_page = page;
 			s_instance->m_craft_view = true;
+
+			char title[96];
+			if (capacity > 0) {
+				sprintf_s(title, sizeof(title), "Nautilus Vault - Craft Hoard %d / %d", rows, capacity);
+			} else {
+				sprintf_s(title, sizeof(title), "Nautilus Vault - Craft Hoard");
+			}
+			CXStr szTitle(title);
+			((CXWnd*)s_instance)->SetWindowTextA(szTitle);
+
 			s_instance->PopulateCraftList();
 			((CXWnd*)s_instance)->Show(true, true);
 		}
@@ -318,18 +338,14 @@ void VaultWnd::PopulateCraftList() {
 	}
 	m_pVaultList->DeleteAll();
 
-	// The server sends exactly the requested page's rows (10 per page, one row per
-	// distinct stack), so there are no empty-slot placeholders here. The row's data
-	// slot carries the item id - #craft_withdraw is keyed by item id, not position.
+	// The server sends the whole hoard (one row per distinct stack, bounded by
+	// Custom:CraftHoardCapacity), so this is one scrolling list: no page slicing and no
+	// empty-slot placeholders. The row's data slot carries the item id - #craft_withdraw
+	// is keyed by item id, not position.
 	if (m_craft_items.empty()) {
 		CXStr col_empty("< Craft Hoard is empty >");
 		int index = m_pVaultList->AddString("", 0xFFA0A0A0, 0, 0);
 		if (index != -1) {
-			CXStr col_page;
-			char page_text[32];
-			sprintf_s(page_text, sizeof(page_text), "page %d", m_craft_page);
-			col_page = page_text;
-			m_pVaultList->SetItemText(index, 1, &col_page);
 			m_pVaultList->SetItemText(index, 2, &col_empty);
 		}
 		return;
@@ -526,8 +542,8 @@ int VaultWnd::WndNotification(CXWnd* pWnd, unsigned int Message, void* data) {
 		}
 		else if (m_pNextButton && pWnd == (CXWnd*)m_pNextButton) {
 			if (m_craft_view) {
-				// No upper clamp client-side; the server clamps to the stack count and
-				// sends back the page it actually rendered.
+				// A whole-hoard server ignores the number and re-sends the whole list, so this
+				// is a refresh there; a paged server still turns it into the next page.
 				SendServerCommand("#craft_page %d", m_craft_page + 1);
 			}
 		}

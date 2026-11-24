@@ -73,8 +73,9 @@ private:
 	CButtonWnd* m_pBankButton;
 	CButtonWnd* m_pMerchantButton;
 	CButtonWnd* m_pPageButtons[9];
-	// Craft Hoard tab + its paging buttons. All three may be null on a skin whose
+	// Craft Hoard tab + its page arrows. All three may be null on a skin whose
 	// NMS_VaultWnd.xml predates the Craft tab; the craft view stays unavailable then.
+	// A whole-hoard server ignores the arrows' page number (they refresh the list there).
 	CButtonWnd* m_pCraftButton;
 	CButtonWnd* m_pPrevButton;
 	CButtonWnd* m_pNextButton;
@@ -83,7 +84,8 @@ private:
 	int m_open_page;
 	std::vector<VaultItemData> m_items;
 
-	// Craft view state. Server sends only the requested page's rows.
+	// Craft view state. The server sends the whole hoard as one scrolling list; the page
+	// field is kept only because the wire still carries it (always 1 now).
 	bool m_craft_view;
 	int m_craft_page;
 	std::vector<CraftItemData> m_craft_items;

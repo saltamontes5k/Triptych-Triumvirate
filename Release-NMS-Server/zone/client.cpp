@@ -905,7 +905,6 @@ Client::~Client() {
 	// link-death reach here but not SendMerchantEnd, so without this an invisible merchant
 	// NPC stayed spawned for the life of the zone process.
 	NmsVaultOnClientDestroy(this);
-	NmsCraftHoardOnClientDestroy(this);
 
 	// Tell scripts their NMS windows are closing (zone-out/camp/disconnect) and
 	// release the per-client window state. See zone/nms_window.h.
