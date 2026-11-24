@@ -6236,6 +6236,8 @@ void Client::Handle_OP_Consider(const EQApplicationPacket *app)
 		return;
 	}
 
+	bool friend_target = false;
+
 	if (parse->PlayerHasQuestSub(EVENT_CONSIDER)) {
 		std::vector<std::any> args = { t };
 
@@ -6264,15 +6266,25 @@ void Client::Handle_OP_Consider(const EQApplicationPacket *app)
 			t
 		);
 	} else if (t->IsClient()) {
-		// Marriage/spouse branch lands here later: spouse -> FACTION_ALLY.
-		// The Indifferent baseline is deliberate: it keeps the later spouse
-		// byte (1) distinguishable from a stranger on the wire (the stock
-		// baseline here was 1). The client ignores this byte for players
-		// until the dinput8 display hook lands.
+		// Marriage/spouse branch lands here later: spouse -> FACTION_ALLY with
+		// pvpcon 0 (the dll then renders "regards you as an ally"). It must stay
+		// pvpcon 0: the client's +16 player-con branch overwrites the faction phrase.
 		if (RuleB(Custom, FriendConsiderAmiable) && IsFriendName(t->GetName())) {
 			con->faction = FACTION_AMIABLY;
+			friend_target = true;
 		} else {
 			con->faction = FACTION_INDIFFERENTLY;
+			// Live parity: the client draws a *player* con only when the
+			// consider packet's +16 dword is 4 -- the one player-con branch that
+			// is not gated on SpawnType (Release-NMS-Deploy/
+			// consider-display-re-findings.md). It renders "regards you as an
+			// ally" for a non-PvP local player, the goodly/evil demeanour (or a
+			// threat line) when the local player is PvP-flagged, and the
+			// (AVATAR) alignment line. EQEmu wrote GetPVP() -- a 0/1 bool -- so
+			// no client branch ever matched and every player con fell to the
+			// stock Indifferent line. Friends stay on 0 so the Amiably phrase
+			// survives (the +16 branch would replace it with the ally line).
+			con->pvpcon = 4;
 		}
 	} else {
 		con->faction = 1;
@@ -6285,12 +6297,6 @@ void Client::Handle_OP_Consider(const EQApplicationPacket *app)
 			con->level = ConsiderColor::Green;
 		} else if (con->level == ConsiderColor::White) {
 			con->level = ConsiderColor::WhiteTitanium;
-		}
-	}
-
-	if (zone->IsPVPZone()) {
-		if (!t->IsNPC()) {
-			con->pvpcon = t->CastToClient()->GetPVP();
 		}
 	}
 
@@ -6372,6 +6378,17 @@ void Client::Handle_OP_Consider(const EQApplicationPacket *app)
 
 	if (t->IsRareCreature()) {
 		SendColoredText(color, std::string("This is a Rare Creature"));
+	}
+
+	// A friend's Amiably byte is only rendered by the dll (it NOPs the
+	// SpawnType gate; see Release-NMS-Deploy/consider-display-re-findings.md),
+	// and pvpcon must stay 0 for a friend or the +16 branch would replace the
+	// phrase with its ally line. Give an unauthorised client the same answer as
+	// text so a friend never cons as a stranger. CAuth (OP_CAuth) is the dll's
+	// once-per-zone-in report; without ServerAuthStats it never arrives, so this
+	// also covers a rule-disabled handshake.
+	if (friend_target && !IsClientDllAuthorized()) {
+		SendColoredText(color, fmt::format("You consider {} amiably.", t->GetCleanName()));
 	}
 
 	if (t->GetSpecialAbility(SpecialAbility::CharmImmunity)) {
