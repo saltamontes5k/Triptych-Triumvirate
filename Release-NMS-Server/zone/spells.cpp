@@ -108,6 +108,7 @@ Copyright (C) 2001-2002 EQEMu Development Team (http://eqemu.org)
 #include "mob_movement_manager.h"
 #include "client.h"
 #include "mob.h"
+#include "nms_vault.h"
 #include "water_map.h"
 
 extern Zone         *zone;
@@ -369,6 +370,14 @@ bool Mob::CastSpell(uint16 spell_id, uint16 target_id, CastingSlot slot,
 	}
 	else {
 		casting_spell_checks = true;
+	}
+
+	// BattleClicky: a client's own damaging cast against a mob is a hostile action, so it
+	// can open on a new target just like a swing. The volley itself applies through
+	// SpellOnTarget, not CastSpell, so it does not re-enter here.
+	if (IsClient() && IsValidSpell(spell_id) && IsDetrimentalSpell(spell_id)
+		&& (IsDamageSpell(spell_id) || IsLifetapSpell(spell_id))) {
+		NmsVaultBattleClickyOnAction(CastToClient(), entity_list.GetMobID(target_id));
 	}
 
 	//It appears that the Sanctuary effect is removed by a check on the client side (keep this however for redundancy)

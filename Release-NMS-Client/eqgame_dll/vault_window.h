@@ -72,7 +72,7 @@ private:
 	CButtonWnd* m_pWithdrawButton;
 	CButtonWnd* m_pBankButton;
 	CButtonWnd* m_pMerchantButton;
-	CButtonWnd* m_pPageButtons[9];
+	CButtonWnd* m_pPageButtons[10];
 	// Craft Hoard tab + its page arrows. All three may be null on a skin whose
 	// NMS_VaultWnd.xml predates the Craft tab; the craft view stays unavailable then.
 	// A whole-hoard server ignores the arrows' page number (they refresh the list there).

@@ -22,6 +22,7 @@
 #include "client.h"
 #include "entity.h"
 #include "mob.h"
+#include "nms_vault.h"
 #include "string_ids.h"
 #include "lua_parser.h"
 #include "npc.h"
@@ -536,6 +537,10 @@ void Client::OPCombatAbility(const CombatAbility_Struct *ca_atk, bool is_riposte
 	if (!IsAttackAllowed(GetTarget())) {
 		return;
 	}
+
+	// BattleClicky: a combat ability is a physical attack; queue the volley (drained from
+	// Client::Process after the ability resolves).
+	NmsVaultBattleClickyOnAction(this, GetTarget());
 
 	// These two are not subject to the combat ability timer, as they
 	// allready do their checking in conjunction with the attack timer

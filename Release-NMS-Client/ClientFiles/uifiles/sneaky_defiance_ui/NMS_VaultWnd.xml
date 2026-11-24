@@ -290,7 +290,7 @@
 		<AutoStretch>true</AutoStretch>
 		<LeftAnchorOffset>404</LeftAnchorOffset>
 		<TopAnchorOffset>10</TopAnchorOffset>
-		<RightAnchorOffset>459</RightAnchorOffset>
+		<RightAnchorOffset>454</RightAnchorOffset>
 		<BottomAnchorOffset>40</BottomAnchorOffset>
 		<TopAnchorToTop>true</TopAnchorToTop>
 		<BottomAnchorToTop>true</BottomAnchorToTop>
@@ -305,13 +305,34 @@
 		<Template>BDT_Normal</Template>
 	</Button>
 
+	<Button item = "Vault_Page10">
+		<ScreenID>Page10</ScreenID>
+		<RelativePosition>true</RelativePosition>
+		<AutoStretch>true</AutoStretch>
+		<LeftAnchorOffset>457</LeftAnchorOffset>
+		<TopAnchorOffset>10</TopAnchorOffset>
+		<RightAnchorOffset>532</RightAnchorOffset>
+		<BottomAnchorOffset>40</BottomAnchorOffset>
+		<TopAnchorToTop>true</TopAnchorToTop>
+		<BottomAnchorToTop>true</BottomAnchorToTop>
+		<LeftAnchorToLeft>true</LeftAnchorToLeft>
+		<RightAnchorToLeft>true</RightAnchorToLeft>
+		<Text>BattleClicky</Text>
+		<TextColor>
+			<R>255</R>
+			<G>255</G>
+			<B>255</B>
+		</TextColor>
+		<Template>BDT_Normal</Template>
+	</Button>
+
 	<Button item = "Vault_CraftButton">
 		<ScreenID>CraftButton</ScreenID>
 		<RelativePosition>true</RelativePosition>
 		<AutoStretch>true</AutoStretch>
-		<LeftAnchorOffset>462</LeftAnchorOffset>
+		<LeftAnchorOffset>535</LeftAnchorOffset>
 		<TopAnchorOffset>10</TopAnchorOffset>
-		<RightAnchorOffset>507</RightAnchorOffset>
+		<RightAnchorOffset>580</RightAnchorOffset>
 		<BottomAnchorOffset>40</BottomAnchorOffset>
 		<TopAnchorToTop>true</TopAnchorToTop>
 		<BottomAnchorToTop>true</BottomAnchorToTop>
@@ -330,9 +351,9 @@
 		<ScreenID>BankButton</ScreenID>
 		<RelativePosition>true</RelativePosition>
 		<AutoStretch>true</AutoStretch>
-		<LeftAnchorOffset>510</LeftAnchorOffset>
+		<LeftAnchorOffset>583</LeftAnchorOffset>
 		<TopAnchorOffset>10</TopAnchorOffset>
-		<RightAnchorOffset>555</RightAnchorOffset>
+		<RightAnchorOffset>628</RightAnchorOffset>
 		<BottomAnchorOffset>40</BottomAnchorOffset>
 		<TopAnchorToTop>true</TopAnchorToTop>
 		<BottomAnchorToTop>true</BottomAnchorToTop>
@@ -351,9 +372,9 @@
 		<ScreenID>MerchantButton</ScreenID>
 		<RelativePosition>true</RelativePosition>
 		<AutoStretch>true</AutoStretch>
-		<LeftAnchorOffset>558</LeftAnchorOffset>
+		<LeftAnchorOffset>631</LeftAnchorOffset>
 		<TopAnchorOffset>10</TopAnchorOffset>
-		<RightAnchorOffset>620</RightAnchorOffset>
+		<RightAnchorOffset>693</RightAnchorOffset>
 		<BottomAnchorOffset>40</BottomAnchorOffset>
 		<TopAnchorToTop>true</TopAnchorToTop>
 		<BottomAnchorToTop>true</BottomAnchorToTop>
@@ -397,7 +418,7 @@
 			<Y>200</Y>
 		</Location>
 		<Size>
-			<CX>680</CX>
+			<CX>760</CX>
 			<CY>400</CY>
 		</Size>
 		<Style_Transparent>false</Style_Transparent>
@@ -420,6 +441,7 @@
 		<Pieces>Vault_Page7</Pieces>
 		<Pieces>Vault_Page8</Pieces>
 		<Pieces>Vault_Page9</Pieces>
+		<Pieces>Vault_Page10</Pieces>
 		<Pieces>Vault_CraftButton</Pieces>
 		<Pieces>Vault_BankButton</Pieces>
 		<Pieces>Vault_MerchantButton</Pieces>

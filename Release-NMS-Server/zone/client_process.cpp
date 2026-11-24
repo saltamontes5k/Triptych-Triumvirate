@@ -481,6 +481,7 @@ bool Client::Process() {
 							if (GetTarget()->InFrontMob(this, GetTarget()->GetX(), GetTarget()->GetY())) {
 								if (CheckLosFN(GetTarget()) && CheckWaterAutoFireLoS(GetTarget())) {
 									//client has built in los check, but auto fire does not.. done last.
+									NmsVaultBattleClickyOnAction(this, GetTarget());
 									RangedAttack(GetTarget());
 									if (CheckDoubleRangedAttack() || (RuleB(Custom, DoubleAttackSkillRanged) && CanThisClassDoubleAttack() && CheckDoubleAttack())) {
 										RangedAttack(GetTarget(), true);
@@ -505,6 +506,7 @@ bool Client::Process() {
 							if (GetTarget()->InFrontMob(this, GetTarget()->GetX(), GetTarget()->GetY())) {
 								if (CheckLosFN(GetTarget()) && CheckWaterAutoFireLoS(GetTarget())) {
 									//client has built in los check, but auto fire does not.. done last.
+									NmsVaultBattleClickyOnAction(this, GetTarget());
 									ThrowingAttack(GetTarget());
 									if (CheckDoubleRangedAttack() || (RuleB(Custom, DoubleAttackSkillRanged) && CanThisClassDoubleAttack() && CheckDoubleAttack())) {
 										ThrowingAttack(GetTarget(), true);
@@ -587,6 +589,11 @@ bool Client::Process() {
 			}
 			else if (auto_attack_target->GetHP() > -10 && IsAttackAllowed(auto_attack_target)) // -10 so we can watch people bleed in PvP
 			{
+				// BattleClicky: the first swing at a new target queues the volley; it is
+				// drained below, after the swing, so a clicky that kills the mob cannot
+				// re-enter the attack round that triggered it.
+				NmsVaultBattleClickyOnAction(this, auto_attack_target);
+
 				EQ::ItemInstance *wpn = GetInv().GetItem(EQ::invslot::slotPrimary);
 				TryCombatProcs(wpn, auto_attack_target, EQ::invslot::slotPrimary);
 				TriggerDefensiveProcs(auto_attack_target, EQ::invslot::slotPrimary, false);
@@ -697,6 +704,9 @@ bool Client::Process() {
 		}
 
 		ProjectileAttack();
+
+		// BattleClicky: drains the volley queued by this iteration's attacks.
+		NmsVaultBattleClickyProcess(this);
 
 		if (spellbonuses.GravityEffect == 1) {
 			if (gravity_timer.Check())

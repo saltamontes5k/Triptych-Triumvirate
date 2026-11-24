@@ -15,7 +15,7 @@ namespace EQ {
 }
 
 static constexpr int NMS_VAULT_SLOT_MIN = 1;
-static constexpr int NMS_VAULT_SLOT_MAX = 87;
+static constexpr int NMS_VAULT_SLOT_MAX = 97;
 static constexpr int NMS_VAULT_CLICKY_BEGIN = 61;
 static constexpr int NMS_VAULT_CLICKY_END = 80;
 static constexpr int NMS_VAULT_PROC_PRIMARY = 81;
@@ -24,9 +24,15 @@ static constexpr int NMS_VAULT_PROC_RANGED = 83;
 // Free-form mod slots: a parked item lends only its skill mods, instrument mods, and
 // focus effects - never stats or procs. The Ring/Belt/Neck/Ear placeholders are cosmetic.
 static constexpr int NMS_VAULT_MOD_BEGIN = 84;
+static constexpr int NMS_VAULT_MOD_END = 87;
+// BattleClicky page (page 10): hostile clickies that fire when the owner opens on a new
+// target. Slots stay on the same row layout as the other pages; the page is refused a
+// deposit unless the item is a detrimental single-target clicky.
+static constexpr int NMS_VAULT_BATTLE_BEGIN = 88;
+static constexpr int NMS_VAULT_BATTLE_END = 97;
 // Fixed page set - NmsVaultPageForSlot only ever returns a value in this range.
 static constexpr int NMS_VAULT_PAGE_MIN = 1;
-static constexpr int NMS_VAULT_PAGE_MAX = 9;
+static constexpr int NMS_VAULT_PAGE_MAX = 10;
 
 struct NmsVaultItem {
 	int      slot = 0;
@@ -73,6 +79,12 @@ void NmsVaultOnClientDestroy(Client *c);
 void NmsVaultRefreshCache(Client *c);
 void NmsVaultApplyClickies(Client *c);
 void NmsVaultKeepClickies(Client *c);
+// BattleClicky. OnAction is called from the melee/ranged/ability/spell paths and only
+// queues a volley (one per new target); Process drains it later in the same zone loop
+// from Client::Process, so a clicky that kills the target cannot re-enter the swing that
+// triggered it.
+void NmsVaultBattleClickyOnAction(Client *c, Mob *target);
+void NmsVaultBattleClickyProcess(Client *c);
 const EQ::ItemData *NmsVaultProcItem(Client *c, uint16 hand);
 int NmsVaultProcAugs(Client *c, uint16 hand, const EQ::ItemData **out_augs, int max_augs);
 void NmsVaultApplyLockerBonuses(Client *c, StatBonuses *b);

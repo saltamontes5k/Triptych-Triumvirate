@@ -27,7 +27,7 @@ VaultWnd::VaultWnd() : CCustomWnd("VaultWnd") {
 	m_pCraftButton = (CButtonWnd*)GetChildItem("CraftButton");
 	m_pPrevButton = (CButtonWnd*)GetChildItem("PrevButton");
 	m_pNextButton = (CButtonWnd*)GetChildItem("NextButton");
-	for (int i = 0; i < 9; ++i) {
+	for (int i = 0; i < 10; ++i) {
 		char name[16];
 		sprintf_s(name, sizeof(name), "Page%d", i + 1);
 		m_pPageButtons[i] = (CButtonWnd*)GetChildItem(name);
@@ -259,6 +259,13 @@ void VaultWnd::PopulateList() {
 	} else if (m_open_page == 8) {
 		first = 71;
 		last = 80;
+	} else if (m_open_page == 9) {
+		first = 81;
+		last = 87;
+	} else if (m_open_page == 10) {
+		// BattleClicky page: hostile clickies that fire on engage.
+		first = 88;
+		last = 97;
 	} else {
 		first = 81;
 		last = 87;
@@ -548,7 +555,7 @@ int VaultWnd::WndNotification(CXWnd* pWnd, unsigned int Message, void* data) {
 			}
 		}
 		else if (pWnd) {
-			for (int i = 0; i < 9; ++i) {
+			for (int i = 0; i < 10; ++i) {
 				if (m_pPageButtons[i] && pWnd == (CXWnd*)m_pPageButtons[i]) {
 					// In craft view these are still the vault's tabs - clicking one goes
 					// back to the vault (the VAULTDATA burst clears craft view on arrival).
