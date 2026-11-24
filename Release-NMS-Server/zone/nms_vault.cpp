@@ -13,12 +13,14 @@
 #include "../common/spdat.h"
 #include "client.h"
 #include "entity.h"
+#include "groups.h"
 #include "npc.h"
 #include "nms_window.h"
 #include "zonedb.h"
 #include "string_ids.h"
 
 #include <fmt/format.h>
+#include <algorithm>
 #include <ctime>
 #include <unordered_map>
 #include <vector>
@@ -276,16 +278,67 @@ namespace {
 		return true;
 	}
 
+	// A vault click is a real item click: a beneficial group-target spell (a song, a group
+	// buff, a group heal) has to land on the whole group, the same spread the cast pipeline
+	// gives an item cast. The three group target types are named instead of using
+	// IsGroupSpell() because that predicate also covers ST_AEBard, which the pipeline
+	// delivers as an area effect rather than as a group buff.
+	bool IsGroupVaultClicky(uint16 spell_id)
+	{
+		if (!IsValidSpell(spell_id) || !IsBeneficialSpell(spell_id)) {
+			return false;
+		}
+		const auto target_type = spells[spell_id].target_type;
+		return target_type == ST_Group
+			|| target_type == ST_GroupTeleport
+			|| target_type == ST_GroupNoPets;
+	}
+
+	// Songs are not set-and-forget buffs: a bard re-sings them every pulse, so a parked song
+	// clicky has to keep a real (short) song duration and be fired again, not be frozen into
+	// a permanent effect that never counts down.
+	bool IsPulsingVaultClicky(uint16 spell_id)
+	{
+		return IsBuffSpell(spell_id)
+			&& IsBeneficialSpell(spell_id)
+			&& !IsDisciplineBuff(spell_id)
+			&& !IsInvisibleSpell(spell_id)
+			&& !IsEffectInSpell(spell_id, SE_DivineAura)
+			&& IsBardSong(spell_id)
+			&& IsPulsingBardSong(spell_id);
+	}
+
+	bool FindVaultClickyBuff(Mob *m, uint16 spell_id, int *tics_out)
+	{
+		if (!m) {
+			return false;
+		}
+		auto *buffs = m->GetBuffs();
+		const int buff_count = m->GetMaxTotalSlots();
+		for (int slot = 0; slot < buff_count; ++slot) {
+			if (buffs[slot].spellid != spell_id) {
+				continue;
+			}
+			if (tics_out) {
+				*tics_out = buffs[slot].ticsremaining;
+			}
+			return true;
+		}
+		return false;
+	}
+
 	// Beneficial buffs stay up for as long as the item is in the vault. Everything else keeps
 	// the old one-shot on zone-in: an instant spell has no buff to hold, and re-applying
-	// invisibility or Divine Aura every minute would interrupt the player.
+	// invisibility or Divine Aura every minute would interrupt the player. Songs are excluded
+	// because they pulse (IsPulsingVaultClicky) instead of being held forever.
 	bool IsPermanentVaultClicky(uint16 spell_id)
 	{
 		return IsBuffSpell(spell_id)
 			&& IsBeneficialSpell(spell_id)
 			&& !IsDisciplineBuff(spell_id)
 			&& !IsInvisibleSpell(spell_id)
-			&& !IsEffectInSpell(spell_id, SE_DivineAura);
+			&& !IsEffectInSpell(spell_id, SE_DivineAura)
+			&& !IsPulsingVaultClicky(spell_id);
 	}
 
 	void KeepVaultClickyBuff(Client *c, uint16 spell_id)
@@ -309,16 +362,138 @@ namespace {
 		}
 	}
 
+	// Group members are not the vault owner, so their copy keeps the spell's own duration: the
+	// 60-second sweep tops it back up while the item is parked, and it lapses on its own once
+	// the item is withdrawn instead of stranding a permanent buff on someone who may have
+	// already left the group (or logged out).
+	void KeepVaultClickyOnGroup(Client *c, uint16 spell_id)
+	{
+		if (!IsGroupVaultClicky(spell_id)) {
+			return;
+		}
+		Group *group = c->GetGroup();
+		if (!group) {
+			return;
+		}
+		for (Mob *member : group->members) {
+			if (!member || member == c || FindVaultClickyBuff(member, spell_id, nullptr)) {
+				continue;
+			}
+			// Blocked by a stronger buff: retry on a later sweep, without the
+			// "did not take hold" message AddBuff would send each time.
+			if (member->CanBuffStack(spell_id, member->GetCasterLevel(spell_id)) < 0) {
+				continue;
+			}
+			member->ApplySpellBuff(spell_id);
+		}
+	}
+
+	// Deliver the click the way the item would: a beneficial group-target spell spreads to the
+	// group, everything else lands on the owner only.
+	void ApplyVaultClickyOnce(Client *c, uint16 spell_id)
+	{
+		if (IsGroupVaultClicky(spell_id)) {
+			if (Group *group = c->GetGroup()) {
+				group->CastGroupSpell(c, spell_id);
+				return;
+			}
+		}
+		c->SpellOnTarget(spell_id, c);
+	}
+
+	// Renew a running buff in place: reset its tick timer to the duration it was added with.
+	// A sung song pulse refreshes its group copy the same way - AddBuff's bard-pulse path skips
+	// the fade/re-add - so the buff icon never blinks off every six seconds.
+	bool RenewVaultClickyBuff(Mob *m, uint16 spell_id)
+	{
+		if (!m) {
+			return false;
+		}
+		auto *buffs = m->GetBuffs();
+		const int buff_count = m->GetMaxTotalSlots();
+		for (int slot = 0; slot < buff_count; ++slot) {
+			if (buffs[slot].spellid != spell_id) {
+				continue;
+			}
+			// The duration AddBuff would have given it, AA extensions included. Deliberately
+			// not ticsinitial: a song parked by the old permanent path carries -1000 there,
+			// which is 4294966296 as unsigned, and would make the pulse run for centuries.
+			const int full = std::max(
+				1,
+				static_cast<int>(m->GetActSpellDuration(spell_id, m->CalcBuffDuration(m, m, spell_id)))
+			);
+			// Still counting down normally: leave it alone (and never shorten a longer
+			// copy a real bard put on the same target).
+			if (buffs[slot].ticsremaining > 1) {
+				return true;
+			}
+			// One tick left, already expired, or the -1000 the old permanent path parked it
+			// with: put the song's real duration back.
+			buffs[slot].ticsremaining = full;
+			// expiry for a beneficial buff is driven by this timer, not by ticsremaining
+			// alone (BuffProcess only compares tics for detrimental and suppressed buffs).
+			buffs[slot].InitExpirationTimer();
+			if (m->IsClient()) {
+				m->CastToClient()->SendBuffDurationPacket(buffs[slot], slot);
+			}
+			return true;
+		}
+		return false;
+	}
+
+	// Keep a parked song pulsing: renew its real (short) song duration on the owner and on
+	// every group member who has it, and fire it once at whoever does not - a fresh deposit, a
+	// dispel, a death, or a member who joined the group after the song started. Delivery is
+	// per member rather than through Group::CastGroupSpell because this is a maintained
+	// clicky effect, not a cast: a group member moving out of song range must not turn the
+	// pulse into a re-cast every six seconds.
+	void PulseVaultClickySong(Client *c, uint16 spell_id)
+	{
+		if (!RenewVaultClickyBuff(c, spell_id)) {
+			// Not on the owner at all: fire the song once more, then top the group up below.
+			if (c->CanBuffStack(spell_id, c->GetCasterLevel(spell_id)) < 0) {
+				return;
+			}
+			c->SpellOnTarget(spell_id, c);
+			if (!RenewVaultClickyBuff(c, spell_id)) {
+				return;
+			}
+		}
+		if (!IsGroupVaultClicky(spell_id)) {
+			return;
+		}
+		Group *group = c->GetGroup();
+		if (!group) {
+			return;
+		}
+		for (Mob *member : group->members) {
+			if (!member || member == c || RenewVaultClickyBuff(member, spell_id)) {
+				continue;
+			}
+			// Blocked by a stronger song: retry on a later tick, without the
+			// "did not take hold" message AddBuff would send each time.
+			if (member->CanBuffStack(spell_id, member->GetCasterLevel(spell_id)) < 0) {
+				continue;
+			}
+			member->ApplySpellBuff(spell_id);
+		}
+	}
+
 	void ApplyVaultClicky(Client *c, const EQ::ItemData *item)
 	{
 		if (!CanUseVaultClicky(c, item)) {
 			return;
 		}
 		const auto spell_id = static_cast<uint16>(item->Click.Effect);
-		if (IsPermanentVaultClicky(spell_id)) {
+		if (IsPulsingVaultClicky(spell_id)) {
+			PulseVaultClickySong(c, spell_id);
+		}
+		else if (IsPermanentVaultClicky(spell_id)) {
 			KeepVaultClickyBuff(c, spell_id);
-		} else {
-			c->SpellOnTarget(spell_id, c);
+			KeepVaultClickyOnGroup(c, spell_id);
+		}
+		else {
+			ApplyVaultClickyOnce(c, spell_id);
 		}
 	}
 
@@ -1838,7 +2013,8 @@ void NmsVaultApplyClickies(Client *c)
 }
 
 // Runs on the client's buff tic. Brings back vault clicky buffs lost to a dispel or death, and
-// picks up an item as soon as it is deposited, since depositing rebuilds the cache.
+// picks up an item as soon as it is deposited, since depositing rebuilds the cache. Songs pulse
+// on every tic (that is what a song does); the rest only needs the 60-second sweep.
 void NmsVaultKeepClickies(Client *c)
 {
 	if (!c) {
@@ -1849,15 +2025,23 @@ void NmsVaultKeepClickies(Client *c)
 		return;
 	}
 	const time_t now = time(nullptr);
-	if (now < cached->second.next_clicky_check) {
-		return;
+	const bool sweep = now >= cached->second.next_clicky_check;
+	if (sweep) {
+		cached->second.next_clicky_check = now + 60;
 	}
-	cached->second.next_clicky_check = now + 60;
 
 	for (const auto item_id : cached->second.clicky_items) {
 		const auto *item = database.GetItem(item_id);
-		if (CanUseVaultClicky(c, item) && IsPermanentVaultClicky(static_cast<uint16>(item->Click.Effect))) {
-			KeepVaultClickyBuff(c, static_cast<uint16>(item->Click.Effect));
+		if (!CanUseVaultClicky(c, item)) {
+			continue;
+		}
+		const auto spell_id = static_cast<uint16>(item->Click.Effect);
+		if (IsPulsingVaultClicky(spell_id)) {
+			PulseVaultClickySong(c, spell_id);
+		}
+		else if (sweep && IsPermanentVaultClicky(spell_id)) {
+			KeepVaultClickyBuff(c, spell_id);
+			KeepVaultClickyOnGroup(c, spell_id);
 		}
 	}
 }
