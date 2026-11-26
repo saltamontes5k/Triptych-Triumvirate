@@ -1240,7 +1240,7 @@ RULE_INT(Custom, 	NMSWindowMaxEventsPerSec, 			30, 	"Window input events (button
 RULE_INT(Custom, 	NMSWindowMaxPacketsPerSec, 			60, 	"Window data packets sent per player per second; NMSWindowSend returns false while queued past this so scripts can retry next tick.")
 RULE_INT(Custom, 	NMSWindowCanvasPieces, 				290, 	"Maximum canvas draw pieces per game frame; the arcade library enforces this budget and the client renderer caps at the same count.")
 RULE_BOOL(Custom, 	NMSVaultScriptPanel, 				false, 	"Render the Nautilus Vault as the NMSWindow script panel (live-NMS style boxes). false = the classic native list window fed by VAULTDATA lines. Needs NMSWindowEnabled as well when true.")
-RULE_BOOL(Custom, 	NMSVaultBattleClicky, 				true, 	"Enable the Nautilus Vault BattleClicky page (slots 88-97): a hostile single-target clicky parked there fires at a new target on the owner's first melee, ranged, combat-ability or damaging-spell action against it, unless the target is mezzed, charmed, feared or fleeing. Each clicky still respects its item recast.")
+RULE_BOOL(Custom, 	NMSVaultBattleClicky, 				true, 	"Enable the Nautilus Vault BattleClicky page (slots 88-97): a hostile clicky (single-target or area) parked there fires at a new target on the owner's first melee, ranged, combat-ability or damaging-spell action against it, unless the target is mezzed, charmed, feared or fleeing. Each clicky still respects its item recast.")
 
 // Spirit Shrouds
 RULE_BOOL(Custom, 	ShroudsEnabled, 						true, "Enable the spirit-shroud system (Shrouds window and shroud forms).")

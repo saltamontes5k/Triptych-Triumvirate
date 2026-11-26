@@ -294,15 +294,14 @@ namespace {
 
 	// ---- BattleClicky: hostile clickies fired on engage (page 10) ----
 
-	// The page takes only a detrimental click whose spell is delivered to one chosen
-	// target. SpellOnTarget applies an area or group spell to the single entity it is
-	// handed, so an accepted AE clicky would silently under-deliver, and a self-target
-	// spell would land on the wrong mob entirely.
-	bool IsBattleClickySpell(uint16 spell_id)
+	// The page takes detrimental clickies delivered either to the one chosen target or to
+	// an area. Single-target spells go through SpellOnTarget; area spells go through
+	// SpellFinished so the cast pipeline spreads them (SpellOnTarget would silently land
+	// an AE on a single mob). Self, group, ground-ring and direction spells are refused:
+	// a self spell would land on the wrong entity, and a ring/beam needs a client-chosen
+	// origin that an automatic cast does not have.
+	bool IsBattleClickySingleTargetSpell(uint16 spell_id)
 	{
-		if (!IsValidSpell(spell_id) || !IsDetrimentalSpell(spell_id)) {
-			return false;
-		}
 		switch (spells[spell_id].target_type) {
 			case ST_Target:
 			case ST_TargetOptional:
@@ -318,6 +317,55 @@ namespace {
 			default:
 				return false;
 		}
+	}
+
+	// ST_AETargetHateList with range 0 is delivered as a hate-list cast, which does
+	// nothing for a client caster, so the page refuses that variant.
+	bool IsBattleClickyAreaSpell(uint16 spell_id)
+	{
+		switch (spells[spell_id].target_type) {
+			case ST_AEBard:
+			case ST_AECaster:
+			case ST_AEClientV1:
+			case ST_AETarget:
+			case ST_TargetAETap:
+			case ST_UndeadAE:
+			case ST_SummonedAE:
+			case ST_TargetAENoPlayersPets:
+			case ST_AreaClientOnly:
+			case ST_AreaNPCOnly:
+				return true;
+			case ST_AETargetHateList:
+				return spells[spell_id].range > 0;
+			default:
+				return false;
+		}
+	}
+
+	// True when DetermineSpellTargets will centre the AE on the caster instead of on the
+	// target: PB AE and songs, plus the client-only/NPC-only areas that fall back to the
+	// caster when they carry no range.
+	bool IsBattleClickyCasterCenteredSpell(uint16 spell_id)
+	{
+		switch (spells[spell_id].target_type) {
+			case ST_AEBard:
+			case ST_AECaster:
+			case ST_AEClientV1:
+				return true;
+			case ST_AreaClientOnly:
+			case ST_AreaNPCOnly:
+				return spells[spell_id].range <= 0;
+			default:
+				return false;
+		}
+	}
+
+	bool IsBattleClickySpell(uint16 spell_id)
+	{
+		if (!IsValidSpell(spell_id) || !IsDetrimentalSpell(spell_id)) {
+			return false;
+		}
+		return IsBattleClickySingleTargetSpell(spell_id) || IsBattleClickyAreaSpell(spell_id);
 	}
 
 	bool IsBattleClickyItem(const EQ::ItemData *item)
@@ -343,7 +391,7 @@ namespace {
 			c->Message(Chat::Red, "[NMS] BattleClicky only takes hostile clickies (beneficial effects are refused).");
 		}
 		else {
-			c->Message(Chat::Red, "[NMS] BattleClicky only takes clickies that hit one target (no area, group or self effects).");
+			c->Message(Chat::Red, "[NMS] BattleClicky only takes hostile clickies that hit a target or an area (no self, group, ground-ring or direction effects).");
 		}
 		return true;
 	}
@@ -433,16 +481,45 @@ namespace {
 				continue;
 			}
 
-			// SpellOnTarget does no range, facing or line-of-sight check of its own.
-			if (c->CalculateDistance(target) >
-				c->GetActSpellRange(spell_id, static_cast<float>(spells[spell_id].range))) {
-				continue;
+			// SpellOnTarget does no range, facing or line-of-sight check of its own, and
+			// SpellFinished emits a red "out of range" line on every failed cast, so the
+			// guards live here. A caster-centred AE only needs the mob inside its blast;
+			// a target-centred one needs the centre inside the spell's range.
+			const bool area = IsBattleClickyAreaSpell(spell_id);
+			if (IsBattleClickyCasterCenteredSpell(spell_id)) {
+				if (c->CalculateDistance(target) > c->GetAOERange(spell_id)) {
+					continue;
+				}
 			}
-			if (!c->CheckLosFN(target)) {
-				continue;
+			else {
+				const float range =
+					static_cast<float>(spells[spell_id].range) + c->GetRangeDistTargetSizeMod(target);
+				if (c->CalculateDistance(target) > c->GetActSpellRange(spell_id, range)) {
+					continue;
+				}
+				if (!c->CheckLosFN(target)) {
+					continue;
+				}
 			}
 
-			c->SpellOnTarget(spell_id, target);
+			// Area spells have to go through the cast pipeline to spread. Every form uses
+			// SpellFinished (which also handles rain beacons) except the caster-centred
+			// variants whose pre-dispatch target check rejects the null target that
+			// DetermineSpellTargets leaves behind - ST_AEBard and the range-less
+			// client/NPC-only areas. Those are spread directly instead of never firing.
+			// No path spends mana or starts a spell/item recast, so the item timer below
+			// stays the only cooldown.
+			if (!area) {
+				c->SpellOnTarget(spell_id, target);
+			}
+			else if (IsBattleClickyCasterCenteredSpell(spell_id)
+				&& spells[spell_id].target_type != ST_AECaster
+				&& spells[spell_id].target_type != ST_AEClientV1) {
+				entity_list.AESpell(c, c, spell_id, false, 0);
+			}
+			else {
+				c->SpellFinished(spell_id, target);
+			}
 			if (item->RecastDelay > 0) {
 				c->SetItemCooldown(item->ID, false, item->RecastDelay);
 			}
@@ -1505,9 +1582,10 @@ static bool NmsVaultRefreshWindowPanel(Client *c, int open_page, const std::vect
 	} else if (open_page == 7 || open_page == 8) {
 		hint = "Clicky buffs parked in these boxes re-apply automatically on zone-in.";
 	} else if (open_page == 10) {
-		hint = "Hostile clickies only. They fire at a new target on your first melee, ranged, "
-			"ability or damaging-spell action against it, if the target is not mezzed, charmed, "
-			"feared or fleeing. Each clicky respects its own item recast.";
+		hint = "Hostile clickies only, single-target or area. They fire at a new target on your "
+			"first melee, ranged, ability or damaging-spell action against it, if the target is not "
+			"mezzed, charmed, feared or fleeing. Area clickies land on everything they reach. "
+			"Each clicky respects its own item recast.";
 	}
 	wins.AddText(wid, fmt::format("{}: {}/{} slots used. {}", VaultWindowPageLabel(open_page), used,
 		VaultWindowPageSlots(open_page), hint), "#D9A641", true);
