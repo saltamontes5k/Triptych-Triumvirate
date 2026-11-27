@@ -15,6 +15,21 @@ local function spawn_stonemites()
   eq.spawn2(287021, 0, 0, -18, -1562, -83.5, 65):ChangeSize(12) -- NPC: an_aged_stonemite
 end
 
+-- Flag-write for a single client. Used by the in-zone kill loop below and by
+-- player zone-in, which is how live flags characters that died and missed the
+-- Kayserops death (their client was not in-zone for ancient_death's loop).
+local function update_flag(client)
+  if not client.valid then
+    return
+  end
+
+  client:UpdateTaskActivity(task_ids.sewers_task, 0, 1)
+  client:UpdateTaskActivity(task_ids.plant_task, 3, 1)
+  if client:IsTaskCompleted(task_ids.sewers_task) then
+    client:SetAccountBucket("god.flags.sewers", "1")
+  end
+end
+
 function aged_death(e)
   stonemites_killed = stonemites_killed + 1
   if stonemites_killed < 9 then
@@ -36,13 +51,7 @@ function ancient_death(e)
   -- update client flags, anyone that died will receive a flag when they zone back in
   local client_list = eq.get_entity_list():GetClientList()
   for client in client_list.entries do
-    if client.valid then
-      client:UpdateTaskActivity(task_ids.sewers_task, 0, 1)
-      client:UpdateTaskActivity(task_ids.plant_task, 3, 1)
-      if client:IsTaskCompleted(task_ids.sewers_task) then
-        client:SetAccountBucket("god.flags.sewers", "1")
-      end
-    end
+    update_flag(client)
   end
 end
 
