@@ -384,3 +384,8 @@ SELECT 'v504 craft hoard primary key total cols (expect 2)' AS what, COUNT(*) AS
   FROM information_schema.statistics
   WHERE table_schema = DATABASE() AND table_name = 'character_nms_craft_hoard'
     AND index_name = 'PRIMARY';
+
+SELECT 'v507 Abu-Kar container slots 50/75/100 (expect 9)' AS what, COUNT(*) AS value
+  FROM items WHERE (id IN (11703, 40900, 40901) AND bagslots = 50)
+             OR (id IN (1011703, 1040900, 1040901) AND bagslots = 75)
+             OR (id IN (2011703, 2040900, 2040901) AND bagslots = 100);

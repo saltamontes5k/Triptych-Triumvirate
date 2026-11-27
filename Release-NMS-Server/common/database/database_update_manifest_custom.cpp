@@ -663,6 +663,38 @@ UPDATE `rule_values` SET `rule_value` = 'true' WHERE `ruleset_id` = 1 AND `rule_
 	return s;
 }();
 
+// v506 (2026-11-26) -- Rodcet Nife favor: Injured Kodiak -> East Commons.
+// Twin: utils/sql/20261126_blessing_kodiak_ecommons_v506.sql (keep in sync).
+// Rollback: utils/sql/20261126_blessing_kodiak_ecommons_v506_rollback.sql
+static const std::string kBlessingKodiakECommonsSQL = [] {
+	std::string s;
+	s += R"BLESSKODIAK506(-- Deity Blessings: Rank II Injured Kodiak belongs in ecommons (v506).
+-- commonlands is the SoD West Commonlands (zoneidnumber 408); ecommons is the
+-- classic East Commons (zoneidnumber 22) reachable by GoD-locked level 65s.
+-- Move both the SpeakWith activity filter and the physical spawn together.
+UPDATE `task_activities` SET `zones` = '22'
+WHERE `taskid` = 700199 AND `activityid` = 5 AND `zones` = '408';
+
+UPDATE `spawn2` SET `zone` = 'ecommons', `x` = -780.000000, `y` = 120.000000, `z` = -49.000000
+WHERE `id` = 3390259 AND `zone` = 'commonlands';)BLESSKODIAK506";
+	return s;
+}();
+
+// v507 (2026-11-26) -- Abu-Kar containers: 50 / 75 / 100 slots by tier
+// (Box of Abu-Kar and both Satchel lines).
+// Twin: utils/sql/20261126_abu_kar_box_storage_v507.sql (keep in sync).
+// Rollback: utils/sql/20261126_abu_kar_box_storage_v507_rollback.sql
+static const std::string kAbuKarBoxStorageSQL = [] {
+	std::string s;
+	s += R"ABUKAR507(-- Box / Satchel of Abu-Kar storage by tier (v507): 50 normal / 75 Enchanted /
+-- 100 Legendary slots. Every row is guarded on its target count so the
+-- migration is idempotent.
+UPDATE `items` SET `bagslots` = 50 WHERE `id` IN (11703, 40900, 40901) AND `bagslots` <> 50;
+UPDATE `items` SET `bagslots` = 75 WHERE `id` IN (1011703, 1040900, 1040901) AND `bagslots` <> 75;
+UPDATE `items` SET `bagslots` = 100 WHERE `id` IN (2011703, 2040900, 2040901) AND `bagslots` <> 100;)ABUKAR507";
+	return s;
+}();
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -70629,6 +70661,35 @@ SELECT 'dodh_normal_loot_attach_rows' AS k, COUNT(*) AS c FROM `npc_types` WHERE
 		.condition = "not_empty",
 		.match = "",
 		.sql = kLonPvpEnabledSQL,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v506 (2026-11-26) -- Rodcet Nife Rank II favor: move the Injured
+	// Kodiak from the SoD commonlands (408) to classic ecommons (22).
+	// Twin: utils/sql/20261126_blessing_kodiak_ecommons_v506.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 506,
+		.description = "20261126_blessing_kodiak_ecommons_v506",
+		.check = "SELECT 1 FROM task_activities a JOIN spawn2 s ON s.id=3390259 WHERE a.taskid=700199 AND a.activityid=5 AND a.zones='22' AND s.zone='ecommons'",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingKodiakECommonsSQL,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v507 (2026-11-26) -- Abu-Kar containers: normal 50, Enchanted 75,
+	// Legendary 100 slots (Box of Abu-Kar, Satchel, Reinforced Satchel).
+	// Twin: utils/sql/20261126_abu_kar_box_storage_v507.sql (keep in sync).
+	// Rollback: utils/sql/20261126_abu_kar_box_storage_v507_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 507,
+		.description = "20261126_abu_kar_box_storage_v507",
+		.check = "SELECT 1 FROM (SELECT COUNT(*) AS c FROM `items` WHERE (`id` IN (11703,40900,40901) AND `bagslots`=50) OR (`id` IN (1011703,1040900,1040901) AND `bagslots`=75) OR (`id` IN (2011703,2040900,2040901) AND `bagslots`=100)) x WHERE x.c < 9",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kAbuKarBoxStorageSQL,
 		.content_schema_update = false,
 	},
 };
