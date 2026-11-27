@@ -800,6 +800,32 @@ sub EVENT_ITEM_CLICK_CAST_CLIENT {
         $client->Message(15, "The Needle drinks deep: your target's hatred turns upon you.");
         return 1;
     }
+
+    # =====================================================================
+    # Rodcet Nife Rank II favor: Minor Trinket of Rodcet Nife (976216).
+    # Its click casts Light Healing (17) on the target. The task used to
+    # credit only on hailing the wounded creature (SpeakWith activity),
+    # which did not read the way the quest text reads -- players are told
+    # to zap the creatures with the trinket they were given. Credit the
+    # matching wounded-creature activity here as well, in addition to the
+    # heal itself (no early return, so the heal still lands). Both paths
+    # are guarded by IsTaskActivityActive, so clicking AND hailing cannot
+    # double-credit the same step.
+    # =====================================================================
+    if ($item_id == 976216 && $client->IsTaskActive(700199)) {
+        my $target = $client->GetTarget();
+        if ($target && $target->IsNPC()) {
+            my %WOUNDED_ACTIVITY = (
+                344250 => 1, 344251 => 2, 344252 => 3, 344253 => 4, 344254 => 5,
+                344255 => 6, 344256 => 7, 344257 => 8, 344258 => 9, 344259 => 10,
+            );
+            my $activity = $WOUNDED_ACTIVITY{$target->GetNPCTypeID()};
+            if ($activity && $client->IsTaskActivityActive(700199, $activity)) {
+                $client->UpdateTaskActivity(700199, $activity, 1);
+                $client->Message(4, "The trinket's light closes the creature's wounds.");
+            }
+        }
+    }
 }
 
 sub EVENT_TASKACCEPTED {
