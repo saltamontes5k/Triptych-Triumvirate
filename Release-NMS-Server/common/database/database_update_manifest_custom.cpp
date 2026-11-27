@@ -695,6 +695,54 @@ UPDATE `items` SET `bagslots` = 100 WHERE `id` IN (2011703, 2040900, 2040901) AN
 	return s;
 }();
 
+// v508 (2026-11-27) -- Dire Charm II reaches the cross-tome (universal) lines:
+// the level-70 rank 2 that v377 put on the class lines is cloned onto
+// 20145/20960/20961 as 39560/39561/39562 (native rank id + 20000, the house
+// convention from utils/sql/20261004_tome_chain_parity_generator.py).
+// Twin: utils/sql/20261127_dire_charm_ii_tome_chain_v508.sql (keep in sync).
+// Rollback: utils/sql/20261127_dire_charm_ii_tome_chain_v508_rollback.sql
+static const std::string kDireCharmTomeChain508 = [] {
+	std::string s;
+	s += R"DCTOME508(-- Dire Charm II on the cross-tome (universal) chains (v508).
+-- v377 added a level-70 rank 2 to the class lines (19560/19561/19562 casting
+-- 44037/44038/44039, max1 = 70) but left the universal chains that tome
+-- training uses at one rank (20145/20960/20961 on 2761/2760/2759, the
+-- 46-or-light-blue pair), so a cross-trained Dire Charm could never pass rank 1.
+-- Rank columns are mirrored from the native row (cost 9, level_req 1, recast
+-- 900, expansion 3, desc_sid 54020-54022): each rank 2 costs a second Greater
+-- credit. level_req 1 opens nothing early - rank 1 still needs level 35.
+-- aa_rank_effects / aa_rank_prereqs are empty for all six ranks, so only
+-- aa_ranks is touched. No spell row changes: `#reload aa_data` is enough.
+INSERT INTO `aa_ranks` (`id`, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`,
+                         `cost`, `level_req`, `spell`, `spell_type`, `recast_time`,
+                         `expansion`, `prev_id`, `next_id`)
+SELECT 39560, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`,
+       `cost`, `level_req`, `spell`, `spell_type`, `recast_time`,
+       `expansion`, 20145, -1
+FROM `aa_ranks` WHERE `id` = 19560;
+
+INSERT INTO `aa_ranks` (`id`, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`,
+                         `cost`, `level_req`, `spell`, `spell_type`, `recast_time`,
+                         `expansion`, `prev_id`, `next_id`)
+SELECT 39561, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`,
+       `cost`, `level_req`, `spell`, `spell_type`, `recast_time`,
+       `expansion`, 20960, -1
+FROM `aa_ranks` WHERE `id` = 19561;
+
+INSERT INTO `aa_ranks` (`id`, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`,
+                         `cost`, `level_req`, `spell`, `spell_type`, `recast_time`,
+                         `expansion`, `prev_id`, `next_id`)
+SELECT 39562, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`,
+       `cost`, `level_req`, `spell`, `spell_type`, `recast_time`,
+       `expansion`, 20961, -1
+FROM `aa_ranks` WHERE `id` = 19562;
+
+UPDATE `aa_ranks` SET `next_id` = 39560 WHERE `id` = 20145 AND `next_id` <> 39560;
+UPDATE `aa_ranks` SET `next_id` = 39561 WHERE `id` = 20960 AND `next_id` <> 39561;
+UPDATE `aa_ranks` SET `next_id` = 39562 WHERE `id` = 20961 AND `next_id` <> 39562;)DCTOME508";
+	return s;
+}();
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -70692,4 +70740,124 @@ SELECT 'dodh_normal_loot_attach_rows' AS k, COUNT(*) AS c FROM `npc_types` WHERE
 		.sql = kAbuKarBoxStorageSQL,
 		.content_schema_update = false,
 	},
+	// ------------------------------------------------------------------
+	// v508 (2026-11-27) -- Dire Charm II: the cross-tome (universal) Dire Charm
+	// chains gain the level-70 rank 2 the class lines got in v377. Clones are
+	// 39560/39561/39562 (native rank + 20000), so a second Greater credit buys
+	// the 70-cap charm that tome training previously could not reach.
+	// Twin: utils/sql/20261127_dire_charm_ii_tome_chain_v508.sql (keep in sync).
+	// Rollback: utils/sql/20261127_dire_charm_ii_tome_chain_v508_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 508,
+		.description = "20261127_dire_charm_ii_tome_chain_v508",
+		.check = "SELECT 1 FROM (SELECT COUNT(*) AS c FROM aa_ranks WHERE id IN (39560,39561,39562)) x WHERE x.c < 3",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kDireCharmTomeChain508,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v509 (2026-11-27) -- The progression "memory" hail mob (npc_types 26000)
+	// stops being Herald_of_the_Deepwater and joins the v394 "A Little Bird"
+	// family: name A_Little_Bird, race 558 (Aviak2 / model avk, was 211
+	// WaterElemental). Size stays 6.0 (corpse-side raid hail target).
+	// ID-KEYED and idempotent: every caller spawns 26000 by id, and there is
+	// no spawn row for it, so no spawn wiring moves.
+	// Quest dispatch is unchanged for the global dir (id file before name
+	// file); bazaar/ and potimea/ gain an id-keyed 26000.pl shim because those
+	// zone dirs ship their own A_Little_Bird.pl and zone dirs are searched
+	// before global.
+	// Twin: utils/sql/20261127_memory_herald_a_little_bird_v509.sql (keep in sync).
+	// Rollback: utils/sql/20261127_memory_herald_a_little_bird_v509_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 509,
+		.description = "20261127_memory_herald_a_little_bird_v509",
+		.check = "SELECT 1 FROM npc_types WHERE id = 26000 AND (name <> 'A_Little_Bird' OR race <> 558)",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"MEMORYBIRD509(
+-- v509 (2026-11-27) -- memory hail mob 26000 becomes A Little Bird (aviak).
+UPDATE `npc_types`
+   SET `name` = 'A_Little_Bird', `race` = 558
+ WHERE `id` = 26000
+   AND (`name` <> 'A_Little_Bird' OR `race` <> 558);
+)MEMORYBIRD509",
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v510 (2026-11-27) -- TBS: the Softly Glowing Runed Pendant (32289) gets a
+	// source, and the arc gets its Solteris door. "A City in Peril" ends in
+	// Silyssar's ritual chamber, which runs #Saarsz_the_Undying (418120) but
+	// had no Empress, so 32289 had zero lootdrop_entries rows and no script.
+	// Empress_Saarisz (424090) is a verbatim clone of 418120 (level/hp/race/
+	// class/faction/attacks/size are the same placeholder values the whole TBS
+	// custom set uses); only id, name and loottable change. Loottable 6210119
+	// reuses 93422's three lootdrops and adds the pendant at 100%.
+	// Prime_Researcher_Elnot_Waymun.pl then takes the pendant with the Combine
+	// Signet Ring and opens the Solteris expedition (templates 6109).
+	// Twin: utils/sql/20261127_tbs_empress_solteris_access_v510.sql (keep in sync).
+	// Rollback: utils/sql/20261127_tbs_empress_solteris_access_v510_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 510,
+		.description = "20261127_tbs_empress_solteris_access_v510",
+		.check = "SELECT 1 FROM (SELECT (SELECT COUNT(*) FROM npc_types WHERE id = 424090) a, (SELECT COUNT(*) FROM lootdrop_entries WHERE lootdrop_id = 6210119 AND item_id = 32289) b, (SELECT COUNT(*) FROM spawn2 WHERE spawngroupID = 60011090) c) x WHERE x.a < 1 OR x.b < 1 OR x.c < 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"TBSE510(-- v510 (2026-11-27) -- The Buried Sea arc finale: Empress Saarisz and the Solteris key.
+-- "A City in Peril" (tasks 625050-625063) ends in the Silyssar ritual chamber,
+-- which already runs #Saarsz_the_Undying (418120) but has no Empress. That left
+-- the Softly Glowing Runed Pendant (32289) with no source at all: zero
+-- lootdrop_entries rows and no quest script granting it.
+-- Empress_Saarisz (424090) is a verbatim clone of 418120 - level, hp, race,
+-- class, faction, attacks, resists and size all copied (the whole TBS custom
+-- set shares those placeholder combat values) - with only the id, the name and
+-- the loottable changed. Loottable 6210119 reuses 93422's three lootdrops and
+-- adds the pendant at 100%; Prime_Researcher_Elnot_Waymun.pl takes it with the
+-- Combine Signet Ring and opens the Solteris expedition (templates 6109).
+-- Idempotent: every row is deleted before it is recreated.
+DELETE FROM `lootdrop_entries` WHERE `lootdrop_id` = 6210119;
+DELETE FROM `lootdrop` WHERE `id` = 6210119;
+DELETE FROM `loottable_entries` WHERE `loottable_id` = 6210119;
+DELETE FROM `loottable` WHERE `id` = 6210119;
+DELETE FROM `spawnentry` WHERE `spawngroupID` = 60011090;
+DELETE FROM `spawn2` WHERE `spawngroupID` = 60011090;
+DELETE FROM `spawngroup` WHERE `id` = 60011090;
+DELETE FROM `npc_types` WHERE `id` = 424090;
+
+INSERT INTO `loottable` (`id`,`name`,`mincash`,`maxcash`,`avgcoin`,`done`,`min_expansion`,`max_expansion`)
+VALUES (6210119,'TBSM_Empress_Saarisz',0,0,0,0,-1,-1);
+
+INSERT INTO `loottable_entries` (`loottable_id`,`lootdrop_id`,`multiplier`,`droplimit`,`mindrop`,`probability`)
+VALUES (6210119,112297,1,1,0,100),
+       (6210119,112298,1,2,0,100),
+       (6210119,6200001,1,0,0,100),
+       (6210119,6210119,1,0,0,100);
+
+INSERT INTO `lootdrop` (`id`,`name`,`min_expansion`,`max_expansion`)
+VALUES (6210119,'TBSM_6210119',-1,-1);
+
+INSERT INTO `lootdrop_entries` (`lootdrop_id`,`item_id`,`item_charges`,`equip_item`,`chance`,`disabled_chance`,`trivial_min_level`,`trivial_max_level`,`multiplier`,`npc_min_level`,`npc_max_level`,`min_expansion`,`max_expansion`)
+VALUES (6210119,32289,1,0,100,0,0,0,1,0,0,-1,-1);
+
+DROP TABLE IF EXISTS `tbs_empress_clone_510`;
+CREATE TABLE `tbs_empress_clone_510` LIKE `npc_types`;
+INSERT INTO `tbs_empress_clone_510` SELECT * FROM `npc_types` WHERE `id` = 418120;
+UPDATE `tbs_empress_clone_510` SET `id` = 424090, `name` = 'Empress_Saarisz', `loottable_id` = 6210119 WHERE `id` = 418120;
+INSERT INTO `npc_types` SELECT * FROM `tbs_empress_clone_510`;
+DROP TABLE `tbs_empress_clone_510`;
+
+INSERT INTO `spawngroup` (`id`,`name`,`spawn_limit`,`dist`,`max_x`,`min_x`,`max_y`,`min_y`,`delay`,`mindelay`,`despawn`,`despawn_timer`,`wp_spawns`)
+VALUES (60011090,'silyssar_TBS_Empress_Saarisz_60011090',1,0,0,0,0,0,0,15000,0,100,0);
+
+INSERT INTO `spawn2` (`id`,`spawngroupID`,`zone`,`version`,`x`,`y`,`z`,`heading`,`respawntime`,`variance`,`pathgrid`,`path_when_zone_idle`,`_condition`,`cond_value`,`animation`,`min_expansion`,`max_expansion`)
+VALUES (45011090,60011090,'silyssar',0,-844.0,121.0,-68.625,256.0,7200,0,0,0,0,1,0,-1,-1);
+
+INSERT INTO `spawnentry` (`spawngroupID`,`npcID`,`chance`,`condition_value_filter`,`min_time`,`max_time`,`min_expansion`,`max_expansion`)
+VALUES (60011090,424090,100,1,0,0,-1,-1);)TBSE510",
+		.content_schema_update = false,
+	},
 };
+

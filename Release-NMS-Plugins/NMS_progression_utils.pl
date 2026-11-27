@@ -1260,6 +1260,98 @@ sub MemoryCongrats {
     quest::we(5, "Congratulations to [" . quest::getguildnamebyid($guild_id) . "] for being the first guild to defeat $display!");
 }
 
+# ---------------------------------------------------------------------------
+# Memory hail mob (npc_types 26000, "A Little Bird" as of v509).
+#
+# The mob is quest-spawned on a raid boss corpse (lua_modules/nms_memory.lua and
+# plugin::handle_death below) and is now called the same thing as the zone
+# herald fleet, so its behavior cannot live in a name-keyed script: NPC scripts
+# resolve zone-dir-before-global and id-before-name (GetQIByNPCQuest in
+# zone/quest_parser_collection.cpp), so bazaar/A_Little_Bird.pl (the newbie
+# greeter) or potimea/A_Little_Bird.pl (the herald) would otherwise capture the
+# memory mob. The three subs stay here, and the id-keyed shims
+# (global/26000.pl, bazaar/26000.pl, potimea/26000.pl) delegate to them.
+# ---------------------------------------------------------------------------
+
+# EVENT_SPAWN: arm the 20 minute despawn, queue the first-guild congrats, lock
+# the expedition, and settle the mob on the ground at the corpse.
+sub MemorySpawn {
+    my ($npc) = @_;
+    return if !$npc;
+
+    quest::settimer(1, 1200);
+    quest::settimer(2, 3); # deferred first-guild congrats; spawner sets entity vars after spawn
+    quest::emote("rises from the corpse and stares around, as if waiting...");
+
+    my $expedition = quest::get_expedition();
+    if ($expedition && plugin::IsNMS()) {
+        $expedition->SetLocked(1);
+    }
+
+    $npc->MoveTo($npc->GetX(), $npc->GetY(), $npc->FindGroundZ($npc->GetX(), $npc->GetY()));
+}
+
+# EVENT_SAY: the flag write. Stage/flag names come from the spawner's entity
+# variables so one npc type serves every capstone.
+sub MemoryHail {
+    my ($client, $npc, $text) = @_;
+    return if !$client || !$npc;
+    return if !defined $text || $text !~ /hail/i;
+
+    my $flag_stage = $npc->GetEntityVariable("Stage-Name");
+    my $flag_name  = $npc->GetEntityVariable("Flag-Name");
+
+    return if !defined $flag_name || $flag_name eq '';
+
+    $flag_name = 'emperor ssraeshza' if $flag_name eq 'emperorssraeshza';
+
+    quest::debug("flag_stage: $flag_stage, flag_name: $flag_name");
+
+    if (plugin::IsSeasonal($client) || plugin::MultiClassingEnabled()) {
+        my $zoneid          = plugin::val('$zoneid');
+        my $instanceid      = plugin::val('$instanceid');
+        my $instanceversion = plugin::val('$instanceversion');
+
+        if (!plugin::ValidProgInstance($zoneid, $instanceid, $instanceversion)) {
+            plugin::YellowText("You may only advance your progression within an instance.");
+            return;
+        }
+    }
+
+    plugin::SetSubflag($client, $flag_stage, $flag_name);
+
+    # Optional second flag pair (e.g. Tunat`Muram opens both OoW and DoD on one hail)
+    my $flag_stage_2 = $npc->GetEntityVariable("Stage-Name-2");
+    my $flag_name_2  = $npc->GetEntityVariable("Flag-Name-2");
+    if (defined $flag_stage_2 && defined $flag_name_2 && $flag_stage_2 ne '' && $flag_name_2 ne '') {
+        plugin::SetSubflag($client, $flag_stage_2, $flag_name_2);
+    }
+
+    if (lc($flag_name) eq 'lord nagafen' && $client->IsTaskActivityActive(4, 5)) {
+        $client->UpdateTaskActivity(4, 5, 1);
+    }
+
+    if (lc($flag_name) eq 'lady vox' && $client->IsTaskActivityActive(4, 6)) {
+        $client->UpdateTaskActivity(4, 6, 1);
+    }
+}
+
+# EVENT_TIMER: timer 2 announces the first-guild kill, any other timer is the
+# 20 minute despawn.
+sub MemoryTimer {
+    my ($npc, $timer) = @_;
+    return if !$npc;
+
+    if ($timer == 2) {
+        quest::stoptimer(2);
+        plugin::MemoryCongrats($npc);
+        return;
+    }
+
+    quest::emote("vanishes.");
+    quest::depop();
+}
+
 # Mirrors the server's CleanMobName(): "_" -> space, then drop everything that is not a letter,
 # a backtick or a space (trailing spawn digits, "#", etc.). Feed it GetOrigName() so a mob that was
 # renamed after spawning (a Fabled promotion) still resolves to its normal name.

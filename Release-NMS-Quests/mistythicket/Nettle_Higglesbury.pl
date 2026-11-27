@@ -1,14 +1,20 @@
 # Nettle Higglesbury - Misty Thicket
 # The Serpent's Spine :: Peace and Understanding - Quellious' Favor (task 600220)
 # + blessing task 700181 (Quellious' Favor, tree 210).
-# A halfling caught in the Fordel / Midst feud.
+# Hail dialogue from Alla 4832. The wand-click lines ("Is...is that pie I
+# smell?" / "I'm getting a little hungry here...") are emitted by the click
+# handler in global/global_player.pl.
 
 sub EVENT_SAY {
   if ($text=~/hail/i) {
-    quest::say("Oh! You startled me. I'm Nettle. This whole thicket's gone mad - the Fordel on one side, the Midst on the other, and me stuck in the middle. They slink in at night and ruin my crops!");
+    quest::say("Hello to you! Would you like to join our [" . quest::saylink("fight") . "] against the goblins?");
     if (quest::istaskactive(700181)) {
+      quest::say("They slink in at night and ruin our crops! They attack our supplies of timber and honey! They..they smell bad! And I am going to put a stop to it!");
       quest::say("You carry the Avatar's wand? Then you've heard about the [" . quest::saylink("farmers") . "], haven't you? Sweeten them before you try anything brave.");
     }
+  }
+  if ($text=~/fight/i && !quest::istaskactive(700181)) {
+    quest::say("They slink in at night and ruin our crops! They attack our supplies of timber and honey! They..they smell bad! And I am going to put a stop to it!");
   }
   if ($text=~/farmers/i) {
     quest::say("Ten of them, fuming over their ruined fields. They'd sooner swing a hoe at you than talk. But every one of them has a sweet tooth - a bit of strawberry-jumjum pie goes a long way.");

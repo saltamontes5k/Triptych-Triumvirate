@@ -101,7 +101,7 @@ function event_death_complete(e)
 	end
 
 	-- NMS progression: Saryrn is the single objective gating Gates of Discord.
-	-- Spawn the progression memory (global/26000.pl, "Herald of the Deepwater");
+	-- Spawn the progression memory (global/26000.pl, "A Little Bird");
 	-- hailing it grants the GoD 'saryrn' subflag and completes the stage.
 	memory.spawn(e, "GoD", "saryrn")
 end

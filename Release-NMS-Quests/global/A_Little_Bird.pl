@@ -8,7 +8,12 @@ sub EVENT_SPAWN {
 	# one still reads "A Little Bird, <Zone>".
 	$npc->ChangeLastName($zoneln);
 
-	if ($instanceversion > 0) {
+	# Depop inside ANY instance ($instanceid), not just a versioned one: a v0 dz
+	# has instanceversion 0 but still hosts the progression memory mob (npc
+	# 26000), which is now also named A Little Bird. Keying off instanceversion
+	# let the herald stand next to the memory mob and offer an instance where
+	# the player expects the subflag.
+	if ($instanceid > 0) {
 		$npc->Depop();
 	}
 }

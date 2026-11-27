@@ -12,7 +12,7 @@ Exports:
     toolkit.start_fight_clock(e)   -- on combat join: clear the enrage counter
     toolkit.enrage_tick(e)         -- every 60s in combat: +10% damage per minute after 15
     toolkit.reset_fight(e)         -- on wipe (10s out of combat): undo ramps, clear counters
-    toolkit.flag_on_death(e, flag) -- on death: A Faded Memory (26000) grants the subflag
+    toolkit.flag_on_death(e, flag) -- on death: A Little Bird (26000) grants the subflag
                                    -- under the FNagafen progression stage
 ]]
 
@@ -87,7 +87,7 @@ function toolkit.reset_fight(e)
 	end
 end
 
---Flag on death (Mechanics sheet): A Faded Memory (26000) spawns on the
+--Flag on death (Mechanics sheet): A Little Bird (26000) spawns on the
 --corpse; its hail grants SetSubflag('FNagafen', <flag>) per the approved
 --Fabled flag scheme.
 function toolkit.flag_on_death(e, flag)

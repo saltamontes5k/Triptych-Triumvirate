@@ -221,7 +221,7 @@ sub show_menu {
         'The roads through the ages, written plain. Name an era and I will lay the whole path bare: ' .
         '[PoP] - or the deep PoP detail: [pop entry], [pop trials], [pop storms], [pop tower], [pop time]. ' .
         'Beyond: [GoD], [OoW], [DoN], [LDoN], [DoD], [PoR], [TSS], [TBS], [SoF], [SoD], [Fabled Nagafen], [Underfoot]. ' .
-        'Ask for [My progression] to see where you stand.'
+        'Ask for [fastest route] for the shortest verified keying path, or [My progression] to see where you stand.'
     );
 }
 
@@ -280,6 +280,21 @@ sub EVENT_SAY {
 
     if ($text =~ /^hail$/i) {
         show_menu();
+        return;
+    }
+
+    # --------------------------------------------------------- fastest route
+    if ($text =~ /^fastest route$/i) {
+        popup('Fastest keying route (verified on this server)',
+            '<c "#FFD700">Shortest verified path through the locked eras</c><br><br>' .
+            '<c "#FFA500">Golden rule:</c> every capstone kill must happen inside a real instance, then hail the memory - <c "#87CEEB">A Little Bird</c> (npc 26000). Outside an instance the hail is ignored. Grand Librarian Maelin ("what lore" / "what information") and the Seer beside me ("guided meditation" / "unlock my memories") repair out-of-order flags.<br><br>' .
+            '<c "#FF0000">PoP:</c> skip the Luclin capstones entirely - bring four rare collectibles to A Planar Projection in the Bazaar and it flags all five at once. Finish the Torment web through Saryrn, whose flag is the only GoD gate.<br>' .
+            '<c "#FF0000">GoD:</c> kill Saryrn in a version-255 instance and hail the memory. In Barindu say "issues" to Scribe Gurru to collapse the four sewers steps you have already done. Vxed/Tipt obelisks return to Barindu - take Natimbi door 1 into Kod\'Taz. Trial artifacts go back to Gazak/Maroley/Kenra. Hand Tublik the Sliver while carrying the Fragment to get the Qvic key; An Ancient Sentinel in Inktu\'Ta gives the Splinter; Brevik in Abysmal Sea makes the Cipher. Tunat\'Muram in Tacvi is the last boss.<br>' .
+            '<c "#FF0000">Dual grants:</c> each elemental god writes DoN and LDoN together; Tunat writes OoW and DoD together. One memory hail can complete two stages.<br>' .
+            '<c "#FF0000">PoR / TSS:</c> the South Ro porter is a dead end. Take the <c "#87CEEB">Freeport Porter</c> beside Dooly in West Freeport to the Academy (zone 383), then zone point 90 to Arcstone. Run the chime chain (Spirit of Ao -> Galsin -> Oathmir -> Tak\'Yaliz -> Galsin), hail Eodue the Pure ("what curse", "what source"), bring an Inspiration from one of the six Theater of Blood keepers, say "deathknell", and kill Ayonae Ro.<br>' .
+            '<c "#FF0000">TBS:</c> Zhubis the Griffon Tamer ("The Pretender") -> Nurtha Frazzlesprocket -> Captain Zheren -> Zhubis\' Infiltrators arc -> Drizzlorn -> both Reliquary wings -> Dyn\'Leth in Ashengate. Then Elnot Waymun in Katta Castrum: "guidance" / "pursue", the fourteen tasks, kill Empress Saarisz for the pendant, hand it in with the signet, say "Solteris" then "enter".<br>' .
+            '<c "#FF0000">SoD / FNag / UF:</c> two Kerafyrms (Sleeper\'s Tomb and Crystallos). For Time combine the four elemental essences in an Odylic Vial, say "researched" to Loreseeker Maelin, click the clock, then Quarm. Convorteum needs its controller alive to signal the final ward; kill The First Creation and hail the memory.<br><br>' .
+            '<c "#00FF00">Full detail for any era: ask [GoD], [PoR], [TSS], [TBS], [SoF], [SoD], [Fabled Nagafen] or [Underfoot].</c>');
         return;
     }
 
@@ -458,7 +473,7 @@ sub EVENT_SAY {
             '<c "#FFA500">3. The Nest:</c> run "In the Shadows" - Vishimtar the Fallen (see [DoN]).<br>' .
             '<c "#FFA500">4. Dreadspire:</c> kill Mayong Mistmoore (see [DoD] for the Demi-Plane monocle).<br><br>' .
             '<c "#FFA500">Deathknell entry (the TSS gate lives here):</c><br>' .
-            'a. The PoR Porter in South Ro sends you to Arcstone. There, run the <c "#FFD700">chime chain</c>: Spirit of Ao\'s three missions (The Library, The Oubliette, The Laboratory) -> Tarnished Chime -> Harmonic Chime -> give to Arch Mage Galsin; Oathmir the Outcast and Queen Tak`Yaliz twist it further; Galsin restores the final Twisted Harmonic Chime.<br>' .
+            'a. The way in is the <c "#87CEEB">Freeport Porter</c> beside Dooly in West Freeport: say "ready" to reach the Academy in zone 383, then take zone point 90 to Arcstone. (The South Ro porter goes to the Ruins of Takish-Hiz and will not help.) There, run the <c "#FFD700">chime chain</c>: Spirit of Ao\'s three missions (The Library, The Oubliette, The Laboratory) -> Tarnished Chime -> Harmonic Chime -> give to Arch Mage Galsin; Oathmir the Outcast and Queen Tak`Yaliz twist it further; Galsin restores the final Twisted Harmonic Chime.<br>' .
             'b. In the Theater of Blood, hail <c "#87CEEB">Eodue the Pure</c> - say "what curse", "what source". Kill her six cursed companions (Cassindra, Denon, Ervaj, Jonthan, Rizlona, Tuyen), loot an Inspiration, hand it in - you are attuned to the tower.<br>' .
             'c. Say "deathknell" (or "enter") to Eodue and she opens the <c "#FFD700">Deathknell, Tower of Dissonance</c> expedition. Ayonae Ro waits at the top.<br><br>' .
             '<c "#FF0000">Killing Ayonae Ro = The Serpent\'s Spine stage.</c>');
@@ -488,7 +503,7 @@ sub EVENT_SAY {
             '3. Back to Zhubis for the Infiltrators arc: Sabotage, Project Disarm, The Weakest Link.<br>' .
             '4. Locate Drizzlorn (Direwind Cliffs) - he opens Ashengate once BOTH wings of the Reliquary have fallen.<br>' .
             '<c "#FF0000">5. Kill Dyn`Leth</c> in Ashengate -> memory = The Buried Sea. (Travel after: the TBS Porter in Toxxulia; Magic Map stones for Buried Sea and Katta Castrum.)<br><br>' .
-            '<c "#FFA500">Arc 2 - Solteris access (needed for Faydwer\'s raids):</c> Katta Castrum - hail <c "#87CEEB">Prime Researcher Elnot Waymun</c>. Say "guidance" any time to see your next step; say "pursue" to begin - he hands you the Combine Signet Ring and the arc runs itself, fourteen steps: speak to Plik -> mission Knowledge for Power (Atiiki) -> report to Maladoks -> mission Locating the Statue (Barren Coast) -> deliver the rubbing to Head Mage Antius -> return -> Snakes Hiding Something (Zhisza) -> Counter-Attack (Zhisza) -> return -> Confront Emperor Vaakiszh (Zhisza) -> Vizier Zio -> Where There\'s a Will (Silyssar) -> Slay the Serpent (Silyssar) -> Stop the Ritual (Silyssar). Loot the Softly Glowing Runed Pendant off the Empress. Solteris stands open.<br>' .
+            '<c "#FFA500">Arc 2 - Solteris access (needed for Faydwer\'s raids):</c> Katta Castrum - hail <c "#87CEEB">Prime Researcher Elnot Waymun</c>. Say "guidance" any time to see your next step; say "pursue" to begin - he hands you the Combine Signet Ring and the arc runs itself, fourteen steps: speak to Plik -> mission Knowledge for Power (Atiiki) -> report to Maladoks -> mission Locating the Statue (Barren Coast) -> deliver the rubbing to Head Mage Antius -> return -> Snakes Hiding Something (Zhisza) -> Counter-Attack (Zhisza) -> return -> Confront Emperor Vaakiszh (Zhisza) -> Vizier Zio -> Where There\'s a Will (Silyssar) -> Slay the Serpent (Silyssar) -> Stop the Ritual (Silyssar). Stop the Ritual ends in the Silyssar ritual chamber: kill Empress Saarisz and loot the Softly Glowing Runed Pendant, then hand Elnot Waymun that pendant together with your Combine Signet Ring. He opens Solteris - say "Solteris" to him, then "enter" once the expedition is up.<br>' .
             '<c "#FF0000">Note: the Dyn`Leth memory mentions Faydwer but does NOT count for that stage.</c>');
         print_stage_status($client, 'TBS');
         plugin::YellowText($MEMORY_NOTE);

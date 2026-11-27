@@ -802,6 +802,61 @@ sub EVENT_ITEM_CLICK_CAST_CLIENT {
     }
 
     # =====================================================================
+    # Quellious Rank II favor: Wand of Tranquility (976213, click spell 1541).
+    # Wake of Tranquility is a level-1 AE pacify; it cannot touch the level
+    # 55/70/75 NPCs of task 700181, so a click used to do nothing visible.
+    # Alla 4832 is explicit: "just target them, click 'em". Credit the
+    # matching SpeakWith activity on the click itself, leaving the cast
+    # intact (no early return, like the Rodcet heal below). The activity
+    # guard prevents double-credit with the engine's automatic hail credit
+    # (zone/client.cpp:2822). Dialogue is from Alla 4832.
+    # =====================================================================
+    if ($spell_id == 1541 && $item_id == 976213 && $client->IsTaskActive(700181)) {
+        my $target = $client->GetTarget();
+        if ($target && $target->IsNPC()) {
+            my $type = $target->GetNPCTypeID();
+            my ($activity, @lines);
+            if ($type == 600156) {           # Nettle Higglesbury
+                $activity = 1;
+                @lines = (
+                    "Nettle Higglesbury says, 'Is...is that pie I smell?'",
+                    "Nettle Higglesbury says, \"I'm getting a little hungry here, how about all of you?\""
+                );
+            }
+            elsif ($type == 394020) {        # Atler Flamejabber
+                $activity = 3;
+                @lines = (
+                    "Atler Flamejabber says, 'Well, I suppose my demands are awfully self-centered. Maybe if they get done with the items that affect everyone they can get to me.....'",
+                    "Atler Flamejabber says, 'I'll write a letter I suppose.'"
+                );
+            }
+            elsif ($type == 600157) {        # a drunken Fordel miscreant
+                $activity = 4;
+                @lines = (
+                    "a drunken Fordel miscreant says, \"M'tired.\"",
+                    "a drunken Fordel miscreant says, 'Food would be good. I'll go get some.'"
+                );
+            }
+            elsif ($type == 600158) {        # a drunken Midst miscreant
+                $activity = 5;
+                @lines = (
+                    "a drunken Midst miscreant says, 'Me too. Hungry'",
+                    "a drunken Midst miscreant says, 'Yeah, eggs. Maybe some potatoes.'"
+                );
+            }
+            if ($activity) {
+                foreach my $line (@lines) {
+                    $entity_list->MessageClose($target, 1, 100, 4, $line);
+                }
+                if ($client->IsTaskActivityActive(700181, $activity)) {
+                    $client->UpdateTaskActivity(700181, $activity, 1);
+                    $target->Depop() if $type != 600156;   # Alla: they wander off
+                }
+            }
+        }
+    }
+
+    # =====================================================================
     # Rodcet Nife Rank II favor: Minor Trinket of Rodcet Nife (976216).
     # Its click casts Light Healing (17) on the target. The task used to
     # credit only on hailing the wounded creature (SpeakWith activity),
