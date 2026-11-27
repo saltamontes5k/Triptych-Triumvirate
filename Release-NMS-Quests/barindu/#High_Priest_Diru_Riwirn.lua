@@ -71,7 +71,7 @@ function event_say(e)
           create_sewer_expedition(e.other, sewers.sncrematory)
           e.other:AssignTask(task_ids.crem_task)
         else
-          create_sewer_expedtion(e.other, sewers.sncrematory)
+          create_sewer_expedition(e.other, sewers.sncrematory)
         end
       -- Is lair done?
       elseif e.other:IsTaskCompleted(task_ids.plant_task) and e.other:IsTaskCompleted(task_ids.crem_task) and not e.other:IsTaskCompleted(task_ids.lair_task) then
@@ -105,7 +105,7 @@ function event_say(e)
         e.other:UpdateTaskActivity(task_ids.sewers_task, 3, 1)
         e.other:Message(MT.NPCQuestSay, "High Priest Diru tells you, 'You have done excellent work helping our tribe. You and your kind are powerful and have done more for us than we expected, so I will reward you with the information you've been wanting. In order to pass through the mountains, you must work with those who have the most sacred knowledge of our lands -- the master stonespiritists. You will find an apprentice in Barindu, named Udranda. She will grant you access to the mountain pass and then tell you what you must do. Also, if you ever need to go back into the sewers for any reason, you can ask Gamesh to show you the way through. Good luck to you, and to us all.'")
         if e.other:IsTaskCompleted(task_ids.sewers_task) then
-          local sewers_flag = tonumber(e.other:GetAccountBucket("god.sewers.flag")) or 0
+          local sewers_flag = tonumber(e.other:GetAccountBucket("god.flags.sewers")) or 0
           if sewers_flag == 0 then
             e.other:SetAccountBucket('god.flags.sewers', '1')
           end
