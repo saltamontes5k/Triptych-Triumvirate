@@ -1344,6 +1344,7 @@ RULE_REAL(Custom,   FrenzyScaleOnWeaponAmount,				3.0000000000000, "Add weapon d
 RULE_REAL(Custom,   MonkScaleOnWeaponAmount,				0.0000000000000, "Add weapon damage multiplied by this value to strikes & kicks")
 RULE_REAL(Custom,   MonkScaleOnHandFeetQuality,				.5, "Add Damage to strikes and kicks based on hand and foot item quality")
 RULE_BOOL(Custom,   ExcludeTempPetsFromProcChanceSPA,       false, "Enable this rule to prevent SE_ProcChance from affecting procs that spawn temporary pets")
+RULE_BOOL(Custom,   NPCWeaponModelProcs,                    true, "Let an NPC with an empty hand fire the combat proc of the weapon named by its appearance slot (npc_types.d_melee_texture1/2). Proc only: item stats, delay and augments are never applied.")
 RULE_BOOL(Custom,   BypassMulticlassStackConflict,			true, "Allow all of your class spells to stack")
 RULE_BOOL(Custom, 	ApplyPetAAToSwarm, 						true, "Apply 'Pet AAs' to Swarm Pets")
 RULE_INT(Custom, 	StaticInstanceVersion,					255, "Instances with the version will load as StaticInstanceTemplateVersion and have respawns disabled")

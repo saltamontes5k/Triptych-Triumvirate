@@ -2582,6 +2582,44 @@ bool NPC::Attack(Mob* other, int Hand, bool bRiposte, bool IsStrikethrough, bool
 			TrySpellProc(weapon_instance, weapon, other, Hand);
 		}
 
+		// Custom:NPCWeaponModelProcs -- an NPC carries no weapon item; the appearance slot
+		// (npc_types.d_melee_texture1/2) is only a model/material number, so equipment[] is
+		// empty and nothing rolls above. When the rule is on, an empty hand still fires the
+		// model weapon's combat proc. Proc only: no item instance is created, so item stats,
+		// delay and augments never apply and the NPC's damage and attack rate stay as they
+		// are. Fail closed -- model numbers that do not resolve to a damaging weapon with a
+		// valid combat proc are ignored.
+		if (
+			RuleB(Custom, NPCWeaponModelProcs) &&
+			!weapon &&
+			!other->HasDied() &&
+			(Hand == EQ::invslot::slotPrimary || Hand == EQ::invslot::slotSecondary)
+		) {
+			const uint32 model_id = (Hand == EQ::invslot::slotSecondary) ? d_melee_texture2 : d_melee_texture1;
+			const EQ::ItemData *model_weapon = model_id ? database.GetItem(model_id) : nullptr;
+
+			if (
+				model_weapon &&
+				(
+					model_weapon->IsType1HWeapon() ||
+					model_weapon->IsType2HWeapon() ||
+					model_weapon->ItemType == EQ::item::ItemTypeBow
+				) &&
+				model_weapon->Damage > 0 &&
+				model_weapon->Proc.Type == EQ::item::ItemEffectCombatProc &&
+				IsValidSpell(model_weapon->Proc.Effect)
+			) {
+				LogCombat(
+					"NPC appearance weapon [{}] ([{}]) rolling proc [{}] in hand [{}]",
+					model_weapon->Name,
+					model_weapon->ID,
+					model_weapon->Proc.Effect,
+					Hand
+				);
+				TryWeaponProc(nullptr, model_weapon, other, Hand);
+			}
+		}
+
 		if (HasSkillProcSuccess() && !other->HasDied()) {
 			TrySkillProc(other, my_hit.skill, 0, true, Hand);
 		}
