@@ -889,6 +889,85 @@ VALUES (1, 'Custom:NPCWeaponModelProcs', 'true',
         'NPC appearance-weapon combat procs: an empty hand fires the d_melee_texture1/2 weapon proc. Proc only (no stats, delay, augments).')
 ON DUPLICATE KEY UPDATE `notes` = VALUES(`notes`);)NPCPROCRULE525";
 
+// ---------------------------------------------------------------------------
+// v526 (2026-11-28) -- Blessing of the Gods content fixes: the Cazic-Thule
+// favor's North Qeynos court target becomes a Qeynos Noble (the real Lord
+// Antonius Bayle is in Oceangreen Hills, a thousand years earlier), and the
+// Rallos Zek favor's doppelgangers become on-demand ogre clones of Togg Purk
+// instead of statically spawned humans.
+// Twin: utils/sql/20261128_blessing_qeynos_noble_rallos_clones_v526.sql.
+// ---------------------------------------------------------------------------
+static const std::string kBlessingQeynosNobleRallosClonesV526 = R"NMSBLESS526(-- v526 (2026-11-28) -- Blessing of the Gods content fixes.
+--
+-- 1) Cazic-Thule favor (task 700118): the North Qeynos "court" target becomes a
+--    Qeynos Noble. The real Lord Antonius Bayle rules Qeynos a thousand years
+--    before this timeline and stands in Oceangreen Hills, so a second Lord
+--    Antonius Bayle in North Qeynos only confused players. npc 466029 keeps its
+--    Oceangreen spawn and name; the Qeynos stand-in is cloned to npc 344316
+--    (free at the time of writing, inside the same custom block as the blessing
+--    NPCs) and the blessing's spawngroup points at it.
+-- 2) Rallos Zek favor (task 700190): the three doppelgangers are ogre clones of
+--    Togg Purk (they were race 1 humans) and no longer sit on a 15 min timer.
+--    lavastorm/Togg_Purk.pl summons the one the current task step needs.
+--
+-- Also clears the saved zone state for these spawn points: zone_state_spawns
+-- persists a live/corpse NPC across zone restarts, so a row still pinned to the
+-- old stall-in (npc 466029) would keep respawning him and never the noble.
+--
+-- Idempotent: the manifest gate only runs this while 344316 is absent. The plain
+-- INSERT is deliberate -- a taken id must fail loudly here, because a silent
+-- collision would leave the North Qeynos spawn pointing at the wrong NPC.
+--
+-- Rollback: 20261128_blessing_qeynos_noble_rallos_clones_v526_rollback.sql
+-- 1) The Qeynos noble as its own npc_type.
+DROP TABLE IF EXISTS nms_v526_npc;
+CREATE TABLE nms_v526_npc AS SELECT * FROM npc_types WHERE id = 466029;
+UPDATE nms_v526_npc
+   SET id = 344316,
+       name = 'a_Qeynos_Noble',
+       lastname = 'of the Qeynos Court'
+ WHERE id = 466029;
+INSERT INTO npc_types SELECT * FROM nms_v526_npc;
+DROP TABLE nms_v526_npc;
+UPDATE spawnentry SET npcID = 344316 WHERE spawngroupID = 5004220;
+UPDATE spawngroup SET name = 'bless_r2_qeynos_noble' WHERE id = 5004220;
+UPDATE task_activities
+   SET target_name          = 'a Qeynos Noble',
+       description_override = 'Sow doubt in the court of a Qeynos noble in North Qeynos.'
+ WHERE taskid = 700118 AND activityid = 5;
+-- 2) Ogre clones of Togg Purk, no static spawns.
+UPDATE npc_types
+   SET race = 10, gender = 0, texture = 0, helmtexture = 0, size = 7.0,
+       face = 1, luclin_hairstyle = 1, luclin_haircolor = 1,
+       luclin_eyecolor = 1, luclin_eyecolor2 = 1, luclin_beard = 0,
+       luclin_beardcolor = 1
+ WHERE id IN (344292, 344293, 344294);
+-- Saved zone state overrides the spawn entry on boot; drop it so the spawn
+-- points are rebuilt from the rows above.
+DELETE FROM zone_state_spawns WHERE spawn2_id IN (3390220, 3390310, 3390311, 3390312);
+DELETE FROM spawnentry WHERE spawngroupID IN (5004310, 5004311, 5004312);
+DELETE FROM spawn2     WHERE spawngroupID IN (5004310, 5004311, 5004312);
+DELETE FROM spawngroup WHERE id IN (5004310, 5004311, 5004312);)NMSBLESS526";
+
+// ---------------------------------------------------------------------------
+// v527 (2026-11-28) -- the Qeynos noble of the Cazic-Thule favor is a SpeakWith
+// target, not a fight: it inherited the old court stand-in's hostile faction
+// and attacked anyone who zoned in on it. Factionless is indifferent to all.
+// Twin: utils/sql/20261128_qeynos_noble_faction_v527.sql.
+// ---------------------------------------------------------------------------
+static const std::string kQeynosNobleFactionV527 = R"NMSNOBLE527(-- v527 (2026-11-28) -- the Cazic-Thule favor's Qeynos noble must not aggro.
+--
+-- The noble (npc 344316) was cloned from the old court stand-in and inherited
+-- faction list 1520000051 (primary faction 1136), which treats players as
+-- killable: anyone who zoned in on the court was attacked by a level 85 NPC
+-- before they could say a word, and the favor's activity is SpeakWith.
+--
+-- Factionless (0) is indifferent to every player, so the noble never aggros and
+-- never assists; the quest target is a conversation, not a fight.
+--
+-- Rollback: 20261128_qeynos_noble_faction_v527_rollback.sql
+UPDATE npc_types SET npc_faction_id = 0 WHERE id = 344316;)NMSNOBLE527";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -71194,6 +71273,39 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "empty",
 		.match = "",
 		.sql = kRuleNpcWeaponModelProcsV525,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v526 (2026-11-28) -- Blessing of the Gods: the Cazic-Thule favor's
+	// North Qeynos court target is a Qeynos Noble (the real Lord Antonius
+	// Bayle lives in Oceangreen Hills, a thousand years earlier, and a second
+	// one in Qeynos only confused players); the Rallos Zek favor's three
+	// doppelgangers become ogre clones of Togg Purk and stop spawning on a
+	// timer -- the Lavastorm script summons the one the task step needs.
+	// Twin: utils/sql/20261128_blessing_qeynos_noble_rallos_clones_v526.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 526,
+		.description = "20261128_blessing_qeynos_noble_rallos_clones_v526",
+		.check = "SELECT 'present' FROM npc_types WHERE id = 344316 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kBlessingQeynosNobleRallosClonesV526,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v527 (2026-11-28) -- the Cazic-Thule favor's Qeynos noble (npc 344316)
+	// must not aggro: it is a SpeakWith target and inherited the old court
+	// stand-in's hostile faction list. Factionless = indifferent to everyone.
+	// Twin: utils/sql/20261128_qeynos_noble_faction_v527.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 527,
+		.description = "20261128_qeynos_noble_faction_v527",
+		.check = "SELECT 'present' FROM npc_types WHERE id = 344316 AND COALESCE(npc_faction_id, 0) = 0 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kQeynosNobleFactionV527,
 		.content_schema_update = false,
 	},
 };
