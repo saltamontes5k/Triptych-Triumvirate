@@ -243,6 +243,14 @@ void MapOpcodes()
 	// connecting opcode handler assignments:
 	ConnectingOpcodes[OP_ApproveZone] = &Client::Handle_Connect_OP_ApproveZone;
 	ConnectingOpcodes[OP_BlockedBuffs] = &Client::Handle_OP_BlockedBuffs;
+	// Headless/third-party clients answer the OP_ServerAuthStats push the moment it
+	// arrives, and the zone pushes it from Handle_Connect_OP_ZoneEntry -- before
+	// CompleteConnect() moves the client to CLIENT_CONNECTED. Without this entry the
+	// early reply is dropped by the connecting-state dispatch and the session stays
+	// unauthorized until the Bazaar exile timer fires. The handler itself refuses a
+	// reply that lands before the character profile (class bitmask) is loaded, so
+	// this only widens *when* the same hash is accepted, never what is accepted.
+	ConnectingOpcodes[OP_CAuth] = &Client::Handle_OP_CAuth;
 	ConnectingOpcodes[OP_ClientError] = &Client::Handle_Connect_OP_ClientError;
 	ConnectingOpcodes[OP_ClientReady] = &Client::Handle_Connect_OP_ClientReady;
 	ConnectingOpcodes[OP_ClientUpdate] = &Client::Handle_Connect_OP_ClientUpdate;
@@ -5809,11 +5817,33 @@ void Client::Handle_OP_ClientTimeStamp(const EQApplicationPacket *app)
 
 void Client::Handle_OP_CAuth(const EQApplicationPacket *app) {
 	if (RuleB(Custom, ServerAuthStats)) {
+		// Runs from both the connected and the connecting opcode table (see
+		// ConnectingOpcodes): reject anything that is not the full 260-byte report
+		// before touching the buffer, and reject a reply that arrives before the
+		// character profile is loaded -- GetClassesBits() would be 0 there, and a
+		// zeroed hash would match the zeroed expectation.
+		if (app->size < sizeof(AuthResponse_Struct)) {
+			LogError(
+				"OP_CAuth: expected [{}] bytes, got [{}]",
+				sizeof(AuthResponse_Struct),
+				app->size
+			);
+			return;
+		}
+
 		AuthResponse_Struct *buf = (AuthResponse_Struct *)app->pBuffer;
 
 		uint32 private_key = RuleI(Custom, ServerAuthKey);
 
 		if (private_key == 0) {
+			return;
+		}
+
+		if (!GetClassesBits()) {
+			LogInfo(
+				"Ignoring OP_CAuth from account [{}]: character profile is not loaded yet",
+				AccountName()
+			);
 			return;
 		}
 
