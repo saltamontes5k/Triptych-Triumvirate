@@ -40,7 +40,16 @@ sub EVENT_ENTERZONE {
     # SoD mercenary tier cap backfill (Custom:SoDMercTiers bucket refresh).
     eval { plugin::SodMercTierBackfill($client); };
 
-	if (!plugin::is_eligible_for_zone($client, $zonesn)) {
+	# Xebuxoruk's Void arena: thevoida v24 is post-Quarm content, not SoD.
+	# Gate it on the Quarm stage instead of the atlas' SoD gate so a
+	# Quarm-killed raider is not bounced to the Bazaar on zone-in.
+	if ($zonesn eq 'thevoida' && $client->GetZoneInstanceVersion() == 24) {
+		if (!$client->GetGM() && !plugin::is_stage_complete($client, 'FNagafen')) {
+			$client->Message(4, "Your vision blurs. You lose conciousness and wake up in a familiar place.");
+			$client->MovePC(219, 298, 919, 8, 0); # Potimea sundial: hourglass entry.
+		}
+	}
+	elsif (!plugin::is_eligible_for_zone($client, $zonesn)) {
 		$client->Message(4, "Your vision blurs. You lose conciousness and wake up in a familiar place.");
 		$client->MovePC(151, 185, -835, 4, 390); # Bazaar Safe Location.
     }
@@ -252,7 +261,15 @@ sub EVENT_CONNECT {
         plugin::dispatch_popup("welcome");
     }
 
-    if (!plugin::is_eligible_for_zone($client, $zonesn)) {
+    # Same v24 carve-out as EVENT_ENTERZONE for characters connecting while
+    # already inside Xebuxoruk's Void arena.
+    if ($zonesn eq 'thevoida' && $client->GetZoneInstanceVersion() == 24) {
+        if (!$client->GetGM() && !plugin::is_stage_complete($client, 'FNagafen')) {
+            $client->Message(4, "Your vision blurs. You lose conciousness and wake up in a familiar place.");
+            $client->MovePC(219, 298, 919, 8, 0);
+        }
+    }
+    elsif (!plugin::is_eligible_for_zone($client, $zonesn)) {
 		$client->Message(4, "Your vision blurs. You lose conciousness and wake up in a familiar place.");
 		$client->MovePC(151, 185, -835, 4, 390); # Bazaar Safe Location.
 	}

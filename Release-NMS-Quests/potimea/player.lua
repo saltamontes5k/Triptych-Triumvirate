@@ -11,22 +11,22 @@ local expedition_info = {
 
 local POTIMEB_ZONEID = 223
 
--- Xebuxoruk, The Forsaken: the post-Quarm event runs in a dedicated potimea
--- version-9 expedition instead of the shared zone. The fight itself happens
--- on the clocktower top -- where Zebuxoruk has always dropped you -- and the
--- doors below stand at ground level so they are reachable without a teleport.
+-- Xebuxoruk, The Forsaken: the post-Quarm event runs in a dedicated thevoida
+-- version-24 expedition on a flat central platform. The clocktower-top arena
+-- it used to occupy caused client lag/collision trouble, so potimea is now
+-- entry-only: the sundial dial and the invisible NPC on it create the
+-- expedition. The arena's exit is thevoida's own zone line back to potimea
+-- (zone_points #20), and safereturn lands beside the sundial in the garden.
 -- potimeb/Zebuxoruk.lua's [send you] disbands your Time B expedition and
--- ejects you into the garden; the entry door is an invisible trigger on the
--- zone's real sundial (the spot nods to Stormhaven).
+-- ejects you into the garden; the entry dials below carry the Quarm gate.
 local xeb_expedition_info = {
-    expedition = { name = "The Forsaken Hourglass", min_players = 1, max_players = 72 },
-    instance   = { zone = "potimea", version = 9, duration = 6 * 60 * 60 }, -- 6 Hours
+    expedition = { name = "Xebuxoruk's Void", min_players = 1, max_players = 72 },
+    instance   = { zone = "thevoida", version = 24, duration = 6 * 60 * 60 }, -- 6 Hours
     safereturn = { zone = "potimea", x = 298, y = 919, z = 8, h = 0.0 },
-    zonein     = { x = 125, y = -12, z = 182, h = 0 }
+    zonein     = { x = 0, y = 0, z = 5, h = 0 }
 }
 
-local POTIMEA_ZONEID    = 219
-local XEB_DOORID        = 44
+local XEB_ZONEID        = 459
 -- The ground-level dial meshes in shared potimea. The zone's own little
 -- dials stand at the zone-in spot (290, 915, 8) and at the courtyard
 -- sundial (298, 919, 8) -- neither mesh is clickable (their baked door ids
@@ -36,17 +36,17 @@ local XEB_DOORID        = 44
 -- players past the Quarm flag; the sundial keeps the xebuxoruk_unlock gate.
 local XEB_ZONEIN_DIAL  = { x = 290, y = 915, z = 8 }
 local XEB_DIAL_RADIUS  = 10
-local XEB_EXPEDITION    = "The Forsaken Hourglass"
+local XEB_EXPEDITION    = "Xebuxoruk's Void"
 -- Must match the event string xebuxoruk_clone.lua passes to exp:AddLockout.
 local XEB_LOCKOUT_EVENT = "Xebuxoruk the Forsaken"
--- Where Zebuxoruk has always dropped you: the clocktower top, Xebuxoruk's arena.
-local XEB_TOWER_TOP     = { x = 125, y = -12, z = 182, h = 0 }
--- The zone's real sundial: the invisible entry door sits here, and exits and
--- expedition expiry land beside it.
+-- Flat central platform in thevoida (collision ground ~ z 1.8), probed 2026-11-27.
+local XEB_TOWER_TOP     = { x = 0, y = 0, z = 5, h = 0 }
+-- The zone's real sundial: the invisible entry NPC sits here, and expedition
+-- expiry / safereturn land beside it. The in-arena exit is thevoida zone line #20.
 local XEB_SUNDIAL       = { x = 298, y = 919, z = 8, h = 0 }
 
 -- Shared entry into Xebuxoruk's arena: wipe recovery, lockout check,
--- expedition creation, and the move to the tower top. Callers gate access
+-- expedition creation, and the move to the Void arena. Callers gate access
 -- (the sundial's xebuxoruk_unlock qglobal, the shortcut dial's Quarm flag)
 -- before calling this.
 local function enter_xeb_expedition(e)
@@ -62,15 +62,15 @@ local function enter_xeb_expedition(e)
                 eq.debug("[hourglass] GM locked out of a spent expedition -- retiring it for a fresh one")
                 expedition:RemoveAllMembers()
             elseif instance_id == 0 then
-                e.self:Message(MT.Red, "The tower reaches for you, but the way will not open. Yell at a GM.")
+                e.self:Message(MT.Red, "The rift reaches for you, but the way will not open. Yell at a GM.")
                 return
             else
-                e.self:Message(MT.Yellow, "The hourglass remembers you. The tower raises you back to its summit.")
-                e.self:MovePCInstance(POTIMEA_ZONEID, instance_id, XEB_TOWER_TOP.x, XEB_TOWER_TOP.y, XEB_TOWER_TOP.z, XEB_TOWER_TOP.h)
+                e.self:Message(MT.Yellow, "The hourglass remembers you. The rift returns you to the forsaken arena.")
+                e.self:MovePCInstance(XEB_ZONEID, instance_id, XEB_TOWER_TOP.x, XEB_TOWER_TOP.y, XEB_TOWER_TOP.z, XEB_TOWER_TOP.h)
                 return
             end
         else
-            e.self:Message(MT.Red, "You remain bound to another timeline. Release that claim before the tower will answer you.")
+            e.self:Message(MT.Red, "You remain bound to another timeline. Release that claim before the hourglass will answer you.")
             return
         end
     end
@@ -96,8 +96,8 @@ local function enter_xeb_expedition(e)
         e.self:Message(MT.DarkGray, string.format("[hourglass] new expedition dz %s, instance %d", tostring(expedition:GetID()), new_instance))
     end
 
-    e.self:Message(MT.Yellow, "The hourglass inverts. The clocktower rises through stolen time and Xebuxoruk's arena opens beneath you.")
-    e.self:MovePCInstance(POTIMEA_ZONEID, new_instance, XEB_TOWER_TOP.x, XEB_TOWER_TOP.y, XEB_TOWER_TOP.z, XEB_TOWER_TOP.h)
+    e.self:Message(MT.Yellow, "The hourglass inverts. A rift through stolen time opens; Xebuxoruk's arena waits in the Void.")
+    e.self:MovePCInstance(XEB_ZONEID, new_instance, XEB_TOWER_TOP.x, XEB_TOWER_TOP.y, XEB_TOWER_TOP.z, XEB_TOWER_TOP.h)
 end
 
 -- The Ring of Time -- five dials, one per trial wing. Clicking a dial sends you
@@ -256,25 +256,6 @@ function event_click_door(e)
         else
             e.self:Message(MT.DarkGray, "Every dial in the ring now answers you. The five trials of Time await.")
         end
-
-    elseif door_id == XEB_DOORID then -- the clocktower doors: Xebuxoruk's arena
-        -- Inside the version-9 arena the door is simply the way down and out.
-        if eq.get_zone_instance_id() ~= 0 then
-            e.self:Message(MT.Yellow, "You step back from the tower's edge and time lowers you gently to the sundial below.")
-            e.self:MovePC(POTIMEA_ZONEID, XEB_SUNDIAL.x, XEB_SUNDIAL.y, XEB_SUNDIAL.z, XEB_SUNDIAL.h)
-            return
-        end
-
-        -- Post-Quarm content: the dial only answers someone who has watched
-        -- Quarm fall (the FNagafen progression stage), or a GM. Handing an
-        -- unflagged player a version-9 instance drops them in front of a
-        -- 3.75M HP raid boss, which is how a passer-by got killed on
-        -- 2026-11-14.
-        if not e.self:GetGM() and not prog.stage_complete(e.self, "FNagafen") then
-            e.self:Message(MT.Red, "The sundial is still. Only one who has watched Quarm fall may wake the hourglass.")
-            return
-        end
-        enter_xeb_expedition(e)
 
     elseif door_id == 2 then -- OBJ_VOIDPORTAL: SoD void entry
         -- Land in the player's earned Void version. The bucket is written

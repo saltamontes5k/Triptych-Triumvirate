@@ -1,13 +1,15 @@
 --[[
 	Xebuxoruk, The Forsaken (1120001288) -- an evil time-manipulated clone of
-	Zebuxoruk. He spawns only in potimea version-9 instances (the "Forsaken
-	Hourglass" expeditions created by the clocktower doors in potimea/player.lua
-	or by Zebuxoruk's [send you] hail in potimeb/Zebuxoruk.lua) at (125, 3, 182).
-	His spawn point (respawntime 600s) always spawns him: getting into a
-	version-9 instance is itself the gate (the entry dials check
-	xebuxoruk_unlock or the Quarm flag), so the encounter no longer depops
-	itself pending the world-wide unlock. Hailing him runs his monologue once,
-	then he turns on whoever hailed him.
+	Zebuxoruk. He spawns only in thevoida version-24 instances (the "Xebuxoruk's
+	Void" expeditions created by the sundial dial in potimea/player.lua,
+	its invisible zoner in potimea/Xebuxoruk_Sundial.lua, or Zebuxoruk's
+	[send you] hail in potimeb/Zebuxoruk.lua) at (0, 0, 5) on a flat platform.
+	The old clocktower-top arena (potimea v9) was removed: its geometry caused
+	client lag/collision trouble. His spawn point (respawntime 600s) always
+	spawns him: getting into a version-24 instance is itself the gate (the
+	entry dial checks Quarm), so the encounter no longer depops itself pending
+	the world-wide unlock. Hailing him runs his monologue once, then he turns
+	on whoever hailed him.
 
 	Defeat applies a 72h expedition lockout ("Xebuxoruk the Forsaken" -- the
 	literals in potimea/player.lua and potimeb/Zebuxoruk.lua must match) to the
@@ -100,11 +102,11 @@ local SPAWN_OFFSET = 8
 local STAR_MIN_DIST = 20
 local STAR_MAX_DIST = 45
 
--- The fight happens where he stands: on top of the potimea clocktower
--- (z=182). The arena is sized for a platform -- keep it at or under the
--- tower-top radius or adds spawn off the edge and fall.
-local ARENA_X = 125
-local ARENA_Y = 3
+-- The fight happens where he stands: the flat central platform of thevoida
+-- (collision ground ~ z 1.8, spawns at z 5), probed 2026-11-27. Keep the
+-- radius inside that plateau so adds never spawn over the void.
+local ARENA_X = 0
+local ARENA_Y = 0
 local ARENA_RADIUS = 60
 local ZONE_EMOTE_COLOR = 15
 
@@ -214,7 +216,7 @@ local function spawn_near(self, npc_type_id, min_dist, max_dist)
 end
 
 function evt_xeb_spawn(e)
-	-- Belt and suspenders: his spawn row is version 9 only, so he should
+	-- Belt and suspenders: his spawn row is version 24 only, so he should
 	-- never exist in the shared zone -- but if a future data change puts him
 	-- back there, refuse to wake up outside an instance.
 	if eq.get_zone_instance_id() == 0 then
