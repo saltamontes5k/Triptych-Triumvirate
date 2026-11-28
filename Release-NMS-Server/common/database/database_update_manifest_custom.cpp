@@ -1,4 +1,5 @@
 #include "database_update.h"
+#include "tss_migrations.inc"
 
 static const std::string kDodhProgressionSQL = [] {
 	std::string s;
@@ -70857,6 +70858,143 @@ VALUES (45011090,60011090,'silyssar',0,-844.0,121.0,-68.625,256.0,7200,0,0,0,0,1
 
 INSERT INTO `spawnentry` (`spawngroupID`,`npcID`,`chance`,`condition_value_filter`,`min_time`,`max_time`,`min_expansion`,`max_expansion`)
 VALUES (60011090,424090,100,1,0,0,-1,-1);)TBSE510",
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v511 (2026-11-27) -- Xebuxoruk, The Forsaken leaves the potimea clocktower
+	// for a flat arena in thevoida zone version 24. The clocktower top caused
+	// client-side lag/collision trouble; version 24 instances load only spawn2
+	// and zone_points rows with version = 24 (or -1), so both the boss and the
+	// existing potimea zone line (#20) have to be re-rowed at that version.
+	// The old v9 spawn is removed cleanly -- the potimea sundial dial is now
+	// only the entry trigger and creates a thevoida v24 expedition.
+	// Also fixes potimeb hailing: Zebuxoruk (223212) and Druzzil Ro (223213)
+	// carry bodytype 11 (NoTarget), so non-GM players cannot target or hail
+	// them. The cage mob 223228 is deliberately left as NoTarget.
+	// Twin: utils/sql/20261127_xeb_voida_v24_v511.sql (keep in sync).
+	// Rollback: utils/sql/20261127_xeb_voida_v24_v511_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 511,
+		.description = "20261127_xeb_voida_v24_v511",
+		.check = "SELECT 1 FROM (SELECT (SELECT COUNT(*) FROM spawn2 WHERE id = 1520023800) old_xeb, (SELECT COUNT(*) FROM npc_types WHERE id IN (223212, 223213) AND bodytype <> 1) bad_body, (SELECT COUNT(*) FROM spawn2 WHERE id = 1520029320 AND zone = 'thevoida' AND version = 24) new_xeb, (SELECT COUNT(*) FROM zone_points WHERE zone = 'thevoida' AND version = 24 AND number = 20) zp) x WHERE x.old_xeb > 0 OR x.bad_body > 0 OR x.new_xeb < 1 OR x.zp < 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"XEBVOIDA511(-- v511 (2026-11-27) -- Xeb to thevoida v24; potimeb hail fix.
+-- Idempotent: every row this entry creates or moves is deleted first.
+DELETE FROM `zone_points` WHERE `zone` = 'thevoida' AND `version` = 24 AND `number` = 20;
+DELETE FROM `spawn2` WHERE `id` IN (1520023800, 1520029320)
+   OR (`zone` = 'thevoida' AND `version` = 24 AND `spawngroupID` = 1520009320);
+DELETE FROM `spawnentry` WHERE `spawngroupID` IN (1520009100, 1520009320);
+DELETE FROM `spawngroup` WHERE `id` IN (1520009100, 1520009320);
+
+-- Zebuxoruk and Druzzil Ro must be targetable to receive EVENT_SAY.
+UPDATE `npc_types` SET `bodytype` = 1
+ WHERE `id` IN (223212, 223213) AND `bodytype` <> 1;
+
+INSERT INTO `spawngroup` (`id`,`name`,`spawn_limit`,`dist`,`max_x`,`min_x`,`max_y`,`min_y`,`delay`,`mindelay`,`despawn`,`despawn_timer`,`wp_spawns`)
+VALUES (1520009320,'thevoida_Xebuxoruk_v24_1520009320',1,0,0,0,0,0,45000,15000,0,100,0);
+
+INSERT INTO `spawnentry` (`spawngroupID`,`npcID`,`chance`,`condition_value_filter`,`min_expansion`,`max_expansion`)
+VALUES (1520009320,1120001288,100,1,-1,-1);
+
+INSERT INTO `spawn2` (`id`,`spawngroupID`,`zone`,`version`,`x`,`y`,`z`,`heading`,`respawntime`,`variance`,`pathgrid`,`path_when_zone_idle`,`_condition`,`cond_value`,`animation`,`min_expansion`,`max_expansion`)
+VALUES (1520029320,1520009320,'thevoida',24,0.0,0.0,5.0,0.0,600,0,0,0,0,1,0,-1,-1);
+
+-- Restore the zone line thevoida -> potimea (85, -44, 8) inside version 24.
+INSERT INTO `zone_points` (`id`,`zone`,`version`,`number`,`x`,`y`,`z`,`heading`,`target_x`,`target_y`,`target_z`,`target_heading`,`zoneinst`,`target_zone_id`,`target_instance`,`buffer`,`client_version_mask`,`min_expansion`,`max_expansion`,`content_flags`,`content_flags_disabled`,`is_virtual`,`height`,`width`)
+VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,4294967295,-1,-1,'','',0,0,0);
+)XEBVOIDA511",
+		.content_schema_update = false,
+	},
+	ManifestEntry{
+		.version = 512,
+		.description = "20261127_tss_ashengate_progression_schema_v512",
+		.check = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('tss_ashengate_event_credit','tss_ashengate_marks','tss_ashengate_mark_loot','tss_ashengate_public_actions')",
+		.condition = "match",
+		.match = "4",
+		.sql = kTssMigrationV512,
+		.content_schema_update = false,
+	},
+	ManifestEntry{
+		.version = 513,
+		.description = "20261127_tss_vergalid_raid_tasks_v513",
+		.check = "SELECT COUNT(*) FROM tasks WHERE id IN (920360,920361)",
+		.condition = "match",
+		.match = "2",
+		.sql = kTssMigrationV513,
+		.content_schema_update = false,
+	},
+	ManifestEntry{
+		.version = 514,
+		.description = "20261127_tss_vergalid_catalog_v514",
+		.check = "SELECT COUNT(*) FROM zone WHERE id IN (6314,6315)",
+		.condition = "match",
+		.match = "2",
+		.sql = kTssMigrationV514,
+		.content_schema_update = false,
+	},
+	ManifestEntry{
+		.version = 515,
+		.description = "20261127_tss_ashengate_side_tasks_v515",
+		.check = "SELECT COUNT(*) FROM tasks WHERE id IN (920362,920363)",
+		.condition = "match",
+		.match = "2",
+		.sql = kTssMigrationV515,
+		.content_schema_update = false,
+	},
+	ManifestEntry{
+		.version = 516,
+		.description = "20261127_tss_ashengate_faction_tasks_v516",
+		.check = "SELECT COUNT(*) FROM tasks WHERE id BETWEEN 920367 AND 920374",
+		.condition = "match",
+		.match = "8",
+		.sql = kTssMigrationV516,
+		.content_schema_update = false,
+	},
+	ManifestEntry{
+		.version = 517,
+		.description = "20261127_tss_ashengate_catalog_v517",
+		.check = "SELECT COUNT(*) FROM zone WHERE id IN (6316,6317)",
+		.condition = "match",
+		.match = "2",
+		.sql = kTssMigrationV517,
+		.content_schema_update = false,
+	},
+	ManifestEntry{
+		.version = 518,
+		.description = "20261127_tss_vergalid_public_entrance_v518",
+		.check = "SELECT COUNT(*) FROM doors WHERE id IN (17358,17361) AND dest_zone<>'NONE'",
+		.condition = "match",
+		.match = "2",
+		.sql = kTssMigrationV518,
+		.content_schema_update = false,
+	},
+	ManifestEntry{
+		.version = 519,
+		.description = "20261127_tss_vergalid_public_lift_v519",
+		.check = "SELECT COUNT(*) FROM doors WHERE id IN (17396,17397,17398) AND disable_timer=1",
+		.condition = "match",
+		.match = "3",
+		.sql = kTssMigrationV519,
+		.content_schema_update = false,
+	},
+	ManifestEntry{
+		.version = 520,
+		.description = "20261127_tss_vergalid_rune_bounds_v520",
+		.check = "SELECT COUNT(*) FROM loottable_entries WHERE loottable_id IN (304092051,304092053) AND lootdrop_id=304092062 AND multiplier=1",
+		.condition = "match",
+		.match = "2",
+		.sql = kTssMigrationV520,
+		.content_schema_update = false,
+	},
+	ManifestEntry{
+		.version = 521,
+		.description = "20261128_tss_items_nodrop_v521",
+		.check = "SELECT COUNT(*) FROM items WHERE id IN (87187,87292) AND nodrop=1",
+		.condition = "match",
+		.match = "2",
+		.sql = kTssMigrationV521,
 		.content_schema_update = false,
 	},
 };

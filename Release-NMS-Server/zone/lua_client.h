@@ -413,6 +413,17 @@ public:
 		uint32 value
 	);
 	bool CompleteSharedTaskAchievement(uint32 achievement_id);
+	std::string GetVergalidMissionUUID(uint32 task);
+	std::string GetVergalidEventLockout(const std::string& event);
+	bool AddVergalidEventLockout(const std::string& event);
+	bool HasVergalidEventLoot(const std::string& event);
+	bool ReceiveVergalidDoomingExile(Lua_Mob caster);
+	bool HasAshengateFaction(uint32 version, bool kindly);
+	bool HasAshengateVergalidMark();
+	bool ReconcileAshengateGive();
+	bool CommitAshengateSabotage();
+	bool ConsumeAshengateMark(int slot);
+	bool AshengateQualified(uint32 version);
 	std::string GetSharedTaskIdentity();
 	uint16 GetSharedTaskInstanceID(uint32 task_id, uint32 zone_id, uint32 zone_version);
 	bool IsSpiritShrouded();

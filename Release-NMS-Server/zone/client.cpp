@@ -16,6 +16,7 @@
 	Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 */
 #include "../common/global_define.h"
+#include "vergalid_mission_lua.h"
 #include <iostream>
 #include <string.h>
 #include <stdlib.h> 
@@ -7395,6 +7396,8 @@ void Client::SendRespawnBinds()
 
 void Client::HandleLDoNOpen(NPC *target)
 {
+	if (target && VergalidMission::ReservedHazard(*target)) return;
+
 	if(target)
 	{
 		if(target->GetClass() != Class::LDoNTreasure)
@@ -7464,8 +7467,11 @@ void Client::HandleLDoNOpen(NPC *target)
 	}
 }
 
-void Client::HandleLDoNSenseTraps(NPC *target, uint16 skill, uint8 type)
+void Client::HandleLDoNSenseTraps(NPC *target, uint16 skill, uint8 type, bool vergalid_skill)
 {
+	if (target && VergalidMission::ReservedHazard(*target) &&
+		(!vergalid_skill || VergalidMission::HazardTarget(*this) != target)) return;
+
 	if(target && target->GetClass() == Class::LDoNTreasure)
 	{
 		if(target->IsLDoNTrapped())
@@ -7505,8 +7511,11 @@ void Client::HandleLDoNSenseTraps(NPC *target, uint16 skill, uint8 type)
 	}
 }
 
-void Client::HandleLDoNDisarm(NPC *target, uint16 skill, uint8 type)
+void Client::HandleLDoNDisarm(NPC *target, uint16 skill, uint8 type, bool vergalid_skill)
 {
+	const bool vergalid = target && VergalidMission::ReservedHazard(*target);
+	if (vergalid && (!vergalid_skill || VergalidMission::HazardTarget(*this) != target)) return;
+
 	if(target)
 	{
 		if(target->GetClass() == Class::LDoNTreasure)
@@ -7538,6 +7547,9 @@ void Client::HandleLDoNDisarm(NPC *target, uint16 skill, uint8 type)
 				target->SetLDoNTrapDetected(false);
 				target->SetLDoNTrapped(false);
 				target->SetLDoNTrapSpellID(0);
+				if (vergalid) {
+					target->SetEntityVariable(VergalidMission::DisarmedBy, std::to_string(CharacterID()));
+				}
 				MessageString(Chat::Skills, LDON_HAVE_DISARMED, target->GetCleanName());
 				break;
 			case 0:
@@ -7557,6 +7569,8 @@ void Client::HandleLDoNDisarm(NPC *target, uint16 skill, uint8 type)
 
 void Client::HandleLDoNPickLock(NPC *target, uint16 skill, uint8 type)
 {
+	if (target && VergalidMission::ReservedHazard(*target)) return;
+
 	if(target)
 	{
 		if(target->GetClass() == Class::LDoNTreasure)

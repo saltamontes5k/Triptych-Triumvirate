@@ -22,6 +22,7 @@
 #include "client.h"
 #include "expedition_request.h"
 #include "string_ids.h"
+#include "tss_ashengate.h"
 #include "worldserver.h"
 #include "../common/repositories/character_expedition_lockouts_repository.h"
 #include "../common/repositories/dynamic_zone_lockouts_repository.h"
@@ -69,11 +70,25 @@ DynamicZone* DynamicZone::TryCreate(Client& client, DynamicZone& dzinfo, bool si
 		return nullptr;
 	}
 
+	// Ashengate wings: native admission gate (fork parity, adapted to 1-player
+	// minimum expeditions). Creation is also Lua-gated in the contacts scripts.
+	const auto* wing = dzinfo.GetZoneID() == TssAshengate::ZoneID
+		? TssAshengate::FindWing(dzinfo.GetZoneVersion()) : nullptr;
+	if (wing && dzinfo.GetName() == wing->name &&
+		(dzinfo.GetMinPlayers() < 1 || dzinfo.GetMaxPlayers() > 54 ||
+		 !TssAshengate::CanRequest(client, *wing))) {
+		return nullptr;
+	}
+
 	// request parses leader, members list, and lockouts while validating
 	ExpeditionRequest request(dzinfo, client, silent);
 	if (!request.Validate())
 	{
 		LogExpeditions("[{}] request by [{}] denied", dzinfo.GetName(), client.GetName());
+		return nullptr;
+	}
+
+	if (wing && dzinfo.GetName() == wing->name && request.GetLeaderID() != client.CharacterID()) {
 		return nullptr;
 	}
 
@@ -1541,6 +1556,12 @@ void DynamicZone::AddClientsLockout(const DzLockout& lockout)
 	}
 }
 
+void DynamicZone::PublishVergalidLockout(const DzLockout& lockout)
+{
+	HandleLockoutUpdate(lockout, false, false);
+	SendServerPacket(CreateLockoutPacket(lockout, false, false).get());
+}
+
 void DynamicZone::HandleLockoutUpdate(const DzLockout& lockout, bool remove, bool members_only)
 {
 	DynamicZoneBase::HandleLockoutUpdate(lockout, remove, members_only);
@@ -1674,3 +1695,5 @@ void DynamicZone::SendWorldMakeLeaderRequest(uint32_t char_id, const std::string
 	strn0cpy(buf->new_leader_name, leader_name.c_str(), sizeof(buf->new_leader_name));
 	worldserver.SendPacket(&pack);
 }
+
+#include "vergalid_mission_lua.inc"

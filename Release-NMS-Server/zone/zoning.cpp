@@ -22,6 +22,7 @@
 #include "../common/strings.h"
 
 #include "dynamic_zone.h"
+#include "tss_ashengate.h"
 #include "queryserv.h"
 #include "quest_parser_collection.h"
 #include "string_ids.h"
@@ -1476,6 +1477,15 @@ void Client::SetPEQZoneFlag(uint32 zone_id) {
 }
 
 bool Client::CanEnterZone(const std::string& zone_short_name, int16 instance_version) {
+	// Ashengate wings: check every invited member at zone-in (fork parity).
+	if (zone_short_name.empty() && zone && zone->GetZoneID() == TssAshengate::ZoneID) {
+		const auto* wing = TssAshengate::FindWing(zone->GetInstanceVersion());
+		if (wing && !TssAshengate::CanEnter(*this, *wing, zone->GetInstanceID())) {
+			return false;
+		}
+	}
+
+	//check some critial rules to see if this char needs to be booted from the zone
 	//check some critial rules to see if this char needs to be booted from the zone
 	//only enforce rules here which are serious enough to warrant being kicked from
 	//the zone
