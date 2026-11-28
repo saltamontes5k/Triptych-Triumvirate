@@ -2,6 +2,129 @@
 #include "tss_migrations.inc"
 #include "blessings_migrations.inc"
 
+// v523 (2026-11-28) -- Kalim`Kar the Gold, the Plane of Time A merchant copy.
+// Alive because the live DB carried the Dragonscale Hills merchant (442026) and
+// the script-less Ashengate rune vendor (406000) but no Plane of Time A spawn,
+// which is where Allakhazam lists the Seeds of Destruction merchant (npc 31121,
+// habitat "Plane of Time A").
+// Twin: utils/sql/20261128_potimea_kalimkar_v523.sql (keep in sync).
+static const std::string kPotimeaKalimkarV523 = R"POTIMEAKALIM523(
+-- v523 (2026-11-28) -- Kalim`Kar the Gold: the Plane of Time A merchant copy
+-- is missing from the live DB.
+--
+-- Live reference (Allakhazam npc 31121, "Kalim`Kar the Gold", Merchant, level
+-- 70, Drakkin, Seeds of Destruction): habitat Plane of Time A, spawn printed
+-- as Y -279, X -101, Z -3 (fan sites print Y,X,Z -> EQEmu X=-101, Y=-279), and
+-- the shop is Mechamagical Metamorpher (item 52969) + Spell: Flusterbolt
+-- (item 59046).
+--
+-- The DB already carries exactly that shop as npc_types 442026 (the Dragonscale
+-- Hills merchant of the same name: race 522, class 41 Merchant, merchant_id
+-- 442026, level 70). This copy reuses that row rather than duplicating it, so
+-- the two zones share one merchant definition (there is no name-keyed quest
+-- script in either zone dir today).
+--
+-- Placement: X=-101, Y=-279 on the potimea courtyard plateau, spawned at
+-- z=7.75. maps/base/potimea.map has the collision floor at z=4.11 there, and
+-- 7.75 is the zone's own spawn-z convention (a_time_traveler stands at
+-- (-559,1074,7.75) on the same floor). Version 0 = the shared Plane of Time A
+-- only; the zone loader reads (version = <boot version> OR version = -1),
+-- so the v9 Xeb hourglass instance does not inherit him.
+--
+-- Idempotent: the three rows are deleted before they are re-inserted.
+-- Rollback: 20261128_potimea_kalimkar_v523_rollback.sql
+
+SET @sg = 1520009321;
+SET @s2 = 1520029321;
+
+DELETE FROM `spawnentry` WHERE `spawngroupID` = @sg;
+DELETE FROM `spawn2`     WHERE `id` = @s2 OR `spawngroupID` = @sg;
+DELETE FROM `spawngroup` WHERE `id` = @sg;
+
+INSERT INTO `spawngroup`
+  (`id`,`name`,`spawn_limit`,`dist`,`max_x`,`min_x`,`max_y`,`min_y`,`delay`,`mindelay`,`despawn`,`despawn_timer`,`wp_spawns`)
+VALUES
+  (@sg,'potimea_kalimkar_vendor_1520009321',1,0,0,0,0,0,45000,15000,0,0,0);
+
+INSERT INTO `spawnentry`
+  (`spawngroupID`,`npcID`,`chance`,`condition_value_filter`,`min_time`,`max_time`,`min_expansion`,`max_expansion`)
+VALUES
+  (@sg,442026,100,1,0,0,-1,-1);
+
+INSERT INTO `spawn2`
+  (`id`,`spawngroupID`,`zone`,`version`,`x`,`y`,`z`,`heading`,`respawntime`,`variance`,`pathgrid`,`path_when_zone_idle`,`_condition`,`cond_value`,`animation`,`min_expansion`,`max_expansion`)
+VALUES
+  (@s2,@sg,'potimea',0,-101.0,-279.0,7.75,0.0,640,0,0,0,0,1,0,-1,-1);
+
+SELECT 'v523_potimea_kalimkar' AS k, COUNT(*) AS n
+FROM `spawn2`
+WHERE `spawngroupID` = @sg AND `zone` = 'potimea';
+)POTIMEAKALIM523";
+
+// v524 (2026-11-28) -- Hero's Forge robe glamours buyable on the Bazaar armour
+// Purveyor. The six Heroic robe ornaments (700000-700005) carry HF robe models
+// 11607..12107, which the client maps for every Luclin race; the races that
+// cannot draw the classic robe textures (ogre, Vah Shir, wood elf, half elf,
+// dwarf, halfling, barbarian, troll) still get a robe from them. Stocked on
+// Purveyor_of_Armour_Glamour (merchant 1000025) at 5 Triunes.
+// Twin: utils/sql/20261128_bazaar_hf_robe_glamours_v524.sql (keep in sync).
+static const std::string kBazaarHeroicRobeGlamoursV524 = R"BAZAARHFROBE524(
+-- v524 (2026-11-28) -- Hero's Forge robe glamours on the Bazaar armour Purveyor.
+--
+-- The six "Heroic <colour> Robe" ornaments (700000-700005) are chest-slot
+-- Hero's Forge robes (models 11607..12107). The RoF2 client maps each of those
+-- models to a robe model for every Luclin race (Resources/NewArmorTagData.txt),
+-- so races whose Luclin model cannot draw the classic robe textures (ogre, Vah
+-- Shir, wood elf, half elf, dwarf, halfling, barbarian, troll) still get a robe
+-- from them. They were in the live DB but no merchant stocked them; add them to
+-- Purveyor_of_Armour_Glamour (merchant 1000025) at the same 5-Triune price as
+-- its rotating stock.
+--
+-- Idempotent: the six item rows are inserted only when absent, and the six stock
+-- rows are deleted before they are re-inserted.
+-- Rollback: 20261128_bazaar_hf_robe_glamours_v524_rollback.sql
+
+INSERT INTO `items`
+  (`id`,`Name`,`augtype`,`augrestrict`,`slots`,`races`,`classes`,`itemtype`,
+   `charmfile`,`charmfileid`,`idfile`,`icon`,`color`,`material`,`herosforgemodel`,
+   `nodrop`,`norent`,`magic`,`stacksize`)
+VALUES
+  (700000,'Glamour - ''Heroic Argent Robe''', 1048576, 1, 131072, 65535, 65535, 54,
+   'ArmorOrnLeaChestInfo', 0, 'IT64', 4625, 4278190080, 16, 11607, 1, 1, 1, 1),
+  (700001,'Glamour - ''Heroic Sable Robe''', 1048576, 1, 131072, 65535, 65535, 54,
+   'ArmorOrnLeaChestInfo', 0, 'IT64', 4626, 4278190080, 11, 11707, 1, 1, 1, 1),
+  (700002,'Glamour - ''Heroic Purpure Robe''', 1048576, 1, 131072, 65535, 65535, 54,
+   'ArmorOrnLeaChestInfo', 0, 'IT64', 4629, 4278190080, 15, 11807, 1, 1, 1, 1),
+  (700003,'Glamour - ''Heroic Azure Robe''', 1048576, 1, 131072, 65535, 65535, 54,
+   'ArmorOrnLeaChestInfo', 0, 'IT64', 4627, 4278190080, 13, 11907, 1, 1, 1, 1),
+  (700004,'Glamour - ''Heroic Vert Robe''', 1048576, 1, 131072, 65535, 65535, 54,
+   'ArmorOrnLeaChestInfo', 0, 'IT64', 4628, 4278190080, 14, 12007, 1, 1, 1, 1),
+  (700005,'Glamour - ''Heroic Gules Robe''', 1048576, 1, 131072, 65535, 65535, 54,
+   'ArmorOrnLeaChestInfo', 0, 'IT64', 4630, 4278190080, 10, 12107, 1, 1, 1, 1)
+ON DUPLICATE KEY UPDATE `id` = `id`;
+
+DELETE FROM `merchantlist`
+ WHERE `merchantid` = 1000025
+   AND `item` BETWEEN 700000 AND 700005;
+
+SET @hf_robe_slot = (SELECT COALESCE(MAX(`slot`), 0) FROM `merchantlist` WHERE `merchantid` = 1000025);
+
+INSERT INTO `merchantlist`
+  (`merchantid`,`slot`,`item`,`max_status`,`alt_currency_cost`,`classes_required`,
+   `probability`,`min_expansion`,`max_expansion`)
+VALUES
+  (1000025, @hf_robe_slot + 1, 700000, 255, 5, 65535, 100, -1, -1),
+  (1000025, @hf_robe_slot + 2, 700001, 255, 5, 65535, 100, -1, -1),
+  (1000025, @hf_robe_slot + 3, 700002, 255, 5, 65535, 100, -1, -1),
+  (1000025, @hf_robe_slot + 4, 700003, 255, 5, 65535, 100, -1, -1),
+  (1000025, @hf_robe_slot + 5, 700004, 255, 5, 65535, 100, -1, -1),
+  (1000025, @hf_robe_slot + 6, 700005, 255, 5, 65535, 100, -1, -1);
+
+SELECT 'v524_bazaar_hf_robe_glamours' AS k,
+       (SELECT COUNT(*) FROM `merchantlist`
+         WHERE `merchantid` = 1000025 AND `item` BETWEEN 700000 AND 700005) AS n;
+)BAZAARHFROBE524";
+
 static const std::string kDodhProgressionSQL = [] {
 	std::string s;
 	s += R"DODH503P0(-- Depths of Darkhollow progression - additive EQS port (v503 candidate).
@@ -71004,6 +71127,37 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.check = "SELECT 'pending' FROM task_activities WHERE (taskid IN (700154,700208,700226) AND HEX(npc_match_list)='20') OR ((taskid=700208 AND activityid=4 AND zones='408') OR (taskid=700118 AND activityid=4 AND zones='408')) UNION SELECT 'pending' FROM spawn2 WHERE spawngroupID=5004270 AND zone='commonlands' LIMIT 1",
 		.condition = "not_empty",
 		.sql = kBlessingsMigrationV522,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v523 (2026-11-28) -- Plane of Time A Kalim`Kar the Gold merchant.
+	// The live DB had the Dragonscale Hills merchant (442026) and the
+	// script-less Ashengate rune vendor (406000) but no potimea spawn; the
+	// Seeds of Destruction merchant lives in Plane of Time A on live
+	// (Allakhazam npc 31121). Twin: utils/sql/20261128_potimea_kalimkar_v523.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 523,
+		.description = "20261128_potimea_kalimkar_v523",
+		.check = "SELECT 'present' FROM spawn2 WHERE spawngroupID=1520009321 AND zone='potimea' LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kPotimeaKalimkarV523,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v524 (2026-11-28) -- six Hero's Forge robe glamours stocked on the
+	// Bazaar armour Purveyor (merchant 1000025) so races whose Luclin model
+	// cannot draw the classic robe textures can still wear a robe look.
+	// Twin: utils/sql/20261128_bazaar_hf_robe_glamours_v524.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 524,
+		.description = "20261128_bazaar_hf_robe_glamours_v524",
+		.check = "SELECT 'present' FROM merchantlist WHERE merchantid=1000025 AND item BETWEEN 700000 AND 700005 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kBazaarHeroicRobeGlamoursV524,
 		.content_schema_update = false,
 	},
 };
