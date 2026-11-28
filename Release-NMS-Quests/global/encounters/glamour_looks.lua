@@ -83,14 +83,19 @@ local function refresh(client, force)
 		local key = VAR .. s.material
 		local was = client:GetEntityVariable(key)
 		if material > 0 then
-			if force or was ~= tostring(material) then
+			-- Keep whatever Hero's Forge model the slot already has (HF ornaments: the Heroic robes). The
+			-- glamour only replaces the texture; sending 0 here would strip the model for every client and
+			-- leave the robe races with nothing, since their Luclin models cannot draw the robe textures.
+			local hf_model = client:GetHerosForgeModel(s.material)
+			local want = tostring(material) .. ":" .. tostring(hf_model)
+			if force or was ~= want then
 				local tint = glamour_color(inst, glamour_tint)
-				client:WearChange(s.material, material, tint, 0)
+				client:WearChange(s.material, material, tint, hf_model)
 				if DEBUG then
-					client:Message(15, string.format("[glamour debug] slot %d: material %d, color %08X%s", s.material,
-						material, tint, force and " (recheck)" or ""))
+					client:Message(15, string.format("[glamour debug] slot %d: material %d, hf model %d, color %08X%s",
+						s.material, material, hf_model, tint, force and " (recheck)" or ""))
 				end
-				client:SetEntityVariable(key, tostring(material))
+				client:SetEntityVariable(key, want)
 			end
 		elseif was ~= nil and was ~= "" then
 			-- The glamour (or the item) is gone: the slot shows its item again.
