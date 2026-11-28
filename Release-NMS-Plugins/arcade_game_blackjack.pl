@@ -1,6 +1,6 @@
-# Blackjack (sample arcade game, Perl). Ten-chip bets, 3:2 blackjack, dealer
-# stands on 17. The hole card flips on a tween when you stand.
-# Loaded by plugin::arcade_load("blackjack").
+# Blackjack (Perl arcade game). Layout mirrors the live NMS table: bankroll,
+# chip column, bet ring, dealer/player rows, TOP CHIPS board, hint line and the
+# Deal/Hit/Stand/Double/Refill/Quit row. Loaded by plugin::arcade_load("blackjack").
 
 package plugin;
 
@@ -8,6 +8,7 @@ use strict;
 use warnings;
 
 my @BJ_SUITS = ("h", "d", "c", "s");
+my @BJ_CHIPS = (1, 5, 25, 100, 500);
 
 sub _bj_rank_value {
 	my ($rank) = @_;
@@ -55,7 +56,7 @@ sub _bj_new_deck {
 sub arcade_game_blackjack {
 	return {
 		key    => "blackjack",
-		title  => "Blackjack",
+		title  => "Arcade Blackjack",
 		width  => 570,
 		height => 420,
 		style  => "felt",
@@ -63,7 +64,8 @@ sub arcade_game_blackjack {
 		start => sub {
 			my ($g) = @_;
 			$g->{phase} = "bet";
-			$g->{msg}   = "Ten chips a hand. Deal when ready.";
+			$g->{bet}   = 0;
+			$g->{msg}   = "Click chips to bet, then Deal.";
 			$g->{ph}    = [];
 			$g->{dh}    = [];
 			$g->{deck}  = undef;
@@ -72,62 +74,158 @@ sub arcade_game_blackjack {
 
 		draw => sub {
 			my ($g, $canvas) = @_;
-			$canvas->banner("Blackjack", "gold", { y => 4, size => 22 });
 
-			# dealer row
-			$canvas->text(16, 40, "Dealer", { size => 12, color => "gray" });
+			# ---- bankroll (top left, coin + platinum) ----
+			$canvas->token(12, 8, "gold", 14);
+			$canvas->text(32, 7, plugin::arcade_commas($g->plat()), { size => 14, color => "gold" });
+
+			# ---- chip column: click a chip to add it to the bet ----
+			my $y = 40;
+			for my $v (@BJ_CHIPS) {
+				my $selected = ($g->{bet} >= $v && $g->{phase} ne "player");
+				my $col = $v >= 100 ? "gold" : ($v >= 25 ? "green" : "red");
+				$canvas->ring(28, $y + 16, 15, $selected ? "gold" : $col, $selected ? 3 : 2);
+				$canvas->rect(20, $y + 8, 16, 16, { fill => 0xFFF0EAD8, round => 8 });
+				$canvas->text(28, $y + 8, $v, { size => 10, align => 1, color => 0xFF14120C });
+				$canvas->clickable(8, $y, 40, 36, sub { my ($gg) = @_; plugin::_bj_add_chip($gg, $v); });
+				$y += 44;
+			}
+
+			# ---- dealer row ----
+			$canvas->text(104, 12, "DEALER", { size => 11, color => "gray" });
 			my $i = 0;
 			for my $card (@{ $g->{dh} }) {
 				if ($i == 1 && ($card->{flip} // 0) < 1) {
-					$canvas->card(120 + $i * 44, 58, undef, {});
+					$canvas->card(104 + $i * 44, 28, undef, {});
 				}
 				else {
-					$canvas->card(120 + $i * 44, 58, $card);
+					$canvas->card(104 + $i * 44, 28, $card);
 				}
 				$i++;
 			}
 			if (scalar @{ $g->{dh} }) {
-				my $hide = ($g->{phase} ne "done" && $g->{phase} ne "dealer") ? 1 : 0;
-				$canvas->text(400, 62, plugin::_bj_hand_value($g->{dh}, $hide), { size => 14, color => "gray" });
+				# the hole card is only hidden while the hand is still being
+				# played; after the dealer acts the full total must show or a
+				# busted dealer reads as a made hand
+				my $hide = ($g->{phase} eq "dealing" || $g->{phase} eq "player") ? 1 : 0;
+				$canvas->text(320, 32, plugin::_bj_hand_value($g->{dh}, $hide), { size => 14, color => "white" });
 			}
 
-			# player row
-			$canvas->text(16, 130, "You (" . plugin::_bj_hand_value($g->{ph}) . ")", { size => 12, color => "gray" });
+			$canvas->text(280, 92, "BLACKJACK PAYS 3 TO 2   -   DEALER STANDS ON 17",
+				{ size => 10, align => 1, color => "gray" });
+
+			# ---- bet ring ----
+			my $bet = $g->{bet} // 0;
+			$canvas->ring(280, 150, 22, $bet ? "gold" : "gray", $bet ? 3 : 1);
+			if ($bet) {
+				$canvas->chip_stack(268, 142, $bet >= 25 ? 4 : ($bet >= 5 ? 2 : 1));
+			}
+			$canvas->text(280, 178, "Bet " . plugin::arcade_commas($bet), { size => 12, align => 1, color => "gray" });
+
+			# ---- player row ----
+			$canvas->text(104, 224, "PLAYER (" . plugin::_bj_hand_value($g->{ph}) . ")",
+				{ size => 11, color => "gray" });
 			$i = 0;
 			for my $card (@{ $g->{ph} }) {
-				$canvas->card(120 + $i * 44, 148, $card);
+				$canvas->card(104 + $i * 44, 240, $card);
 				$i++;
 			}
 
-			$canvas->text(230, 240, $g->{msg}, { size => 14, align => 1 });
-			$canvas->chip_count(230, 262, $g->plat());
-			$canvas->chip_stack(60, 250, int($g->plat() / 100));
+			# ---- status ----
+			$canvas->text(280, 206, $g->{msg}, { size => 13, align => 1, color => "white" });
+
+			# ---- TOP CHIPS board (below the rule line, no overlap) ----
+			$canvas->panel(418, 150, 142, 116, { fill => 0xFF16311F, border_px => 1 });
+			$canvas->text(489, 154, "TOP CHIPS", { size => 11, align => 1, color => "gold" });
+			my $rows = $g->top("chips", 5) // [];
+			my $ry = 172;
+			for my $row (@$rows) {
+				my $nm = $row->{name} // "?";
+				$nm = substr($nm, 0, 12);
+				$canvas->text(426, $ry, $nm, { size => 10, color => "white" });
+				$canvas->text(552, $ry, plugin::arcade_commas($row->{value} // 0), { size => 10, align => 2, color => "gold" });
+				$ry += 16;
+			}
+			if (!scalar @$rows) {
+				$canvas->text(489, 194, "no hands yet", { size => 10, align => 1, color => "gray" });
+			}
+
+			# ---- hint ----
+			$canvas->text(12, 372, "Click chips to bet, then Deal.", { size => 10, color => "gray" });
 		},
 
 		buttons => [
-			[ "Deal",     sub { my ($g) = @_; plugin::_bj_deal($g); },
-				enabled => sub { my ($g) = @_; $g->{phase} eq "bet" || $g->{phase} eq "done"; }, color => "green" ],
-			[ "Hit",      sub { my ($g) = @_; plugin::_bj_hit($g); },
-				enabled => sub { my ($g) = @_; $g->{phase} eq "player"; } ],
-			[ "Stand",    sub { my ($g) = @_; plugin::_bj_stand($g); },
+			[ "Deal", sub { my ($g) = @_; plugin::_bj_deal($g); },
+				enabled => sub { my ($g) = @_; ($g->{phase} eq "bet" || $g->{phase} eq "done") && ($g->{bet} // 0) > 0; },
+				color => "gold" ],
+			[ "Hit", sub { my ($g) = @_; plugin::_bj_hit($g); },
+				enabled => sub { my ($g) = @_; $g->{phase} eq "player"; }, color => "gold" ],
+			[ "Stand", sub { my ($g) = @_; plugin::_bj_stand($g); },
 				enabled => sub { my ($g) = @_; $g->{phase} eq "player"; }, color => "red" ],
-			[ "New hand", sub { my ($g) = @_; my $f = $g->{start}; $f->($g) if ref($f) eq 'CODE'; },
-				enabled => sub { my ($g) = @_; $g->{phase} eq "done"; } ],
+			[ "Double", sub { my ($g) = @_; plugin::_bj_double($g); },
+				enabled => sub { my ($g) = @_; $g->{phase} eq "player" && $g->plat() >= ($g->{bet} // 0); },
+				color => "cyan" ],
+			[ "Refill", sub { my ($g) = @_; plugin::_bj_refill($g); },
+				enabled => sub { my ($g) = @_; $g->{phase} eq "bet" || $g->{phase} eq "done"; },
+				color => "gold" ],
+			[ "Quit", sub { my ($g) = @_; plugin::_bj_quit($g); }, color => "gold" ],
 		],
 
 		keys => {
+			1 => sub { my ($g) = @_; plugin::_bj_add_chip($g, 1); },
+			2 => sub { my ($g) = @_; plugin::_bj_add_chip($g, 5); },
+			3 => sub { my ($g) = @_; plugin::_bj_add_chip($g, 25); },
+			4 => sub { my ($g) = @_; plugin::_bj_add_chip($g, 100); },
+			5 => sub { my ($g) = @_; plugin::_bj_add_chip($g, 500); },
+			d => sub { my ($g) = @_; plugin::_bj_deal($g); },
 			h => sub { my ($g) = @_; plugin::_bj_hit($g); },
 			s => sub { my ($g) = @_; plugin::_bj_stand($g); },
-			d => sub { my ($g) = @_; plugin::_bj_deal($g); },
+			x => sub { my ($g) = @_; plugin::_bj_double($g); },
 		},
 	};
+}
+
+sub _bj_add_chip {
+	my ($g, $v) = @_;
+	# chips can be added while a hand is NOT in flight; settle() puts the game
+	# back into "bet" so the next hand is one chip click + Deal away
+	return if $g->{phase} eq "player" || $g->{phase} eq "dealer" || $g->{phase} eq "dealing";
+	my $bet = ($g->{bet} // 0) + $v;
+	my $have = $g->plat();
+	if ($bet > $have) {
+		$bet = $have;
+		$g->{msg} = "That is all the platinum you carry.";
+	}
+	else {
+		$g->{msg} = "Bet " . plugin::arcade_commas($bet) . " -- Deal when ready.";
+	}
+	$g->{bet} = $bet;
+}
+
+sub _bj_refill {
+	my ($g) = @_;
+	return unless $g->{phase} eq "bet" || $g->{phase} eq "done";
+	$g->{bet} = 25;
+	$g->{msg} = "Bet refilled to 25 -- click more chips to raise it.";
+}
+
+sub _bj_quit {
+	my ($g) = @_;
+	my $c = $g->{you};
+	my $w = $g->{win_id};
+	$c->NMSWindowClose($w) if $c && $w;
 }
 
 sub _bj_deal {
 	my ($g) = @_;
 	return if $g->{phase} ne "bet" && $g->{phase} ne "done";
-	if ($g->plat() < 10) {
-		$g->{msg} = "You need 10 chips for a hand.";
+	my $bet = $g->{bet} // 0;
+	if ($bet <= 0) {
+		$g->{msg} = "Click chips to set your bet first.";
+		return;
+	}
+	if (!$g->stake($bet)) {
+		$g->{msg} = "Not enough platinum for that bet.";
 		return;
 	}
 
@@ -166,6 +264,22 @@ sub _bj_hit {
 		plugin::_bj_reveal($g, 0, "bust");
 	}
 	elsif ($v == 21) {
+		plugin::_bj_stand($g, 1);
+	}
+}
+
+sub _bj_double {
+	my ($g) = @_;
+	return if $g->{phase} ne "player";
+	my $bet = $g->{bet} // 0;
+	return if $bet <= 0 || !$g->stake($bet);
+	$g->{bet} = $bet * 2;
+	push @{ $g->{ph} }, pop @{ $g->{deck} };
+	my $v = plugin::_bj_hand_value($g->{ph});
+	if ($v > 21) {
+		plugin::_bj_reveal($g, 0, "bust");
+	}
+	else {
 		plugin::_bj_stand($g, 1);
 	}
 }
@@ -216,6 +330,7 @@ sub _bj_reveal {
 sub _bj_settle {
 	my ($g, $how) = @_;
 	$g->{phase} = "done";
+	my $bet = $g->{bet} // 0;
 
 	if (!defined $how) {
 		my $pv = plugin::_bj_hand_value($g->{ph});
@@ -227,21 +342,23 @@ sub _bj_settle {
 	}
 
 	if ($how eq "win" || $how eq "dealer_bust") {
-		$g->payout(10);
-		$g->{msg} = "You win +10 plat!";
+		$g->payout($bet * 2);
+		$g->{msg} = "You win +" . plugin::arcade_commas($bet) . " plat!";
 	}
 	elsif ($how eq "blackjack") {
-		$g->payout(25);
-		$g->{msg} = "Blackjack! +25 plat.";
+		$g->payout(int($bet * 2.5));
+		$g->{msg} = "Blackjack! +" . plugin::arcade_commas(int($bet * 1.5)) . " plat.";
 	}
 	elsif ($how eq "push") {
+		$g->payout($bet);
 		$g->{msg} = "Push -- bet returned.";
 	}
 	else {
-		$g->stake(10);
-		$g->{msg} = $how eq "bust" ? "Bust. -10 plat." : "Dealer wins. -10 plat.";
+		$g->{msg} = ($how eq "bust" ? "Bust." : "Dealer wins.") . " -" . plugin::arcade_commas($bet) . " plat.";
 	}
 
+	$g->{bet} = 0;
+	$g->{phase} = "bet";          # ready for the next hand immediately
 	$g->leaderboard("chips", $g->plat());
 	$g->refresh();
 }

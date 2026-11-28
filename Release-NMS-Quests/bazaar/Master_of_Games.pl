@@ -16,6 +16,7 @@ sub EVENT_SAY {
 		tic_tac_toe => plugin::arcade_load("tic_tac_toe"),
 		snake       => plugin::arcade_load("snake"),
 		blackjack   => plugin::arcade_load("blackjack"),
+		slots       => plugin::arcade_load("slots"),
 		my_stats    => plugin::arcade_load("my_stats"),
 	});
 }

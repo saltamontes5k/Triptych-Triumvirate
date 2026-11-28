@@ -57,6 +57,37 @@ void BytesOut(std::vector<uint8_t>& v, uint32_t x) { v.push_back(x & 0xFF); v.pu
 
 PMOUSEINFO GetMouse() { return EQADDR_MOUSE; }
 
+// Arcade chat diagnostics. The live NMS client is silent; ours chatted on every
+// open/frame/click. Keep the trace available for test builds, off for release.
+static constexpr bool kNmsArcadeChat = false;   // open/frame/draw chatter (off: NMS is silent)
+static constexpr bool kNmsClickTrace = false;   // click hit-test tracing (off: quiet client)
+
+// Mouse position in the coordinate space WndRect() uses. EQADDR_MOUSE is the
+// canonical source (MQ2 reads the same MOUSEINFO), with a Win32 fallback for the
+// case where the client's copy is stale or not being fed this frame.
+bool WindowMousePos(int& ox, int& oy)
+{
+	PMOUSEINFO m = EQADDR_MOUSE;
+	if (m) {
+		const DWORD x = m->X, y = m->Y;
+		if (x < 8192 && y < 8192) {
+			ox = static_cast<int>(x);
+			oy = static_cast<int>(y);
+			return true;
+		}
+	}
+	POINT p = {};
+	if (GetCursorPos(&p)) {
+		HWND hw = GetForegroundWindow();
+		if (hw && ScreenToClient(hw, &p)) {
+			ox = p.x;
+			oy = p.y;
+			return true;
+		}
+	}
+	return false;
+}
+
 // DIK -> NMSW key value / ascii, per the manual's kind-2 codes.
 int MapKey(uint32_t dik, uint32_t& value)
 {
@@ -182,7 +213,7 @@ public:
 
 		// one-shot trace of what else reaches us, so a dead client area can be
 		// told apart from a hit-test miss without another round trip
-		if (m_win && m_win->msg_log < 8) {
+		if (kNmsArcadeChat && m_win && m_win->msg_log < 8) {
 			m_win->msg_log++;
 			WriteChatf("[Arcade] wnd msg %u pWnd %p (close %p)", Message, (void*)pWnd, (void*)m_close);
 		}
@@ -240,7 +271,9 @@ void Manager::OnPacket(void* buf, size_t size)
 				win->flags = flags;
 				win->relayout_needed = true;
 				win->closed_event_sent = false;
-				WriteChatf("[Arcade] open id=%u key=%s %ux%u", id, key.c_str(), w, h);
+				if (kNmsArcadeChat) {
+					WriteChatf("[Arcade] open id=%u key=%s %ux%u", id, key.c_str(), w, h);
+				}
 				EnsureShell(*win);
 				break;
 			}
@@ -293,7 +326,7 @@ void Manager::OnPacket(void* buf, size_t size)
 						ParseFramePieces(e.widgets[idx], r);
 						e.relayout_needed = true;
 						parsed = true;
-						if (!e.frame_logged) {
+						if (kNmsArcadeChat && !e.frame_logged) {
 							e.frame_logged = true;
 							WriteChatf("[Arcade] frame for win %u canvas idx %u: %d pieces",
 								id, idx, (int)e.widgets[idx].pieces.size());
@@ -308,7 +341,7 @@ void Manager::OnPacket(void* buf, size_t size)
 					for (auto& e : m_wins) {
 						if (e.id == id) { dw = &e; break; }
 					}
-					if (dw && !dw->drop_logged) {
+					if (kNmsArcadeChat && dw && !dw->drop_logged) {
 						dw->drop_logged = true;
 						WriteChatf("[Arcade] frame DROP win %u idx %u (further drops silent)", id, idx);
 					}
@@ -443,14 +476,15 @@ void Manager::EnsureShell(ArcadeWindow& win)
 		return;
 	}
 
-	static bool xml_added = false;
-	if (!xml_added) {
+	// The shell template normally ships with the UI (EQUI.xml <Include>s
+	// NMS_ArcadeWnd.xml). Only fall back to a runtime AddXMLFile when the theme
+	// genuinely lacks it -- calling it unconditionally made EQ print
+	// "UI file ... added; you must reload your UI" in chat on the first window
+	// of every session, which the live NMS client never does.
+	static bool xml_tried = false;
+	if (!pSidlMgr->FindScreenPieceTemplate("NMS_ArcadeShell") && !xml_tried) {
+		xml_tried = true;
 		::AddXMLFile("NMS_ArcadeWnd.xml");
-		// latch the flag only when the template actually registered; a missing
-		// file (UI not updated) must stay retryable on the next window open
-		if (pSidlMgr->FindScreenPieceTemplate("NMS_ArcadeShell")) {
-			xml_added = true;
-		}
 	}
 
 	if (!pSidlMgr->FindScreenPieceTemplate("NMS_ArcadeShell")) {
@@ -542,7 +576,7 @@ void Manager::SendHello()
 	BytesOut(buf, NMSW_CAP_WINDOWS);
 	SendEQMessage(NMSW_OP_EVENT, buf.data(), static_cast<DWORD>(buf.size()));
 
-	if (first) {
+	if (first && kNmsArcadeChat) {
 		WriteChatf("[Arcade] announcing window support to the server (v%d, build " __DATE__ " " __TIME__ ")", NMSW_DLL_VERSION);
 	}
 }
@@ -672,7 +706,7 @@ bool Manager::ClickWindow(ArcadeWindow& win, int sx, int sy)
 		if (wx >= h.x && wx < h.r && wy >= h.y && wy < h.b) {
 			// one line per hit, capped: this is the only diagnostic left, and it
 			// prints exactly the kind/action the server judges the event on
-			if (win.click_log_count < 6) {
+			if (kNmsClickTrace && win.click_log_count < 12) {
 				win.click_log_count++;
 				WriteChatf("[Arcade] click %u kind %u action %u at %d,%d",
 					win.id, h.kind, h.action, wx, wy);
@@ -704,7 +738,9 @@ bool Manager::ClickWindow(ArcadeWindow& win, int sx, int sy)
 		}
 	}
 
-	return true; // inside the shell: eat the click either way
+	// Nothing under the cursor: report the miss so the caller can trace it
+	// (the old build returned true here, which made "no hit" invisible).
+	return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -1068,38 +1104,50 @@ void Manager::FillRect(int x, int y, int w, int h, uint32_t argb)
 	}
 }
 
+// ID3DXLine is dead on this client the same way ID3DXFont is: SetWidth/Begin/
+// Draw/End all succeed but nothing reaches the back buffer, which is why every
+// RING and LINE piece (chips, bet ring, panel borders) was invisible. Draw both
+// through the sprite instead, as short runs of white-texture blocks.
 void Manager::DrawLine(int x1, int y1, int x2, int y2, uint32_t argb, float width)
 {
-	if (!m_line || (argb >> 24) == 0) {
+	if (!m_sprite || !m_white || (argb >> 24) == 0) {
 		return;
 	}
-	D3DXVECTOR2 v[2] = {
-		D3DXVECTOR2(static_cast<float>(m_ofs_x + x1), static_cast<float>(m_ofs_y + y1)),
-		D3DXVECTOR2(static_cast<float>(m_ofs_x + x2), static_cast<float>(m_ofs_y + y2))
-	};
-	m_line->SetWidth(width);
-	m_line->Begin();
-	m_line->Draw(v, 2, Col(argb));
-	m_line->End();
+	const int w = static_cast<int>(width + 0.5f) < 1 ? 1 : static_cast<int>(width + 0.5f);
+	const int dx = x2 - x1;
+	const int dy = y2 - y1;
+	int steps = dx < 0 ? -dx : dx;
+	if (dy < 0 ? -dy : dy > steps) {
+		steps = dy < 0 ? -dy : dy;
+	}
+	if (steps == 0) {
+		FillRect(x1 - w / 2, y1 - w / 2, w, w, argb);
+		return;
+	}
+	const int stride = w > 2 ? w / 2 : 1;
+	for (int i = 0; i <= steps; i += stride) {
+		const int x = x1 + dx * i / steps;
+		const int y = y1 + dy * i / steps;
+		FillRect(x - w / 2, y - w / 2, w, w, argb);
+	}
 }
 
 void Manager::DrawRing(int cx, int cy, float radius, uint32_t argb, float width)
 {
-	const int SEG = 20;
-	D3DXVECTOR2 v[SEG + 1];
-	for (int i = 0; i <= SEG; i++) {
-		float ang = 6.2831853f * i / SEG;
-		v[i] = D3DXVECTOR2(
-			static_cast<float>(m_ofs_x + cx) + cosf(ang) * radius,
-			static_cast<float>(m_ofs_y + cy) + sinf(ang) * radius);
-	}
-	if (!m_line || (argb >> 24) == 0) {
+	if ((argb >> 24) == 0 || radius <= 0.f) {
 		return;
 	}
-	m_line->SetWidth(width);
-	m_line->Begin();
-	m_line->Draw(v, SEG + 1, Col(argb));
-	m_line->End();
+	const int SEG = 32;
+	float px = cx + radius;
+	float py = cy;
+	for (int i = 1; i <= SEG; i++) {
+		const float ang = 6.2831853f * static_cast<float>(i) / SEG;
+		const float x = cx + cosf(ang) * radius;
+		const float y = cy + sinf(ang) * radius;
+		DrawLine(static_cast<int>(px), static_cast<int>(py), static_cast<int>(x), static_cast<int>(y), argb, width);
+		px = x;
+		py = y;
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -1416,32 +1464,90 @@ void Manager::Render()
 	// dragged. Poll the physical button here instead (Render runs every frame)
 	// and use the MouseOver byte EQ maintains on the topmost window under the
 	// cursor: if ours is the one being hovered, the click belongs to us.
+	// EQ paints its 4-way "move window" cursor over a draggable frame's body.
+	// The NMSArcadeSurface child alone never stopped that, so force the plain
+	// arrow while the pointer is over one of our windows (runs every frame,
+	// after EQ's own WM_SETCURSOR handling).
+	{
+		int cx = 0, cy = 0;
+		bool over = false;
+		if (WindowMousePos(cx, cy)) {
+			for (auto& win : m_wins) {
+				if (!win.shell) {
+					continue;
+				}
+				RECT& wr = WndRect(win.shell);
+				if (cx >= wr.left && cx < wr.right && cy >= wr.top && cy < wr.bottom) {
+					over = true;
+					break;
+				}
+			}
+		}
+		if (over) {
+			SetCursor(LoadCursorA(nullptr, IDC_ARROW));
+		}
+	}
+
 	if (GetGameState() == GAMESTATE_INGAME) {
 		const bool down = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
 		const bool pressed = down && !m_lbutton_down;
 		m_lbutton_down = down;
 		if (pressed) {
-			PMOUSEINFO m = EQADDR_MOUSE;
-			const int mx = static_cast<int>(m->X);
-			const int my = static_cast<int>(m->Y);
-
 			// Topmost of *our* windows under the cursor wins. CXWnd::MouseOver
 			// looked like the natural test, but its offset in this client build
 			// reads 0 for a window that is plainly under the cursor, so the poll
 			// never claimed anything. Geometry first; the frame rect is the one
 			// field we know is right because the interior tracks it while dragged.
+			int mx = 0, my = 0;
+			const bool have = WindowMousePos(mx, my);
+
 			ArcadeWindow* target = nullptr;
 			for (auto& win : m_wins) {
 				if (!win.shell) {
 					continue;
 				}
 				RECT& r = WndRect(win.shell);
-				if (mx >= r.left && mx < r.right && my >= r.top && my < r.bottom) {
+				if (have && mx >= r.left && mx < r.right && my >= r.top && my < r.bottom) {
 					target = &win;
 				}
 			}
 			if (target) {
-				ClickWindow(*target, mx, my);
+				if (!ClickWindow(*target, mx, my) && kNmsClickTrace) {
+					WriteChatf("[Arcade] press %d,%d in win %u: no hit region", mx, my, target->id);
+				}
+			}
+			else if (kNmsClickTrace) {
+				// coordinate probe: the press landed on none of our windows, so
+				// report every source we have and retry with the Win32 one
+				PMOUSEINFO mi = EQADDR_MOUSE;
+				POINT cp = {};
+				GetCursorPos(&cp);
+				HWND fg = GetForegroundWindow();
+				POINT cl = cp;
+				if (fg) {
+					ScreenToClient(fg, &cl);
+				}
+				WriteChatf("[Arcade] press outside: have=%d eq=(%d,%d) screen=(%d,%d) client=(%d,%d)",
+					have ? 1 : 0, mi ? static_cast<int>(mi->X) : -1, mi ? static_cast<int>(mi->Y) : -1,
+					static_cast<int>(cp.x), static_cast<int>(cp.y), static_cast<int>(cl.x), static_cast<int>(cl.y));
+				if (fg && (cl.x != mx || cl.y != my)) {
+					for (auto& win : m_wins) {
+						if (!win.shell) {
+							continue;
+						}
+						RECT& r = WndRect(win.shell);
+						if (cl.x >= r.left && cl.x < r.right && cl.y >= r.top && cl.y < r.bottom) {
+							target = &win;
+							mx = cl.x;
+							my = cl.y;
+							break;
+						}
+					}
+					if (target) {
+						WriteChatf("[Arcade] retry with client coords %d,%d", mx, my);
+						ClickWindow(*target, mx, my);
+					}
+				}
 			}
 		}
 
@@ -1517,7 +1623,7 @@ void Manager::Render()
 		if (win.relayout_needed) {
 			Relayout(win);
 		}
-		if (!win.draw_logged) {
+		if (kNmsArcadeChat && !win.draw_logged) {
 			win.draw_logged = true;
 			int pieces = 0;
 			for (auto& w : win.widgets) { pieces += (int)w.pieces.size(); }

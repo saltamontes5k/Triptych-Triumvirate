@@ -1,6 +1,6 @@
-# Tic-Tac-Toe vs the gnome (sample arcade game, Perl).
-# Click a square; the gnome answers half a second later. Saves wins and posts
-# them to the shared top-10 board. Loaded by plugin::arcade_load("tic_tac_toe").
+# Tic-Tac-Toe vs the gnome (Perl arcade game). Live-client look: tan board,
+# blue X, red O, gold strike line, wins counter. Click a square; the gnome
+# answers half a second later. Loaded by plugin::arcade_load("tic_tac_toe").
 
 package plugin;
 
@@ -12,6 +12,10 @@ my @TTT_LINES = (
 	[1,4,7],[2,5,8],[3,6,9],
 	[1,5,9],[3,5,7],
 );
+
+my $TTT_X = 26;
+my $TTT_Y = 62;
+my $TTT_CELL = 100;
 
 sub _ttt_winner {
 	my ($board) = @_;
@@ -28,12 +32,20 @@ sub _ttt_winner {
 	return ("draw", undef);
 }
 
+sub _ttt_cell_center {
+	my ($i) = @_;
+	my $col = ($i - 1) % 3;
+	my $row = int(($i - 1) / 3);
+	return ($TTT_X + $col * $TTT_CELL + $TTT_CELL / 2,
+		$TTT_Y + $row * $TTT_CELL + $TTT_CELL / 2);
+}
+
 sub arcade_game_tic_tac_toe {
 	return {
 		key    => "tic_tac_toe",
-		title  => "Tic-Tac-Toe",
-		width  => 300,
-		height => 330,
+		title  => "Arcade Tic-Tac-Toe",
+		width  => 360,
+		height => 440,
 		style  => "wood",
 
 		start => sub {
@@ -43,50 +55,55 @@ sub arcade_game_tic_tac_toe {
 
 		draw => sub {
 			my ($g, $canvas) = @_;
-			my $headline = "Your move (X)";
-			$headline = "Draw!"               if $g->{over} eq "draw";
-			$headline = "You win!"            if $g->{over} eq "X";
-			$headline = "The gnome wins!"     if $g->{over} eq "O";
-			$canvas->banner($headline, "gold", { y => 6, size => 22 });
 
-			$canvas->grid(30, 50, 3, 3, 78, sub {
+			my $headline = "Your move (X)";
+			$headline = "Draw!"           if ($g->{over} // "") eq "draw";
+			$headline = "You win!"        if ($g->{over} // "") eq "X";
+			$headline = "The gnome wins"  if ($g->{over} // "") eq "O";
+			$canvas->text(180, 14, $headline, { size => 16, align => 1, color => "gold" });
+
+			# board slab + 3x3 cells (the grid piece draws the bevels)
+			$canvas->panel($TTT_X - 6, $TTT_Y - 6, $TTT_CELL * 3 + 12, $TTT_CELL * 3 + 12,
+				{ fill => 0xFF6B4E2E, border_px => 2 });
+			$canvas->grid($TTT_X, $TTT_Y, 3, 3, $TTT_CELL, sub {
 				my ($col, $row) = @_;
 				my $v = $g->{board}{ $row * 3 + $col + 1 };
-				return undef unless defined $v;
-				return 0xFF24365C if $v eq "X";
-				return 0xFF5C2830 if $v eq "O";
-				return undef;
+				return 0xFFF0DFB8 unless defined $v;
+				return 0xFFE3CBA0 if $v eq "X";
+				return 0xFFE3CBA0;
 			}, { action => 1 });
 
 			for my $i (1 .. 9) {
 				next unless defined $g->{board}{$i};
-				my $col = ($i - 1) % 3;
-				my $row = int(($i - 1) / 3);
-				my $c   = ($g->{board}{$i} eq "X") ? 0xFF80A0FF : 0xFFFF9090;
-				$canvas->text(30 + $col * 78 + 39, 50 + $row * 78 + 24, $g->{board}{$i},
-					{ size => 34, align => 1, color => $c });
+				my ($cx, $cy) = plugin::_ttt_cell_center($i);
+				my $is_x = $g->{board}{$i} eq "X";
+				$canvas->text($cx, $cy - 22, $g->{board}{$i}, {
+					size => 40, align => 1,
+					color => $is_x ? 0xFF2F5FD0 : 0xFFC42F2F,
+				});
 			}
 
 			if ($g->{strike}) {
 				my @line = @{ $g->{strike} };
-				my $c1 = sub { my ($i) = @_; return (30 + (($i - 1) % 3) * 78 + 39, 50 + int(($i - 1) / 3) * 78 + 39); };
-				my ($x1, $y1) = $c1->($line[0]);
-				my ($x2, $y2) = $c1->($line[2]);
-				$canvas->line($x1, $y1, $x2, $y2, "gold", 4);
+				my ($x1, $y1) = plugin::_ttt_cell_center($line[0]);
+				my ($x2, $y2) = plugin::_ttt_cell_center($line[2]);
+				$canvas->line($x1, $y1, $x2, $y2, "gold", 5);
 			}
 
-			$canvas->chip_count(150, 286, $g->saved("wins", 0));
-			$canvas->text(150, 286, "wins", { size => 12, align => 1 });
+			$canvas->text($TTT_X, 384, "Wins: " . $g->saved("wins", 0), { size => 12, color => "gold" });
+			$canvas->text($TTT_X + 150, 384, "Click a square", { size => 11, color => "gray" });
 		},
 
 		on_grid => sub {
 			my ($g, $cell) = @_;
-			$cell += 1;    # engine cell index is 0-based; the board is 1..9
+			$cell += 1;
 			plugin::_ttt_play($g, $cell);
 		},
 
 		buttons => [
-			[ "New game", sub { my ($g) = @_; plugin::_ttt_new_board($g); } ],
+			[ "New game", sub { my ($g) = @_; plugin::_ttt_new_board($g); }, color => "gold" ],
+			[ "Quit", sub { my ($g) = @_; my $c = $g->{you}; $c->NMSWindowClose($g->{win_id}) if $c; },
+				color => "gold" ],
 		],
 
 		keys => {
