@@ -868,6 +868,27 @@ UPDATE `aa_ranks` SET `next_id` = 39562 WHERE `id` = 20961 AND `next_id` <> 3956
 	return s;
 }();
 
+// v525 (2026-11-28) -- Custom:NPCWeaponModelProcs rule row.
+// The behavior ships as a compiled default of true (common/ruletypes.h); this
+// row exists so the value is visible in rule_values and #rules can address it.
+// Twin: utils/sql/20261128_npc_weapon_model_procs_v525.sql (keep in sync).
+static const std::string kRuleNpcWeaponModelProcsV525 = R"NPCPROCRULE525(
+-- v525 (2026-11-28) -- Custom:NPCWeaponModelProcs rule row.
+--
+-- NPCs carry no weapon item (npc_types.d_melee_texture1/2 is a model/material
+-- number), so NPC::Attack had no weapon to roll. With this rule on, an empty
+-- hand resolves that model number to its item and fires only that weapon's
+-- combat proc: no item instance, so stats, delay and augments never apply.
+--
+-- The compiled default in common/ruletypes.h is true; this row is the tunable
+-- copy. Idempotent: check the row first, then upsert it.
+--
+-- Rollback: 20261128_npc_weapon_model_procs_v525_rollback.sql
+INSERT INTO `rule_values` (`ruleset_id`, `rule_name`, `rule_value`, `notes`)
+VALUES (1, 'Custom:NPCWeaponModelProcs', 'true',
+        'NPC appearance-weapon combat procs: an empty hand fires the d_melee_texture1/2 weapon proc. Proc only (no stats, delay, augments).')
+ON DUPLICATE KEY UPDATE `notes` = VALUES(`notes`);)NPCPROCRULE525";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -71158,6 +71179,21 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "empty",
 		.match = "",
 		.sql = kBazaarHeroicRobeGlamoursV524,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v525 (2026-11-28) -- Custom:NPCWeaponModelProcs rule row. The code
+	// change ships the compiled default as true; this puts the tunable copy
+	// in rule_values so operators and #rules can see it.
+	// Twin: utils/sql/20261128_npc_weapon_model_procs_v525.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 525,
+		.description = "20261128_npc_weapon_model_procs_v525",
+		.check = "SELECT 'present' FROM rule_values WHERE rule_name = 'Custom:NPCWeaponModelProcs' AND ruleset_id = 1 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kRuleNpcWeaponModelProcsV525,
 		.content_schema_update = false,
 	},
 };

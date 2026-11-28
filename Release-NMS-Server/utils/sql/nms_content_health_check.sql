@@ -385,6 +385,12 @@ SELECT 'v504 craft hoard primary key total cols (expect 2)' AS what, COUNT(*) AS
   WHERE table_schema = DATABASE() AND table_name = 'character_nms_craft_hoard'
     AND index_name = 'PRIMARY';
 
+-- v525 NPC appearance-weapon procs (2026-11-28). Compiled default is true;
+-- the row is the tunable copy.
+SELECT 'v525 NPCWeaponModelProcs (expect true)' AS what, rule_value AS value
+  FROM rule_values
+ WHERE rule_name = 'Custom:NPCWeaponModelProcs' AND ruleset_id = 1;
+
 SELECT 'v507 Abu-Kar container slots 50/75/100 (expect 9)' AS what, COUNT(*) AS value
   FROM items WHERE (id IN (11703, 40900, 40901) AND bagslots = 50)
              OR (id IN (1011703, 1040900, 1040901) AND bagslots = 75)
