@@ -1,5 +1,6 @@
 #include "database_update.h"
 #include "tss_migrations.inc"
+#include "blessings_migrations.inc"
 
 static const std::string kDodhProgressionSQL = [] {
 	std::string s;
@@ -70995,6 +70996,14 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "match",
 		.match = "2",
 		.sql = kTssMigrationV521,
+		.content_schema_update = false,
+	},
+	ManifestEntry{
+		.version = 522,
+		.description = "20261128_blessings_explore_ecommons_v522",
+		.check = "SELECT 'pending' FROM task_activities WHERE (taskid IN (700154,700208,700226) AND HEX(npc_match_list)='20') OR ((taskid=700208 AND activityid=4 AND zones='408') OR (taskid=700118 AND activityid=4 AND zones='408')) UNION SELECT 'pending' FROM spawn2 WHERE spawngroupID=5004270 AND zone='commonlands' LIMIT 1",
+		.condition = "not_empty",
+		.sql = kBlessingsMigrationV522,
 		.content_schema_update = false,
 	},
 };
