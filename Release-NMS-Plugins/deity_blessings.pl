@@ -500,6 +500,12 @@ sub BlessingTaskRank {
 sub BlessingGrantRank {
     my ($c, $task_id) = @_;
     my $deity = BlessingCheckDeity($c);
+    # Rank I shares one completion path for every tree, Agnostics included:
+    # their Rank I is the blank-idol "Devotion to the Cause" task. The
+    # all-sixteen-favor path below only applies once Rank I is already held.
+    if (BlessingRank1Task($deity) == $task_id) {
+        return BlessingGrantRank1($c, $task_id);
+    }
     if (BlessingIsAgnostic($deity)) {
         return _BlessingGrantRank2Agnostic($c, $task_id);
     }

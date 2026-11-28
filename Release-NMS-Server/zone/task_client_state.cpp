@@ -3393,10 +3393,11 @@ void ClientTaskState::AcceptNewTask(
 
 void ClientTaskState::ProcessTaskProximities(Client *client, float x, float y, float z)
 {
-	if (!m_has_explore_task) {
-		return;
-	}
-
+	// NMS: do not gate the explore scan on the cached m_has_explore_task flag.
+	// That flag is only refreshed from UnlockActivities/CancelTask, so an explore
+	// element that becomes active while the player is already standing in its area
+	// (or on the first zone-in that loads it) can stay invisible to this path.
+	// Position changes are infrequent and UpdateTasks filters by type/state itself.
 	float last_x = client->ProximityX();
 	float last_y = client->ProximityY();
 	float last_z = client->ProximityZ();
