@@ -275,10 +275,51 @@ sub BlessingFavorCount {
     return $n;
 }
 
-# Highest rank currently obtainable. Rank II = the 16 "Deity Favors" quests
-# (one per god; Agnostics run all 16). Ranks 3-10 are authored later; until
-# then the status text is capped to match.
-my $BLESS_RANK_CAP = 2;
+# Highest rank obtainable. Rank II = the 16 "Deity Favors" quests (one per god;
+# Agnostics run all 16). Ranks III-X are not quested at all: they are bought
+# from a Keeper of Devotion (see the purchase block below), so the cap is the
+# ten ranks the proc table covers.
+my $BLESS_RANK_CAP = 10;
+
+# ---------------------------------------------------------------------------
+# Rank purchases: Rank III onward, 20,000 platinum or five Triune of Fate each
+# ---------------------------------------------------------------------------
+# Rank II is always earned -- the deity's favor, or all sixteen favors for the
+# unaligned -- and is never sold. Every rank above it may be bought instead of
+# quested, which is the whole point: the higher favors were never authored.
+my $BLESS_BUY_PLAT   = 20000;   # platinum per rank
+my $BLESS_BUY_TRIUNE = 5;       # Triune of Fate (alternate currency 6) per rank
+
+sub _bless_commas {
+    my $n = shift;
+    $n =~ s/(\d)(?=(\d{3})+$)/$1,/g;
+    return $n;
+}
+
+sub BlessingBuyPlatinum { return $BLESS_BUY_PLAT; }
+sub BlessingBuyTriune   { return $BLESS_BUY_TRIUNE; }
+sub BlessingBuyCostText {
+    return _bless_commas($BLESS_BUY_PLAT) . " platinum or " . $BLESS_BUY_TRIUNE . " Triune of Fate";
+}
+
+sub BlessingCanBuyRank {
+    my $c = shift;
+    my $r = BlessingRank($c);
+    return ($r >= 2 && $r < $BLESS_RANK_CAP) ? 1 : 0;
+}
+
+# Advance one rank. The keeper charges the price first and refunds on failure,
+# so this only moves the rank when it can actually be moved.
+sub BlessingBuyRank {
+    my $c = shift;
+    return 0 unless BlessingCanBuyRank($c);
+    my $r = BlessingRank($c) + 1;
+    $c->SetBucket('bless-deity', $c->GetDeity());
+    $c->SetBucket('bless-rank', $r);
+    $c->SetBucket('bless-pts', BlessingPoints($c) + 1);
+    $c->Message(15, "You have awakened Rank $r of " . BlessingDevotionNoun($c) . ". (1 blessing point)");
+    return 1;
+}
 
 # --- TEMP TEST DEBUG (disabled 2026-09-24; re-enable to test) --------------
 # Self-service 100% proc override. Say the password to a Keeper of Devotion to
@@ -953,12 +994,14 @@ sub BlessingStatusHtml {
         $html .= $agnostic
             ? "<c \"#AAAAAA\">Bind your cause, then forge the blank idol of the Unaligned (potter's wheel and kiln -- the Plane of Knowledge tradeskill buildings will serve) and deliver it to the Tranquil Keeper in the Plane of Tranquility to awaken Rank I.</c>"
             : "<c \"#AAAAAA\">Forge a fired idol of your faith and deliver it to the Keeper of Devotion in The Bazaar to awaken Rank I.</c>";
-    } elsif ($rank < $BLESS_RANK_CAP) {
+    } elsif ($rank < 2) {
         $html .= $agnostic
             ? "<c \"#AAAAAA\">Earn the favor of all sixteen gods to awaken Rank II.</c>"
-            : "<c \"#AAAAAA\">Further ranks are earned through devotion.</c>";
+            : "<c \"#AAAAAA\">Earn " . BlessingFavorLocation($c->GetDeity()) . " to awaken Rank II.</c>";
+    } elsif ($rank < $BLESS_RANK_CAP) {
+        $html .= "<c \"#AAAAAA\">Rank " . ($rank + 1) . " may be bought from any Keeper of Devotion: " . BlessingBuyCostText() . ".</c>";
     } else {
-        $html .= "<c \"#AAAAAA\">Further ranks are not yet available.</c>";
+        $html .= "<c \"#AAAAAA\">You stand at the highest rank of devotion.</c>";
     }
     return $html;
 }
