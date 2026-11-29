@@ -8,6 +8,7 @@ private:
 	IDirectInput8 * m_pDI;
 	IDirectInputDevice8 * m_pDIDevice;
 	GUID m_GUID;
+	bool m_isKeyboard = false;   // set from SetDataFormat (keyboard = 256-byte state)
 
 public:
 	IDirectInputDevice8Hook(IDirectInput8 * dinput, IDirectInputDevice8 * dinputdevice, REFGUID guid);

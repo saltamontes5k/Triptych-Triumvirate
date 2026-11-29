@@ -71,6 +71,26 @@ HRESULT STDMETHODCALLTYPE IDirectInputDevice8Hook::GetDeviceState(DWORD p0, LPVO
 {
 	// Forward call
 	HRESULT hResult = m_pDIDevice->GetDeviceState(p0, p1);
+
+	// NMS script windows: the game polls the keyboard here (immediate mode) as
+	// well as through GetDeviceData, and some states only ever show up here --
+	// which is why Snake never saw an arrow key. Watch the 256-byte keyboard
+	// state for new presses, feed them to the capture window, and blank the
+	// ones it consumes so the character does not also move.
+	if (SUCCEEDED(hResult) && p1 && p0 == 256 && m_isKeyboard &&
+		NMSWin::Manager::Get().KeyCaptureActive()) {
+		static uint8_t s_prev[256] = {0};
+		uint8_t* state = static_cast<uint8_t*>(p1);
+		for (int i = 0; i < 256; i++) {
+			const bool down = (state[i] & 0x80) != 0;
+			if (down && !s_prev[i]) {
+				if (NMSWin::Manager::Get().FeedKey(static_cast<uint32_t>(i), true)) {
+					state[i] = 0; // consumed: keep it away from the game
+				}
+			}
+			s_prev[i] = down;
+		}
+	}
 	return hResult;
 }
 
@@ -87,8 +107,7 @@ HRESULT STDMETHODCALLTYPE IDirectInputDevice8Hook::GetDeviceData(DWORD p0, LPDID
 	// the mouse's Y-axis data as fake digit keypresses -- cursor hit-testing
 	// broke and every click landed nowhere while a capture window was open.
 	if (SUCCEEDED(hResult) && p1 && p2 && *p2 > 0 && NMSWin::Manager::Get().KeyCaptureActive()) {
-		static const GUID s_sysKeyboard = GUID_SysKeyboard;
-		if (m_GUID != s_sysKeyboard) {
+		if (!m_isKeyboard) {
 			return hResult;
 		}
 
@@ -109,6 +128,13 @@ HRESULT STDMETHODCALLTYPE IDirectInputDevice8Hook::GetDeviceData(DWORD p0, LPDID
 
 HRESULT STDMETHODCALLTYPE IDirectInputDevice8Hook::SetDataFormat(LPCDIDATAFORMAT p0)
 {
+	// The keyboard's data format is the 256-byte DIK array. Using this instead of
+	// a GUID compare keeps the capture/suppression working when the game creates
+	// its keyboard device through a GUID alias (GUID_SysKeyboardEm and friends),
+	// which is why the character kept walking while Snake was open.
+	if (p0) {
+		m_isKeyboard = (p0->dwDataSize == 256);
+	}
 	return m_pDIDevice->SetDataFormat(p0);
 }
 

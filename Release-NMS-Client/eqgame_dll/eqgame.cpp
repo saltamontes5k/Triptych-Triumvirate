@@ -206,6 +206,51 @@ static void InitializeEvolvingTabPatch() {
   }
 }
 
+// --- Evolving-group widening in the client's link body ----------------------
+// The link body gives the evolving-group field four hex digits, but the value the
+// client formats there (the item's evolving group, which runs up to a full item id)
+// can need six. "%04X" pads and never truncates, so the body grows by two characters,
+// and the link reader - which consumes a fixed 77 - leaves the tail of the hash in
+// front of the name ("53Blood Spotted Robe (Legendary)"). The server's own builder
+// masks evolve_group to 16 bits (SayLinkEngine::generate_body), so masking here makes
+// client-built links match server-built ones. Signature-guarded and fault-tolerant:
+// only the known build is patched, and any fault leaves the link merely two long.
+static void ApplyEvolvingGroupLinkMask()
+{
+  __try {
+    const DWORD movAddr = (((DWORD)0x007BBDA7 - 0x400000) + baseAddress);
+    const unsigned char expected[6] = {0x8B, 0x86, 0xEC, 0x00, 0x00, 0x00}; // mov eax, [esi+0xEC]
+    unsigned char actual[6]        = {};
+    memcpy(actual, (const void *)movAddr, sizeof(actual));
+    if (memcmp(actual, expected, sizeof(expected)) != 0) {
+      return;
+    }
+
+    BYTE *cave = (BYTE *)VirtualAlloc(nullptr, 32, MEM_COMMIT | MEM_RESERVE,
+                                      PAGE_EXECUTE_READWRITE);
+    if (!cave) {
+      return;
+    }
+
+    BYTE code[] = {
+        0x8B, 0x86, 0xEC, 0x00, 0x00, 0x00,        // mov eax, [esi+0xEC]
+        0x25, 0xFF, 0xFF, 0x00, 0x00,              // and eax, 0xFFFF
+        0xE9, 0x00, 0x00, 0x00, 0x00,              // jmp back (rel32)
+    };
+    *(DWORD *)(code + 11) = (movAddr + 6) - ((DWORD)cave + 16);
+    memcpy(cave, code, sizeof(code));
+
+    BYTE redirect[6];
+    redirect[0] = 0xE9;
+    *(DWORD *)(redirect + 1) = (DWORD)cave - (movAddr + 5);
+    redirect[5] = 0x90;
+    PatchA((LPVOID)movAddr, redirect, 6);
+  }
+  __except (EXCEPTION_EXECUTE_HANDLER) {
+    // Leave the link two characters long rather than fail client load.
+  }
+}
+
 // --- Friend consider display patch ------------------------------------------
 // The consider renderer (sub_522E20, the OP_Consider 0x742b S->C handler's
 // worker) reads the faction byte at packet+8 and owns the full
@@ -3117,6 +3162,9 @@ void InitHooks() {
     PatchA((DWORD *)var, "\x08", 1);                       // field stride 5 -> 8
     var = (((DWORD)0x004ED083 - 0x400000) + baseAddress);
     PatchA((DWORD *)var, "\x08", 1);                       // field stride 5 -> 8 (2)
+    // The widened body still has one four-digit field (the evolving group); it must not
+    // overflow or the body runs long and the reader spills the hash tail into the name.
+    ApplyEvolvingGroupLinkMask();
   }
 
   // var = (((DWORD)0x006A3FB0 - 0x400000) + baseAddress);

@@ -269,6 +269,13 @@ void Manager::OnPacket(void* buf, size_t size)
 				win->w = w;
 				win->h = h;
 				win->flags = flags;
+				if (flags & NMSW_F_CAPTUREKEYS) {
+					static bool s_arm_chat = false;
+					if (!s_arm_chat) {
+						s_arm_chat = true;
+						WriteChatf("[Arcade] key capture armed (dll v%d)", NMSW_DLL_VERSION);
+					}
+				}
 				win->relayout_needed = true;
 				win->closed_event_sent = false;
 				if (kNmsArcadeChat) {
@@ -612,6 +619,14 @@ bool Manager::KeyCaptureActive() const
 // from the game); typing while an input is focused always suppresses
 bool Manager::FeedKey(uint32_t dik, bool down)
 {
+	// TEMPORARY: one line the first time a key reaches the capture path, so the
+	// snake "keys never arrive" report can be split from a hook/flag problem.
+	static bool s_feed_chat = false;
+	if (!s_feed_chat) {
+		s_feed_chat = true;
+		WriteChatf("[Arcade] key input is reaching the window (dll v%d)", NMSW_DLL_VERSION);
+	}
+
 	ArcadeWindow* capture = nullptr;
 	for (auto& e : m_wins) {
 		if (e.shell && (e.flags & NMSW_F_CAPTUREKEYS)) {
@@ -621,6 +636,19 @@ bool Manager::FeedKey(uint32_t dik, bool down)
 	}
 	if (!capture) {
 		return false;
+	}
+
+	// One physical press can arrive from both the buffered (GetDeviceData) and
+	// the immediate (GetDeviceState) polling paths; keep the first and swallow
+	// the echo so a single tap cannot fire a game action twice.
+	{
+		static DWORD s_last_ms[256] = {0};
+		const uint32_t slot = dik & 0xFF;
+		const DWORD now = GetTickCount();
+		if (now - s_last_ms[slot] < 40) {
+			return true;
+		}
+		s_last_ms[slot] = now;
 	}
 
 	if (capture->active_input >= 0 && down) {
@@ -1485,6 +1513,41 @@ void Manager::Render()
 		}
 		if (over) {
 			SetCursor(LoadCursorA(nullptr, IDC_ARROW));
+		}
+	}
+
+	// Keyboard capture fallback: this client's DirectInput hooks do not always
+	// deliver key events (Snake sat still), so poll the OS key state for the
+	// keys the script windows care about while a capture window is open. Edge
+	// detection here; FeedKey dedupes against the DInput paths.
+	if (KeyCaptureActive() && GetGameState() == GAMESTATE_INGAME) {
+		static bool s_key_prev[256] = {false};
+		auto poll_key = [&](int vk, uint32_t dik) {
+			const bool down = (GetAsyncKeyState(vk) & 0x8000) != 0;
+			const int slot = vk & 0xFF;
+			if (down && !s_key_prev[slot]) {
+				FeedKey(dik, true);
+			}
+			s_key_prev[slot] = down;
+		};
+		poll_key(VK_UP, DIK_UP);
+		poll_key(VK_DOWN, DIK_DOWN);
+		poll_key(VK_LEFT, DIK_LEFT);
+		poll_key(VK_RIGHT, DIK_RIGHT);
+		poll_key(VK_SPACE, DIK_SPACE);
+		poll_key(VK_RETURN, DIK_RETURN);
+		poll_key(VK_ESCAPE, DIK_ESCAPE);
+		for (int vk = 'A'; vk <= 'Z'; vk++) {
+			const UINT dik = MapVirtualKeyA(static_cast<UINT>(vk), MAPVK_VK_TO_VSC);
+			if (dik) {
+				poll_key(vk, dik);
+			}
+		}
+		for (int vk = '0'; vk <= '9'; vk++) {
+			const UINT dik = MapVirtualKeyA(static_cast<UINT>(vk), MAPVK_VK_TO_VSC);
+			if (dik) {
+				poll_key(vk, dik);
+			}
 		}
 	}
 

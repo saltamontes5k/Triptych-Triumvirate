@@ -23,7 +23,7 @@
 #define NMSW_OP_DATA  0x140A
 #define NMSW_OP_EVENT 0x140B
 
-#define NMSW_DLL_VERSION 2
+#define NMSW_DLL_VERSION 3   // 3: GetDeviceState key capture + dedupe
 #define HELLO_INTERVAL_MS 5000
 #define NMSW_CAP_WINDOWS 1
 

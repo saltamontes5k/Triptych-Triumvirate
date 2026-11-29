@@ -318,6 +318,23 @@ typedef enum eStatEntry
 	eStatCapCR,
 	eStatCapDR,
 	eStatCapPR,
+	// Hero tab: per-class level, mirroring the server's StatEntry order (docs/hero-tab-port-plan.md).
+	eStatClassLevel1,
+	eStatClassLevel2,
+	eStatClassLevel3,
+	eStatClassLevel4,
+	eStatClassLevel5,
+	eStatClassLevel6,
+	eStatClassLevel7,
+	eStatClassLevel8,
+	eStatClassLevel9,
+	eStatClassLevel10,
+	eStatClassLevel11,
+	eStatClassLevel12,
+	eStatClassLevel13,
+	eStatClassLevel14,
+	eStatClassLevel15,
+	eStatClassLevel16,
 	eStatDummyValue,
 	eStatMax
 };
