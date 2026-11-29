@@ -156,6 +156,7 @@
     <ClCompile Include="MQ2MapAPI.cpp" />
     <ClCompile Include="multi_pet.cpp" />
     <ClCompile Include="pet_window.cpp" />
+    <ClCompile Include="hero_tab.cpp" />
     <ClCompile Include="MQ2MapCommands.cpp" />
     <ClCompile Include="MQ2Mouse.cpp" />
     <ClCompile Include="MQ2ParseAPI.cpp" />
@@ -179,6 +180,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="common.h" />
+    <ClInclude Include="hero_tab.h" />
     <ClInclude Include="core_bazaar.h" />
     <ClInclude Include="core_eqg_load.h" />
     <ClInclude Include="core_init.h" />

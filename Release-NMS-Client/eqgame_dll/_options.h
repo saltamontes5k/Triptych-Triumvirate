@@ -19,6 +19,11 @@ bool isMQInjectsEnabled = true;
 // isFovEnabled if set to true will enable the /fov and /camera commands for custom max zoom distance
 bool isFovEnabled = true;
 
+// isHeroTabEnabled if set to true drives the Class page of the inventory window (multiclass
+// add/remove) from the dinput8.dll. Requires the EQS EQUI_Inventory.xml (Hero_ClassList,
+// Hero_Info, Hero_AddButton, Hero_RemoveButton). The server side is OP_HeroRequest 0x1401.
+bool isHeroTabEnabled = true;
+
 // isMapWindowDisabled if set to true will do a soft patch to disable the map in game. If disabled, I suggest isMQInjectsEnabled being false as well, else npc data is still populated
 bool isMapWindowDisabled = false;
 
