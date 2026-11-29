@@ -62,7 +62,7 @@ bool isEvolvingLinkMaskEnabled = true;
 // context (plus a stack window) to nms_veh.txt next to eqgame.exe. ON: it also sees the
 // exceptions IsBadReadPtr raises on purpose, so kernel32/ntdll faults are filtered out, and
 // the file handle is opened at load because CreateFile inside the handler can deadlock.
-bool isCrashLoggerEnabled = true;
+bool isCrashLoggerEnabled = false;
 
 // isListWndHooksEnabled gates the three CListWnd detours (GetItemIcon, GetItemText,
 // SetColumnJustification). OFF: the multiclass name/level columns render stock and this DLL
@@ -74,7 +74,7 @@ bool isListWndHooksEnabled = true;
 // (SetThreadStackGuarantee) so a 0xC00000FD stack overflow can actually run the handler
 // above. Without the reserve the handler has no stack to run on and never produces a
 // capture - that is why the overflow branch of the crash logger stayed silent.
-bool isStackOverflowCaptureEnabled = true;
+bool isStackOverflowCaptureEnabled = false;
 
 // isFoodDrinkSpamDisabled if set to true will stop you are hungry/thirsty messages to display on client. If server side isn't disabled, you can still get negative effects.
 bool isFoodDrinkSpamDisabled = false;
