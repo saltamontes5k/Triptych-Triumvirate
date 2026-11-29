@@ -12935,3 +12935,84 @@ SELECT 'v533_heroic_robe_fallback' AS k,
 }();
 
 
+inline const std::string kWeddingDocksV534 = [] {
+  std::string s;
+  s += R"WEDDING534_0(
+-- 20261128_wedding_docks_v534.sql
+-- Triptych Triumvirate -- the cheap dockside wedding (oasis).
+--
+-- Content only: two ceremony gift items, the Drunken Priest of Erollisi NPC
+-- (mad-man model, race 55), his spawn at the Oasis of Marr barge landing and a
+-- short walking grid around it. No new spell: the devoting-heart clicky casts
+-- the existing Potion of Adventure spell (12918: SE_PercentXPIncrease 50 for
+-- 30 min, Erollisi love nimbus 413) and the ring casts the existing Nimbus of
+-- the Lover (12909) as its dummy click -- the server consumes that click and
+-- teleports the wearer to their spouse (zone/nms_marriage.cpp).
+--
+-- Items:
+--   713001 Devoted Heart      -- click 12918, recast 86400 s, per-item recast (-1)
+--   713002 Ring of the Beloved -- click 12909, recast 300 s, per-item recast (-1)
+--
+-- Twin of the v534 manifest entry (database_update_manifest_custom.cpp).
+
+-- ---------------------------------------------------------------------------
+-- Items
+-- ---------------------------------------------------------------------------
+INSERT INTO items
+    (id, Name, lore, itemtype, clicktype, clickeffect, casttime, recastdelay, recasttype,
+     maxcharges, slots, classes, races, size, weight, price, magic, nodrop, norent, icon,
+     idfile, stackable, stacksize)
+VALUES
+    (713001, 'Devoted Heart', 'A heart that never stops giving',
+     11, 5, 12918, 2000, 86400, -1, -1, 4194304, 65535, 65535, 1, 4, 0, 1, 1, 1, 2599,
+     'IT63', 0, 1),
+    (713002, 'Ring of the Beloved', 'A ring that remembers a promise',
+     29, 5, 12909, 2000, 300, -1, -1, 98304, 65535, 65535, 1, 1, 0, 1, 1, 1, 675,
+     'IT63', 0, 1);
+
+-- ---------------------------------------------------------------------------
+-- NPC: Drunken Priest of Erollisi (mad-man model -- race 55, size 6.0)
+-- ---------------------------------------------------------------------------
+INSERT INTO npc_types
+    (id, name, level, race, class, bodytype, gender, size, hp, mana, npc_faction_id,
+     loottable_id, merchant_id, mindmg, maxdmg, attack_delay, runspeed, aggroradius,
+     npc_aggro, trackable, show_name, see_invis, see_invis_undead, prim_melee_type,
+     attack_count, spellscale, healscale, exp_mod)
+VALUES
+    (344900, 'Drunken_Priest_of_Erollisi', 50, 55, 2, 1, 0, 6.0, 4000, 0, 0,
+     0, 0, 1, 1, 40, 1.0, 0,
+     0, 1, 1, 0, 0, 28,
+     -1, 100, 100, 100);
+
+-- ---------------------------------------------------------------------------
+-- Spawn: the Oasis barge landing on the north-west shore (grid 99 waypoint 1)
+-- ---------------------------------------------------------------------------
+INSERT INTO spawngroup (id, name, spawn_limit, dist, delay, mindelay)
+VALUES (5010100, 'drunken_priest_of_erollisi_wedding', 0, 0, 45000, 15000);
+
+INSERT INTO spawnentry (spawngroupID, npcID, chance)
+VALUES (5010100, 344900, 100);
+
+INSERT INTO spawn2
+    (spawngroupID, zone, version, x, y, z, heading, respawntime, variance, pathgrid)
+VALUES
+    (5010100, 'oasis', 0, -868.0, 886.0, -5.1, 384.0, 1200, 0, 5010100);
+
+-- Short walking loop around the landing; the priest wanders near the barge.
+INSERT INTO grid (id, zoneid, type, type2)
+VALUES (5010100, 37, 0, 0);
+
+INSERT INTO grid_entries (gridid, zoneid, number, x, y, z, heading, pause, centerpoint)
+VALUES
+    (5010100, 37, 1, -868.0, 886.0, -5.1, 0.0, 30, 0),
+    (5010100, 37, 2, -838.0, 906.0, -5.1, 0.0, 30, 0),
+    (5010100, 37, 3, -846.0, 872.0, -5.1, 0.0, 30, 0),
+    (5010100, 37, 4, -892.0, 862.0, -5.1, 0.0, 20, 0);
+
+SELECT 'v534_wedding_docks' AS k,
+  (SELECT COUNT(*) FROM items WHERE id IN (713001, 713002)) AS items,
+  (SELECT COUNT(*) FROM npc_types WHERE id = 344900) AS npc,
+  (SELECT COUNT(*) FROM spawn2 WHERE spawngroupID = 5010100) AS spawns;
+)WEDDING534_0";
+  return s;
+}();

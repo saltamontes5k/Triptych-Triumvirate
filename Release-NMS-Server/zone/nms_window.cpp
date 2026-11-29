@@ -319,6 +319,8 @@ int WindowManager::Open(const std::string& key, const std::string& title, int w,
 	win.h = static_cast<uint16_t>(std::max(48, std::min(1200, h)));
 	win.flags = wanted_flags;
 	win.is_ticker = want_ticker;
+	LogInfo("[NMSWindow] open key [{}] {}x{} flags [{:#x}]",
+		win.key, win.w, win.h, static_cast<unsigned>(want_ticker ? wanted_flags : wanted_flags));
 
 	// capture the quest owner (the NPC whose script opened the window)
 	if (quest_manager.QuestsRunning()) {

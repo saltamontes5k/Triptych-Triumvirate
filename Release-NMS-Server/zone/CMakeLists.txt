@@ -121,6 +121,7 @@ SET(zone_sources
     nms_starvation.cpp
     nms_lon_session.cpp
     nms_friendship.cpp
+    nms_marriage.cpp
     nms_housing.cpp
     nms_housing_actors.cpp
     nms_housing_service.cpp
@@ -421,6 +422,7 @@ set(gm_command_sources
     gm_commands/loc.cpp
     gm_commands/logs.cpp
     gm_commands/map.cpp
+    gm_commands/marriage.cpp
     gm_commands/makepet.cpp
     gm_commands/memspell.cpp
     gm_commands/merchantshop.cpp

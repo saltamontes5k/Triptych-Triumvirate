@@ -25,9 +25,17 @@
 #include "item_data.h"
 #include "../zone/zonedb.h"
 #include <algorithm>
+#include <cstdlib>
 
 // static bucket global
 std::vector<SaylinkRepository::Saylink> g_cached_saylinks = {};
+
+namespace {
+	uint32 ParseLinkBodyField(const std::string &say_link_body, size_t offset, size_t length)
+	{
+		return static_cast<uint32>(std::strtoul(say_link_body.substr(offset, length).c_str(), nullptr, 16));
+	}
+}
 
 bool EQ::saylink::DegenerateLinkBody(SayLinkBody_Struct &say_link_body_struct, const std::string &say_link_body)
 {
@@ -36,19 +44,36 @@ bool EQ::saylink::DegenerateLinkBody(SayLinkBody_Struct &say_link_body_struct, c
 		return false;
 	}
 
-	say_link_body_struct.action_id     = (uint8) strtol(say_link_body.substr(0, 1).c_str(), nullptr, 16);
-	say_link_body_struct.item_id       = (uint32) strtol(say_link_body.substr(1, 5).c_str(), nullptr, 16);
-	say_link_body_struct.augment_1     = (uint32) strtol(say_link_body.substr(6, 5).c_str(), nullptr, 16);
-	say_link_body_struct.augment_2     = (uint32) strtol(say_link_body.substr(11, 5).c_str(), nullptr, 16);
-	say_link_body_struct.augment_3     = (uint32) strtol(say_link_body.substr(16, 5).c_str(), nullptr, 16);
-	say_link_body_struct.augment_4     = (uint32) strtol(say_link_body.substr(21, 5).c_str(), nullptr, 16);
-	say_link_body_struct.augment_5     = (uint32) strtol(say_link_body.substr(26, 5).c_str(), nullptr, 16);
-	say_link_body_struct.augment_6     = (uint32) strtol(say_link_body.substr(31, 5).c_str(), nullptr, 16);
-	say_link_body_struct.is_evolving   = (uint8) strtol(say_link_body.substr(36, 1).c_str(), nullptr, 16);
-	say_link_body_struct.evolve_group  = (uint32) strtol(say_link_body.substr(37, 4).c_str(), nullptr, 16);
-	say_link_body_struct.evolve_level  = (uint8) strtol(say_link_body.substr(41, 2).c_str(), nullptr, 16);
-	say_link_body_struct.ornament_icon = (uint32) strtol(say_link_body.substr(43, 5).c_str(), nullptr, 16);
-	say_link_body_struct.hash          = (uint32) strtol(say_link_body.substr(48, 8).c_str(), nullptr, 16);
+	// The offsets below mirror GenerateLinkBody(): an RoF2 body is 77 characters and every id
+	// field is 8 hex digits. They were still the old 5-digit strides, so any 77-character body
+	// (the only length this function accepts) decoded every field from the wrong nibbles --
+	// item 10845, whose body starts "000002A5D...", came back as item 2.
+	//    0     action id            1
+	//    1     item id              8
+	//    9     augment 1            8
+	//    17    augment 2            8
+	//    25    augment 3            8
+	//    33    augment 4            8
+	//    41    augment 5            8
+	//    49    augment 6            8
+	//    57    is evolving          1
+	//    58    evolve group         4
+	//    62    evolve level         2
+	//    64    ornament icon        5
+	//    69    hash                 8
+	say_link_body_struct.action_id     = static_cast<uint8>(ParseLinkBodyField(say_link_body, 0, 1));
+	say_link_body_struct.item_id       = ParseLinkBodyField(say_link_body, 1, 8);
+	say_link_body_struct.augment_1     = ParseLinkBodyField(say_link_body, 9, 8);
+	say_link_body_struct.augment_2     = ParseLinkBodyField(say_link_body, 17, 8);
+	say_link_body_struct.augment_3     = ParseLinkBodyField(say_link_body, 25, 8);
+	say_link_body_struct.augment_4     = ParseLinkBodyField(say_link_body, 33, 8);
+	say_link_body_struct.augment_5     = ParseLinkBodyField(say_link_body, 41, 8);
+	say_link_body_struct.augment_6     = ParseLinkBodyField(say_link_body, 49, 8);
+	say_link_body_struct.is_evolving   = static_cast<uint8>(ParseLinkBodyField(say_link_body, 57, 1));
+	say_link_body_struct.evolve_group  = ParseLinkBodyField(say_link_body, 58, 4);
+	say_link_body_struct.evolve_level  = static_cast<uint8>(ParseLinkBodyField(say_link_body, 62, 2));
+	say_link_body_struct.ornament_icon = ParseLinkBodyField(say_link_body, 64, 5);
+	say_link_body_struct.hash          = ParseLinkBodyField(say_link_body, 69, 8);
 
 	return true;
 }

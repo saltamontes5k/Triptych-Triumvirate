@@ -655,6 +655,18 @@ bool RemoveItemByItemUniqueId(const std::string &item_unique_id, uint32 quantity
 	void LoadFriendState();
 	bool IsFriendName(const char *name) const;
 
+	// Spouse consider (Custom:SpouseConsiderAlly; zone/nms_marriage.cpp): the
+	// NMS_MarriageSpouse character bucket holds the spouse's charid, loaded at
+	// zone-in; a matching player target cons Ally and gets the beloved line.
+	void LoadMarriageState();
+	bool IsSpouseId(uint32 charid) const;
+	uint32 MarriageSpouseCharid() const { return m_spouse_charid; }
+	void SetMarriageSpouseCharid(uint32 spouse_charid);
+	void ClearMarriageSpouse();
+	// Divorce reclaims the ceremony gifts from both characters (inventory, bags,
+	// worn and bank slots) and clears the once-per-marriage gift flag.
+	void ReclaimWeddingGifts();
+
 	void OpenSpiritShrouds();
 	// Mission-scoped variant: only the listed template ids are offered (empty =
 	// the whole verified catalog). Same window, same protocol.
@@ -2869,6 +2881,9 @@ private:
 	// Lower-cased /friend list names (friends table, type 1); loaded at zone-in
 	// and refreshed on OP_FriendsWho. Empty when the rule is off.
 	std::set<std::string> m_friend_names;
+	// Spouse charid from the NMS_MarriageSpouse character bucket (0 = unmarried);
+	// loaded once at zone-in by LoadMarriageState.
+	uint32 m_spouse_charid = 0;
 
 	bool bZoning;
 	bool tgb;
@@ -3105,6 +3120,10 @@ public:
 	void ShowZoneShardMenu();
 	void Handle_OP_ChangePetName(const EQApplicationPacket *app);
 	void Handle_OP_NMSWindowEvent(const EQApplicationPacket *app); // script windows, see nms_window.h
+	// stock RoF2 marketplace: the client asks for data when its window opens
+	void Handle_OP_MarketplaceRequest(const EQApplicationPacket *app);  // 0x356f
+	void Handle_OP_MarketplaceRequest2(const EQApplicationPacket *app); // 0x54e6
+	void Handle_OP_MarketplaceQuery(const EQApplicationPacket *app);    // 0x5bd5
 	bool IsFilteredAFKPacket(const EQApplicationPacket *p);
 	void CheckAutoIdleAFK(PlayerPositionUpdateClient_Struct *p);
 	void SyncWorldPositionsToClient(bool ignore_idle = false);

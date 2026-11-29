@@ -94,6 +94,7 @@ Stock detail (syntax, subcommands) is documented locally in reference/GM Command
 | #grid | 170 | [add/delete] [grid_num] [wandertype] [pausetype] - Create/delete a wandering grid |
 | #guild | 10 | Guild manipulation commands. Use argument help for more info. |
 | #help | 0 | [Search Criteria] - List available commands and their description, specify partial command as argument to search |
+| #hero | 100 | [list/add/remove] [Class ID/Name/Abbreviation] - Hero-tab equivalent: list, add or remove a class on your target (or yourself). Same policy as #multiclass; the client Hero tab sends the same add/remove through `OP_HeroRequest` (0x1401). |
 | #hotfix | 250 | [hotfix_name] - Reloads shared memory into a hotfix, equiv to load_shared_memory followed by apply_shared_memory |
 | #hp | 0 | Refresh your HP bar from the server. |
 | #illusion | 0 | [store/list/use <id>] - Manage stored illusions (store/use/remove) |
@@ -255,6 +256,12 @@ Block or allow illusions landing on you from other players/bots.
 
 ### #lootsim — GMImpossible
 Benchmark simulator over the real loot logic for an NPC type / loottable id / iterations; reports global-loot and drop data without spawning.
+
+### #marry — QuestTroupe
+Marry two players as the officiant: `#marry <player_one> <player_two>`, or target one player and name the other. Both must be in the same zone and neither may be married already. Writes both sides of the marriage (the `NMS_MarriageSpouse` character data bucket) and refreshes both consider caches; the pair then con Ally and see the beloved line (see `Release-NMS-Deploy/MARRIAGE-CONSIDER-HANDOFF.md`).
+
+### /divorce and #divorce — Player
+End a marriage. Three consecutive runs of the same command within 60 seconds confirm; either spouse may start it. A player divorces themselves; staff (`#divorce [player_name]` or with a player targeted, QuestTroupe+) may divorce someone else from an absent spouse. Clears both sides (the other side's bucket is cleared even when they are offline) and the spouse's consider cache in this zone; a spouse in another zone sees it on their next zone-in. Both characters' ceremony gifts (`Devoted Heart`, `Ring of the Beloved`) are reclaimed -- inventory, bags, worn slots and banks are swept; a spouse in another zone or offline loses theirs on their next zone-in. The once-per-marriage gift flag is cleared, so a new marriage grants fresh gifts.
 
 ### #nmsloot_decide — GMAdmin
 Apply a personal loot offer decision exactly as a window click would: `#nmsloot_decide <offer_id> <action> [pass_to]`. Actions (module numbering): 1 Keep, 2 Sell, 3 Tribute, 4 Bank, 5 Vault, 6 Destroy, 7 Pass (needs pass_to), 9 return a passed item, 10 Craft (store in the character's Craft Hoard; refuses anything that is not a tradeskill recipe component). Offers exist in loot modes 1 and 2 only; claiming keeps working after the mode flips, so a pending offer is never stranded. The Hailstone window uses its own action numbering (Keep=1, Sell=3) and is mapped server-side.

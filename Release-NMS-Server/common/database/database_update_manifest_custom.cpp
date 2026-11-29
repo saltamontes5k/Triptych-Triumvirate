@@ -71418,4 +71418,24 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.sql = kHeroicRobeFallbackV533,
 		.content_schema_update = false,
 	},
-	};
+	// ------------------------------------------------------------------
+	// v534 (2026-11-28) -- the cheap dockside wedding. Two ceremony gift
+	// items (713001 Devoted Heart: the Potion of Adventure XP buff and its
+	// Erollisi nimbus, once a day; 713002 Ring of the Beloved: teleports the
+	// wearer to their spouse, five minutes, progression-gated in
+	// zone/nms_marriage.cpp), the Drunken Priest of Erollisi NPC (mad-man
+	// model, race 55) at the Oasis barge landing and his walking grid.
+	// Quest: Release-NMS-Quests/oasis/Drunken_Priest_of_Erollisi.lua.
+	// Twin: utils/sql/20261128_wedding_docks_v534.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 534,
+		.description = "20261128_wedding_docks_v534",
+		.check = "SELECT 'present' FROM items WHERE id = 713001 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kWeddingDocksV534,
+		.content_schema_update = false,
+	},
+};
+

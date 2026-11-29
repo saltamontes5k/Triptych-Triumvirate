@@ -203,6 +203,8 @@ void command_vault_bank(Client *c, const Seperator *sep);
 void command_vault_merchant(Client *c, const Seperator *sep);
 void command_vault_deposit_bagitem_specific(Client *c, const Seperator *sep);
 void command_vault_withdraw_bagitem(Client *c, const Seperator *sep);
+void command_marry(Client *c, const Seperator *sep);
+void command_divorce(Client *c, const Seperator *sep);
 void command_craft_page(Client *c, const Seperator *sep);
 void command_craft_deposit(Client *c, const Seperator *sep);
 void command_craft_withdraw(Client *c, const Seperator *sep);

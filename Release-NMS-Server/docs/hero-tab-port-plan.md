@@ -38,6 +38,8 @@ The reason the port is small on the server side is that EQS already inherited
 | `SendBulkStatsUpdate` | `zone/inventory.cpp:3994` | yes — sends `statMax-1` entries |
 | dll stat decode | `MQ2Labels.cpp:1113–1132`, `eStatEntry` at 189 | yes — **tolerant**: skips keys `>= eStatMax` |
 | multiclass helpers in dll | `ClassAbbr[17]`, `BuildClassAbbrFromMask`, `GetClassAbbreviationString` | yes |
+| dll send helper | `SendEQMessage` — `eqgame.cpp:3668`, declared `MQ2Main.h:471` | yes — P3 needs no new transport |
+| dll feature flags | `_options.h` | yes — the P3 flag goes here |
 | `OP_HeroRequest` | — | **absent** |
 | `hero_tab.cpp/.h` | — | **absent** |
 | `EVENT_HERO_REQUEST` | `zone/event_codes.h` | **absent** |
@@ -60,15 +62,38 @@ NMS reserves `0x140C`. **This server already uses it.** `patch_RoF2.conf`:
 | 0x140F | `OP_ClientReport` |
 | 0x1410 / 0x1411 | `OP_PersonalLootList` / `OP_PersonalLootAction` |
 
-Free candidates: **0x1401** (unlisted) and **0x140E** (explicitly skipped). Recommendation: 0x1401,
-because 0x140E carries a "skipped" comment that implies a reservation. Confirm against the client
-dll's own opcode table before committing.
+### Verdict: **0x1401 is free — CONFIRMED 2026-11-28** (maintainer asked for the check first)
+
+| Check | Result |
+|---|---|
+| `0x1401` in this tree (server `common`/`zone`/`world`, all `utils/patches/*.conf`, client dll, `reference/`, `tools/dev-client/crates`) | **0 hits** |
+| `0x1401` in EQEmu upstream `master` `patch_RoF2.conf` (753-line canonical RoF2 dump) | **0 hits** |
+| Stock RoF2 opcodes in the whole `0x14xx` range, per that dump | **4 only**: `0x1444`, `0x14bf`, `0x14c6`, `0x1456` — all already mapped here |
+| `0x1401` in NMS (conf + dll) | unused — NMS left it free too and took `0x140C` |
+| Git history (`git log -S`) | no commit ever assigned it |
+
+So `0x1401` is not a stock RoF2 opcode and has never been claimed in this lineage. **Take it.**
+
+Three guard rails:
+
+1. **Strict decode.** The handler must require exactly 8 bytes, `op` in {1,2}, and
+   `class_id` in 1..16, and drop anything else silently. That makes an unmapped-stock packet
+   landing on 0x1401 (if one exists that the canonical dump does not name) a no-op instead of a
+   class change.
+2. **Do not take `0x140E`.** The conf explains it: the `/nmsloot` block says the Hailstone add-on
+   "keeps ITS numbers" and "only 0x140E is skipped" — it is deliberately withheld, not free.
+3. Record the assignment in the `#CUSTOM` comment block at `patch_RoF2.conf:748`, because this
+   region has been double-booked before (`0x140A`/`0x140B` are the NMS window channel *and* the
+   module's loot channel per that same comment).
+
+Hero is **client→server only**, so no server→client encoder is needed: the reply is the existing
+`OP_ServerAuthStats` push. A collision would only affect our own traffic.
 
 ## 3. Decisions
 
 | # | Decision | Why |
 |---|---|---|
-| D1 | Hero opcode = **0x1401**, not NMS's 0x140C. | 0x140C is `OP_NmsLootOffer` here. |
+| D1 | Hero opcode = **0x1401** (verified free, §2), not NMS's 0x140C. | 0x140C is `OP_NmsLootOffer` here; 0x1401 is absent from the canonical RoF2 table. |
 | D2 | Phase 1 handler calls the existing bool `AddExtraClass`/`RemoveExtraClass` and composes refusal text inline. Do **not** port NMS's `AddClassResult`/`RemoveClassResult` reason-code API up front. | The reason-code API (`client.cpp:15000–15116`, plus Perl/Lua bindings) is a refactor of every door. Port it only if message parity with the guildmasters is required. |
 | D3 | Keep `Custom:MaxPlayerClasses`. Do not import `Custom:MaxMulticlasses`. | Same semantic, our names are already deployed in quests. |
 | D4 | **Ship the server keys first, dll second.** | `MQ2Labels.cpp:1128` already skips unknown keys, so an old dll receiving 16 extra entries is safe; the reverse (new dll, old server) just shows an empty list. No lockstep release needed. |
@@ -80,11 +105,11 @@ dll's own opcode table before committing.
 
 | Phase | Work | Exit criteria |
 |---|---|---|
-| **P1** | Server stat keys: 16 entries appended to `StatEntry` before `statMax`; `GetStatEntryValue` cases; dll `eStatEntry` mirror in the same order; `NMS_GetClassesBitmask`/`NMS_GetClassLevel(/_Raw)`/`NMS_GetClassAbbr` accessors. | Old dll + new server: no UI change, stats still correct. New dll + new server: accessors return real per-class levels (probe with `/echo` or a temporary debug print). |
-| **P2** | Opcode: `emu_oplist.h`, `patch_RoF2.conf` (0x1401), `client_packet.h` decl, `Handle_OP_HeroRequest`, REGHANDLER entry; handler = D5 guard → D2 bool call → `SendBulkStatsUpdate()`. | A hand-built 8-byte packet (or `#hero`) adds and removes a class; shrouded character is refused. |
+| **P1** | Server stat keys: 16 entries inserted **before `statDummyValue`** (trap below), not after it; `GetStatEntryValue` cases; dll `eStatEntry` mirror in the same order; `NMS_GetClassesBitmask`/`NMS_GetClassLevel(/_Raw)`/`NMS_GetClassAbbr` accessors. | Old dll + new server: no UI change, stats still correct. New dll + new server: accessors return real per-class levels (probe with `/echo` or a temporary debug print). |
+| **P2** | Opcode: `emu_oplist.h`, `patch_RoF2.conf` (0x1401), `client_packet.h` decl, `Handle_OP_HeroRequest`, REGHANDLER entry; handler = D5 guard → D2 bool call → `SendBulkStatsUpdate()`. **Written 2026-11-28** — strict 8-byte decode, shroud guard, combat guard (`IsEngaged`), red refusal lines; `AddExtraClass`/`RemoveExtraClass` now also refuse while shrouded. | A hand-built 8-byte packet (or `#hero`) adds and removes a class; shrouded character is refused. Link still owed (live zones). |
 | **P3** | Client tab: port `hero_tab.cpp/.h`; `vcxproj` entries; `HeroTab_OnStatsUpdated()` call after the stat-map refresh; `HeroTab_HandleClick()` from the existing `CSidlScreenWnd::WndNotification` detour; `_options.h` flag. | Tab lists 16 classes with levels/status; Add/Remove work; list survives `/loadskin`. |
 | **P4** | Quest policy: `EVENT_HERO_REQUEST` dispatch (global player script only), `global_player.pl` case, `plugin::HeroRequest` in `NMS_multiclass_utils.pl` (reusing `AddClass`/`RemoveClass`). | One policy for the tab, guildmasters and Lady Lachesis; refusal text comes from one place. |
-| **P5** | `#hero` GM command (port `gm_commands/hero.cpp`, adapted to our rule name). | `#hero add 5` / `#hero remove 5` work for a GM. |
+| **P5** | `#hero` GM command — **done 2026-11-28** as a registration of `command_multiclass` under the name `hero` (same list/add/remove/forceadd policy, target-or-self), so the tab, guildmasters, `#multiclass` and `#hero` cannot drift. Listed in `GM-COMMANDS.md`. | `#hero add 5` / `#hero remove 5` work for a GM. |
 
 P1 and P2 can land without the dll; P3 is the first phase that needs a client build.
 
@@ -92,9 +117,10 @@ P1 and P2 can land without the dll; P3 is the first phase that needs a client bu
 
 | Risk | Mitigation |
 |---|---|
-| Stat enum drift between server and dll (order matters, `statMax` is the count) | Append both sides in one commit; keep `ClassLevel1..16` contiguous and last. |
+| Stat enum drift between server and dll (order matters, `statMax` is the count) | Insert both sides in one commit; keep `ClassLevel1..16` contiguous. |
+| **`statMax-1` send loop drops the last enum value.** `SendBulkStatsUpdate` sends keys `0..statMax-2`, so a key appended after `statDummyValue` (the current last-before-sentinel) is **never transmitted**. Insert the 16 keys *before* `statDummyValue` so `ClassLevel16` is the last sent key and `statDummyValue` stays the unsent dummy. |
 | `RemoveExtraClass` destructiveness inside a shroud | D5 guard, tested with the legacy shroud path before the shroud engine is unified. |
-| `OP_HeroRequest` colliding with an unlisted 0x1401 use | Grep the dll's opcode table and `patch_*.conf` for 0x1401 before committing. |
+| `OP_HeroRequest` colliding with an unlisted 0x1401 use | Verified free (§2). Handler strict-decodes size/op/class_id, and the conf comment records the assignment. |
 | Tab repaint storms (`OP_ServerAuthStats` fires on every HP/mana tick) | Port NMS's dirty-check memo (mask/level/selection/list pointer) rather than redrawing per packet. |
 | Quest door drift: tab adds, guildmasters remove, plugin rules disagree | P4 makes `plugin::HeroRequest` the single entry; the tab only sends and displays. |
 
@@ -102,5 +128,14 @@ P1 and P2 can land without the dll; P3 is the first phase that needs a client bu
 
 1. Reason-code API (D2) — ship inline messages now, or port `CanAddExtraClass`/`CanRemoveExtraClass` first so all three doors share wording?
 2. Does EQS keep NMS's catch-up rule at all (join-at-watermark)? Our `AddExtraClass` has no watermark parameter, so the port either drops catch-up or grows the signature.
-3. `#hero` — needed for testing, or is a hand-rolled packet enough?
-4. The Shrouds→Class tab rename is done in one skin only (`default/`); no other skin ships `EQUI_Inventory.xml` today.
+
+**Settled 2026-11-28:** opcode `0x1401` (§2); `#hero` is in scope (P5); tab is one **Class** page, hero
+top / rule / shroud forms bottom.
+
+## 7. Coordination note
+
+Another session has uncommitted work in this tree on the marketplace opcodes
+(`common/emu_oplist.h`, `zone/client_packet.cpp`, `zone/client.h`, 216 insertions). **P2 touches two of
+those same files**, so take P1 first (stat keys only: `common/eq_packet_structs.h` and
+`zone/inventory.cpp` are untouched by it), then re-read `emu_oplist.h`/`client_packet.cpp` before
+editing them so the marketplace block is preserved.

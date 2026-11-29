@@ -15159,6 +15159,12 @@ int Client::GetMaxPlayerClasses()
 }
 
 bool Client::AddExtraClass(int class_id, bool ignore_limit) {
+	// A shroud snapshots class, race, spells and AAs and restores them later, so changing the
+	// class while shrouded corrupts what the shroud would restore (hero-tab-port-plan.md D5).
+	if (IsShrouded() || IsSpiritShrouded()) {
+		return false;
+	}
+
 	if (RuleB(Custom, MulticlassingEnabled) && class_id >= Class::Warrior && class_id <= Class::Berserker) {
 		int classes_bits = GetClassesBits();
 
@@ -15197,6 +15203,12 @@ bool Client::AddExtraClass(int class_id, bool ignore_limit) {
 }
 
 bool Client::RemoveExtraClass(int class_id) {
+	// See AddExtraClass: removing a class here would unscribe, untrain and eject against a
+	// shroud snapshot instead of the character's own state (hero-tab-port-plan.md D5).
+	if (IsShrouded() || IsSpiritShrouded()) {
+		return false;
+	}
+
     if (!(RuleB(Custom, MulticlassingEnabled) && class_id >= Class::Warrior && class_id <= Class::Berserker)) {
         LogDebug("Invalid usage of RemoveExtraClass");
         return false;

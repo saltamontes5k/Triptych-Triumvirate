@@ -76,6 +76,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 #include "nms_vault.h"
 #include "nms_loot_offers.h"
 #include "nms_lon_session.h"
+#include "nms_marriage.h"
 #include "nms_window.h"
 #include "../common/repositories/account_repository.h"
 #include "../common/repositories/character_corpses_repository.h"
@@ -646,6 +647,10 @@ void MapOpcodes()
 	ConnectedOpcodes[OP_PersonalLootAction] = &Client::Handle_OP_PersonalLootAction;
 	ConnectedOpcodes[OP_ClientReport] = &Client::Handle_OP_ClientReport;
 	ConnectedOpcodes[OP_NMSWindowEvent] = &Client::Handle_OP_NMSWindowEvent;
+	ConnectedOpcodes[OP_MarketplaceRequest]  = &Client::Handle_OP_MarketplaceRequest;
+	ConnectedOpcodes[OP_MarketplaceRequest2] = &Client::Handle_OP_MarketplaceRequest2;
+	ConnectedOpcodes[OP_MarketplaceQuery]    = &Client::Handle_OP_MarketplaceQuery;
+	ConnectedOpcodes[OP_HeroRequest]         = &Client::Handle_OP_HeroRequest;
 
 	// shared tasks
 	ConnectedOpcodes[OP_SharedTaskRemovePlayer]   = &Client::Handle_OP_SharedTaskRemovePlayer;
@@ -2125,6 +2130,8 @@ void Client::Handle_Connect_OP_ZoneEntry(const EQApplicationPacket *app)
 	// Friendship consider cache (Custom:FriendConsiderAmiable): one indexed
 	// SELECT per zone-in, refreshed again on OP_FriendsWho.
 	LoadFriendState();
+	// Spouse consider (Custom:SpouseConsiderAlly): one character bucket read.
+	LoadMarriageState();
 
 	// A form change zones the player to themselves, which the client only
 	// answers in safe-coords mode, so the arrival is the zone's safe point.
@@ -6268,6 +6275,7 @@ void Client::Handle_OP_Consider(const EQApplicationPacket *app)
 	}
 
 	bool friend_target = false;
+	bool spouse_target = false;
 
 	if (parse->PlayerHasQuestSub(EVENT_CONSIDER)) {
 		std::vector<std::any> args = { t };
@@ -6297,10 +6305,14 @@ void Client::Handle_OP_Consider(const EQApplicationPacket *app)
 			t
 		);
 	} else if (t->IsClient()) {
-		// Marriage/spouse branch lands here later: spouse -> FACTION_ALLY with
-		// pvpcon 0 (the dll then renders "regards you as an ally"). It must stay
-		// pvpcon 0: the client's +16 player-con branch overwrites the faction phrase.
-		if (RuleB(Custom, FriendConsiderAmiable) && IsFriendName(t->GetName())) {
+		// Spouse before friend: Ally outranks Amiably, and both stay on pvpcon 0
+		// so the dll's faction phrase survives the client's +16 player-con branch.
+		// The spouse is a bucket-held charid (zone/nms_marriage.cpp), so a spouse
+		// still cons Ally in a PvP zone.
+		if (RuleB(Custom, SpouseConsiderAlly) && IsSpouseId(t->CastToClient()->CharacterID())) {
+			con->faction = FACTION_ALLY;
+			spouse_target = true;
+		} else if (RuleB(Custom, FriendConsiderAmiable) && IsFriendName(t->GetName())) {
 			con->faction = FACTION_AMIABLY;
 			friend_target = true;
 		} else {
@@ -6420,6 +6432,16 @@ void Client::Handle_OP_Consider(const EQApplicationPacket *app)
 	// also covers a rule-disabled handshake.
 	if (friend_target && !IsClientDllAuthorized()) {
 		SendColoredText(color, fmt::format("You consider {} amiably.", t->GetCleanName()));
+	}
+
+	// The beloved line goes to every client, authorised or not. The dll already
+	// renders the Ally phrase for a spouse (faction 1, pvpcon 0), but on a non-PvP
+	// world every stranger cons Ally through the client's own player-con branch,
+	// so the phrase alone does not mark the marriage -- the text does. A client
+	// without the dll renders the stock Indifferent phrase for the same packet and
+	// still gets the beloved line.
+	if (spouse_target) {
+		SendColoredText(color, fmt::format("You consider {} as your beloved.", t->GetCleanName()));
 	}
 
 	if (t->GetSpecialAbility(SpecialAbility::CharmImmunity)) {
@@ -10904,6 +10926,14 @@ void Client::Handle_OP_ItemVerifyRequest(const EQApplicationPacket *app)
 							LogSpells("Casting of [{}] canceled: item spell reuse timer not expired", spell_id);
 							return;
 						}
+					}
+
+					// Ceremony ring: the server owns this click (teleport to the
+					// spouse plus the progression gate); its dummy spell never casts.
+					if (Marriage::TryWeddingRingClick(this, item->ID)) {
+						InterruptSpell(item->Click.Effect);
+						SendSpellBarEnable(item->Click.Effect);
+						return;
 					}
 
 					int i = 0;
@@ -18549,6 +18579,53 @@ void Client::Handle_OP_ClientReport(const EQApplicationPacket *app)
 	safe_delete(outapp);
 }
 
+void Client::Handle_OP_HeroRequest(const EQApplicationPacket *app)
+{
+	// Hero tab (Class window in the dinput8 add-on): {u32 op, u32 class_id}; op 1 = add,
+	// 2 = remove, class_id 1..16. The opcode number is ours (0x1401), so anything that is
+	// not exactly this 8-byte shape is a no-op, never a class change.
+	if (!RuleB(Custom, MulticlassingEnabled) || !app || app->size != 8) {
+		return;
+	}
+
+	uint32_t op       = 0;
+	uint32_t class_id = 0;
+	memcpy(&op, app->pBuffer, sizeof(op));
+	memcpy(&class_id, app->pBuffer + sizeof(op), sizeof(class_id));
+
+	if (class_id < Class::Warrior || class_id > Class::Berserker || (op != 1 && op != 2)) {
+		return;
+	}
+
+	// A shroud replaces class, race, spells and AAs from a snapshot; a class change must
+	// never run against that state (docs/hero-tab-port-plan.md, decision D5).
+	if (IsShrouded() || IsSpiritShrouded()) {
+		Message(Chat::Yellow, "You cannot change classes while shrouded.");
+		return;
+	}
+
+	// Same gate the guildmasters apply: no class surgery mid-fight.
+	if (IsEngaged()) {
+		Message(Chat::Yellow, "You cannot change classes in combat.");
+		return;
+	}
+
+	if (op == 1) {
+		if (!AddExtraClass(class_id)) {
+			Message(Chat::Red, "That class cannot be added: it is already yours, or you are at the class limit.");
+			return;
+		}
+	} else {
+		if (!RemoveExtraClass(class_id)) {
+			Message(Chat::Red, "That class cannot be removed: you do not hold it.");
+			return;
+		}
+	}
+
+	// The tab is redrawn from the bulk stats packet, which now carries the per-class levels.
+	SendBulkStatsUpdate();
+}
+
 void Client::Handle_OP_WaypointRequest(const EQApplicationPacket *app)
 {
 	if (app->size != sizeof(WaypointRequest_Struct)) {
@@ -18575,6 +18652,171 @@ void Client::Handle_OP_WaypointRequest(const EQApplicationPacket *app)
 	{
 		TransportToWaypoint(waypoint_request->waypoint_id);
 	}
+}
+
+// ---------------------------------------------------------------------------
+// Stock RoF2 marketplace window.
+//
+// The window itself is entirely client-side (the /marketplace command and the
+// Storeline button just Show() it); it asks the zone for content on three
+// request opcodes captured from the wire (0x356f/0x54e6/0x5bd5) and renders
+// whatever comes back in 0x09bf (categories) and 0x1e9f (items).
+//
+// Row layouts below were decoded from the client's own parsers: category rows
+// are {u32 id, u32 value, cstr, cstr}; item rows start with four u32s followed
+// by a run of NUL-terminated strings and single flag bytes (see
+// Release-NMS-Deploy/NMS-ARCADE-IDA-FINDINGS.md section 12).
+namespace {
+void MktU32(std::vector<uint8_t>& b, uint32_t v)
+{
+	for (int i = 0; i < 4; i++) {
+		b.push_back(static_cast<uint8_t>((v >> (8 * i)) & 0xFF));
+	}
+}
+void MktU8(std::vector<uint8_t>& b, uint8_t v) { b.push_back(v); }
+void MktStr(std::vector<uint8_t>& b, const std::string& s)
+{
+	b.insert(b.end(), s.begin(), s.end());
+	b.push_back(0);
+}
+void MktSend(Client* c, EmuOpcode op, std::vector<uint8_t>& b)
+{
+	auto* out = new EQApplicationPacket(op, static_cast<uint32_t>(b.size()));
+	if (!b.empty()) {
+		memcpy(out->pBuffer, b.data(), b.size());
+	}
+	c->QueuePacket(out);
+	safe_delete(out);
+}
+
+// category list: u32 count, then {u32 id, u32 value, str name, str parent}
+void MktSendCategories(Client* c)
+{
+	static const char* kCategories[] = { "All Items", "Housing", "Legends of Norrath", "New and Featured" };
+	std::vector<uint8_t> b;
+	MktU32(b, 4);
+	for (uint32_t i = 0; i < 4; i++) {
+		MktU32(b, i);
+		MktU32(b, 0);
+		MktStr(b, kCategories[i]);
+		MktStr(b, "");
+	}
+	MktSend(c, OP_MarketplaceCategories, b);
+}
+
+// item list: u32 count, then one row per item. Field order mirrors sub_7F8A30.
+void MktSendItems(Client* c)
+{
+	std::vector<uint8_t> b;
+	MktU32(b, 2);                                 // row count
+
+	// row 1: a Legends of Norrath booster pack for 5 Triunes
+	MktU32(b, 900001);                            // product id
+	MktU32(b, 5);                                 // price (Triunes)
+	MktU32(b, 2);                                 // category id (Legends of Norrath)
+	MktU32(b, 0);
+	MktStr(b, "gem");                             // short icon/art token
+	MktStr(b, "Legends of Norrath: Forsworn Booster Pack");
+	MktStr(b, "A pack of Legends of Norrath cards.");
+	MktStr(b, "Forsworn Booster Pack");
+	MktU8(b, 0);
+	MktU8(b, 0);
+	MktStr(b, "Adds a Forsworn Booster Pack to your collection.");
+	MktStr(b, "Category: Legends of Norrath");
+	MktU8(b, 0);
+	MktU32(b, 5);
+	MktU32(b, 1);
+	MktU32(b, 0);
+	MktStr(b, "Booster Pack");
+	MktStr(b, "Cards");
+
+	// row 2: a housing deed for 10 platinum
+	MktU32(b, 900002);
+	MktU32(b, 10);
+	MktU32(b, 1);
+	MktU32(b, 0);
+	MktStr(b, "house");
+	MktStr(b, "Zimel Style Stucco Hut");
+	MktStr(b, "A placeable hut for your plot.");
+	MktStr(b, "Zimel Style Stucco Hut");
+	MktU8(b, 0);
+	MktU8(b, 0);
+	MktStr(b, "Place it on your plot to build: Brick Hut, Stucco interior.");
+	MktStr(b, "Category: Houses");
+	MktU8(b, 0);
+	MktU32(b, 10);
+	MktU32(b, 1);
+	MktU32(b, 0);
+	MktStr(b, "Housing");
+	MktStr(b, "Houses");
+
+	MktSend(c, OP_MarketplaceItems, b);
+}
+} // namespace
+
+static std::string MktHex(const EQApplicationPacket* app, uint32_t max_bytes)
+{
+	std::string out;
+	const uint32_t n = app && app->pBuffer ? std::min<uint32_t>(app->size, max_bytes) : 0;
+	static const char* kHex = "0123456789abcdef";
+	for (uint32_t i = 0; i < n; i++) {
+		const uint8_t b = app->pBuffer[i];
+		out.push_back(kHex[b >> 4]);
+		out.push_back(kHex[b & 0xF]);
+		out.push_back(' ');
+	}
+	if (app && app->size > n) {
+		out += fmt::format("... ({} bytes)", app->size);
+	}
+	return out;
+}
+
+// The stock window asks for its catalog here. We do not speak that protocol:
+// hide the stock window with 0x0114 and open OUR marketplace window through the
+// Bazaar host NPC's script, so /marketplace and the Storeline button both land
+// on the working EQTT shop.
+void Client::Handle_OP_MarketplaceRequest(const EQApplicationPacket *app)
+{
+	LogInfo("[Marketplace] request 0x356f from [{}] size [{}] hex [{}]",
+		GetName(), app ? app->size : 0, MktHex(app, 32));
+
+	auto* hide = new EQApplicationPacket(OP_MarketplaceUnavailable, 0);
+	QueuePacket(hide);
+	safe_delete(hide);
+
+	NPC* host = nullptr;
+	for (const auto& [id, npc] : entity_list.GetNPCList()) {
+		if (npc && npc->GetNPCTypeID() == 1120002560) { // Master_of_Games, Bazaar
+			host = npc;
+			break;
+		}
+	}
+	if (host && parse->HasQuestSub(host->GetNPCTypeID(), EVENT_SAY)) {
+		// Bazaar: the host NPC owns the window (so its clicks route to his script)
+		parse->EventNPC(EVENT_SAY, host, this, std::string("market"), 0);
+	}
+	else {
+		// anywhere else: ask the player's global script to open the same window
+		// (kind 99 = "open the marketplace"); ownerless windows route their
+		// click events back to the player script
+		parse->EventPlayer(EVENT_NMS_WINDOW, this, std::string("0|99|0|0|"), 0);
+	}
+}
+
+void Client::Handle_OP_MarketplaceRequest2(const EQApplicationPacket *app)
+{
+	LogInfo("[Marketplace] request 0x54e6 from [{}] size [{}] hex [{}]",
+		GetName(), app ? app->size : 0, MktHex(app, 32));
+}
+
+// 0x5bd5 is the window's real "give me the catalog" request (78 bytes: a
+// category/page struct). Answer it with the category tree and the item list.
+void Client::Handle_OP_MarketplaceQuery(const EQApplicationPacket *app)
+{
+	LogInfo("[Marketplace] query 0x5bd5 from [{}] size [{}] hex [{}]",
+		GetName(), app ? app->size : 0, MktHex(app, 80));
+	MktSendCategories(this);
+	MktSendItems(this);
 }
 
 // Script-drawn NMS windows (hello + player input); the engine lives in

@@ -566,6 +566,10 @@ public:
 	std::string GetBucketRemaining(std::string bucket_name);
 	void SetBucket(std::string bucket_name, std::string bucket_value);
 	void SetBucket(std::string bucket_name, std::string bucket_value, std::string expiration);
+	// NMS marriage (zone/nms_marriage.cpp): the ceremony NPC marries the two
+	// players it sees; IsMarried reads the character data bucket.
+	bool MarryTo(Lua_Client other);
+	bool IsMarried();
 	void GrantAllAAPoints();
 	void GrantAllAAPoints(uint8 unlock_level);
 	void GrantAllAAPoints(uint8 unlock_level, bool skip_grant_only);

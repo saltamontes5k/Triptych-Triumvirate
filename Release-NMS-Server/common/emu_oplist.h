@@ -666,6 +666,10 @@ N(OP_SuppressBuffNameInfo),
 N(OP_NmsLootOffer),
 N(OP_NmsLootDecision),
 N(OP_ClientReport),
+// Hero tab (Class window in the client add-on). Its own number because 0x140C is
+// OP_NmsLootOffer here; 0x1401 is absent from the canonical RoF2 table
+// (docs/hero-tab-port-plan.md section 2). Client->Server only.
+N(OP_HeroRequest),
 N(OP_PersonalLootList),
 N(OP_PersonalLootFilters),
 N(OP_PersonalLootAction),
@@ -772,6 +776,17 @@ N(OP_RealEstatePlacementCommit),     // 0x711a placement commit (C2S, 96 bytes)
 N(OP_RaceChangeRequest),           // 0x754e: RaceChangeWnd "Submit Race"
 N(OP_NMSWindowData),               // 0x140a script-drawn NMS window state: open/close/widgets/canvas frames (S2C)
 N(OP_NMSWindowEvent),              // 0x140b NMS window capability hello + button/key/input/grid/canvas events (C2S)
+// Stock RoF2 marketplace window. The client opens the window locally
+// (/marketplace or the Storeline button) and asks the zone for data on three
+// request opcodes; the item/category row layouts were recovered from the
+// client's parsers (game_connection marketplace functions, 0x7F8A30/0x7F9170).
+N(OP_MarketplaceRequest),          // 0x356f C2S: marketplace data request (2 bytes), sent when the window opens
+N(OP_MarketplaceRequest2),         // 0x54e6 C2S: second marketplace request (2 bytes)
+N(OP_MarketplaceQuery),            // 0x5bd5 C2S: marketplace query (78 bytes)
+N(OP_MarketplaceItems),            // 0x1e9f S2C: item list (u32 count, then rows)
+N(OP_MarketplaceCategories),       // 0x09bf S2C: category list (u32 count, then rows)
+N(OP_MarketplacePreview),          // 0x4b7f S2C: preview/selection update
+N(OP_MarketplaceUnavailable),      // 0x0114 S2C: hide the stock window ("marketplace unavailable")
 // Hailstone housing cross-reference: numbers this tree had no name for, taken from
 // hailstone-client v0.7.1-beta src/net/real_estate_packets.h. Appended last so no existing enum
 // value moves. Mapping a name is not behaviour -- zone/client_packet.cpp k_log_only_rof2 only

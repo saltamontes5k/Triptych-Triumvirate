@@ -9,6 +9,7 @@
 
 #include "client.h"
 #include "vergalid_mission_lua.h"
+#include "nms_marriage.h"
 #include "nms_window.h"
 #include "dynamic_zone.h"
 #include "expedition_request.h"
@@ -3785,6 +3786,22 @@ void Lua_Client::SetBucket(std::string bucket_name, std::string bucket_value, st
 	self->SetBucket(bucket_name, bucket_value, expiration);
 }
 
+bool Lua_Client::MarryTo(Lua_Client other)
+{
+	Lua_Safe_Call_Bool();
+	Client *other_client = other;
+	if (!other_client) {
+		return false;
+	}
+	return Marriage::Marry(self, other_client);
+}
+
+bool Lua_Client::IsMarried()
+{
+	Lua_Safe_Call_Bool();
+	return Marriage::IsMarried(self->CharacterID());
+}
+
 void Lua_Client::GrantAllAAPoints()
 {
 	Lua_Safe_Call_Void();
@@ -4867,6 +4884,8 @@ luabind::scope lua_register_client() {
 	.def("SetAccountBucket", (void(Lua_Client::*)(std::string,std::string,std::string))&Lua_Client::SetAccountBucket)
 	.def("SetBucket", (void(Lua_Client::*)(std::string,std::string))&Lua_Client::SetBucket)
 	.def("SetBucket", (void(Lua_Client::*)(std::string,std::string,std::string))&Lua_Client::SetBucket)
+	.def("MarryTo", &Lua_Client::MarryTo)
+	.def("IsMarried", &Lua_Client::IsMarried)
 	.def("SetClientMaxLevel", (void(Lua_Client::*)(int))&Lua_Client::SetClientMaxLevel)
 	.def("SetConsumption", (void(Lua_Client::*)(int, int))&Lua_Client::SetConsumption)
 	.def("SetDeity", (void(Lua_Client::*)(int))&Lua_Client::SetDeity)

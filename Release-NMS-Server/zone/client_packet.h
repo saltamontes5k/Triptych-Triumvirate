@@ -388,6 +388,7 @@
 	void Handle_OP_NmsLootDecision(const EQApplicationPacket *app);
 	void Handle_OP_PersonalLootAction(const EQApplicationPacket *app);
 	void Handle_OP_ClientReport(const EQApplicationPacket *app); // hailstone-nms 0x140f: ack only, see nms_loot_offers.h
+	void Handle_OP_HeroRequest(const EQApplicationPacket *app); // 0x1401: Hero tab add/remove
 
 	// shared tasks
 	void Handle_OP_SharedTaskRemovePlayer(const EQApplicationPacket *app);
