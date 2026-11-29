@@ -1,6 +1,7 @@
 #include "database_update.h"
 #include "tss_migrations.inc"
 #include "blessings_migrations.inc"
+#include "sod_migrations.inc"
 
 // v523 (2026-11-28) -- Kalim`Kar the Gold, the Plane of Time A merchant copy.
 // Alive because the live DB carried the Dragonscale Hills merchant (442026) and
@@ -71306,6 +71307,98 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "empty",
 		.match = "",
 		.sql = kQeynosNobleFactionV527,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v528 (2026-11-28) -- Seeds of Destruction: Kithicor / Oceangreen
+	// static content. Imports the NPCs, factions, loot, NPC spell lists,
+	// grids, spawn points, tasks/activities, reward sets and dynamic-zone
+	// templates for oldcommons/oldkithicor/oceangreenvillage/oldblackburrow
+	// from nightstalker6669/EQEmu-Database (peq-rof2-2026-11-15-kithicor).
+	// Their private runtime scaffolding (sod_scene_actor_bindings, the four
+	// kithicor_* tables, SodProgression rules) is deliberately not imported;
+	// the quest-script layer that consumes these rows is still owed.
+	// Spawns keep their source versions (1/2); the seven missing zone rows
+	// for those versions are created so the loader can select them.
+	// Twin: utils/sql/20261128_sod_kithicor_oceangreen_v528.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 528,
+		.description = "20261128_sod_kithicor_oceangreen_v528",
+		.check = "SELECT 'present' FROM npc_types WHERE id = 456900 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kSodKithicorOceangreenV528,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v529 (2026-11-28) -- Engine schema catch-up 9333-9338: task reward
+	// progression count, merchant language requirements, task spell
+	// exchange policies. Additive and inert without the matching C++; the
+	// two tables that gain columns are written with explicit column lists
+	// (zone/task_client_state.cpp), so no server change is needed.
+	// Twin: utils/sql/20261128_engine_schema_9333_9338_v529.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 529,
+		.description = "20261128_engine_schema_9333_9338_v529",
+		.check = "SELECT 'present' FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'merchantlist' AND column_name = 'language_required' LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kEngineSchema9333V529,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v530 (2026-11-28) -- Rain of Fear tradeskill recipes from the public
+	// EQEmu-Database recipe batches: 1010 recipes / 8493 entries whose
+	// component items all exist here. The other 1435 name-new recipes were
+	// refused by their own dependency guard (33 missing items), and the
+	// 10810 names that already exist here under other ids are not doubled.
+	// Twin: utils/sql/20261128_rof_tradeskill_recipes_v530.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 530,
+		.description = "20261128_rof_tradeskill_recipes_v530",
+		.check = "SELECT 'present' FROM tradeskill_recipe WHERE id = 3091001 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kRofTradeskillRecipesV530,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v531 (2026-11-28) -- Field of Scale static content: 22 NPCs, 72 spawns
+	// (68 in instance versions of oldkurn/oldkaesorab/oldkaesoraa, 4 in base
+	// fieldofbone/oldfieldofbone), 19 tasks + 81 activities, loot, NPC spell
+	// lists, a grid, 5 DZ templates, 7 zone points, 2 Sealed Message items.
+	// The five existing NPC loottable deltas apply as guarded UPDATEs. Their
+	// SodProgression rule and the zone min_status opens are deliberately not
+	// imported (no such rule category here; access policy is a separate call).
+	// Twin: utils/sql/20261128_field_of_scale_v531.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 531,
+		.description = "20261128_field_of_scale_v531",
+		.check = "SELECT 'present' FROM items WHERE id = 199900 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kFieldOfScaleV531,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v532 (2026-11-28) -- Rathe static content: 16 NPCs, 7 tasks + 25
+	// activities, 42 rewards, 2 ground spawns, 1 DZ template. The package
+	// carries no spawn points for these NPCs: definitions only until a
+	// placement pass. Two existing-definition deltas apply as guarded
+	// UPDATEs; the five zone min_status opens stay unapplied on purpose.
+	// Twin: utils/sql/20261128_rathe_v532.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 532,
+		.description = "20261128_rathe_v532",
+		.check = "SELECT 'present' FROM dynamic_zone_templates WHERE id = 920222 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kRatheV532,
 		.content_schema_update = false,
 	},
 };
