@@ -50,6 +50,32 @@ bool isAchievementRowPoolFixEnabled = true;
 // Required for this server (stock RoF2 only parses 5-digit link IDs); leave true.
 bool isSaylinkFixEnabled = true;
 
+// isEvolvingLinkMaskEnabled zeroes the evolve-group value the client puts in the link body
+// (item object +0xEC). %04X pads and never truncates, so an item id above 0xFFFF spills the
+// body past 77 characters and the reader then shows the hash tail in front of the name
+// ("53Blood Spotted Robe (Legendary)"). ON: the body is well formed in this build, which is
+// also the state in which the client hard-crashes, so this build reproduces the crash by
+// design. The field-by-field body zeroing below makes this cave redundant.
+bool isEvolvingLinkMaskEnabled = true;
+
+// isCrashLoggerEnabled installs a first-chance vectored handler that writes the faulting
+// context (plus a stack window) to nms_veh.txt next to eqgame.exe. ON: it also sees the
+// exceptions IsBadReadPtr raises on purpose, so kernel32/ntdll faults are filtered out, and
+// the file handle is opened at load because CreateFile inside the handler can deadlock.
+bool isCrashLoggerEnabled = true;
+
+// isListWndHooksEnabled gates the three CListWnd detours (GetItemIcon, GetItemText,
+// SetColumnJustification). OFF: the multiclass name/level columns render stock and this DLL
+// never touches an item-window cell string - used to tell whether a client crash comes from
+// these hooks or from the client itself.
+bool isListWndHooksEnabled = true;
+
+// isStackOverflowCaptureEnabled reserves stack for the exception dispatcher
+// (SetThreadStackGuarantee) so a 0xC00000FD stack overflow can actually run the handler
+// above. Without the reserve the handler has no stack to run on and never produces a
+// capture - that is why the overflow branch of the crash logger stayed silent.
+bool isStackOverflowCaptureEnabled = true;
+
 // isFoodDrinkSpamDisabled if set to true will stop you are hungry/thirsty messages to display on client. If server side isn't disabled, you can still get negative effects.
 bool isFoodDrinkSpamDisabled = false;
 
