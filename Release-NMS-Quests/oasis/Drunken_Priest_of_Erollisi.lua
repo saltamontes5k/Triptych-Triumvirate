@@ -109,29 +109,34 @@ end
 
 function event_trade(e)
 	local item_lib = require("items")
-
 	if e.other:IsMarried() then
 		e.self:Say("You are already married, friend. Hic. Divorce first, then we will talk.")
-	else
-		local partner = NearestUnwedClient(e.self, e.other)
-		if not partner then
-			e.self:Say("Where is the other half? Bring your betrothed close, then give me the goods. Hic.")
-		elseif item_lib.check_turn_in(e.trade, {item1 = KALISH, item2 = KALISH, item3 = SILVER_RING, item4 = SILVER_RING}) then
-			ceremony = {
-				a_char = e.other:CharacterID(),
-				b_char = partner:CharacterID(),
-				a_said = false,
-				b_said = false,
-				expires = os.time() + CEREMONY_SECONDS,
-			}
-			e.self:Say(string.format("Hic! Then it is settled. %s and %s, look at each other and both say 'I do'.", e.other:GetCleanName(), partner:GetCleanName()))
-			eq.set_timer("ceremony_expire", CEREMONY_SECONDS)
-		else
-			e.self:Say("That is not the price, friend. Two bottles of Kalish and two silver rings. Hic.")
-		end
+		item_lib.return_items(e.self, e.other, e.trade)
+		return
 	end
 
-	item_lib.return_items(e.self, e.other, e.trade)
+	local partner = NearestUnwedClient(e.self, e.other)
+	if not partner then
+		e.self:Say("Where is the other half? Bring your betrothed close, then give me the goods. Hic.")
+		item_lib.return_items(e.self, e.other, e.trade)
+		return
+	end
+
+	if not item_lib.check_turn_in(e.trade, {item1 = KALISH, item2 = KALISH, item3 = SILVER_RING, item4 = SILVER_RING}) then
+		e.self:Say("That is not the price, friend. Two bottles of Kalish and two silver rings. Hic.")
+		item_lib.return_items(e.self, e.other, e.trade)
+		return
+	end
+
+	ceremony = {
+		a_char = e.other:CharacterID(),
+		b_char = partner:CharacterID(),
+		a_said = false,
+		b_said = false,
+		expires = os.time() + CEREMONY_SECONDS,
+	}
+	e.self:Say(string.format("Hic! Then it is settled. %s and %s, look at each other and both say 'I do'.", e.other:GetCleanName(), partner:GetCleanName()))
+	eq.set_timer("ceremony_expire", CEREMONY_SECONDS * 1000)
 end
 
 function event_timer(e)
