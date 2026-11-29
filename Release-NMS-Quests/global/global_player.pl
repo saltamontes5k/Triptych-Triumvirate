@@ -1205,3 +1205,26 @@ sub EVENT_LOOT {
         }
     }
 }
+
+# ---------------------------------------------------------------------------
+# Script windows opened without an NPC owner: currently the EQTT marketplace
+# that /marketplace (or the Storeline button) opens in any zone. The zone's
+# marketplace handler hides the stock window and fires kind 99 here; clicks on
+# the resulting window come back as normal EVENT_NMS_WINDOW clicks.
+# ---------------------------------------------------------------------------
+sub EVENT_NMS_WINDOW {
+    return unless defined $nms_kind;
+
+    if ($nms_kind == 99) {
+        plugin::market_open(undef, $client);
+        return;
+    }
+
+    plugin::market_on_window($client, {
+        window_id => $nms_window_id,
+        kind      => $nms_kind,
+        action    => $nms_action,
+        value     => $nms_value,
+        text      => $nms_text,
+    });
+}

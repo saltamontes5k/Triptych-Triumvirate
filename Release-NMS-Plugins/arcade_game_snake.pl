@@ -24,7 +24,7 @@ sub arcade_game_snake {
 		key    => "snake",
 		title  => "Arcade Snake",
 		width  => $SNAKE_COLS * $SNAKE_CELL + 24,
-		height => $SNAKE_ROWS * $SNAKE_CELL + 86,
+		height => $SNAKE_ROWS * $SNAKE_CELL + 120,
 		style  => "night",
 
 		start => sub {
