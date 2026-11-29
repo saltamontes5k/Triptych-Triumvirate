@@ -10,7 +10,6 @@ sub EVENT_SAY {
 
     my $remove_class_cost = 10;
     my $reset_aa_cost = 5;
-    my $remove_class_lockout = 7;
 
     if ($text=~/hail/i) {
         if (plugin::GetClassesCount($client) <= 1) {
@@ -246,19 +245,12 @@ sub EVENT_SAY {
 
         my $free_class_remove = ($client->GetBucket("free_remove_class_used") || 0);
         if (!$free_class_remove) {
-            plugin::YellowText("You have a free class removal available. Would you like to [".quest::saylink("free_$class_id", 1, "use it")."]? This will bypass any lockouts or costs.");
-        } else {
-            if ($client->HasExpeditionLockout("Class Removal Lockout", "")) {
-                plugin::YellowText("You cannot remove a class at this time, you still are under cooldown from a previous class removal.");
-                return 0;
-            }
+            plugin::YellowText("You have a free class removal available. Would you like to [".quest::saylink("free_$class_id", 1, "use it")."]? This will bypass the cost.");
         }
 
         if (plugin::HasClass($client, $class_id)) {
             if (plugin::GetTriuneOfFate($client) >= $remove_class_cost) {
-                 plugin::YellowText("It will cost $remove_class_cost Triune of Fate in order to remove a class. Additionally,
-                                    there is a $remove_class_lockout-day cooldown after removing a class before you can remove another.
-                                    Would you like to [".quest::saylink("proceed_$class_id", 1, "Proceed")."]?");
+                 plugin::YellowText("It will cost $remove_class_cost Triune of Fate in order to remove a class. Would you like to [".quest::saylink("proceed_$class_id", 1, "Proceed")."]?");
 
             } else {
                  plugin::YellowText("It costs $remove_class_cost Triune of Fate in order to remove a class. You can obtain
@@ -271,15 +263,10 @@ sub EVENT_SAY {
         #return;
         my $class_id = $1;
 
-        if ($client->HasExpeditionLockout("Class Removal Lockout", "")) {
-            plugin::YellowText("You cannot remove a class at this time, you still are under cooldown from a previous class removal.");
-            return 0;
-        }
-
-        if (!$client->HasExpeditionLockout("Class Removal Lockout", "") && plugin::HasClass($client, $class_id)) {
+        # No cooldown on class removal (2026-11-28); the Triune of Fate cost stays
+        if (plugin::HasClass($client, $class_id)) {
             if (plugin::SpendTriuneOfFate($client, $remove_class_cost)) {
                 plugin::RemoveClass($class_id, $client);
-                $client->AddExpeditionLockout("Class Removal Lockout", "", $remove_class_lockout * 24 * 60 * 60);
             }
         }
     }
