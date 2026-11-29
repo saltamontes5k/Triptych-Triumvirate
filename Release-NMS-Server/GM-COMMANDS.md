@@ -94,7 +94,7 @@ Stock detail (syntax, subcommands) is documented locally in reference/GM Command
 | #grid | 170 | [add/delete] [grid_num] [wandertype] [pausetype] - Create/delete a wandering grid |
 | #guild | 10 | Guild manipulation commands. Use argument help for more info. |
 | #help | 0 | [Search Criteria] - List available commands and their description, specify partial command as argument to search |
-| #hero | 100 | [list/add/remove] [Class ID/Name/Abbreviation] - Hero-tab equivalent: list, add or remove a class on your target (or yourself). Same policy as #multiclass; the client Hero tab sends the same add/remove through `OP_HeroRequest` (0x1401). |
+| #hero | 100 | [list [all]/add/remove] [Class ID/Name/Abbreviation] - Hero-tab equivalent: list, add or remove a class on your target (or yourself). Same policy as #multiclass; the client Hero tab sends the same add/remove through `OP_HeroRequest` (0x1401). |
 | #hotfix | 250 | [hotfix_name] - Reloads shared memory into a hotfix, equiv to load_shared_memory followed by apply_shared_memory |
 | #hp | 0 | Refresh your HP bar from the server. |
 | #illusion | 0 | [store/list/use <id>] - Manage stored illusions (store/use/remove) |
@@ -118,6 +118,7 @@ Stock detail (syntax, subcommands) is documented locally in reference/GM Command
 | #modifynpcstat | 150 | [Stat] [Value] - Modifies an NPC's stats temporarily. |
 | #movechar | 50 | [Character ID/Character Name] [Zone ID/Zone Short Name] - Move an offline character to the specified zone |
 | #movement | 200 | Various movement commands |
+| #multiclass | 100 | [list [all]/add/forceadd/remove] [Class ID/Name/Abbreviation] - List, add or remove classes of your target (or yourself). list all prints every class with its ID and abbreviation; forceadd ignores the class limit (Custom:MaxPlayerClasses). |
 | #myskills | 0 | Show details about your current skill levels |
 | #mysql | 250 | [Help/Query] [SQL Query] - Mysql CLI, see 'Help' for options. |
 | #mystats | 50 | Show details about you or your pet |

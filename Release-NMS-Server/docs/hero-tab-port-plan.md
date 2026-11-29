@@ -107,7 +107,7 @@ Hero is **client→server only**, so no server→client encoder is needed: the r
 |---|---|---|
 | **P1** | Server stat keys: 16 entries inserted **before `statDummyValue`** (trap below), not after it; `GetStatEntryValue` cases; dll `eStatEntry` mirror in the same order; `NMS_GetClassesBitmask`/`NMS_GetClassLevel(/_Raw)`/`NMS_GetClassAbbr` accessors. | Old dll + new server: no UI change, stats still correct. New dll + new server: accessors return real per-class levels (probe with `/echo` or a temporary debug print). |
 | **P2** | Opcode: `emu_oplist.h`, `patch_RoF2.conf` (0x1401), `client_packet.h` decl, `Handle_OP_HeroRequest`, REGHANDLER entry; handler = D5 guard → D2 bool call → `SendBulkStatsUpdate()`. **Written 2026-11-28** — strict 8-byte decode, shroud guard, combat guard (`IsEngaged`), red refusal lines; `AddExtraClass`/`RemoveExtraClass` now also refuse while shrouded. | A hand-built 8-byte packet (or `#hero`) adds and removes a class; shrouded character is refused. Link still owed (live zones). |
-| **P3** | Client tab: port `hero_tab.cpp/.h`; `vcxproj` entries; `HeroTab_OnStatsUpdated()` call after the stat-map refresh; `HeroTab_HandleClick()` from the existing `CSidlScreenWnd::WndNotification` detour; `_options.h` flag. | Tab lists 16 classes with levels/status; Add/Remove work; list survives `/loadskin`. |
+| **P3** | Client tab: port `hero_tab.cpp/.h`; `vcxproj` entries; `HeroTab_OnStatsUpdated()` call after the stat-map refresh; `HeroTab_HandleClick()` from the existing `CSidlScreenWnd::WndNotification` detour; `_options.h` flag. **Written + built 2026-11-29.** Opcode changed to 0x1401; accessors live in `MQ2Labels.cpp`; flag `isHeroTabEnabled` in `_options.h`. Build note: this machine has only the v145 toolset and SDK 19041, so the dll was built with `/p:PlatformToolset=v145 /p:WindowsTargetPlatformVersion=10.0.19041.0` overrides (the project file still pins v142/18362 and was not edited). | Tab lists 16 classes with levels/status; Add/Remove work; list survives `/loadskin`. |
 | **P4** | Quest policy: `EVENT_HERO_REQUEST` dispatch (global player script only), `global_player.pl` case, `plugin::HeroRequest` in `NMS_multiclass_utils.pl` (reusing `AddClass`/`RemoveClass`). | One policy for the tab, guildmasters and Lady Lachesis; refusal text comes from one place. |
 | **P5** | `#hero` GM command — **done 2026-11-28** as a registration of `command_multiclass` under the name `hero` (same list/add/remove/forceadd policy, target-or-self), so the tab, guildmasters, `#multiclass` and `#hero` cannot drift. Listed in `GM-COMMANDS.md`. | `#hero add 5` / `#hero remove 5` work for a GM. |
 
@@ -123,6 +123,18 @@ P1 and P2 can land without the dll; P3 is the first phase that needs a client bu
 | `OP_HeroRequest` colliding with an unlisted 0x1401 use | Verified free (§2). Handler strict-decodes size/op/class_id, and the conf comment records the assignment. |
 | Tab repaint storms (`OP_ServerAuthStats` fires on every HP/mana tick) | Port NMS's dirty-check memo (mask/level/selection/list pointer) rather than redrawing per packet. |
 | Quest door drift: tab adds, guildmasters remove, plugin rules disagree | P4 makes `plugin::HeroRequest` the single entry; the tab only sends and displays. |
+
+## 5.1 Class-tab economy and staff cap (2026-11-29)
+
+| Rule | Default | Effect |
+|---|---|---|
+| `Custom:HeroClassChangeCost` | `10000` (platinum) | Charged per add or remove through `OP_HeroRequest`. 0 = free. |
+
+- **Staff are exempt** from the fee and from `Custom:MaxPlayerClasses` (`GetGM()` or `Admin()` >= `AccountStatus::GMAdmin`).
+- The fee is charged *before* the change and **refunded** if the change fails, so a refused request never costs anything.
+- Preconditions are checked before money moves: already-held on add, not-held and last-class on remove, cap for players.
+- The player's own paths stay untouched: guildmasters, class trainers, Big Bird (10 Triune for removal, 500 plat/level for level changes) and quest script calls to `AddExtraClass` do not go through the tab handler.
+- To tune without a rebuild, add a `rule_values` row for `Custom:HeroClassChangeCost`; until then the compiled default applies.
 
 ## 6. Open questions
 

@@ -7,6 +7,7 @@
 static void MulticlassSendUsage(Client *c)
 {
 	c->Message(Chat::White, "Usage: #multiclass list - List the classes of your target (or yourself)");
+	c->Message(Chat::White, "Usage: #multiclass list all - List every class with its ID, abbreviation and name");
 	c->Message(Chat::White, "Usage: #multiclass add [Class ID|Name|Abbreviation] - Add a class to your target (or yourself)");
 	c->Message(Chat::White, "Usage: #multiclass forceadd [Class ID|Name|Abbreviation] - Same as add, even past the class limit (rule Custom:MaxPlayerClasses)");
 	c->Message(Chat::White, "Usage: #multiclass remove [Class ID|Name|Abbreviation] - Remove a class from your target (or yourself)");
@@ -56,6 +57,29 @@ static void MulticlassList(Client *c, Client *t)
 	);
 }
 
+
+// Every class, whether or not the target holds it: ID, abbreviation, name. Handy before an add
+// or remove, because the add path takes an ID, an abbreviation or a name.
+static void MulticlassListAll(Client *c, Client *t)
+{
+	const auto classes_bits = t->GetClassesBits();
+
+	c->Message(Chat::White, "Classes: [ID] abbreviation name");
+	for (uint8 class_id = Class::Warrior; class_id <= Class::Berserker; class_id++) {
+		const bool held = (classes_bits & GetPlayerClassBit(class_id)) != 0;
+		c->Message(
+			Chat::White,
+			fmt::format(
+				"[{:>2}] {:<3} {}{}",
+				class_id,
+				GetPlayerClassAbbreviation(class_id),
+				GetClassIDName(class_id),
+				held ? "  (held)" : ""
+			).c_str()
+		);
+	}
+}
+
 static void MulticlassAdd(Client *c, Client *t, uint8 class_id, bool ignore_limit)
 {
 	if (t->HasClass(class_id)) {
@@ -71,7 +95,11 @@ static void MulticlassAdd(Client *c, Client *t, uint8 class_id, bool ignore_limi
 		return;
 	}
 
-	if (!t->AddExtraClass(class_id, ignore_limit)) {
+	// Staff characters have no class cap: the GM flag or GMAdmin+ bypasses MaxPlayerClasses,
+	// the same way #multiclass forceadd and the client Class tab (OP_HeroRequest) do.
+	const bool exempt = ignore_limit || t->GetGM() || t->Admin() >= AccountStatus::GMAdmin;
+
+	if (!t->AddExtraClass(class_id, exempt)) {
 		c->Message(
 			Chat::White,
 			fmt::format(
@@ -197,6 +225,10 @@ void command_multiclass(Client *c, const Seperator *sep)
 	const bool is_remove    = !strcasecmp(sep->arg[1], "remove");
 
 	if (is_list) {
+		if (arguments >= 2 && !strcasecmp(sep->arg[2], "all")) {
+			MulticlassListAll(c, t);
+			return;
+		}
 		MulticlassList(c, t);
 		return;
 	}

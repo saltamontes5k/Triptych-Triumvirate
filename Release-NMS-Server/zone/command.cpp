@@ -154,7 +154,7 @@ int command_init(void)
 		command_add("grid", "[add/delete] [grid_num] [wandertype] [pausetype] - Create/delete a wandering grid", AccountStatus::GMAreas, command_grid) ||
 		command_add("guild", "Guild manipulation commands. Use argument help for more info.", AccountStatus::Steward, command_guild) ||
 		command_add("help", "[Search Criteria] - List available commands and their description, specify partial command as argument to search", AccountStatus::Player, command_help) ||
-		command_add("hero", "[list|add|remove] [Class ID|Name|Abbreviation] - Hero-tab equivalent: list, add or remove a class on your target (or yourself)", AccountStatus::GMAdmin, command_multiclass) ||
+		command_add("hero", "[list [all]|add|remove] [Class ID|Name|Abbreviation] - Hero-tab equivalent: list, add or remove a class on your target (or yourself); list all prints every class with its ID and abbreviation", AccountStatus::GMAdmin, command_multiclass) ||
 		command_add("hotfix", "[hotfix_name] - Reloads shared memory into a hotfix, equiv to load_shared_memory followed by apply_shared_memory", AccountStatus::GMImpossible, command_hotfix) ||
 		command_add("hp", "Refresh your HP bar from the server.", AccountStatus::Player, command_hp) ||
 		command_add("illusionblock", "Controls whether or not illusion effects will land on you when cast by other players or bots", AccountStatus::Guide, command_illusion_block) ||
@@ -181,7 +181,7 @@ int command_init(void)
 		command_add("modifynpcstat", "[Stat] [Value] - Modifies an NPC's stats temporarily.", AccountStatus::GMLeadAdmin, command_modifynpcstat) ||
 		command_add("movechar", "[Character ID|Character Name] [Zone ID|Zone Short Name] - Move an offline character to the specified zone", AccountStatus::Guide, command_movechar) ||
 		command_add("movement", "Various movement commands", AccountStatus::GMMgmt, command_movement) ||
-		command_add("multiclass", "[list|add|forceadd|remove] [Class ID|Name|Abbreviation] - List, add or remove classes of your target (or yourself); forceadd ignores the class limit", AccountStatus::GMAdmin, command_multiclass) ||
+		command_add("multiclass", "[list [all]|add|forceadd|remove] [Class ID|Name|Abbreviation] - List, add or remove classes of your target (or yourself); list all prints every class with its ID and abbreviation; forceadd ignores the class limit", AccountStatus::GMAdmin, command_multiclass) ||
 		command_add("myskills", "Show details about your current skill levels", AccountStatus::Player, command_myskills) ||
 		command_add("mysql", "[Help|Query] [SQL Query] - Mysql CLI, see 'Help' for options.", AccountStatus::GMImpossible, command_mysql) ||
 		command_add("mystats", "Show details about you or your pet", AccountStatus::Guide, command_mystats) ||

@@ -18610,16 +18610,59 @@ void Client::Handle_OP_HeroRequest(const EQApplicationPacket *app)
 		return;
 	}
 
+	// Staff bypass both the class cap and the fee; players pay Custom:HeroClassChangeCost
+	// (platinum) per change. Read from rule_values when a row exists, else the compiled default.
+	const bool staff = GetGM() || Admin() >= AccountStatus::GMAdmin;
+
+	const uint32_t classes_bits = GetClassesBits();
+	const bool     held         = (classes_bits & GetPlayerClassBit(class_id)) != 0;
+	int            class_count  = 0;
+	for (uint32_t bits = classes_bits; bits; bits >>= 1) {
+		class_count += bits & 1u;
+	}
+
 	if (op == 1) {
-		if (!AddExtraClass(class_id)) {
-			Message(Chat::Red, "That class cannot be added: it is already yours, or you are at the class limit.");
+		if (held) {
+			Message(Chat::Red, "You already hold that class.");
+			return;
+		}
+		if (!staff && class_count >= GetMaxPlayerClasses()) {
+			Message(Chat::Red, fmt::format("You already hold {} of {} classes.", class_count, GetMaxPlayerClasses()).c_str());
 			return;
 		}
 	} else {
-		if (!RemoveExtraClass(class_id)) {
-			Message(Chat::Red, "That class cannot be removed: you do not hold it.");
+		if (!held) {
+			Message(Chat::Red, "You do not hold that class.");
 			return;
 		}
+		if (class_count <= 1) {
+			Message(Chat::Red, "You cannot remove your last class.");
+			return;
+		}
+	}
+
+	const uint64_t price_platinum = staff ? 0 : static_cast<uint64_t>(RuleI(Custom, HeroClassChangeCost));
+	const uint64_t price_copper   = price_platinum * 1000; // 1 platinum = 1000 copper
+	if (price_copper && !TakeMoneyFromPP(price_copper, true)) {
+		Message(
+			Chat::Red,
+			fmt::format("A class change costs {} platinum pieces, and you do not have enough.", price_platinum).c_str()
+		);
+		return;
+	}
+
+	const bool applied = (op == 1) ? AddExtraClass(class_id, staff) : RemoveExtraClass(class_id);
+	if (!applied) {
+		// Nothing changed, so give the fee back rather than charging for a failed request.
+		if (price_copper) {
+			AddMoneyToPP(price_copper, true);
+		}
+		Message(Chat::Red, op == 1 ? "That class cannot be added." : "That class cannot be removed.");
+		return;
+	}
+
+	if (price_copper) {
+		Message(Chat::Yellow, fmt::format("You spent {} platinum pieces.", price_platinum).c_str());
 	}
 
 	// The tab is redrawn from the bulk stats packet, which now carries the per-class levels.
