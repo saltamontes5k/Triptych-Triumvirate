@@ -71401,5 +71401,21 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.sql = kRatheV532,
 		.content_schema_update = false,
 	},
-};
-
+	// ------------------------------------------------------------------
+	// v533 (2026-11-28) -- Heroic robe fallback rules. The eight playable
+	// races whose Luclin model has no classic robe mesh get a Hero's Forge
+	// robe model at runtime in Mob::GetHerosForgeModel; the eight
+	// robe-capable races are excluded in code. The rule is the kill switch
+	// (compiled default false), seeded true here.
+	// Twin: utils/sql/20261128_heroic_robe_fallback_v533.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 533,
+		.description = "20261128_heroic_robe_fallback_v533",
+		.check = "SELECT 'present' FROM rule_values WHERE rule_name = 'Custom:HeroicRobeFallback' LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kHeroicRobeFallbackV533,
+		.content_schema_update = false,
+	},
+	};

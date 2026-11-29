@@ -12908,3 +12908,30 @@ SELECT 'v532_rathe' AS k,
 )RATHE532_2";
   return s;
 }();
+
+inline const std::string kHeroicRobeFallbackV533 = [] {
+  std::string s;
+  s += R"HEROICROBE533_0(-- v533 (2026-11-28) -- Heroic robe fallback rules.
+--
+-- The eight playable races whose Luclin-era model has no classic robe mesh
+-- (barbarian 2, wood elf 4, half elf 7, dwarf 8, troll 9, ogre 10, halfling 11,
+-- Vah Shir 130) get a Hero's Forge robe model at runtime via
+-- Mob::GetHerosForgeModel; the eight robe-capable races are excluded in code.
+-- The rule is the kill switch; the compiled default is false.
+--
+-- Idempotent. Rollback: 20261128_heroic_robe_fallback_v533_rollback.sql
+
+INSERT INTO `rule_values` (`ruleset_id`,`rule_name`,`rule_value`,`notes`) VALUES
+  (1,'Custom:HeroicRobeFallback','true','Heroic robe fallback: chest material 10-16 on the eight robe-less races (2,4,7,8,9,10,11,130) gets a Heroic robe model; the eight robe-capable races are excluded in code. Kill switch: false restores classic robes everywhere.'),
+  (1,'Custom:HeroicRobeColorMatch','true','Pick the Heroic robe model nearest to the item tint (weighted RGB). false = always Custom:HeroicRobeModel, which is useful for catalogue screenshots.'),
+  (1,'Custom:HeroicRobeModel','11607','Default Heroic robe model (11607 Argent, 11707 Sable, 11807 Purpure, 11907 Azure, 12007 Vert, 12107 Gules). Used when color matching is off or the item is untinted.'),
+  (1,'Custom:HeroicRobeNpcFallback','true','Apply the fallback to robe-textured NPCs (npc_types.texture 10-16) of the eight robe-less races. npc_types.herosforgemodel still wins.')
+ON DUPLICATE KEY UPDATE `rule_value` = VALUES(`rule_value`), `notes` = VALUES(`notes`);
+
+SELECT 'v533_heroic_robe_fallback' AS k,
+  (SELECT COUNT(*) FROM `rule_values` WHERE `rule_name` LIKE 'Custom:HeroicRobe%') AS rules;
+)HEROICROBE533_0";
+  return s;
+}();
+
+

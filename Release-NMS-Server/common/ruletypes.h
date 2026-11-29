@@ -1232,6 +1232,11 @@ RULE_INT(Custom, 	FellowshipRosterClass, 				0, 		"Which class the native fellow
 // client still renders its own player con until the dinput8 display hook lands.
 RULE_BOOL(Custom, 	FriendConsiderAmiable, 				true, 	"Consider characters on your friends list as Amiably. Player targets only.")
 
+// Spouse consider: the target whose charid matches the NMS_MarriageSpouse
+// character data bucket cons Ally, and every client also gets the beloved line.
+// Compiled default; no rule_values row is required.
+RULE_BOOL(Custom, 	SpouseConsiderAlly, 					true, 	"Consider your spouse as Ally and show the beloved line. Player targets only; the spouse is the NMS_MarriageSpouse data bucket.")
+
 // NMS windows / arcade (script-drawn client windows; see zone/nms_window.h)
 RULE_BOOL(Custom, 	NMSWindowEnabled, 					true, 	"Enable the NMSWindow script API (client:NMSWindowOpen etc). Clients without the patched dinput8.dll automatically get the plain-text chat fallback. Requires client dll for real windows.")
 RULE_INT(Custom, 	NMSWindowMaxWindows, 				8, 		"Maximum NMS windows a single player may have open at once. NMSWindowOpen refuses beyond this.")
@@ -1476,6 +1481,14 @@ RULE_INT(Custom,    StarvationMaxGraceDeaths,               3,       "Starvation
 RULE_INT(Custom,    StarvationDeathMinLevel,                1,       "Starvation clock: characters below this level never accrue it (tutorial protection). 1 = everyone.")
 RULE_BOOL(Custom,   HousingTrophies,                        false,   "RoF2 personal housing trophies: the trophy window (0x51a9 open / 0x4b65 select / 0x756a toggle) activates hidden stat items 68733 (+45 AC, +20 heroic stamina) and 68736 (+400 HP/mana/endurance) while their placed source (68727 Trophy of the Landing, 68730 Trophy of the Giant) stands on the owner's estate. Max one per trophy item per estate; pickup or Store All clears the activation. Free tier: favor_cost is 0 in nms_housing_trophy_benefits -- paid favor billing (upstream reconstructs 75/250) is a separate follow-up and would be refused while absent. Fail-closed: false = the three opcodes stay unimplemented log-only. Seeded live by the v465 rule_values row.")
 RULE_BOOL(Custom,   HousingPets,                            false,   "RoF2 housing pets: a placed interior pet-profile item (nms_housing_placeable.pet_race set -- v466 seeds Holgresh 77408, Black Bear Cub 107152, White Nag Harness 51801) spawns a bound noncombat actor (0x21ea BindSpawn, row-id GUID) with the native Stay/Walk Around/Run Around/Follow Me/Play Dead item menu (0x51e3, action9 params 16175-16179 -- the label ids double as the client's dbstr category-28 text, no client changes). Interior zones only; containment is the zone bound itself. Owner-present authority revalidated every 5s, commands need the owner within 20 units, Follow drops to Stay when the owner leaves; pickup/Store All despawns. Walk/Run spiral 4-12 units around the placed pose over the collision map. Fail-closed: false = 0x51e3 stays log-only. Seeded live by the v466 rule_values row.")
+
+	// Heroic robes: the eight playable races whose Luclin model has no classic
+	// robe mesh receive a Hero's Forge robe model instead; the other eight
+	// playable races keep their classic robes. Players and robe-textured NPCs.
+	RULE_BOOL(Custom,   HeroicRobeFallback,                   false,  "Enable the Heroic robe fallback: chest items with material 10-16 on the eight robe-less races (barbarian, wood elf, half elf, dwarf, troll, ogre, halfling, Vah Shir) are sent a Hero's Forge robe model. The eight robe-capable races never enter the path. Rollback: set false.")
+	RULE_BOOL(Custom,   HeroicRobeColorMatch,                  true,   "Pick the Heroic robe model nearest to the item's tint colour (weighted RGB). false = always use Custom:HeroicRobeModel, which is useful for catalogue screenshots.")
+	RULE_INT(Custom,    HeroicRobeModel,                       11607,  "Heroic robe model used when Custom:HeroicRobeColorMatch is false or the item has no tint. 11607 = Heroic Argent (gold/cream in game), 11707 Sable, 11807 Purpure, 11907 Azure, 12007 Vert, 12107 Gules.")
+	RULE_BOOL(Custom,   HeroicRobeNpcFallback,                 true,   "Apply the same fallback to NPCs of the eight robe-less races whose npc_types.texture is 10-16 (robe texture). npc_types.herosforgemodel still wins.")
 
 RULE_CATEGORY_END()
 
