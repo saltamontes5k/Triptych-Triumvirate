@@ -40,7 +40,16 @@ sub EVENT_ENTERZONE {
     # SoD mercenary tier cap backfill (Custom:SoDMercTiers bucket refresh).
     eval { plugin::SodMercTierBackfill($client); };
 
-	if (!plugin::is_eligible_for_zone($client, $zonesn)) {
+	# Xebuxoruk's Void arena: thevoida v24 is post-Quarm content, not SoD.
+	# Gate it on the Quarm stage instead of the atlas' SoD gate so a
+	# Quarm-killed raider is not bounced to the Bazaar on zone-in.
+	if ($zonesn eq 'thevoida' && $client->GetZoneInstanceVersion() == 24) {
+		if (!$client->GetGM() && !plugin::is_stage_complete($client, 'FNagafen')) {
+			$client->Message(4, "Your vision blurs. You lose conciousness and wake up in a familiar place.");
+			$client->MovePC(219, 298, 919, 8, 0); # Potimea sundial: hourglass entry.
+		}
+	}
+	elsif (!plugin::is_eligible_for_zone($client, $zonesn)) {
 		$client->Message(4, "Your vision blurs. You lose conciousness and wake up in a familiar place.");
 		$client->MovePC(151, 185, -835, 4, 390); # Bazaar Safe Location.
     }
@@ -49,6 +58,20 @@ sub EVENT_ENTERZONE {
         $client->AssignTask(3);
     } elsif ($client->IsTaskCompleted(3) && (!$client->IsTaskCompleted(4) && !$client->IsTaskActive(4))) {
         $client->AssignTask(4);
+    }
+
+    # A ring left worn and activated from an earlier session finishes the first
+    # tutorial step on zone-in.
+    tutorial_ring_check($client);
+
+    # The Evolution tab toggle sends no quest event of its own, so while the
+    # tutorial's ring steps are open a short poll notices an activation (or a
+    # finished evolution) between kills. It stops itself once they are done.
+    if ($client->IsTaskActive(4)
+        && ($client->IsTaskActivityActive(4, 0)
+            || $client->IsTaskActivityActive(4, 1)
+            || $client->IsTaskActivityActive(4, 2))) {
+        quest::settimer("TutorialRingCheck", 2);
     }
 
     my $entity_list = plugin::val('$entity_list');
@@ -172,6 +195,11 @@ sub EVENT_RESPAWN {
 
 sub EVENT_EXP_GAIN {
     plugin::CustomEventExpGainEntry();
+
+    # Tutorial quest 2 checks the ring here too: an evolution can only be
+    # earned by experience, so this is where an activated ring first proves
+    # itself (see tutorial_ring_check).
+    tutorial_ring_check($client);
 }
 
 sub EVENT_AA_EXP_GAIN {
@@ -181,25 +209,15 @@ sub EVENT_AA_EXP_GAIN {
 sub EVENT_EQUIP_ITEM_CLIENT {
     plugin::CustomEventItemEquipEntry();
 
-    if ($slot_id == 21) {
-        # Simple Ring of the Hero, for Tutorial Quest 2
-        if ($client->IsTaskActivityActive(4, 0) && $item_id == 150000) {
-            $client->UpdateTaskActivity(4, 0, 1);
-            return;
-        }
-        if ($client->IsTaskActivityActive(4, 1) && $item_id == 1150000) {
-            $client->UpdateTaskActivity(4, 01, 1);
-            return;
-        }
-        if ($client->IsTaskActivityActive(4, 2) && $item_id == 2150000) {
-            $client->UpdateTaskActivity(4, 2, 1);
-            return;
-        }
-        if ($item_id == 2150000) {
-            plugin::dispatch_popup("symp_tutorial");
-        } {
-            plugin::dispatch_popup("power_source");
-        }
+    # Tutorial quest 2 ("... begins with the first steps.", task 4). The ring
+    # is upgraded through the Inventory window's Evolution tab now; the Power
+    # Source slot no longer upgrades anything, so any equippable slot counts
+    # and the ring has to be activated in that tab as well.
+    tutorial_ring_check($client);
+
+    # The Legendary ring is the tutorial's sympathetic-proc example.
+    if ($item_id == 2150000) {
+        plugin::dispatch_popup("symp_tutorial");
     }
 
     symp_proc_tutorial_helper($item_id, $client);
@@ -252,7 +270,15 @@ sub EVENT_CONNECT {
         plugin::dispatch_popup("welcome");
     }
 
-    if (!plugin::is_eligible_for_zone($client, $zonesn)) {
+    # Same v24 carve-out as EVENT_ENTERZONE for characters connecting while
+    # already inside Xebuxoruk's Void arena.
+    if ($zonesn eq 'thevoida' && $client->GetZoneInstanceVersion() == 24) {
+        if (!$client->GetGM() && !plugin::is_stage_complete($client, 'FNagafen')) {
+            $client->Message(4, "Your vision blurs. You lose conciousness and wake up in a familiar place.");
+            $client->MovePC(219, 298, 919, 8, 0);
+        }
+    }
+    elsif (!plugin::is_eligible_for_zone($client, $zonesn)) {
 		$client->Message(4, "Your vision blurs. You lose conciousness and wake up in a familiar place.");
 		$client->MovePC(151, 185, -835, 4, 390); # Bazaar Safe Location.
 	}
@@ -289,6 +315,7 @@ sub EVENT_POPUPRESPONSE {
 sub EVENT_TASK_COMPLETE {
     if ($task_id == 3 && !$client->IsTaskCompleted(4)) {
         $client->AssignTask(4);
+        quest::settimer("TutorialRingCheck", 2);
     }
 
     # Deity blessing system: rank advancement quest completion (ranks 1-10).
@@ -450,6 +477,51 @@ sub symp_proc_tutorial_helper {
             plugin::dispatch_popup("symp_tutorial", $client);
         }
     }
+}
+
+# Tutorial quest 2 ("... begins with the first steps.", task 4). The Simple
+# Ring of the Hero (150000) is upgraded through the Inventory window's
+# Evolution tab now, not the Power Source slot, so:
+#   activity 0 -- the ring is worn in an equipment slot AND activated
+#   activity 1 -- the Enchanted tier (1150000) is on the character
+#   activity 2 -- the Legendary tier (2150000) is on the character
+# A finished evolution drops the new tier on the cursor, so the upgraded tiers
+# are matched wherever the character carries them: worn slots 0-22, general
+# inventory 23-32 and the cursor slot 33. Called from equip, experience gain,
+# zone-in, and by the short TutorialRingCheck timer (the Evolution tab toggle
+# has no quest event of its own).
+sub tutorial_ring_check {
+    my $client = shift;
+
+    return unless $client && $client->IsTaskActive(4);
+
+    my $want_worn      = $client->IsTaskActivityActive(4, 0);
+    my $want_enchanted = $client->IsTaskActivityActive(4, 1);
+    my $want_legendary = $client->IsTaskActivityActive(4, 2);
+
+    return unless ($want_worn || $want_enchanted || $want_legendary);
+
+    my %ring_tier = (150000 => 1, 1150000 => 2, 2150000 => 3);
+    my $worn_active_tier = 0;
+    my $best_tier        = 0;
+
+    for my $slot (0 .. 33) {
+        my $inst = $client->GetItemAt($slot);
+        next unless $inst;
+
+        my $tier = $ring_tier{$inst->GetID()};
+        next unless $tier;
+
+        $best_tier = $tier if $tier > $best_tier;
+
+        if ($slot <= 22 && $inst->GetEvolveActivated()) {
+            $worn_active_tier = $tier if $tier > $worn_active_tier;
+        }
+    }
+
+    $client->UpdateTaskActivity(4, 0, 1) if ($want_worn && $worn_active_tier > 0);
+    $client->UpdateTaskActivity(4, 1, 1) if ($want_enchanted && $best_tier >= 2);
+    $client->UpdateTaskActivity(4, 2, 1) if ($want_legendary && $best_tier >= 3);
 }
 
 sub EVENT_COMBINE_VALIDATE {
@@ -800,6 +872,87 @@ sub EVENT_ITEM_CLICK_CAST_CLIENT {
         $client->Message(15, "The Needle drinks deep: your target's hatred turns upon you.");
         return 1;
     }
+
+    # =====================================================================
+    # Quellious Rank II favor: Wand of Tranquility (976213, click spell 1541).
+    # Wake of Tranquility is a level-1 AE pacify; it cannot touch the level
+    # 55/70/75 NPCs of task 700181, so a click used to do nothing visible.
+    # Alla 4832 is explicit: "just target them, click 'em". Credit the
+    # matching SpeakWith activity on the click itself, leaving the cast
+    # intact (no early return, like the Rodcet heal below). The activity
+    # guard prevents double-credit with the engine's automatic hail credit
+    # (zone/client.cpp:2822). Dialogue is from Alla 4832.
+    # =====================================================================
+    if ($spell_id == 1541 && $item_id == 976213 && $client->IsTaskActive(700181)) {
+        my $target = $client->GetTarget();
+        if ($target && $target->IsNPC()) {
+            my $type = $target->GetNPCTypeID();
+            my ($activity, @lines);
+            if ($type == 600156) {           # Nettle Higglesbury
+                $activity = 1;
+                @lines = (
+                    "Nettle Higglesbury says, 'Is...is that pie I smell?'",
+                    "Nettle Higglesbury says, \"I'm getting a little hungry here, how about all of you?\""
+                );
+            }
+            elsif ($type == 394020) {        # Atler Flamejabber
+                $activity = 3;
+                @lines = (
+                    "Atler Flamejabber says, 'Well, I suppose my demands are awfully self-centered. Maybe if they get done with the items that affect everyone they can get to me.....'",
+                    "Atler Flamejabber says, 'I'll write a letter I suppose.'"
+                );
+            }
+            elsif ($type == 600157) {        # a drunken Fordel miscreant
+                $activity = 4;
+                @lines = (
+                    "a drunken Fordel miscreant says, \"M'tired.\"",
+                    "a drunken Fordel miscreant says, 'Food would be good. I'll go get some.'"
+                );
+            }
+            elsif ($type == 600158) {        # a drunken Midst miscreant
+                $activity = 5;
+                @lines = (
+                    "a drunken Midst miscreant says, 'Me too. Hungry'",
+                    "a drunken Midst miscreant says, 'Yeah, eggs. Maybe some potatoes.'"
+                );
+            }
+            if ($activity) {
+                foreach my $line (@lines) {
+                    $entity_list->MessageClose($target, 1, 100, 4, $line);
+                }
+                if ($client->IsTaskActivityActive(700181, $activity)) {
+                    $client->UpdateTaskActivity(700181, $activity, 1);
+                    $target->Depop() if $type != 600156;   # Alla: they wander off
+                }
+            }
+        }
+    }
+
+    # =====================================================================
+    # Rodcet Nife Rank II favor: Minor Trinket of Rodcet Nife (976216).
+    # Its click casts Light Healing (17) on the target. The task used to
+    # credit only on hailing the wounded creature (SpeakWith activity),
+    # which did not read the way the quest text reads -- players are told
+    # to zap the creatures with the trinket they were given. Credit the
+    # matching wounded-creature activity here as well, in addition to the
+    # heal itself (no early return, so the heal still lands). Both paths
+    # are guarded by IsTaskActivityActive, so clicking AND hailing cannot
+    # double-credit the same step.
+    # =====================================================================
+    if ($item_id == 976216 && $client->IsTaskActive(700199)) {
+        my $target = $client->GetTarget();
+        if ($target && $target->IsNPC()) {
+            my %WOUNDED_ACTIVITY = (
+                344250 => 1, 344251 => 2, 344252 => 3, 344253 => 4, 344254 => 5,
+                344255 => 6, 344256 => 7, 344257 => 8, 344258 => 9, 344259 => 10,
+            );
+            my $activity = $WOUNDED_ACTIVITY{$target->GetNPCTypeID()};
+            if ($activity && $client->IsTaskActivityActive(700199, $activity)) {
+                $client->UpdateTaskActivity(700199, $activity, 1);
+                $client->Message(4, "The trinket's light closes the creature's wounds.");
+            }
+        }
+    }
 }
 
 sub EVENT_TASKACCEPTED {
@@ -1045,6 +1198,17 @@ sub EVENT_TIMER {
     if ($timer eq "DayNightTimer") {
         UpdateDayNightCycle($zonesn, $instanceid, $zonetime);
     }
+
+    if ($timer eq "TutorialRingCheck") {
+        tutorial_ring_check($client);
+
+        if (!$client->IsTaskActive(4)
+            || (!$client->IsTaskActivityActive(4, 0)
+                && !$client->IsTaskActivityActive(4, 1)
+                && !$client->IsTaskActivityActive(4, 2))) {
+            quest::stoptimer("TutorialRingCheck");
+        }
+    }
 }
 
 sub IsDayNightZone {
@@ -1106,4 +1270,27 @@ sub EVENT_LOOT {
             $client->UpdateTaskActivity(3000, $looted_id - 88069, 1);
         }
     }
+}
+
+# ---------------------------------------------------------------------------
+# Script windows opened without an NPC owner: currently the EQTT marketplace
+# that /marketplace (or the Storeline button) opens in any zone. The zone's
+# marketplace handler hides the stock window and fires kind 99 here; clicks on
+# the resulting window come back as normal EVENT_NMS_WINDOW clicks.
+# ---------------------------------------------------------------------------
+sub EVENT_NMS_WINDOW {
+    return unless defined $nms_kind;
+
+    if ($nms_kind == 99) {
+        plugin::market_open(undef, $client);
+        return;
+    }
+
+    plugin::market_on_window($client, {
+        window_id => $nms_window_id,
+        kind      => $nms_kind,
+        action    => $nms_action,
+        value     => $nms_value,
+        text      => $nms_text,
+    });
 }

@@ -3,6 +3,7 @@
 #include "clientlist.h"
 #include "dynamic_zone.h"
 #include "dynamic_zone_manager.h"
+#include "vergalid_lockouts.h"
 #include "zonelist.h"
 #include "zoneserver.h"
 #include "shared_task_world_messaging.h"
@@ -17,6 +18,7 @@
 #include "../common/repositories/shared_task_dynamic_zones_repository.h"
 #include "../common/dodh_bellfast_admission.h"
 #include "../common/dodh_longshadow_admission.h"
+#include <algorithm>
 #include <ctime>
 
 SharedTaskManager::SharedTaskManager()
@@ -64,6 +66,40 @@ void SharedTaskManager::AttemptSharedTaskCreation(
 	for (auto& m: request.members) {
 		LogTasksDetail("Request Members [{}]", m.character_name);
  	}
+
+	std::optional<std::vector<DzLockout>> vergalid_inherited;
+	if (requested_task_id == VergalidMission::End) {
+		const auto template_it = dynamic_zone_manager.GetTemplates().find(task.dz_template_id);
+		if (task.dz_template_id != VergalidMission::EndTemplate ||
+			template_it == dynamic_zone_manager.GetTemplates().end() ||
+			template_it->second.zone_id != VergalidMission::Zone || template_it->second.zone_version != 21 ||
+			template_it->second.name != VergalidMission::Name) return;
+		if (request.group_type == SharedTaskRequestGroupType::Raid) {
+			auto leader = m_database->QueryDatabase(fmt::format(
+				"SELECT raidid FROM raid_members WHERE charid={} AND israidleader=1 LIMIT 2", requested_character_id));
+			if (!leader.Success() || leader.RowCount() != 1) return;
+			const auto raid_id = SharedTaskAdmission::Number(leader.begin()[0]);
+			if (!raid_id || !*raid_id) return;
+			auto current = m_database->QueryDatabase(fmt::format(
+				"SELECT charid FROM raid_members WHERE raidid={} ORDER BY charid", *raid_id));
+			if (!current.Success()) return;
+			std::vector<uint32_t> ids;
+			for (auto row = current.begin(); row != current.end(); ++row) {
+				const auto id = SharedTaskAdmission::Number(row[0]);
+				if (!id || !*id || *id > UINT32_MAX) return;
+				ids.push_back(static_cast<uint32_t>(*id));
+			}
+			auto requested = request.character_ids;
+			std::sort(requested.begin(), requested.end());
+			if (ids != requested || std::adjacent_find(ids.begin(), ids.end()) != ids.end()) return;
+		}
+		vergalid_inherited = VergalidMission::Inherit(*m_database, requested_character_id, request.character_ids);
+		if (!vergalid_inherited) {
+			ClientList::Instance()->SendCharacterMessage(requested_character_id, Chat::Red,
+				"The raid's Vergalid event lockouts do not match the requester's.");
+			return;
+		}
+	}
 
 	// new shared task instance
 	auto new_shared_task = SharedTask{};
@@ -177,7 +213,7 @@ void SharedTaskManager::AttemptSharedTaskCreation(
 	// check if task should immediately lock
 	HandleCompletedActivities(&inserted);
 
-	LoadDynamicZoneTemplate(&inserted);
+	LoadDynamicZoneTemplate(&inserted, vergalid_inherited ? &*vergalid_inherited : nullptr);
 
 	LogTasks(
 		"shared_task_id [{}] created successfully | task_id [{}] member_count [{}] activity_count [{}] current tasks in state [{}]",
@@ -317,8 +353,16 @@ void SharedTaskManager::LoadSharedTaskState()
 
 	auto shared_task_dynamic_zones_data = SharedTaskDynamicZonesRepository::All(*m_database);
 
+	// A completed shared task should have been terminated when it completed; if the
+	// process died first, clean up the stale active rows so they cannot block or
+	// capture later requests (the completion archive is stored separately).
+	auto stale_completed = SharedTasksRepository::GetWhere(*m_database, "completion_time IS NOT NULL");
+	for (auto& s : stale_completed) {
+		DeleteSharedTask(s.id);
+	}
+
 	// load shared tasks not already completed
-	auto st = SharedTasksRepository::GetWhere(*m_database, "TRUE");
+	auto st = SharedTasksRepository::GetWhere(*m_database, "completion_time IS NULL");
 	shared_tasks.reserve(st.size());
 	for (auto &s: st) {
 		SharedTask ns = {};
@@ -605,6 +649,11 @@ void SharedTaskManager::SharedTaskActivityUpdate(
 		bool is_shared_task_completed = HandleCompletedActivities(shared_task);
 		if (is_shared_task_completed) {
 			HandleCompletedTask(shared_task);
+			// A completed shared task must end for its members: otherwise it stays
+			// in world memory with its roster and blocks every future shared-task
+			// request even though it is finished. The completion archive is already
+			// written by HandleCompletedTask above.
+			Terminate(*shared_task, false, true);
 		}
 	}
 }
@@ -612,6 +661,11 @@ void SharedTaskManager::SharedTaskActivityUpdate(
 SharedTask *SharedTaskManager::FindSharedTaskByTaskIdAndCharacterId(uint32 task_id, uint32 character_id)
 {
 	for (auto &s: m_shared_tasks) {
+		// A completed task that is still in memory (e.g. loaded from a previous
+		// session) must not capture later activity updates for the same task id.
+		if (s.GetDbSharedTask().completion_time > 0) {
+			continue;
+		}
 		// grep for task
 		if (s.GetTaskData().id == task_id) {
 			// find member in shared task
@@ -1161,8 +1215,19 @@ void SharedTaskManager::RemoveActiveInvitationByCharacterID(uint32_t character_i
 	);
 }
 
-void SharedTaskManager::CreateDynamicZone(SharedTask *shared_task, DynamicZone &dz_request)
+void SharedTaskManager::CreateDynamicZone(SharedTask *shared_task, DynamicZone &dz_request,
+    const std::vector<DzLockout>* vergalid_inherited)
 {
+	const bool vergalid = shared_task && shared_task->GetTaskData().id == VergalidMission::End;
+	if (vergalid) {
+		if (!vergalid_inherited || !shared_task->dynamic_zone_ids.empty() ||
+			dz_request.GetZoneID() != VergalidMission::Zone || dz_request.GetZoneVersion() != 21 ||
+			dz_request.GetType() != DynamicZoneType::Mission || dz_request.GetName() != VergalidMission::Name)
+			return;
+	} else if (vergalid_inherited) {
+		return;
+	}
+
 	std::vector<DynamicZoneMember> dz_members;
 	for (const auto                &member : shared_task->GetMembers()) {
 		dz_members.emplace_back(member.character_id, member.character_name);
@@ -1171,19 +1236,20 @@ void SharedTaskManager::CreateDynamicZone(SharedTask *shared_task, DynamicZone &
 		}
 	}
 
-	auto new_dz = dynamic_zone_manager.TryCreate(dz_request, dz_members);
+	auto new_dz = dynamic_zone_manager.TryCreate(dz_request, dz_members,
+		vergalid_inherited, vergalid ? shared_task->GetDbSharedTask().id : 0);
 	if (new_dz) {
 		auto shared_task_dz = SharedTaskDynamicZonesRepository::NewEntity();
 		shared_task_dz.shared_task_id  = shared_task->GetDbSharedTask().id;
 		shared_task_dz.dynamic_zone_id = new_dz->GetID();
 
-		SharedTaskDynamicZonesRepository::InsertOne(*m_database, shared_task_dz);
+		if (!vergalid) SharedTaskDynamicZonesRepository::InsertOne(*m_database, shared_task_dz);
 
 		shared_task->dynamic_zone_ids.emplace_back(new_dz->GetID());
 	}
 }
 
-void SharedTaskManager::LoadDynamicZoneTemplate(SharedTask* s)
+void SharedTaskManager::LoadDynamicZoneTemplate(SharedTask* s, const std::vector<DzLockout>* vergalid_inherited)
 {
 	const auto& task = s->GetTaskData();
 	if (task.dz_template_id != 0)
@@ -1199,7 +1265,7 @@ void SharedTaskManager::LoadDynamicZoneTemplate(SharedTask* s)
 			{
 				dz.SetDuration(task.duration);
 			}
-			CreateDynamicZone(s, dz);
+			CreateDynamicZone(s, dz, vergalid_inherited);
 		}
 	}
 }
@@ -1434,6 +1500,18 @@ bool SharedTaskManager::CanRequestSharedTask(uint32_t task_id, const SharedTaskR
 
 bool SharedTaskManager::CanAddPlayer(SharedTask *s, uint32_t character_id, std::string player_name, bool accepted)
 {
+	if (s->GetTaskData().id == VergalidMission::End) {
+		if (s->dynamic_zone_ids.size() != 1) return false;
+		auto* dz = DynamicZone::FindDynamicZoneByID(s->dynamic_zone_ids.front());
+		if (!dz || dz->GetType() != DynamicZoneType::Mission || dz->GetZoneID() != VergalidMission::Zone ||
+			dz->GetZoneVersion() != 21 || dz->GetName() != VergalidMission::Name || dz->IsExpired()) return false;
+		const auto locks = VergalidMission::ReadMemberLockouts(*m_database, {character_id});
+		if (!locks) return false;
+		const auto it = locks->find(character_id);
+		if (it != locks->end() && !VergalidMission::Compatible(dz->GetLockouts(), it->second, dz->GetUUID()))
+			return false;
+	}
+
 	// this attempts to follow live validation order
 
 	bool allow_invite = true;
@@ -1669,6 +1747,11 @@ std::vector<SharedTaskMember> SharedTaskManager::FindCharactersInSharedTasks(con
 	std::vector<SharedTaskMember> characters = {};
 
 	for (auto &s: m_shared_tasks) {
+		// A completed shared task keeps its members in memory until it expires;
+		// it must not block the character from requesting the next mission.
+		if (s.GetDbSharedTask().completion_time > 0) {
+			continue;
+		}
 		// loop through members
 		for (auto &m: s.GetMembers()) {
 			// compare members with requested characters

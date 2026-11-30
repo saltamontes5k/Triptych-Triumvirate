@@ -1,4 +1,130 @@
 #include "database_update.h"
+#include "tss_migrations.inc"
+#include "blessings_migrations.inc"
+#include "sod_migrations.inc"
+
+// v523 (2026-11-28) -- Kalim`Kar the Gold, the Plane of Time A merchant copy.
+// Alive because the live DB carried the Dragonscale Hills merchant (442026) and
+// the script-less Ashengate rune vendor (406000) but no Plane of Time A spawn,
+// which is where Allakhazam lists the Seeds of Destruction merchant (npc 31121,
+// habitat "Plane of Time A").
+// Twin: utils/sql/20261128_potimea_kalimkar_v523.sql (keep in sync).
+static const std::string kPotimeaKalimkarV523 = R"POTIMEAKALIM523(
+-- v523 (2026-11-28) -- Kalim`Kar the Gold: the Plane of Time A merchant copy
+-- is missing from the live DB.
+--
+-- Live reference (Allakhazam npc 31121, "Kalim`Kar the Gold", Merchant, level
+-- 70, Drakkin, Seeds of Destruction): habitat Plane of Time A, spawn printed
+-- as Y -279, X -101, Z -3 (fan sites print Y,X,Z -> EQEmu X=-101, Y=-279), and
+-- the shop is Mechamagical Metamorpher (item 52969) + Spell: Flusterbolt
+-- (item 59046).
+--
+-- The DB already carries exactly that shop as npc_types 442026 (the Dragonscale
+-- Hills merchant of the same name: race 522, class 41 Merchant, merchant_id
+-- 442026, level 70). This copy reuses that row rather than duplicating it, so
+-- the two zones share one merchant definition (there is no name-keyed quest
+-- script in either zone dir today).
+--
+-- Placement: X=-101, Y=-279 on the potimea courtyard plateau, spawned at
+-- z=7.75. maps/base/potimea.map has the collision floor at z=4.11 there, and
+-- 7.75 is the zone's own spawn-z convention (a_time_traveler stands at
+-- (-559,1074,7.75) on the same floor). Version 0 = the shared Plane of Time A
+-- only; the zone loader reads (version = <boot version> OR version = -1),
+-- so the v9 Xeb hourglass instance does not inherit him.
+--
+-- Idempotent: the three rows are deleted before they are re-inserted.
+-- Rollback: 20261128_potimea_kalimkar_v523_rollback.sql
+
+SET @sg = 1520009321;
+SET @s2 = 1520029321;
+
+DELETE FROM `spawnentry` WHERE `spawngroupID` = @sg;
+DELETE FROM `spawn2`     WHERE `id` = @s2 OR `spawngroupID` = @sg;
+DELETE FROM `spawngroup` WHERE `id` = @sg;
+
+INSERT INTO `spawngroup`
+  (`id`,`name`,`spawn_limit`,`dist`,`max_x`,`min_x`,`max_y`,`min_y`,`delay`,`mindelay`,`despawn`,`despawn_timer`,`wp_spawns`)
+VALUES
+  (@sg,'potimea_kalimkar_vendor_1520009321',1,0,0,0,0,0,45000,15000,0,0,0);
+
+INSERT INTO `spawnentry`
+  (`spawngroupID`,`npcID`,`chance`,`condition_value_filter`,`min_time`,`max_time`,`min_expansion`,`max_expansion`)
+VALUES
+  (@sg,442026,100,1,0,0,-1,-1);
+
+INSERT INTO `spawn2`
+  (`id`,`spawngroupID`,`zone`,`version`,`x`,`y`,`z`,`heading`,`respawntime`,`variance`,`pathgrid`,`path_when_zone_idle`,`_condition`,`cond_value`,`animation`,`min_expansion`,`max_expansion`)
+VALUES
+  (@s2,@sg,'potimea',0,-101.0,-279.0,7.75,0.0,640,0,0,0,0,1,0,-1,-1);
+
+SELECT 'v523_potimea_kalimkar' AS k, COUNT(*) AS n
+FROM `spawn2`
+WHERE `spawngroupID` = @sg AND `zone` = 'potimea';
+)POTIMEAKALIM523";
+
+// v524 (2026-11-28) -- Hero's Forge robe glamours buyable on the Bazaar armour
+// Purveyor. The six Heroic robe ornaments (700000-700005) carry HF robe models
+// 11607..12107, which the client maps for every Luclin race; the races that
+// cannot draw the classic robe textures (ogre, Vah Shir, wood elf, half elf,
+// dwarf, halfling, barbarian, troll) still get a robe from them. Stocked on
+// Purveyor_of_Armour_Glamour (merchant 1000025) at 5 Triunes.
+// Twin: utils/sql/20261128_bazaar_hf_robe_glamours_v524.sql (keep in sync).
+static const std::string kBazaarHeroicRobeGlamoursV524 = R"BAZAARHFROBE524(
+-- v524 (2026-11-28) -- Hero's Forge robe glamours on the Bazaar armour Purveyor.
+--
+-- The six "Heroic <colour> Robe" ornaments (700000-700005) are chest-slot
+-- Hero's Forge robes (models 11607..12107). The RoF2 client maps each of those
+-- models to a robe model for every Luclin race (Resources/NewArmorTagData.txt),
+-- so races whose Luclin model cannot draw the classic robe textures (ogre, Vah
+-- Shir, wood elf, half elf, dwarf, halfling, barbarian, troll) still get a robe
+-- from them. They were in the live DB but no merchant stocked them; add them to
+-- Purveyor_of_Armour_Glamour (merchant 1000025) at the same 5-Triune price as
+-- its rotating stock.
+--
+-- Idempotent: the six item rows are inserted only when absent, and the six stock
+-- rows are deleted before they are re-inserted.
+-- Rollback: 20261128_bazaar_hf_robe_glamours_v524_rollback.sql
+
+INSERT INTO `items`
+  (`id`,`Name`,`augtype`,`augrestrict`,`slots`,`races`,`classes`,`itemtype`,
+   `charmfile`,`charmfileid`,`idfile`,`icon`,`color`,`material`,`herosforgemodel`,
+   `nodrop`,`norent`,`magic`,`stacksize`)
+VALUES
+  (700000,'Glamour - ''Heroic Argent Robe''', 1048576, 1, 131072, 65535, 65535, 54,
+   'ArmorOrnLeaChestInfo', 0, 'IT64', 4625, 4278190080, 16, 11607, 1, 1, 1, 1),
+  (700001,'Glamour - ''Heroic Sable Robe''', 1048576, 1, 131072, 65535, 65535, 54,
+   'ArmorOrnLeaChestInfo', 0, 'IT64', 4626, 4278190080, 11, 11707, 1, 1, 1, 1),
+  (700002,'Glamour - ''Heroic Purpure Robe''', 1048576, 1, 131072, 65535, 65535, 54,
+   'ArmorOrnLeaChestInfo', 0, 'IT64', 4629, 4278190080, 15, 11807, 1, 1, 1, 1),
+  (700003,'Glamour - ''Heroic Azure Robe''', 1048576, 1, 131072, 65535, 65535, 54,
+   'ArmorOrnLeaChestInfo', 0, 'IT64', 4627, 4278190080, 13, 11907, 1, 1, 1, 1),
+  (700004,'Glamour - ''Heroic Vert Robe''', 1048576, 1, 131072, 65535, 65535, 54,
+   'ArmorOrnLeaChestInfo', 0, 'IT64', 4628, 4278190080, 14, 12007, 1, 1, 1, 1),
+  (700005,'Glamour - ''Heroic Gules Robe''', 1048576, 1, 131072, 65535, 65535, 54,
+   'ArmorOrnLeaChestInfo', 0, 'IT64', 4630, 4278190080, 10, 12107, 1, 1, 1, 1)
+ON DUPLICATE KEY UPDATE `id` = `id`;
+
+DELETE FROM `merchantlist`
+ WHERE `merchantid` = 1000025
+   AND `item` BETWEEN 700000 AND 700005;
+
+SET @hf_robe_slot = (SELECT COALESCE(MAX(`slot`), 0) FROM `merchantlist` WHERE `merchantid` = 1000025);
+
+INSERT INTO `merchantlist`
+  (`merchantid`,`slot`,`item`,`max_status`,`alt_currency_cost`,`classes_required`,
+   `probability`,`min_expansion`,`max_expansion`)
+VALUES
+  (1000025, @hf_robe_slot + 1, 700000, 255, 5, 65535, 100, -1, -1),
+  (1000025, @hf_robe_slot + 2, 700001, 255, 5, 65535, 100, -1, -1),
+  (1000025, @hf_robe_slot + 3, 700002, 255, 5, 65535, 100, -1, -1),
+  (1000025, @hf_robe_slot + 4, 700003, 255, 5, 65535, 100, -1, -1),
+  (1000025, @hf_robe_slot + 5, 700004, 255, 5, 65535, 100, -1, -1),
+  (1000025, @hf_robe_slot + 6, 700005, 255, 5, 65535, 100, -1, -1);
+
+SELECT 'v524_bazaar_hf_robe_glamours' AS k,
+       (SELECT COUNT(*) FROM `merchantlist`
+         WHERE `merchantid` = 1000025 AND `item` BETWEEN 700000 AND 700005) AS n;
+)BAZAARHFROBE524";
 
 static const std::string kDodhProgressionSQL = [] {
 	std::string s;
@@ -622,7 +748,272 @@ SELECT 'dodh_tables_created' AS k, COUNT(*) AS c, 18 AS expected FROM informatio
 	return s;
 }();
 
+// v504 (2026-11-23) -- Craft Hoard per-character tradeskill-only storage table.
+// Twin: utils/sql/20261123_craft_hoard_v504.sql (keep in sync).
+// Rollback: utils/sql/20261123_craft_hoard_v504_rollback.sql
+static const std::string kCraftHoardSQL = [] {
+	std::string s;
+	s += R"CRAFTHOARD504(-- Craft Hoard - per-character tradeskill-only item storage (v504).
+-- One row per distinct item id; qty accumulates on repeat deposits and the
+-- row is deleted when qty reaches 0. Access is via the Nautilus vault
+-- window's Craft tab and the loot-offer Craft action; the table holds only
+-- plain instances (no augs, no attunement) so a row can be rebuilt from
+-- item_id + qty + charges alone.
+-- Feature gates: Custom:CraftHoard (bool), Custom:CraftHoardCapacity (int,
+-- default 5000 distinct stacks).
+-- Idempotent: world skips this migration once the table exists.
+CREATE TABLE IF NOT EXISTS `character_nms_craft_hoard` (
+  `character_id` int(10) unsigned NOT NULL,
+  `item_id` int(10) unsigned NOT NULL,
+  `qty` int(10) unsigned NOT NULL DEFAULT 0,
+  `charges` smallint(5) unsigned NOT NULL DEFAULT 1,
+  PRIMARY KEY (`character_id`, `item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;)CRAFTHOARD504";
+	return s;
+}();
 
+// v536 (2026-11-29) -- Tome Hoard per-character droppable-tome storage table.
+// Twin: utils/sql/20261129_tome_hoard_v536.sql (keep in sync).
+// Rollback: utils/sql/20261129_tome_hoard_v536_rollback.sql
+static const std::string kTomeHoardSQL = [] {
+	std::string s;
+	s += R"TOMEHOARD536(-- Tome Hoard - per-character storage for the droppable tome family (v536).
+-- One row per distinct item id; qty accumulates on repeat deposits and the
+-- row is deleted when qty reaches 0. Access is via the Nautilus vault
+-- window's Tome tab and the #tome_* commands; the table holds only plain
+-- instances (no augs, no attunement) so a row can be rebuilt from
+-- item_id + qty + charges alone.
+-- Feature gates: Custom:TomeHoard (bool), Custom:TomeHoardCapacity (int,
+-- default 100 distinct stacks), Custom:TomeHoardTiers (string, compiled
+-- default 'Greater,Exalted,Ascendant'). The tier rule is read by the
+-- server, not by this migration; no item rows are seeded.
+-- Idempotent: world skips this migration once the table exists.
+CREATE TABLE IF NOT EXISTS `character_nms_tome_hoard` (
+  `character_id` int(10) unsigned NOT NULL,
+  `item_id` int(10) unsigned NOT NULL,
+  `qty` int(10) unsigned NOT NULL DEFAULT 0,
+  `charges` smallint(5) unsigned NOT NULL DEFAULT 1,
+  PRIMARY KEY (`character_id`, `item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;)TOMEHOARD536";
+	return s;
+}();
+
+// v505 (2026-11-23) -- Legends of Norrath card-game PvP enabled.
+// Twin: utils/sql/20261123_lon_pvp_enabled_v505.sql (keep in sync).
+// Rollback: set Custom:LoNPvPEnabled back to 'false' (no schema change).
+static const std::string kLonPvpEnabledSQL = [] {
+	std::string s;
+	s += R"LONPVP505(-- Legends of Norrath card-game PvP enabled (v505).
+-- Flips rule Custom:LoNPvPEnabled false -> true. That one rule opens casual
+-- skirmish vs other players, the PvP result relay and LoN tournaments
+-- (world/lon_service.cpp gates Custom:LoNPvPEnabled on all three paths).
+-- Applied to the live peq database by direct SQL on 2026-11-23; this
+-- migration carries the same flip for installs that update code but keep
+-- their existing database. The next release snapshot ships the flipped row.
+-- Idempotent: the manifest check is satisfied once the rule reads 'true'.
+UPDATE `rule_values` SET `rule_value` = 'true' WHERE `ruleset_id` = 1 AND `rule_name` = 'Custom:LoNPvPEnabled';)LONPVP505";
+	return s;
+}();
+
+// v506 (2026-11-26) -- Rodcet Nife favor: Injured Kodiak -> East Commons.
+// Twin: utils/sql/20261126_blessing_kodiak_ecommons_v506.sql (keep in sync).
+// Rollback: utils/sql/20261126_blessing_kodiak_ecommons_v506_rollback.sql
+static const std::string kBlessingKodiakECommonsSQL = [] {
+	std::string s;
+	s += R"BLESSKODIAK506(-- Deity Blessings: Rank II Injured Kodiak belongs in ecommons (v506).
+-- commonlands is the SoD West Commonlands (zoneidnumber 408); ecommons is the
+-- classic East Commons (zoneidnumber 22) reachable by GoD-locked level 65s.
+-- Move both the SpeakWith activity filter and the physical spawn together.
+UPDATE `task_activities` SET `zones` = '22'
+WHERE `taskid` = 700199 AND `activityid` = 5 AND `zones` = '408';
+
+UPDATE `spawn2` SET `zone` = 'ecommons', `x` = -780.000000, `y` = 120.000000, `z` = -49.000000
+WHERE `id` = 3390259 AND `zone` = 'commonlands';)BLESSKODIAK506";
+	return s;
+}();
+
+// v507 (2026-11-26) -- Abu-Kar containers: 50 / 75 / 100 slots by tier
+// (Box of Abu-Kar and both Satchel lines).
+// Twin: utils/sql/20261126_abu_kar_box_storage_v507.sql (keep in sync).
+// Rollback: utils/sql/20261126_abu_kar_box_storage_v507_rollback.sql
+static const std::string kAbuKarBoxStorageSQL = [] {
+	std::string s;
+	s += R"ABUKAR507(-- Box / Satchel of Abu-Kar storage by tier (v507): 50 normal / 75 Enchanted /
+-- 100 Legendary slots. Every row is guarded on its target count so the
+-- migration is idempotent.
+UPDATE `items` SET `bagslots` = 50 WHERE `id` IN (11703, 40900, 40901) AND `bagslots` <> 50;
+UPDATE `items` SET `bagslots` = 75 WHERE `id` IN (1011703, 1040900, 1040901) AND `bagslots` <> 75;
+UPDATE `items` SET `bagslots` = 100 WHERE `id` IN (2011703, 2040900, 2040901) AND `bagslots` <> 100;)ABUKAR507";
+	return s;
+}();
+
+// v508 (2026-11-27) -- Dire Charm II reaches the cross-tome (universal) lines:
+// the level-70 rank 2 that v377 put on the class lines is cloned onto
+// 20145/20960/20961 as 39560/39561/39562 (native rank id + 20000, the house
+// convention from utils/sql/20261004_tome_chain_parity_generator.py).
+// Twin: utils/sql/20261127_dire_charm_ii_tome_chain_v508.sql (keep in sync).
+// Rollback: utils/sql/20261127_dire_charm_ii_tome_chain_v508_rollback.sql
+static const std::string kDireCharmTomeChain508 = [] {
+	std::string s;
+	s += R"DCTOME508(-- Dire Charm II on the cross-tome (universal) chains (v508).
+-- v377 added a level-70 rank 2 to the class lines (19560/19561/19562 casting
+-- 44037/44038/44039, max1 = 70) but left the universal chains that tome
+-- training uses at one rank (20145/20960/20961 on 2761/2760/2759, the
+-- 46-or-light-blue pair), so a cross-trained Dire Charm could never pass rank 1.
+-- Rank columns are mirrored from the native row (cost 9, level_req 1, recast
+-- 900, expansion 3, desc_sid 54020-54022): each rank 2 costs a second Greater
+-- credit. level_req 1 opens nothing early - rank 1 still needs level 35.
+-- aa_rank_effects / aa_rank_prereqs are empty for all six ranks, so only
+-- aa_ranks is touched. No spell row changes: `#reload aa_data` is enough.
+INSERT INTO `aa_ranks` (`id`, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`,
+                         `cost`, `level_req`, `spell`, `spell_type`, `recast_time`,
+                         `expansion`, `prev_id`, `next_id`)
+SELECT 39560, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`,
+       `cost`, `level_req`, `spell`, `spell_type`, `recast_time`,
+       `expansion`, 20145, -1
+FROM `aa_ranks` WHERE `id` = 19560;
+
+INSERT INTO `aa_ranks` (`id`, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`,
+                         `cost`, `level_req`, `spell`, `spell_type`, `recast_time`,
+                         `expansion`, `prev_id`, `next_id`)
+SELECT 39561, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`,
+       `cost`, `level_req`, `spell`, `spell_type`, `recast_time`,
+       `expansion`, 20960, -1
+FROM `aa_ranks` WHERE `id` = 19561;
+
+INSERT INTO `aa_ranks` (`id`, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`,
+                         `cost`, `level_req`, `spell`, `spell_type`, `recast_time`,
+                         `expansion`, `prev_id`, `next_id`)
+SELECT 39562, `upper_hotkey_sid`, `lower_hotkey_sid`, `title_sid`, `desc_sid`,
+       `cost`, `level_req`, `spell`, `spell_type`, `recast_time`,
+       `expansion`, 20961, -1
+FROM `aa_ranks` WHERE `id` = 19562;
+
+UPDATE `aa_ranks` SET `next_id` = 39560 WHERE `id` = 20145 AND `next_id` <> 39560;
+UPDATE `aa_ranks` SET `next_id` = 39561 WHERE `id` = 20960 AND `next_id` <> 39561;
+UPDATE `aa_ranks` SET `next_id` = 39562 WHERE `id` = 20961 AND `next_id` <> 39562;)DCTOME508";
+	return s;
+}();
+
+// v525 (2026-11-28) -- Custom:NPCWeaponModelProcs rule row.
+// The behavior ships as a compiled default of true (common/ruletypes.h); this
+// row exists so the value is visible in rule_values and #rules can address it.
+// Twin: utils/sql/20261128_npc_weapon_model_procs_v525.sql (keep in sync).
+static const std::string kRuleNpcWeaponModelProcsV525 = R"NPCPROCRULE525(
+-- v525 (2026-11-28) -- Custom:NPCWeaponModelProcs rule row.
+--
+-- NPCs carry no weapon item (npc_types.d_melee_texture1/2 is a model/material
+-- number), so NPC::Attack had no weapon to roll. With this rule on, an empty
+-- hand resolves that model number to its item and fires only that weapon's
+-- combat proc: no item instance, so stats, delay and augments never apply.
+--
+-- The compiled default in common/ruletypes.h is true; this row is the tunable
+-- copy. Idempotent: check the row first, then upsert it.
+--
+-- Rollback: 20261128_npc_weapon_model_procs_v525_rollback.sql
+INSERT INTO `rule_values` (`ruleset_id`, `rule_name`, `rule_value`, `notes`)
+VALUES (1, 'Custom:NPCWeaponModelProcs', 'true',
+        'NPC appearance-weapon combat procs: an empty hand fires the d_melee_texture1/2 weapon proc. Proc only (no stats, delay, augments).')
+ON DUPLICATE KEY UPDATE `notes` = VALUES(`notes`);)NPCPROCRULE525";
+
+// ---------------------------------------------------------------------------
+// v526 (2026-11-28) -- Blessing of the Gods content fixes: the Cazic-Thule
+// favor's North Qeynos court target becomes a Qeynos Noble (the real Lord
+// Antonius Bayle is in Oceangreen Hills, a thousand years earlier), and the
+// Rallos Zek favor's doppelgangers become on-demand ogre clones of Togg Purk
+// instead of statically spawned humans.
+// Twin: utils/sql/20261128_blessing_qeynos_noble_rallos_clones_v526.sql.
+// ---------------------------------------------------------------------------
+static const std::string kBlessingQeynosNobleRallosClonesV526 = R"NMSBLESS526(-- v526 (2026-11-28) -- Blessing of the Gods content fixes.
+--
+-- 1) Cazic-Thule favor (task 700118): the North Qeynos "court" target becomes a
+--    Qeynos Noble. The real Lord Antonius Bayle rules Qeynos a thousand years
+--    before this timeline and stands in Oceangreen Hills, so a second Lord
+--    Antonius Bayle in North Qeynos only confused players. npc 466029 keeps its
+--    Oceangreen spawn and name; the Qeynos stand-in is cloned to npc 344316
+--    (free at the time of writing, inside the same custom block as the blessing
+--    NPCs) and the blessing's spawngroup points at it.
+-- 2) Rallos Zek favor (task 700190): the three doppelgangers are ogre clones of
+--    Togg Purk (they were race 1 humans) and no longer sit on a 15 min timer.
+--    lavastorm/Togg_Purk.pl summons the one the current task step needs.
+--
+-- Also clears the saved zone state for these spawn points: zone_state_spawns
+-- persists a live/corpse NPC across zone restarts, so a row still pinned to the
+-- old stall-in (npc 466029) would keep respawning him and never the noble.
+--
+-- Idempotent: the manifest gate only runs this while 344316 is absent. The plain
+-- INSERT is deliberate -- a taken id must fail loudly here, because a silent
+-- collision would leave the North Qeynos spawn pointing at the wrong NPC.
+--
+-- Rollback: 20261128_blessing_qeynos_noble_rallos_clones_v526_rollback.sql
+-- 1) The Qeynos noble as its own npc_type.
+DROP TABLE IF EXISTS nms_v526_npc;
+CREATE TABLE nms_v526_npc AS SELECT * FROM npc_types WHERE id = 466029;
+UPDATE nms_v526_npc
+   SET id = 344316,
+       name = 'a_Qeynos_Noble',
+       lastname = 'of the Qeynos Court'
+ WHERE id = 466029;
+INSERT INTO npc_types SELECT * FROM nms_v526_npc;
+DROP TABLE nms_v526_npc;
+UPDATE spawnentry SET npcID = 344316 WHERE spawngroupID = 5004220;
+UPDATE spawngroup SET name = 'bless_r2_qeynos_noble' WHERE id = 5004220;
+UPDATE task_activities
+   SET target_name          = 'a Qeynos Noble',
+       description_override = 'Sow doubt in the court of a Qeynos noble in North Qeynos.'
+ WHERE taskid = 700118 AND activityid = 5;
+-- 2) Ogre clones of Togg Purk, no static spawns.
+UPDATE npc_types
+   SET race = 10, gender = 0, texture = 0, helmtexture = 0, size = 7.0,
+       face = 1, luclin_hairstyle = 1, luclin_haircolor = 1,
+       luclin_eyecolor = 1, luclin_eyecolor2 = 1, luclin_beard = 0,
+       luclin_beardcolor = 1
+ WHERE id IN (344292, 344293, 344294);
+-- Saved zone state overrides the spawn entry on boot; drop it so the spawn
+-- points are rebuilt from the rows above.
+DELETE FROM zone_state_spawns WHERE spawn2_id IN (3390220, 3390310, 3390311, 3390312);
+DELETE FROM spawnentry WHERE spawngroupID IN (5004310, 5004311, 5004312);
+DELETE FROM spawn2     WHERE spawngroupID IN (5004310, 5004311, 5004312);
+DELETE FROM spawngroup WHERE id IN (5004310, 5004311, 5004312);)NMSBLESS526";
+
+// ---------------------------------------------------------------------------
+// v527 (2026-11-28) -- the Qeynos noble of the Cazic-Thule favor is a SpeakWith
+// target, not a fight: it inherited the old court stand-in's hostile faction
+// and attacked anyone who zoned in on it. Factionless is indifferent to all.
+// Twin: utils/sql/20261128_qeynos_noble_faction_v527.sql.
+// ---------------------------------------------------------------------------
+static const std::string kQeynosNobleFactionV527 = R"NMSNOBLE527(-- v527 (2026-11-28) -- the Cazic-Thule favor's Qeynos noble must not aggro.
+--
+-- The noble (npc 344316) was cloned from the old court stand-in and inherited
+-- faction list 1520000051 (primary faction 1136), which treats players as
+-- killable: anyone who zoned in on the court was attacked by a level 85 NPC
+-- before they could say a word, and the favor's activity is SpeakWith.
+--
+-- Factionless (0) is indifferent to every player, so the noble never aggros and
+-- never assists; the quest target is a conversation, not a fight.
+--
+-- Rollback: 20261128_qeynos_noble_faction_v527_rollback.sql
+UPDATE npc_types SET npc_faction_id = 0 WHERE id = 344316;)NMSNOBLE527";
+
+// ---------------------------------------------------------------------------
+// v535 (2026-11-29) -- Tutorial quest 2 ("... begins with the first steps.")
+// now teaches the Evolution tab instead of the Power Source slot. Content text
+// only; the behaviour is in Release-NMS-Quests/global/global_player.pl
+// (tutorial_ring_check). Twin: utils/sql/20261129_tutorial_evolution_tab_v535.sql.
+// ---------------------------------------------------------------------------
+static const std::string kTutorialEvolutionTabV535 = R"NMS535(
+UPDATE `tasks`
+SET `description` = 'Your journey continues!<br>[1,<br />Wear your <font color=''#00FF00''>Simple Ring of the Hero</font> in any equipment slot, then open the <font color=''#FFFF00''>Evolution</font> tab of your Inventory window and activate the ring there.<br />][2,<br />Keep the ring worn and active: as you gain experience it will eventually upgrade into a <font color=''#007BFF''>Simple Ring of the Hero (Enchanted)</font>.<br />][3,<br />The upgraded ring arrives inactive. Wear it and activate it in the <font color=''#FFFF00''>Evolution</font> tab again, and it will eventually upgrade into a <font color=''#FF8000''>Simple Ring of the Hero (Legendary)</font>.<br />][4,<br />The Iron Law of adventuring is that you must grow in power to succeed. Reach at least Level 51, your apex of power until you are ready to progress.<br>][5,<br />Throughout Norrath and beyond, you may encounter many <font color=''#FFFF00''>Heralds of the Triumvirate</font>. These projections of water can assist you in gaining access to a private pocket dimension of the memorable location which they are bound to. These private dimensions can be shared with up to five comrades, and are the only location where you can harvest the watery power needed for you to progress.<br />][6,<br />Challenge <font color=''#FFFF00''>Lord Nagafen</font> in his lair, found in Lavastorm. Remember that you must do so inside a private instance obtained from the <font color=''#FFFF00''>Herald of the Triumvirate</font>.<br />][7,<br />Challenge <font color=''#FFFF00''>Lady Vox</font> in her lair, found in Everfrost. Remember that you must do so inside a private instance obtained from the <font color=''#FFFF00''>Herald of the Triumvirate</font>.<br />]'
+WHERE `id` = 4;
+
+UPDATE `task_activities`
+SET `description_override` = 'Wear the Simple Ring of the Hero and activate it in the Evolution tab'
+WHERE `taskid` = 4 AND `activityid` = 0;
+
+SELECT 'v535_tutorial_evolution_tab' AS k,
+  (SELECT COUNT(*) FROM `tasks` WHERE `id` = 4 AND `description` LIKE '%Evolution%') AS task_text,
+  (SELECT COUNT(*) FROM `task_activities` WHERE `taskid` = 4 AND `activityid` = 0 AND `description_override` LIKE '%Evolution%') AS activity_text;
+)NMS535";
 
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
@@ -70329,7 +70720,7 @@ UNION ALL SELECT 'ground_wrong_version', COUNT(*) FROM `ground_spawns` WHERE `zo
 UNION ALL SELECT 'new_devotees', COUNT(*) FROM `spawn2` WHERE `spawngroupID` BETWEEN 39040 AND 39047;
 	)DEFLAIR493",
 		.content_schema_update = false,
-	},
+	},
 	// ------------------------------------------------------------------
 	// ------------------------------------------------------------------
 	// v502 (2026-11-22) -- Darkhollow Normal progression routes (9 tasks).
@@ -70549,7 +70940,7 @@ SELECT 'dodh_normal_jarzarrad_criteria' AS k, COUNT(*) AS c FROM `achievement_cr
 SELECT 'dodh_normal_gate_keyitem_rows' AS k, COUNT(*) AS c FROM `doors` WHERE `id`=40100 AND `zone`='illsalinc' AND `version`=3 AND `doorid`=2 AND `opentype`=22 AND `keyitem`=86025 AND `lockpick`=-1 AND `nokeyring`=1;
 SELECT 'dodh_normal_loot_attach_rows' AS k, COUNT(*) AS c FROM `npc_types` WHERE (`id`=359008 AND `version`=1 AND `loottable_id`=304070100) OR (`id`=349059 AND `version`=4 AND `loottable_id`=304070101) OR (`id`=350052 AND `version`=3 AND `loottable_id`=304070102);)DODH502B",
 		.content_schema_update = false,
-	},
+	},
 	// ------------------------------------------------------------------
 	// v503 (2026-11-22) -- Darkhollow completed progression (19 tasks, 18 tables).
 	// Twin: utils/sql/20261122_dodh_progression_v503.sql (keep in sync).
@@ -70564,4 +70955,568 @@ SELECT 'dodh_normal_loot_attach_rows' AS k, COUNT(*) AS c FROM `npc_types` WHERE
 		.sql = kDodhProgressionSQL,
 		.content_schema_update = false,
 	},
+	// ------------------------------------------------------------------
+	// v504 (2026-11-23) -- Craft Hoard per-character tradeskill-only storage.
+	// Twin: utils/sql/20261123_craft_hoard_v504.sql (keep in sync).
+	// Rollback: utils/sql/20261123_craft_hoard_v504_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 504,
+		.description = "20261123_craft_hoard_v504",
+		.check = "SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='character_nms_craft_hoard'",
+		.condition = "empty",
+		.match = "",
+		.sql = kCraftHoardSQL,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v505 (2026-11-23) -- LoN card-game PvP enabled (Custom:LoNPvPEnabled true).
+	// Twin: utils/sql/20261123_lon_pvp_enabled_v505.sql (keep in sync).
+	// Rollback: set Custom:LoNPvPEnabled back to 'false' (no schema change).
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 505,
+		.description = "20261123_lon_pvp_enabled_v505",
+		.check = "SELECT 1 FROM rule_values WHERE ruleset_id=1 AND rule_name='Custom:LoNPvPEnabled' AND rule_value<>'true'",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kLonPvpEnabledSQL,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v506 (2026-11-26) -- Rodcet Nife Rank II favor: move the Injured
+	// Kodiak from the SoD commonlands (408) to classic ecommons (22).
+	// Twin: utils/sql/20261126_blessing_kodiak_ecommons_v506.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 506,
+		.description = "20261126_blessing_kodiak_ecommons_v506",
+		.check = "SELECT 1 FROM task_activities a JOIN spawn2 s ON s.id=3390259 WHERE a.taskid=700199 AND a.activityid=5 AND a.zones='22' AND s.zone='ecommons'",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingKodiakECommonsSQL,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v507 (2026-11-26) -- Abu-Kar containers: normal 50, Enchanted 75,
+	// Legendary 100 slots (Box of Abu-Kar, Satchel, Reinforced Satchel).
+	// Twin: utils/sql/20261126_abu_kar_box_storage_v507.sql (keep in sync).
+	// Rollback: utils/sql/20261126_abu_kar_box_storage_v507_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 507,
+		.description = "20261126_abu_kar_box_storage_v507",
+		.check = "SELECT 1 FROM (SELECT COUNT(*) AS c FROM `items` WHERE (`id` IN (11703,40900,40901) AND `bagslots`=50) OR (`id` IN (1011703,1040900,1040901) AND `bagslots`=75) OR (`id` IN (2011703,2040900,2040901) AND `bagslots`=100)) x WHERE x.c < 9",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kAbuKarBoxStorageSQL,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v508 (2026-11-27) -- Dire Charm II: the cross-tome (universal) Dire Charm
+	// chains gain the level-70 rank 2 the class lines got in v377. Clones are
+	// 39560/39561/39562 (native rank + 20000), so a second Greater credit buys
+	// the 70-cap charm that tome training previously could not reach.
+	// Twin: utils/sql/20261127_dire_charm_ii_tome_chain_v508.sql (keep in sync).
+	// Rollback: utils/sql/20261127_dire_charm_ii_tome_chain_v508_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 508,
+		.description = "20261127_dire_charm_ii_tome_chain_v508",
+		.check = "SELECT 1 FROM (SELECT COUNT(*) AS c FROM aa_ranks WHERE id IN (39560,39561,39562)) x WHERE x.c < 3",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kDireCharmTomeChain508,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v509 (2026-11-27) -- The progression "memory" hail mob (npc_types 26000)
+	// stops being Herald_of_the_Deepwater and joins the v394 "A Little Bird"
+	// family: name A_Little_Bird, race 558 (Aviak2 / model avk, was 211
+	// WaterElemental). Size stays 6.0 (corpse-side raid hail target).
+	// ID-KEYED and idempotent: every caller spawns 26000 by id, and there is
+	// no spawn row for it, so no spawn wiring moves.
+	// Quest dispatch is unchanged for the global dir (id file before name
+	// file); bazaar/ and potimea/ gain an id-keyed 26000.pl shim because those
+	// zone dirs ship their own A_Little_Bird.pl and zone dirs are searched
+	// before global.
+	// Twin: utils/sql/20261127_memory_herald_a_little_bird_v509.sql (keep in sync).
+	// Rollback: utils/sql/20261127_memory_herald_a_little_bird_v509_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 509,
+		.description = "20261127_memory_herald_a_little_bird_v509",
+		.check = "SELECT 1 FROM npc_types WHERE id = 26000 AND (name <> 'A_Little_Bird' OR race <> 558)",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"MEMORYBIRD509(
+-- v509 (2026-11-27) -- memory hail mob 26000 becomes A Little Bird (aviak).
+UPDATE `npc_types`
+   SET `name` = 'A_Little_Bird', `race` = 558
+ WHERE `id` = 26000
+   AND (`name` <> 'A_Little_Bird' OR `race` <> 558);
+)MEMORYBIRD509",
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v510 (2026-11-27) -- TBS: the Softly Glowing Runed Pendant (32289) gets a
+	// source, and the arc gets its Solteris door. "A City in Peril" ends in
+	// Silyssar's ritual chamber, which runs #Saarsz_the_Undying (418120) but
+	// had no Empress, so 32289 had zero lootdrop_entries rows and no script.
+	// Empress_Saarisz (424090) is a verbatim clone of 418120 (level/hp/race/
+	// class/faction/attacks/size are the same placeholder values the whole TBS
+	// custom set uses); only id, name and loottable change. Loottable 6210119
+	// reuses 93422's three lootdrops and adds the pendant at 100%.
+	// Prime_Researcher_Elnot_Waymun.pl then takes the pendant with the Combine
+	// Signet Ring and opens the Solteris expedition (templates 6109).
+	// Twin: utils/sql/20261127_tbs_empress_solteris_access_v510.sql (keep in sync).
+	// Rollback: utils/sql/20261127_tbs_empress_solteris_access_v510_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 510,
+		.description = "20261127_tbs_empress_solteris_access_v510",
+		.check = "SELECT 1 FROM (SELECT (SELECT COUNT(*) FROM npc_types WHERE id = 424090) a, (SELECT COUNT(*) FROM lootdrop_entries WHERE lootdrop_id = 6210119 AND item_id = 32289) b, (SELECT COUNT(*) FROM spawn2 WHERE spawngroupID = 60011090) c) x WHERE x.a < 1 OR x.b < 1 OR x.c < 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"TBSE510(-- v510 (2026-11-27) -- The Buried Sea arc finale: Empress Saarisz and the Solteris key.
+-- "A City in Peril" (tasks 625050-625063) ends in the Silyssar ritual chamber,
+-- which already runs #Saarsz_the_Undying (418120) but has no Empress. That left
+-- the Softly Glowing Runed Pendant (32289) with no source at all: zero
+-- lootdrop_entries rows and no quest script granting it.
+-- Empress_Saarisz (424090) is a verbatim clone of 418120 - level, hp, race,
+-- class, faction, attacks, resists and size all copied (the whole TBS custom
+-- set shares those placeholder combat values) - with only the id, the name and
+-- the loottable changed. Loottable 6210119 reuses 93422's three lootdrops and
+-- adds the pendant at 100%; Prime_Researcher_Elnot_Waymun.pl takes it with the
+-- Combine Signet Ring and opens the Solteris expedition (templates 6109).
+-- Idempotent: every row is deleted before it is recreated.
+DELETE FROM `lootdrop_entries` WHERE `lootdrop_id` = 6210119;
+DELETE FROM `lootdrop` WHERE `id` = 6210119;
+DELETE FROM `loottable_entries` WHERE `loottable_id` = 6210119;
+DELETE FROM `loottable` WHERE `id` = 6210119;
+DELETE FROM `spawnentry` WHERE `spawngroupID` = 60011090;
+DELETE FROM `spawn2` WHERE `spawngroupID` = 60011090;
+DELETE FROM `spawngroup` WHERE `id` = 60011090;
+DELETE FROM `npc_types` WHERE `id` = 424090;
+
+INSERT INTO `loottable` (`id`,`name`,`mincash`,`maxcash`,`avgcoin`,`done`,`min_expansion`,`max_expansion`)
+VALUES (6210119,'TBSM_Empress_Saarisz',0,0,0,0,-1,-1);
+
+INSERT INTO `loottable_entries` (`loottable_id`,`lootdrop_id`,`multiplier`,`droplimit`,`mindrop`,`probability`)
+VALUES (6210119,112297,1,1,0,100),
+       (6210119,112298,1,2,0,100),
+       (6210119,6200001,1,0,0,100),
+       (6210119,6210119,1,0,0,100);
+
+INSERT INTO `lootdrop` (`id`,`name`,`min_expansion`,`max_expansion`)
+VALUES (6210119,'TBSM_6210119',-1,-1);
+
+INSERT INTO `lootdrop_entries` (`lootdrop_id`,`item_id`,`item_charges`,`equip_item`,`chance`,`disabled_chance`,`trivial_min_level`,`trivial_max_level`,`multiplier`,`npc_min_level`,`npc_max_level`,`min_expansion`,`max_expansion`)
+VALUES (6210119,32289,1,0,100,0,0,0,1,0,0,-1,-1);
+
+DROP TABLE IF EXISTS `tbs_empress_clone_510`;
+CREATE TABLE `tbs_empress_clone_510` LIKE `npc_types`;
+INSERT INTO `tbs_empress_clone_510` SELECT * FROM `npc_types` WHERE `id` = 418120;
+UPDATE `tbs_empress_clone_510` SET `id` = 424090, `name` = 'Empress_Saarisz', `loottable_id` = 6210119 WHERE `id` = 418120;
+INSERT INTO `npc_types` SELECT * FROM `tbs_empress_clone_510`;
+DROP TABLE `tbs_empress_clone_510`;
+
+INSERT INTO `spawngroup` (`id`,`name`,`spawn_limit`,`dist`,`max_x`,`min_x`,`max_y`,`min_y`,`delay`,`mindelay`,`despawn`,`despawn_timer`,`wp_spawns`)
+VALUES (60011090,'silyssar_TBS_Empress_Saarisz_60011090',1,0,0,0,0,0,0,15000,0,100,0);
+
+INSERT INTO `spawn2` (`id`,`spawngroupID`,`zone`,`version`,`x`,`y`,`z`,`heading`,`respawntime`,`variance`,`pathgrid`,`path_when_zone_idle`,`_condition`,`cond_value`,`animation`,`min_expansion`,`max_expansion`)
+VALUES (45011090,60011090,'silyssar',0,-844.0,121.0,-68.625,256.0,7200,0,0,0,0,1,0,-1,-1);
+
+INSERT INTO `spawnentry` (`spawngroupID`,`npcID`,`chance`,`condition_value_filter`,`min_time`,`max_time`,`min_expansion`,`max_expansion`)
+VALUES (60011090,424090,100,1,0,0,-1,-1);)TBSE510",
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v511 (2026-11-27) -- Xebuxoruk, The Forsaken leaves the potimea clocktower
+	// for a flat arena in thevoida zone version 24. The clocktower top caused
+	// client-side lag/collision trouble; version 24 instances load only spawn2
+	// and zone_points rows with version = 24 (or -1), so both the boss and the
+	// existing potimea zone line (#20) have to be re-rowed at that version.
+	// The old v9 spawn is removed cleanly -- the potimea sundial dial is now
+	// only the entry trigger and creates a thevoida v24 expedition.
+	// Also fixes potimeb hailing: Zebuxoruk (223212) and Druzzil Ro (223213)
+	// carry bodytype 11 (NoTarget), so non-GM players cannot target or hail
+	// them. The cage mob 223228 is deliberately left as NoTarget.
+	// Twin: utils/sql/20261127_xeb_voida_v24_v511.sql (keep in sync).
+	// Rollback: utils/sql/20261127_xeb_voida_v24_v511_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 511,
+		.description = "20261127_xeb_voida_v24_v511",
+		.check = "SELECT 1 FROM (SELECT (SELECT COUNT(*) FROM spawn2 WHERE id = 1520023800) old_xeb, (SELECT COUNT(*) FROM npc_types WHERE id IN (223212, 223213) AND bodytype <> 1) bad_body, (SELECT COUNT(*) FROM spawn2 WHERE id = 1520029320 AND zone = 'thevoida' AND version = 24) new_xeb, (SELECT COUNT(*) FROM zone_points WHERE zone = 'thevoida' AND version = 24 AND number = 20) zp) x WHERE x.old_xeb > 0 OR x.bad_body > 0 OR x.new_xeb < 1 OR x.zp < 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"XEBVOIDA511(-- v511 (2026-11-27) -- Xeb to thevoida v24; potimeb hail fix.
+-- Idempotent: every row this entry creates or moves is deleted first.
+DELETE FROM `zone_points` WHERE `zone` = 'thevoida' AND `version` = 24 AND `number` = 20;
+DELETE FROM `spawn2` WHERE `id` IN (1520023800, 1520029320)
+   OR (`zone` = 'thevoida' AND `version` = 24 AND `spawngroupID` = 1520009320);
+DELETE FROM `spawnentry` WHERE `spawngroupID` IN (1520009100, 1520009320);
+DELETE FROM `spawngroup` WHERE `id` IN (1520009100, 1520009320);
+
+-- Zebuxoruk and Druzzil Ro must be targetable to receive EVENT_SAY.
+UPDATE `npc_types` SET `bodytype` = 1
+ WHERE `id` IN (223212, 223213) AND `bodytype` <> 1;
+
+INSERT INTO `spawngroup` (`id`,`name`,`spawn_limit`,`dist`,`max_x`,`min_x`,`max_y`,`min_y`,`delay`,`mindelay`,`despawn`,`despawn_timer`,`wp_spawns`)
+VALUES (1520009320,'thevoida_Xebuxoruk_v24_1520009320',1,0,0,0,0,0,45000,15000,0,100,0);
+
+INSERT INTO `spawnentry` (`spawngroupID`,`npcID`,`chance`,`condition_value_filter`,`min_expansion`,`max_expansion`)
+VALUES (1520009320,1120001288,100,1,-1,-1);
+
+INSERT INTO `spawn2` (`id`,`spawngroupID`,`zone`,`version`,`x`,`y`,`z`,`heading`,`respawntime`,`variance`,`pathgrid`,`path_when_zone_idle`,`_condition`,`cond_value`,`animation`,`min_expansion`,`max_expansion`)
+VALUES (1520029320,1520009320,'thevoida',24,0.0,0.0,5.0,0.0,600,0,0,0,0,1,0,-1,-1);
+
+-- Restore the zone line thevoida -> potimea (85, -44, 8) inside version 24.
+INSERT INTO `zone_points` (`id`,`zone`,`version`,`number`,`x`,`y`,`z`,`heading`,`target_x`,`target_y`,`target_z`,`target_heading`,`zoneinst`,`target_zone_id`,`target_instance`,`buffer`,`client_version_mask`,`min_expansion`,`max_expansion`,`content_flags`,`content_flags_disabled`,`is_virtual`,`height`,`width`)
+VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,4294967295,-1,-1,'','',0,0,0);
+)XEBVOIDA511",
+		.content_schema_update = false,
+	},
+	ManifestEntry{
+		.version = 512,
+		.description = "20261127_tss_ashengate_progression_schema_v512",
+		.check = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('tss_ashengate_event_credit','tss_ashengate_marks','tss_ashengate_mark_loot','tss_ashengate_public_actions')",
+		.condition = "match",
+		.match = "4",
+		.sql = kTssMigrationV512,
+		.content_schema_update = false,
+	},
+	ManifestEntry{
+		.version = 513,
+		.description = "20261127_tss_vergalid_raid_tasks_v513",
+		.check = "SELECT COUNT(*) FROM tasks WHERE id IN (920360,920361)",
+		.condition = "match",
+		.match = "2",
+		.sql = kTssMigrationV513,
+		.content_schema_update = false,
+	},
+	ManifestEntry{
+		.version = 514,
+		.description = "20261127_tss_vergalid_catalog_v514",
+		.check = "SELECT COUNT(*) FROM zone WHERE id IN (6314,6315)",
+		.condition = "match",
+		.match = "2",
+		.sql = kTssMigrationV514,
+		.content_schema_update = false,
+	},
+	ManifestEntry{
+		.version = 515,
+		.description = "20261127_tss_ashengate_side_tasks_v515",
+		.check = "SELECT COUNT(*) FROM tasks WHERE id IN (920362,920363)",
+		.condition = "match",
+		.match = "2",
+		.sql = kTssMigrationV515,
+		.content_schema_update = false,
+	},
+	ManifestEntry{
+		.version = 516,
+		.description = "20261127_tss_ashengate_faction_tasks_v516",
+		.check = "SELECT COUNT(*) FROM tasks WHERE id BETWEEN 920367 AND 920374",
+		.condition = "match",
+		.match = "8",
+		.sql = kTssMigrationV516,
+		.content_schema_update = false,
+	},
+	ManifestEntry{
+		.version = 517,
+		.description = "20261127_tss_ashengate_catalog_v517",
+		.check = "SELECT COUNT(*) FROM zone WHERE id IN (6316,6317)",
+		.condition = "match",
+		.match = "2",
+		.sql = kTssMigrationV517,
+		.content_schema_update = false,
+	},
+	ManifestEntry{
+		.version = 518,
+		.description = "20261127_tss_vergalid_public_entrance_v518",
+		.check = "SELECT COUNT(*) FROM doors WHERE id IN (17358,17361) AND dest_zone<>'NONE'",
+		.condition = "match",
+		.match = "2",
+		.sql = kTssMigrationV518,
+		.content_schema_update = false,
+	},
+	ManifestEntry{
+		.version = 519,
+		.description = "20261127_tss_vergalid_public_lift_v519",
+		.check = "SELECT COUNT(*) FROM doors WHERE id IN (17396,17397,17398) AND disable_timer=1",
+		.condition = "match",
+		.match = "3",
+		.sql = kTssMigrationV519,
+		.content_schema_update = false,
+	},
+	ManifestEntry{
+		.version = 520,
+		.description = "20261127_tss_vergalid_rune_bounds_v520",
+		.check = "SELECT COUNT(*) FROM loottable_entries WHERE loottable_id IN (304092051,304092053) AND lootdrop_id=304092062 AND multiplier=1",
+		.condition = "match",
+		.match = "2",
+		.sql = kTssMigrationV520,
+		.content_schema_update = false,
+	},
+	ManifestEntry{
+		.version = 521,
+		.description = "20261128_tss_items_nodrop_v521",
+		.check = "SELECT COUNT(*) FROM items WHERE id IN (87187,87292) AND nodrop=1",
+		.condition = "match",
+		.match = "2",
+		.sql = kTssMigrationV521,
+		.content_schema_update = false,
+	},
+	ManifestEntry{
+		.version = 522,
+		.description = "20261128_blessings_explore_ecommons_v522",
+		.check = "SELECT 'pending' FROM task_activities WHERE (taskid IN (700154,700208,700226) AND HEX(npc_match_list)='20') OR ((taskid=700208 AND activityid=4 AND zones='408') OR (taskid=700118 AND activityid=4 AND zones='408')) UNION SELECT 'pending' FROM spawn2 WHERE spawngroupID=5004270 AND zone='commonlands' LIMIT 1",
+		.condition = "not_empty",
+		.sql = kBlessingsMigrationV522,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v523 (2026-11-28) -- Plane of Time A Kalim`Kar the Gold merchant.
+	// The live DB had the Dragonscale Hills merchant (442026) and the
+	// script-less Ashengate rune vendor (406000) but no potimea spawn; the
+	// Seeds of Destruction merchant lives in Plane of Time A on live
+	// (Allakhazam npc 31121). Twin: utils/sql/20261128_potimea_kalimkar_v523.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 523,
+		.description = "20261128_potimea_kalimkar_v523",
+		.check = "SELECT 'present' FROM spawn2 WHERE spawngroupID=1520009321 AND zone='potimea' LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kPotimeaKalimkarV523,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v524 (2026-11-28) -- six Hero's Forge robe glamours stocked on the
+	// Bazaar armour Purveyor (merchant 1000025) so races whose Luclin model
+	// cannot draw the classic robe textures can still wear a robe look.
+	// Twin: utils/sql/20261128_bazaar_hf_robe_glamours_v524.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 524,
+		.description = "20261128_bazaar_hf_robe_glamours_v524",
+		.check = "SELECT 'present' FROM merchantlist WHERE merchantid=1000025 AND item BETWEEN 700000 AND 700005 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kBazaarHeroicRobeGlamoursV524,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v525 (2026-11-28) -- Custom:NPCWeaponModelProcs rule row. The code
+	// change ships the compiled default as true; this puts the tunable copy
+	// in rule_values so operators and #rules can see it.
+	// Twin: utils/sql/20261128_npc_weapon_model_procs_v525.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 525,
+		.description = "20261128_npc_weapon_model_procs_v525",
+		.check = "SELECT 'present' FROM rule_values WHERE rule_name = 'Custom:NPCWeaponModelProcs' AND ruleset_id = 1 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kRuleNpcWeaponModelProcsV525,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v526 (2026-11-28) -- Blessing of the Gods: the Cazic-Thule favor's
+	// North Qeynos court target is a Qeynos Noble (the real Lord Antonius
+	// Bayle lives in Oceangreen Hills, a thousand years earlier, and a second
+	// one in Qeynos only confused players); the Rallos Zek favor's three
+	// doppelgangers become ogre clones of Togg Purk and stop spawning on a
+	// timer -- the Lavastorm script summons the one the task step needs.
+	// Twin: utils/sql/20261128_blessing_qeynos_noble_rallos_clones_v526.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 526,
+		.description = "20261128_blessing_qeynos_noble_rallos_clones_v526",
+		.check = "SELECT 'present' FROM npc_types WHERE id = 344316 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kBlessingQeynosNobleRallosClonesV526,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v527 (2026-11-28) -- the Cazic-Thule favor's Qeynos noble (npc 344316)
+	// must not aggro: it is a SpeakWith target and inherited the old court
+	// stand-in's hostile faction list. Factionless = indifferent to everyone.
+	// Twin: utils/sql/20261128_qeynos_noble_faction_v527.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 527,
+		.description = "20261128_qeynos_noble_faction_v527",
+		.check = "SELECT 'present' FROM npc_types WHERE id = 344316 AND COALESCE(npc_faction_id, 0) = 0 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kQeynosNobleFactionV527,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v528 (2026-11-28) -- Seeds of Destruction: Kithicor / Oceangreen
+	// static content. Imports the NPCs, factions, loot, NPC spell lists,
+	// grids, spawn points, tasks/activities, reward sets and dynamic-zone
+	// templates for oldcommons/oldkithicor/oceangreenvillage/oldblackburrow
+	// from nightstalker6669/EQEmu-Database (peq-rof2-2026-11-15-kithicor).
+	// Their private runtime scaffolding (sod_scene_actor_bindings, the four
+	// kithicor_* tables, SodProgression rules) is deliberately not imported;
+	// the quest-script layer that consumes these rows is still owed.
+	// Spawns keep their source versions (1/2); the seven missing zone rows
+	// for those versions are created so the loader can select them.
+	// Twin: utils/sql/20261128_sod_kithicor_oceangreen_v528.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 528,
+		.description = "20261128_sod_kithicor_oceangreen_v528",
+		.check = "SELECT 'present' FROM npc_types WHERE id = 456900 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kSodKithicorOceangreenV528,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v529 (2026-11-28) -- Engine schema catch-up 9333-9338: task reward
+	// progression count, merchant language requirements, task spell
+	// exchange policies. Additive and inert without the matching C++; the
+	// two tables that gain columns are written with explicit column lists
+	// (zone/task_client_state.cpp), so no server change is needed.
+	// Twin: utils/sql/20261128_engine_schema_9333_9338_v529.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 529,
+		.description = "20261128_engine_schema_9333_9338_v529",
+		.check = "SELECT 'present' FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'merchantlist' AND column_name = 'language_required' LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kEngineSchema9333V529,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v530 (2026-11-28) -- Rain of Fear tradeskill recipes from the public
+	// EQEmu-Database recipe batches: 1010 recipes / 8493 entries whose
+	// component items all exist here. The other 1435 name-new recipes were
+	// refused by their own dependency guard (33 missing items), and the
+	// 10810 names that already exist here under other ids are not doubled.
+	// Twin: utils/sql/20261128_rof_tradeskill_recipes_v530.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 530,
+		.description = "20261128_rof_tradeskill_recipes_v530",
+		.check = "SELECT 'present' FROM tradeskill_recipe WHERE id = 3091001 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kRofTradeskillRecipesV530,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v531 (2026-11-28) -- Field of Scale static content: 22 NPCs, 72 spawns
+	// (68 in instance versions of oldkurn/oldkaesorab/oldkaesoraa, 4 in base
+	// fieldofbone/oldfieldofbone), 19 tasks + 81 activities, loot, NPC spell
+	// lists, a grid, 5 DZ templates, 7 zone points, 2 Sealed Message items.
+	// The five existing NPC loottable deltas apply as guarded UPDATEs. Their
+	// SodProgression rule and the zone min_status opens are deliberately not
+	// imported (no such rule category here; access policy is a separate call).
+	// Twin: utils/sql/20261128_field_of_scale_v531.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 531,
+		.description = "20261128_field_of_scale_v531",
+		.check = "SELECT 'present' FROM items WHERE id = 199900 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kFieldOfScaleV531,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v532 (2026-11-28) -- Rathe static content: 16 NPCs, 7 tasks + 25
+	// activities, 42 rewards, 2 ground spawns, 1 DZ template. The package
+	// carries no spawn points for these NPCs: definitions only until a
+	// placement pass. Two existing-definition deltas apply as guarded
+	// UPDATEs; the five zone min_status opens stay unapplied on purpose.
+	// Twin: utils/sql/20261128_rathe_v532.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 532,
+		.description = "20261128_rathe_v532",
+		.check = "SELECT 'present' FROM dynamic_zone_templates WHERE id = 920222 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kRatheV532,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v533 (2026-11-28) -- Heroic robe fallback rules. The eight playable
+	// races whose Luclin model has no classic robe mesh get a Hero's Forge
+	// robe model at runtime in Mob::GetHerosForgeModel; the eight
+	// robe-capable races are excluded in code. The rule is the kill switch
+	// (compiled default false), seeded true here.
+	// Twin: utils/sql/20261128_heroic_robe_fallback_v533.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 533,
+		.description = "20261128_heroic_robe_fallback_v533",
+		.check = "SELECT 'present' FROM rule_values WHERE rule_name = 'Custom:HeroicRobeFallback' LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kHeroicRobeFallbackV533,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v534 (2026-11-28) -- the cheap dockside wedding. Two ceremony gift
+	// items (713001 Devoted Heart: the Potion of Adventure XP buff and its
+	// Erollisi nimbus, once a day; 713002 Ring of the Beloved: teleports the
+	// wearer to their spouse, five minutes, progression-gated in
+	// zone/nms_marriage.cpp), the Drunken Priest of Erollisi NPC (mad-man
+	// model, race 55) at the Oasis barge landing and his walking grid.
+	// Quest: Release-NMS-Quests/oasis/Drunken_Priest_of_Erollisi.lua.
+	// Twin: utils/sql/20261128_wedding_docks_v534.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 534,
+		.description = "20261128_wedding_docks_v534",
+		.check = "SELECT 'present' FROM items WHERE id = 713001 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kWeddingDocksV534,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v535 (2026-11-29) -- Tutorial quest 2 text: the Simple Ring of the Hero
+	// is upgraded through the Inventory window's Evolution tab now, not the
+	// Power Source slot (Custom:PowerSourceItemUpgrade is false; the ring is a
+	// real evolving item that accrues while worn and activated anywhere).
+	// Text only: tasks.description (task 4) and the activity-0 override.
+	// Behaviour: quests/global/global_player.pl, tutorial_ring_check.
+	// Twin: utils/sql/20261129_tutorial_evolution_tab_v535.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 535,
+		.description = "20261129_tutorial_evolution_tab_v535",
+		.check = "SELECT 'present' FROM tasks WHERE id = 4 AND description LIKE '%Evolution%' LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kTutorialEvolutionTabV535,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v536 (2026-11-29) -- Tome Hoard per-character droppable-tome storage.
+	// The Tome tab of the Nautilus Vault window holds the droppable tome
+	// family only ("Illegible Tome of <tier> <class> Advancement" for the
+	// tiers in Custom:TomeHoardTiers); the deciphered tomes are not accepted.
+	// Twin: utils/sql/20261129_tome_hoard_v536.sql (keep in sync).
+	// Rollback: utils/sql/20261129_tome_hoard_v536_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 536,
+		.description = "20261129_tome_hoard_v536",
+		.check = "SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='character_nms_tome_hoard'",
+		.condition = "empty",
+		.match = "",
+		.sql = kTomeHoardSQL,
+		.content_schema_update = false,
+	},
 };
+

@@ -187,8 +187,12 @@ sub EVENT_SPAWN {
     }
 
     
+    # v509: npc 26000 (the progression memory hail mob) is now also named
+    # A_Little_Bird. It must survive inside versioned raid instances so the
+    # raid can hail it for its stage subflag; only the zone herald fleet is
+    # furniture that should depop there.
     if ($instanceversion > 0) {
-        if ($npc->GetName() =~ /A_Little_Bird/) {
+        if ($npc->GetNPCTypeID() != 26000 && $npc->GetName() =~ /A_Little_Bird/) {
             $npc->Depop(0);
         }
     }

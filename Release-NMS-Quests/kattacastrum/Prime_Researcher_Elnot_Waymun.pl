@@ -5,6 +5,28 @@
 #--------------------------------------------------------------------------
 my @arc = (625050, 625051, 625052, 625053, 625054, 625055, 625056, 625057, 625058, 625059, 625060, 625061, 625062, 625063);
 
+# --- Solteris access (arc finale, live flow) ------------------------------
+# The 14-task arc is the flag: once the last one is done the Combine signet has
+# been transformed and the throne is open. Live also wants the Softly Glowing
+# Runed Pendant (32289) that Empress Saarisz guards in Silyssar's ritual
+# chamber - handing it in here with the ring sets the per-character access
+# bucket that the "solteris" handler below checks.
+my $SOLTERIS_TEMPLATE = 6109;                 # dynamic_zone_templates: Solteris
+my $SOLTERIS_NAME     = 'Solteris, the Throne of Ro';
+my $SOLTERIS_LOCKOUT  = 4 * 86400 + 12 * 3600; # 4d12h, matches solteris\421000.lua
+my $PENDANT           = 32289;                 # Softly Glowing Runed Pendant
+my @SIGNET_RINGS      = (79901, 79902, 79903, 79904, 79905,
+                         79906, 79907, 79908, 79909); # Combine Signet Ring + upgrades
+
+sub solteris_access_key { return 'solteris-access-' . $client->CharacterID(); }
+sub solteris_access     { return (quest::get_data(solteris_access_key()) || '') eq '1'; }
+
+sub arc_complete {
+  my $done = 0;
+  for my $t (@arc) { $done++ if quest::istaskcompleted($t); }
+  return $done >= scalar(@arc);
+}
+
 my %titles = (
     625050 => 'speak with Associate Researcher Plik',
     625051 => 'mission: Knowledge for Power (Jewel of Atiiki)',
@@ -23,6 +45,39 @@ my %titles = (
 );
 
 sub EVENT_SAY {
+  # --- Solteris entry -------------------------------------------------------
+  # Live opens the Solteris raid (dynamic_zone_templates 6109) from the
+  # Combine ring once the arc is finished and the Empress's pendant has been
+  # handed over. First say opens the expedition; "enter"/"ready" walks you in.
+  if ($text =~ /solteris|^(?:enter|ready)$/i) {
+    if (!solteris_access()) {
+      quest::say("Solteris? Not for you, $name. Finish the city's work and bring me what the Empress keeps.");
+      return;
+    }
+    my $dz = $client->GetExpedition();
+    if ($dz) {
+      if ($dz->GetName() eq $SOLTERIS_NAME) {
+        quest::say("Pass through, $name. The throne waits.");
+        $client->MovePCDynamicZone($dz->GetZoneID());
+      } else {
+        quest::say("You already hold a claim to another expedition, $name. Use it or let it lapse before we speak of the throne.");
+      }
+      return;
+    }
+    if ($client->HasExpeditionLockout($SOLTERIS_NAME, 'Replay Timer')) {
+      quest::say("The way is sealed to you still - the throne's timer has not run out. Come back when it has.");
+      return;
+    }
+    my $new_dz = $client->CreateExpeditionFromTemplate($SOLTERIS_TEMPLATE);
+    if ($new_dz) {
+      $new_dz->AddReplayLockout($SOLTERIS_LOCKOUT);
+      quest::say("Then it is done. The way to Solteris stands open - say [enter] when you would pass through.");
+    } else {
+      quest::say("The way will not open. Something is amiss - speak to a guide.");
+    }
+    return;
+  }
+
   my $done = 0;
   for my $t (@arc) { $done++ if quest::istaskcompleted($t); }
 
@@ -71,6 +126,28 @@ sub EVENT_SAY {
 }
 
 sub EVENT_ITEM {
-  plugin::return_items(\%itemcount);
+  # Live turns in the Combine Signet Ring (and its upgrades) plus the Softly
+  # Glowing Runed Pendant from Empress Saarisz to open Solteris. Only the
+  # pendant is consumed - CheckHandin hands the signet straight back, so a
+  # player can never lose the ring the arc is tracked on.
+  my @rings = grep { $itemcount{$_} } @SIGNET_RINGS;
+
+  if ($itemcount{$PENDANT} && @rings) {
+    if (solteris_access()) {
+      quest::say("The throne is already open to you, $name. Say [Solteris] and go.");
+      return;
+    }
+    if (!arc_complete()) {
+      quest::say("This is the Empress's pendant and that is a Combine signet - but the city's work is not finished. Take them back.");
+      return;
+    }
+    if (plugin::check_handin(\%itemcount, $PENDANT => 1)) {
+      quest::set_data(solteris_access_key(), '1');
+      quest::say("The pendant answers the ring, and both answer me. Wear that signet into the throne room, $name - Solteris is open to you. Say [Solteris] when you are ready to go.");
+      return;
+    }
+  }
+
+  # Nothing accepted: the server returns the hand-in unless CheckHandin took it.
 }
 

@@ -842,8 +842,22 @@ bool SharedDatabase::GetInventory(Client *c)
 	);
 
 	if (results.empty()) {
-		LogError("Error loading inventory for char_id {} from the database.", char_id);
-		return false;
+		// No rows is a legal state, not a failure: SaveInventory only writes rows for
+		// items that exist, so a character with an empty inventory has none at all.
+		// GetWhere also comes back empty when the query itself fails, so the two cases
+		// are told apart here -- reporting "no rows" as an error fired on every zone-in
+		// of a bare character, while skipping BulkSendInventoryItems on a real failure
+		// would hand the client an empty inventory over items that still exist.
+		auto count_result = QueryDatabase(
+			fmt::format("SELECT COUNT(*) FROM inventory WHERE character_id = {}", char_id)
+		);
+
+		if (!count_result.Success()) {
+			LogError("Error loading inventory for char_id {} from the database.", char_id);
+			return false;
+		}
+
+		return true;
 	}
 
 	for (auto const& row: results) {

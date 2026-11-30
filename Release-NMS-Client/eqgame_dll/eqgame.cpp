@@ -206,6 +206,210 @@ static void InitializeEvolvingTabPatch() {
   }
 }
 
+// --- Crash-site capture ----------------------------------------------------
+// A wild jump (EIP outside every module) tells us nothing about the call that made it.
+// This vectored handler writes the real faulting context and the top of the stack to
+// nms_veh.txt next to eqgame.exe on the first access violation, then lets Windows carry
+// on with its own handling. Diagnostic only: it never alters execution.
+#define NMS_NL "\n"
+
+static HANDLE g_crashLog = INVALID_HANDLE_VALUE;
+// The log buffer must not live on the faulting stack: on a stack overflow there is no
+// room left for sprintf's locals, which is why the previous attempt logged nothing.
+static char g_crashLogBuf[16384];
+
+// Opens the crash log at load time and notes that the hook ran at all - if this line never
+// appears, the logger never initialised and a missing capture means nothing.
+static void NmsCrashLogOpen()
+{
+  char path[MAX_PATH] = {};
+  if (!GetModuleFileNameA(nullptr, path, MAX_PATH)) {
+    return;
+  }
+  char *slash = strrchr(path, '\\');
+  if (!slash) {
+    return;
+  }
+  strcpy(slash + 1, "nms_veh.txt");
+  g_crashLog = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+                           CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (g_crashLog != INVALID_HANDLE_VALUE) {
+    DWORD wrote = 0;
+    const char hello[] = "nms crash logger armed\n";
+    WriteFile(g_crashLog, hello, (DWORD)(sizeof(hello) - 1), &wrote, nullptr);
+    FlushFileBuffers(g_crashLog);
+  }
+}
+
+// Reserves stack below the guard page for the exception dispatcher. A 0xC00000FD arrives
+// with the stack already at the guard page, so without this the handler cannot even run and
+// the overflow branch of the logger stays silent. Must run on the thread that will overflow,
+// which is the game's main thread: the loader calls DllMain on it.
+static void NmsArmStackOverflowCapture()
+{
+  typedef BOOL (WINAPI *SetThreadStackGuarantee_t)(PULONG);
+  HMODULE k32 = GetModuleHandleA("kernel32.dll");
+  if (!k32) {
+    return;
+  }
+  SetThreadStackGuarantee_t setGuarantee =
+      (SetThreadStackGuarantee_t)GetProcAddress(k32, "SetThreadStackGuarantee");
+  if (!setGuarantee) {
+    return;
+  }
+  ULONG guarantee = 0x40000; // 256 KB: enough for sprintf, the __try frames and WriteFile
+  const ULONG prior = guarantee;
+  const BOOL ok = setGuarantee(&guarantee);
+  if (g_crashLog != INVALID_HANDLE_VALUE) {
+    char note[128];
+    const int m = sprintf(note, "stack guarantee armed ok=%d prior=%X want=%X" NMS_NL,
+                          ok ? 1 : 0, (unsigned)prior, (unsigned)guarantee);
+    DWORD wrote = 0;
+    WriteFile(g_crashLog, note, (DWORD)m, &wrote, nullptr);
+    FlushFileBuffers(g_crashLog);
+  }
+}
+
+static LONG WINAPI NmsCrashLogger(EXCEPTION_POINTERS *ep)
+{
+  if (!ep || !ep->ExceptionRecord) {
+    return EXCEPTION_CONTINUE_SEARCH;
+  }
+  // Access violations are the usual fault, but the crash we are chasing is a stack
+  // overflow (0xC00000FD) from unbounded recursion - and the recursion frames are what
+  // name the function, so capture that one too.
+  const DWORD code = ep->ExceptionRecord->ExceptionCode;
+  if (code != EXCEPTION_ACCESS_VIOLATION && code != 0xC00000FD) {
+    return EXCEPTION_CONTINUE_SEARCH;
+  }
+
+  const CONTEXT *c = ep->ContextRecord;
+  const DWORD eip = (DWORD)c->Eip;
+  const DWORD faultAddr = (ep->ExceptionRecord->NumberParameters >= 2)
+                              ? (DWORD)ep->ExceptionRecord->ExceptionInformation[1] : 0;
+  // Depth of the faulting thread's own stack, straight from its TEB. This is what separates
+  // the recursion from an ordinary bad pointer, and it is recorded either way.
+  const DWORD teb = __readfsdword(0x18);
+  const DWORD stackBase = *(const DWORD *)(teb + 0x04);
+  const DWORD stackLimit = *(const DWORD *)(teb + 0x08);
+  const DWORD depth = (stackBase > (DWORD)c->Esp) ? stackBase - (DWORD)c->Esp : 0;
+
+  // Capture policy. The faults worth a capture are: a stack overflow, any fault on the NULL
+  // page (a wild pointer), and any fault at all once this thread's stack is more than 1 MB
+  // deep - at that point whichever instruction finally faults, the recursion frames below it
+  // are the evidence. Everything else keeps the old filters, because IsBadReadPtr probes by
+  // faulting and logging those can wedge the client.
+  const BOOL overflow = (code == 0xC00000FD);
+  const BOOL nullPage = (code == EXCEPTION_ACCESS_VIOLATION && faultAddr < 0x10000);
+  const BOOL deep = (depth > 0x100000);
+  const DWORD eqBase = (DWORD)GetModuleHandleA(nullptr);
+  const BOOL inGame = (eip >= eqBase && eip < eqBase + 0x12C5000);
+  // No EIP filter any more. IsBadReadPtr probes by faulting on purpose, and the old filter
+  // let three of those crowd out the fatal fault, so the capture showed only noise. Every
+  // fault now gets one line in strict order; only the ones that can be the real crash get
+  // the expensive stack scan.
+  static volatile LONG seen = 0;
+  const LONG index = InterlockedIncrement(&seen);
+  if (index > 32) {
+    return EXCEPTION_CONTINUE_SEARCH;
+  }
+  char *buf = g_crashLogBuf;
+  const BOOL interesting = overflow || nullPage || deep || inGame;
+  int n = sprintf(buf,
+      "#%02d EXC %08X eip=%08X addr=%08X depth=%X esp=%08X ebp=%08X eax=%08X ecx=%08X ovf=%d null=%d game=%d" NMS_NL,
+      (int)index, (DWORD)code, eip, faultAddr, (unsigned)depth, (DWORD)c->Esp,
+      (DWORD)c->Ebp, (DWORD)c->Eax, (DWORD)c->Ecx,
+      overflow ? 1 : 0, nullPage ? 1 : 0, inGame ? 1 : 0);
+  // Every frame above ESP is intact, so the deepest bytes are the recursion. A fixed window
+  // lands inside one frame's locals when the stride is ~0x1400, so scan by content as well:
+  // list every word in the first 24 KB that is a code address in eqgame. A recursion repeats
+  // its return address at a fixed stride, which shows up as an obvious ladder of "st" values.
+  {
+    const DWORD esp = (DWORD)c->Esp;
+    const DWORD *sp = (const DWORD *)esp;
+    __try {
+      for (int i = 0; i < (interesting ? 32 : 0) && n < (int)sizeof(g_crashLogBuf) - 64; ++i) {
+        n += sprintf(buf + n, "  +%04X %08X" NMS_NL, i * 4, sp[i]);
+      }
+      if (interesting) {
+        n += sprintf(buf + n, "CODE WORDS IN [ESP, ESP+6000)" NMS_NL);
+      }
+      int hits = 0;
+      const int maxHits = interesting ? 96 : 0;
+      for (int i = 0; i < 0x1800 && hits < maxHits && n < (int)sizeof(g_crashLogBuf) - 64; ++i) {
+        const DWORD v = sp[i];
+        if (v >= baseAddress && v < baseAddress + 0x12C5000) {
+          n += sprintf(buf + n, "  +%04X %08X  st %08X" NMS_NL, i * 4, v,
+                       v - baseAddress + 0x400000);
+          ++hits;
+        }
+      }
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+  }
+
+  // The file handle is opened once at load: CreateFile inside a first-chance handler can
+  // deadlock on a loader lock the faulting thread already holds.
+  if (g_crashLog != INVALID_HANDLE_VALUE) {
+    DWORD wrote = 0;
+    WriteFile(g_crashLog, buf, (DWORD)n, &wrote, nullptr);
+    FlushFileBuffers(g_crashLog);
+  }
+  return EXCEPTION_CONTINUE_SEARCH;
+}
+
+// --- Evolving-group widening in the client's link body ----------------------
+// sub_7BBC50 builds the body field by field: "%05X" for the item id (widened to "%08X"
+// by the say-link patch), then "%1d%04X%02X" for is_evolving / evolve group / level.
+// The %04X argument is *the item id again* (item object +0xEC), not a real evolve group,
+// so any item id above 0xFFFF needs more than four digits. "%04X" pads and never
+// truncates: the body grows past 77, the reader (which consumes a fixed 77) leaves the
+// tail of the hash in front of the name ("53Blood Spotted Robe (Legendary)").
+// The server's own builder puts the item's LoreGroup there, which is 0 for these items,
+// so client-made links should send 0 too. Signature-guarded and fault-tolerant: only the
+// known build is patched, and any fault leaves the link merely a couple of characters long.
+static void ApplyEvolvingGroupLinkMask()
+{
+  __try {
+    const DWORD movAddr = (((DWORD)0x007BBDA7 - 0x400000) + baseAddress);
+    const unsigned char expected[6] = {0x8B, 0x86, 0xEC, 0x00, 0x00, 0x00}; // mov eax, [esi+0xEC]
+    unsigned char actual[6]        = {};
+    memcpy(actual, (const void *)movAddr, sizeof(actual));
+    if (memcmp(actual, expected, sizeof(expected)) != 0) {
+      return;
+    }
+
+    BYTE *cave = (BYTE *)VirtualAlloc(nullptr, 32, MEM_COMMIT | MEM_RESERVE,
+                                      PAGE_EXECUTE_READWRITE);
+    if (!cave) {
+      return;
+    }
+
+    BYTE code[] = {
+        0x8B, 0x86, 0xEC, 0x00, 0x00, 0x00,        // mov eax, [esi+0xEC]
+        0x25, 0x00, 0x00, 0x00, 0x00,              // and eax, 0  -> emit "0000" like the server
+        0xE9, 0x00, 0x00, 0x00, 0x00,              // jmp back (rel32)
+    };
+    // The rel32 operand starts at offset 12, immediately after the 0xE9 opcode at 11.
+    // Writing it at 11 overwrote the opcode itself, so the cave ran "mov eax,[esi+0EC];
+    // and eax,0" and then executed the four displacement bytes as instructions - which is
+    // exactly the wild jump to <cave>+0x11 (EIP always ends 0x0011, high half varying with
+    // where VirtualAlloc landed) and the reporter recursion behind every "client crash".
+    *(DWORD *)(code + 12) = (movAddr + 6) - ((DWORD)cave + 16);
+    memcpy(cave, code, sizeof(code));
+
+    BYTE redirect[6];
+    redirect[0] = 0xE9;
+    *(DWORD *)(redirect + 1) = (DWORD)cave - (movAddr + 5);
+    redirect[5] = 0x90;
+    PatchA((LPVOID)movAddr, redirect, 6);
+  }
+  __except (EXCEPTION_EXECUTE_HANDLER) {
+    // Leave the link two characters long rather than fail client load.
+  }
+}
+
 // --- Friend consider display patch ------------------------------------------
 // The consider renderer (sub_522E20, the OP_Consider 0x742b S->C handler's
 // worker) reads the faction byte at packet+8 and owns the full
@@ -2891,6 +3095,17 @@ void InitHooks() {
 
   InitOffsets();
   GetEQPath(gszEQPath);
+  // Diagnostic only, and off by default: a first-chance handler also sees the faults
+  // IsBadReadPtr raises internally on every probe, and writing files from exception
+  // context is not safe - it can wedge the client mid-render.
+  if (isCrashLoggerEnabled) {
+    NmsCrashLogOpen();
+    AddVectoredExceptionHandler(1, NmsCrashLogger);
+  }
+  // After the log is open so the arm result lands in the same file.
+  if (isStackOverflowCaptureEnabled) {
+    NmsArmStackOverflowCapture();
+  }
   InitializeCriticalSection(&gDetourCS);
   InitializeEvolvingTabPatch();
   InitializeConsiderGatePatch();
@@ -3111,12 +3326,42 @@ void InitHooks() {
     PatchA((DWORD *)var, (DWORD *)&varArray, 4);           // field-format ptr (4) -> "%08X"
     var = (((DWORD)0x009BFF6D - 0x400000) + baseAddress);
     PatchA((DWORD *)var, "\x25\x30\x38\x58", 4);           // write "%08X" into padding
+    // Required, despite looking vestigial. IDA shows 0xA1ACE0 as the base of an array that
+    // three UI tree geometry walkers index (dword_A1ACE0[v5[40]]), which made this look like a
+    // stray element-0 write; retested 2026-11-29 by disabling it and the client then failed to
+    // parse link bodies at all - the payload's zeros were printed as text and the teleport
+    // saylinks lost their opening bracket ("--> [00000000000000000000Telepo]"). Keep it.
     var = (((DWORD)0x00A1ACE0 - 0x400000) + baseAddress);
-    PatchA((DWORD *)var, "\x4F", 1);                       // link-related size const 58 -> 79
+    PatchA((DWORD *)var, "\x4F", 1);                       // link body size const 58 -> 79
+
     var = (((DWORD)0x004ED062 - 0x400000) + baseAddress);
     PatchA((DWORD *)var, "\x08", 1);                       // field stride 5 -> 8
     var = (((DWORD)0x004ED083 - 0x400000) + baseAddress);
     PatchA((DWORD *)var, "\x08", 1);                       // field stride 5 -> 8 (2)
+    // Make a client-built body structurally identical to the server's own links.
+    // sub_7BBC50 formats three fields the server leaves at zero - is_evolving, the evolve
+    // group (which it fills with the item id) and the evolve level - plus a computed hash.
+    // A body carrying those parses back and then crashes the client (wild jump through a
+    // truncated 64-bit pointer), while server-built bodies (SayLinkEngine: zeros there)
+    // render fine. Emit zeros: same 7 characters, so the body stays 77.
+    var = (((DWORD)0x00A023A4 - 0x400000) + baseAddress);
+    PatchA((DWORD *)var, "0000000", 8);                    // "%1d%04X%02X" -> seven zeros
+    {
+      BYTE *zeroHash = (BYTE *)VirtualAlloc(nullptr, 16, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+      if (zeroHash) {
+        memcpy(zeroHash, "00000000", 9);
+        var = (((DWORD)0x007BBE07 - 0x400000) + baseAddress);
+        PatchA((DWORD *)var, (DWORD *)&zeroHash, 4);       // hash "%08X" -> "00000000"
+      }
+    }
+  }
+
+  // The evolve-group slot is the one four-digit field in the body that the client fills with
+  // the item id: %04X pads but never truncates, so any id above 0xFFFF pushed the body to 79
+  // characters and the reader spilled the hash tail in front of the name. Masking it is
+  // independent of widening the reader, so it stays on even with the widening off.
+  if (isEvolvingLinkMaskEnabled) {
+    ApplyEvolvingGroupLinkMask();
   }
 
   // var = (((DWORD)0x006A3FB0 - 0x400000) + baseAddress);

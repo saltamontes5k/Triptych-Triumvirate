@@ -11,7 +11,7 @@ local prog = require("nms_progression")
 function event_say(e)
   if e.message:findi("ready") then
     local __dz = e.other:GetExpedition()
-    if __dz.valid then
+    if __dz.valid and __dz:GetZoneName() == "gukd" then
       e.other:MovePCDynamicZone(__dz:GetZoneID())
       return
     end

@@ -9,6 +9,7 @@
 //     the recipient count alone (the offer-capability gate was dropped 2026-11-12, a0a64bb04).
 
 #include "../common/global_define.h"
+#include "nms_craft_hoard.h"
 #include "nms_loot_offers.h"
 #include "nms_vault.h"
 
@@ -1593,7 +1594,9 @@ void NmsLootOfferHandleDecision(Client *c, const EQApplicationPacket *app)
 	if (action == NmsLootAction::ReturnToPasser) {
 		action = NmsLootAction::Pass;
 	}
-	if (action < NmsLootAction::Keep || action > NmsLootAction::Pass) {
+	// Craft (10) sits outside the 1-7 module band but is a real decision action.
+	if ((action < NmsLootAction::Keep || action > NmsLootAction::Pass)
+		&& action != NmsLootAction::Craft) {
 		c->Message(Chat::Red, "[NMS] Unknown loot action.");
 		return;
 	}
@@ -1848,6 +1851,26 @@ bool NmsLootOfferApply(Client *c, const NmsLootOffer &offer, NmsLootAction actio
 		}
 		DiscoverOfferItem(c, offer.item_id);
 		c->Message(Chat::White, "[NMS] %s added to your vault.", item_name.c_str());
+		safe_delete(inst);
+		return true;
+	}
+	case NmsLootAction::Craft: {
+		// The Craft Hoard holds plain recipe components only; a refusal (not a component,
+		// hoard full, rule off) re-offers exactly like a failed Vault does.
+		auto *inst = MakeLootItem(offer);
+		if (!inst) {
+			return false;
+		}
+		std::string refuse;
+		if (!NmsCraftHoardTryDepositInstance(c, inst, &refuse)) {
+			if (!refuse.empty()) {
+				c->Message(Chat::Red, "[NMS] %s", refuse.c_str());
+			}
+			safe_delete(inst);
+			return false;
+		}
+		DiscoverOfferItem(c, offer.item_id);
+		c->Message(Chat::White, "[NMS] %s stored in your craft hoard.", item_name.c_str());
 		safe_delete(inst);
 		return true;
 	}

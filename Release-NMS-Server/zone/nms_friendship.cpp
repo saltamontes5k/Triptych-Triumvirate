@@ -8,8 +8,8 @@
 // reference/nsqemu-spirit-shrouds/src/tob/opcodes.md). The server byte still
 // matters for the future dinput8 display hook, so a target on the considerer's
 // /friend list now cons Amiably (4) and every other player con carries
-// Indifferent (5); the 5 baseline is deliberate so the later spouse branch
-// (Ally = 1) stays distinguishable from a stranger on the wire.
+// Indifferent (5); the 5 baseline is deliberate so the spouse branch
+// (Ally = 1, nms_marriage.cpp) stays distinguishable from a stranger on the wire.
 //
 // The list is read once per zone-in and refreshed on OP_FriendsWho; no
 // consider ever queries the database. Custom:FriendConsiderAmiable gates it.

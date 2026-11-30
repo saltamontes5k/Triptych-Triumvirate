@@ -312,7 +312,7 @@ function event_death_complete(e)
 	eq.stop_timer("AEFire");
 	eq.stop_timer("Enrage");
 	eq.stop_timer("TankAEDMG");
-	--the Fabled kill flag: A Faded Memory (26000) spawns and grants
+	--the Fabled kill flag: A Little Bird (26000) spawns and grants
 	--SetSubflag('FNagafen','fabled_nagafen') on hail (user decision 2026-11-07)
 	memory.spawn(e, "FNagafen", "fabled_nagafen");
 	eq.world_emote(15, "The Fabled Nagafen memory has faded....for now.");

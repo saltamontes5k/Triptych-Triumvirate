@@ -1,9 +1,12 @@
 -- Aganetti_the_Keeper (295065)
 -- Request NPC for Inktu`Ta
 
+-- One canonical name: the expedition is created with the same string that
+-- DoesAnyPartyMemberHaveLockout() checks. DzLockout::IsSame() is an exact
+-- std::string compare, so a padded name would never match (2026-11-27).
 local inktuta = "Inktu'ta the Unmasked Chapel"
 local inktuta_raid = {
-	expedition = { name="Inktu'ta the Unmasked Chapel   ", min_players=1, max_players=54 },
+	expedition = { name=inktuta, min_players=1, max_players=54 },
 	instance   = { zone="inktuta", version=0, duration=eq.seconds("6h") },
 	compass    = { zone="qvic", x=-974.94, y=-1346.20, z=-500.81 },
 	safereturn = { zone="qvic", x=-1019.46, y=-1366.74, z=-492.12, h=256 },
@@ -14,7 +17,7 @@ function event_say(e)
   -- NMS: enter your active expedition directly (like the Echo projections)
   if e.message:findi("ready") then
     local __dz = e.other:GetExpedition()
-    if __dz.valid then
+    if __dz.valid and __dz:GetZoneName() == "inktuta" then
       e.other:MovePCDynamicZone(__dz:GetZoneID())
       return
     end

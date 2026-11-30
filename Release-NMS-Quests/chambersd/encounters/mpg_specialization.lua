@@ -65,6 +65,10 @@ function Boss_Spawn(e)
 end
 
 function Boss_Say(e)
+	if e.message:findi("test_flag") and e.other:Admin() > 80 then
+		local mpg_helper = require("mpg_helper");
+		mpg_helper.UpdateRaidTrialFlag(eq.get_characters_in_instance(eq.get_zone_instance_id()), this_bit);
+	end
 	if e.message:findi("hail") and not event_started then
 		e.self:Say("This is the Mastery of Specialization trial. You must demonstrate your ability to use your primary skills and fall back on your secondary skillset when necessary. Are you ready to [" .. eq.say_link("begin", false, "begin") .. "]?");
 	elseif e.message:findi("begin") and not event_started then

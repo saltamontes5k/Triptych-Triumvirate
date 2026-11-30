@@ -413,6 +413,17 @@ public:
 		uint32 value
 	);
 	bool CompleteSharedTaskAchievement(uint32 achievement_id);
+	std::string GetVergalidMissionUUID(uint32 task);
+	std::string GetVergalidEventLockout(const std::string& event);
+	bool AddVergalidEventLockout(const std::string& event);
+	bool HasVergalidEventLoot(const std::string& event);
+	bool ReceiveVergalidDoomingExile(Lua_Mob caster);
+	bool HasAshengateFaction(uint32 version, bool kindly);
+	bool HasAshengateVergalidMark();
+	bool ReconcileAshengateGive();
+	bool CommitAshengateSabotage();
+	bool ConsumeAshengateMark(int slot);
+	bool AshengateQualified(uint32 version);
 	std::string GetSharedTaskIdentity();
 	uint16 GetSharedTaskInstanceID(uint32 task_id, uint32 zone_id, uint32 zone_version);
 	bool IsSpiritShrouded();
@@ -555,6 +566,10 @@ public:
 	std::string GetBucketRemaining(std::string bucket_name);
 	void SetBucket(std::string bucket_name, std::string bucket_value);
 	void SetBucket(std::string bucket_name, std::string bucket_value, std::string expiration);
+	// NMS marriage (zone/nms_marriage.cpp): the ceremony NPC marries the two
+	// players it sees; IsMarried reads the character data bucket.
+	bool MarryTo(Lua_Client other);
+	bool IsMarried();
 	void GrantAllAAPoints();
 	void GrantAllAAPoints(uint8 unlock_level);
 	void GrantAllAAPoints(uint8 unlock_level, bool skip_grant_only);

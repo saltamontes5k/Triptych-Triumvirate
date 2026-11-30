@@ -862,9 +862,15 @@ bool Client::DoEvolveCheckProgression(EQ::ItemInstance &inst)
                         next_slot = FindNextFreeParcelSlotUsingMemory();
                 }
 
-		CharacterParcelsRepository::InsertMany(database, parcels);
-		SendParcelStatus();
-		SendParcelIconStatus();
+		// InsertMany formats "INSERT INTO character_parcels (...) VALUES " when the list is
+		// empty, which the server rejects with a 1064 syntax error. Every socket that
+		// carried its augment to the new item is skipped above, so a fully-carried
+		// evolution -- the common case -- leaves nothing to send.
+		if (!parcels.empty()) {
+			CharacterParcelsRepository::InsertMany(database, parcels);
+			SendParcelStatus();
+			SendParcelIconStatus();
+		}
 	}
 
 	CheckItemDiscoverability(new_inst->GetID());

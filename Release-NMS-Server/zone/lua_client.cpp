@@ -8,10 +8,13 @@
 #include <cerrno>
 
 #include "client.h"
+#include "vergalid_mission_lua.h"
+#include "nms_marriage.h"
 #include "nms_window.h"
 #include "dynamic_zone.h"
 #include "expedition_request.h"
 #include "lua_client.h"
+#include "tss_ashengate.h"
 #include "achievement_state_updates.h"
 #include "lua_expedition.h"
 #include "lua_npc.h"
@@ -3783,6 +3786,22 @@ void Lua_Client::SetBucket(std::string bucket_name, std::string bucket_value, st
 	self->SetBucket(bucket_name, bucket_value, expiration);
 }
 
+bool Lua_Client::MarryTo(Lua_Client other)
+{
+	Lua_Safe_Call_Bool();
+	Client *other_client = other;
+	if (!other_client) {
+		return false;
+	}
+	return Marriage::Marry(self, other_client);
+}
+
+bool Lua_Client::IsMarried()
+{
+	Lua_Safe_Call_Bool();
+	return Marriage::IsMarried(self->CharacterID());
+}
+
 void Lua_Client::GrantAllAAPoints()
 {
 	Lua_Safe_Call_Void();
@@ -4242,6 +4261,72 @@ luabind::object Lua_Client::GetKeyRing(lua_State* L)
 	return lua_table;
 }
 
+std::string Lua_Client::GetVergalidMissionUUID(uint32 task)
+{
+	Lua_Safe_Call_String();
+	return VergalidMission::UUID(*self, task);
+}
+
+std::string Lua_Client::GetVergalidEventLockout(const std::string& event)
+{
+	Lua_Safe_Call_String();
+	return VergalidMission::EventStatus(*self, event);
+}
+
+bool Lua_Client::AddVergalidEventLockout(const std::string& event)
+{
+	Lua_Safe_Call_Bool();
+	return VergalidMission::AwardEvent(*self, event);
+}
+
+bool Lua_Client::HasVergalidEventLoot(const std::string& event)
+{
+	Lua_Safe_Call_Bool();
+	return VergalidMission::EventLoot(*self, event);
+}
+
+bool Lua_Client::ReceiveVergalidDoomingExile(Lua_Mob caster)
+{
+	Lua_Safe_Call_Bool();
+	return VergalidMission::ReceiveDoomingExile(*self, caster);
+}
+
+bool Lua_Client::HasAshengateFaction(uint32 version, bool kindly)
+{
+	Lua_Safe_Call_Bool();
+	return TssAshengate::HasFaction(*self, version, kindly);
+}
+
+bool Lua_Client::HasAshengateVergalidMark()
+{
+	Lua_Safe_Call_Bool();
+	return TssAshengate::HasMark(*self);
+}
+
+bool Lua_Client::ReconcileAshengateGive()
+{
+	Lua_Safe_Call_Bool();
+	return TssAshengate::ReconcileGive(*self);
+}
+
+bool Lua_Client::CommitAshengateSabotage()
+{
+	Lua_Safe_Call_Bool();
+	return TssAshengate::CommitSabotage(*self);
+}
+
+bool Lua_Client::ConsumeAshengateMark(int slot)
+{
+	Lua_Safe_Call_Bool();
+	return TssAshengate::ConsumeMark(*self, slot);
+}
+
+bool Lua_Client::AshengateQualified(uint32 version)
+{
+	Lua_Safe_Call_Bool();
+	return TssAshengate::Qualified(*self, version);
+}
+
 luabind::scope lua_register_client() {
 	return luabind::class_<Lua_Client, Lua_Mob>("Client")
 	.def(luabind::constructor<>())
@@ -4327,6 +4412,17 @@ luabind::scope lua_register_client() {
 	.def("ClearZoneFlag", (void(Lua_Client::*)(uint32))&Lua_Client::ClearZoneFlag)
 	.def("CompleteAchievement", (bool(Lua_Client::*)(uint32))&Lua_Client::CompleteAchievement)
 	.def("CompleteSharedTaskAchievement", &Lua_Client::CompleteSharedTaskAchievement)
+	.def("GetVergalidMissionUUID", &Lua_Client::GetVergalidMissionUUID)
+	.def("GetVergalidEventLockout", &Lua_Client::GetVergalidEventLockout)
+	.def("AddVergalidEventLockout", &Lua_Client::AddVergalidEventLockout)
+	.def("HasVergalidEventLoot", &Lua_Client::HasVergalidEventLoot)
+	.def("ReceiveVergalidDoomingExile", &Lua_Client::ReceiveVergalidDoomingExile)
+	.def("HasAshengateFaction", &Lua_Client::HasAshengateFaction)
+	.def("HasAshengateVergalidMark", &Lua_Client::HasAshengateVergalidMark)
+	.def("ReconcileAshengateGive", &Lua_Client::ReconcileAshengateGive)
+	.def("CommitAshengateSabotage", &Lua_Client::CommitAshengateSabotage)
+	.def("ConsumeAshengateMark", &Lua_Client::ConsumeAshengateMark)
+	.def("AshengateQualified", &Lua_Client::AshengateQualified)
 	.def("GetSharedTaskIdentity", &Lua_Client::GetSharedTaskIdentity)
 	.def("GetSharedTaskInstanceID", &Lua_Client::GetSharedTaskInstanceID)
 	.def("IsSpiritShrouded", &Lua_Client::IsSpiritShrouded)
@@ -4788,6 +4884,8 @@ luabind::scope lua_register_client() {
 	.def("SetAccountBucket", (void(Lua_Client::*)(std::string,std::string,std::string))&Lua_Client::SetAccountBucket)
 	.def("SetBucket", (void(Lua_Client::*)(std::string,std::string))&Lua_Client::SetBucket)
 	.def("SetBucket", (void(Lua_Client::*)(std::string,std::string,std::string))&Lua_Client::SetBucket)
+	.def("MarryTo", &Lua_Client::MarryTo)
+	.def("IsMarried", &Lua_Client::IsMarried)
 	.def("SetClientMaxLevel", (void(Lua_Client::*)(int))&Lua_Client::SetClientMaxLevel)
 	.def("SetConsumption", (void(Lua_Client::*)(int, int))&Lua_Client::SetConsumption)
 	.def("SetDeity", (void(Lua_Client::*)(int))&Lua_Client::SetDeity)

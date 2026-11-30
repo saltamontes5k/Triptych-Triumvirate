@@ -82,6 +82,9 @@ local seen_unshrouded = {} -- char_id -> true (present last poll)
 local prepared = {}        -- char_id -> true once dressed
 local illusion_sent = {}   -- char_id -> true once the pot illusion went out
 local empty_polls = 0
+-- The shroud apply zones the client to itself; the trial has no golem during
+-- the decoy-zone reload, so hold the fail until the hop has settled.
+local shroud_grace_until = 0
 local poll_count = 0
 
 local function stage_number()
@@ -374,7 +377,7 @@ function event_timer(e)
 		local members = members_in_zone()
 		if #members == 0 then
 			empty_polls = empty_polls + 1
-			if empty_polls >= EMPTY_POLLS_TO_FAIL then
+			if empty_polls >= EMPTY_POLLS_TO_FAIL and os.time() >= shroud_grace_until then
 				fail_trial()
 			end
 			return
@@ -407,6 +410,7 @@ function event_timer(e)
 			if not in_form(client) then
 				if seen_unshrouded[id] then
 					client:ApplySpiritShroud(120125)
+					shroud_grace_until = os.time() + 15
 					dismiss_pets(client)
 					-- Live-like: the shroud strips the real character's buffs
 					-- (their haste / regen / shields would ride along otherwise).

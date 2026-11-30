@@ -31,7 +31,7 @@ function event_say(e)
   -- NMS: enter your active expedition directly (like the Echo projections)
   if e.message:findi("ready") then
     local __dz = e.other:GetExpedition()
-    if __dz.valid then
+    if __dz.valid and __dz:GetZoneName() == "kodtaz" then
       e.other:MovePCDynamicZone(__dz:GetZoneID())
       return
     end
@@ -303,7 +303,22 @@ function event_trade(e)
 
   if item_lib.check_turn_in(e.trade, {item1 = 60174}) then
     e.other:UpdateTaskActivity(task_ids.trusik_task, 16, 1)
-    e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'You've exceeded all my expectations. This key is only the first of what looks to be three needed... needed for what I wonder? I imagine you'll find out more as you continue your adventures. Seek out Brevik in the Abysmal Sea should you discover anything else. He is one of the Wayfarers Brotherhood's resident geomancer adepts. He's not yet fully skilled, but he has much in the way of knowledge of the craft already and learning more each day. He will no doubt have more information for you. For now, I bid you good luck and farewell, " .. e.other:GetCleanName() .. "!'")
+    if e.other:HasItem(60252) then
+      -- Sliver + Fragment: Tublik identifies the sliver and the Qvic barrier
+      -- weakens (restores Tublik_Narwethar.pl:249-257 behaviour).
+      e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'You've exceeded all my expectations. This key is only the first of what looks to be three needed... needed for what I wonder? I imagine you'll find out more as you continue your adventures. Seek out Brevik in the Abysmal Sea should you discover anything else. He is one of the Wayfarers Brotherhood's resident geomancer adepts. He's not yet fully skilled, but he has much in the way of knowledge of the craft already and learning more each day. He will no doubt have more information for you. For now, I bid you good luck and farewell, " .. e.other:GetCleanName() .. "!'")
+      if not e.other:HasItem(60176) then
+        e.other:SummonItem(60176) -- Sliver of the High Temple (Qvic barrier piece)
+      end
+      e.other:SetAccountBucket("god.flags.qvic", "1")
+      if not e.other:HasZoneFlag(Zone.qvic) then
+        e.other:SetZoneFlag(Zone.qvic)
+      end
+      e.other:Message(MT.LightBlue, "You feel the magic protecting Qvic has softened.")
+    else
+      e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'You have done well in the Temple, please return when you have recovered the fragment also.'")
+      e.other:SummonItem(60174) -- hand the sliver back until the fragment turns up
+    end
   end
   item_lib.return_items(e.self, e.other, e.trade)
 end

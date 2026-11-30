@@ -22,6 +22,7 @@
 #include "../common/strings.h"
 
 #include "dynamic_zone.h"
+#include "tss_ashengate.h"
 #include "queryserv.h"
 #include "quest_parser_collection.h"
 #include "string_ids.h"
@@ -71,6 +72,23 @@ void Client::Handle_OP_ZoneChange(const EQApplicationPacket *app) {
 		GetZoneModeString(zone_mode),
 		int(zone_mode)
 	);
+
+	// NMS: a shroud form change forces a client reconnect by sending a decoy
+	// zone id (1, or 2 when already in zone 1) while ZonePC parks the real
+	// destination in zonesummon_id / zonesummon_instance_id. RoF2 does not
+	// reliably echo that instance id back in OP_ZoneChange: without this the
+	// reload lands in the public version of the mission zone (or the decoy
+	// itself), global_player.pl strips the form on zone-in, and every McKenzie
+	// controller then fails the mission for having no members.
+	if (zone_mode == EvacToSafeCoords && zonesummon_id) {
+		if (zc->zoneID != zonesummon_id || zc->instanceID != zonesummon_instance_id) {
+			LogZoning(
+				"Client [{}] decoy reconnect resolved to zone [{}] instance [{}] (client reported zone [{}] instance [{}])",
+				GetCleanName(), zonesummon_id, zonesummon_instance_id, zc->zoneID, zc->instanceID);
+		}
+		zc->zoneID     = zonesummon_id;
+		zc->instanceID = static_cast<uint16>(zonesummon_instance_id);
+	}
 
 	uint16 target_zone_id = 0;
 	auto target_instance_id = zc->instanceID;
@@ -469,6 +487,8 @@ void Client::SendZoneCancel(ZoneChange_Struct *zc) {
 
 	//reset to unsolicited.
 	zone_mode = ZoneUnsolicited;
+	zonesummon_id = 0;
+	zonesummon_instance_id = 0;
 	// reset since we're not zoning anymore
 	bZoning = false;
 	// remove save position lock
@@ -504,6 +524,8 @@ void Client::SendZoneError(ZoneChange_Struct *zc, int8 err)
 
 	//reset to unsolicited.
 	zone_mode = ZoneUnsolicited;
+	zonesummon_id = 0;
+	zonesummon_instance_id = 0;
 	// reset since we're not zoning anymore
 	bZoning = false;
 	// remove save position lock
@@ -597,6 +619,7 @@ void Client::DoZoneSuccess(ZoneChange_Struct *zc, uint16 zone_id, uint32 instanc
 	zone_mode = ZoneUnsolicited;
 	m_ZoneSummonLocation = glm::vec4();
 	zonesummon_id = 0;
+	zonesummon_instance_id = 0;
 	zonesummon_ignorerestrictions = 0;
 
 	// this simply resets the zone shutdown timer
@@ -929,11 +952,13 @@ void Client::ZonePC(uint32 zoneID, uint32 instance_id, float x, float y, float z
 			m_Position = glm::vec4(x, y, z, heading);
 			m_ZoneSummonLocation = m_Position;
 			zonesummon_id = zoneID;
+			zonesummon_instance_id = instance_id;
 			zonesummon_ignorerestrictions = 1;
 			break;
 		case ZoneSolicited:
 			m_ZoneSummonLocation = glm::vec4(x, y, z, heading);
 			zonesummon_id = zoneID;
+			zonesummon_instance_id = instance_id;
 			zonesummon_ignorerestrictions = ignorerestrictions;
 			break;
 		case GateToBindPoint:
@@ -1084,8 +1109,9 @@ void Client::ZonePC(uint32 zoneID, uint32 instance_id, float x, float y, float z
 			gmg->instance_id = instance_id;
 			gmg->type = 0x01;				// '0x01' was an observed value for the type field, not sure of meaning
 
-			// we hide the real zoneid we want to evac/succor to here
+			// we hide the real zone/instance we want to evac/succor to here
 			zonesummon_id = zoneID;
+			zonesummon_instance_id = instance_id;
 
 			outapp->priority = 6;
 			FastQueuePacket(&outapp);
@@ -1125,6 +1151,7 @@ void Client::ZonePC(uint32 zoneID, uint32 instance_id, float x, float y, float z
 			{
 				m_ZoneSummonLocation = glm::vec4();
 				zonesummon_id = 0;
+				zonesummon_instance_id = 0;
 				zonesummon_ignorerestrictions = 0;
 				zone_mode = ZoneUnsolicited;
 			}
@@ -1476,6 +1503,15 @@ void Client::SetPEQZoneFlag(uint32 zone_id) {
 }
 
 bool Client::CanEnterZone(const std::string& zone_short_name, int16 instance_version) {
+	// Ashengate wings: check every invited member at zone-in (fork parity).
+	if (zone_short_name.empty() && zone && zone->GetZoneID() == TssAshengate::ZoneID) {
+		const auto* wing = TssAshengate::FindWing(zone->GetInstanceVersion());
+		if (wing && !TssAshengate::CanEnter(*this, *wing, zone->GetInstanceID())) {
+			return false;
+		}
+	}
+
+	//check some critial rules to see if this char needs to be booted from the zone
 	//check some critial rules to see if this char needs to be booted from the zone
 	//only enforce rules here which are serious enough to warrant being kicked from
 	//the zone

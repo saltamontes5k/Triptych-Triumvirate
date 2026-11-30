@@ -27,7 +27,11 @@ enum class NmsLootAction : uint32 {
 	Destroy = 6,
 	Pass = 7,
 	Refresh = 8, // /nmsloot: resend the pending list, no decision
-	ReturnToPasser = 9
+	ReturnToPasser = 9,
+	// EQS extension, outside the module's 1-7 band: send the item to the character's Craft
+	// Hoard (the Nautilus Vault window's tradeskill-only tab). The server refuses anything
+	// that is not a recipe component, and a refusal re-offers like a full vault does.
+	Craft = 10
 };
 
 struct NmsLootOffer {

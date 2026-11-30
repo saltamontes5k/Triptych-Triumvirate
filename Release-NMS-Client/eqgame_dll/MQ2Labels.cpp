@@ -8,6 +8,7 @@
 #include <sstream>
 #include <cstdint>
 #include "core_log.h"
+#include "hero_tab.h"
 
 
 // NMS: 3-letter abbreviations
@@ -318,6 +319,23 @@ typedef enum eStatEntry
 	eStatCapCR,
 	eStatCapDR,
 	eStatCapPR,
+	// Hero tab: per-class level, mirroring the server's StatEntry order (docs/hero-tab-port-plan.md).
+	eStatClassLevel1,
+	eStatClassLevel2,
+	eStatClassLevel3,
+	eStatClassLevel4,
+	eStatClassLevel5,
+	eStatClassLevel6,
+	eStatClassLevel7,
+	eStatClassLevel8,
+	eStatClassLevel9,
+	eStatClassLevel10,
+	eStatClassLevel11,
+	eStatClassLevel12,
+	eStatClassLevel13,
+	eStatClassLevel14,
+	eStatClassLevel15,
+	eStatClassLevel16,
 	eStatDummyValue,
 	eStatMax
 };
@@ -948,6 +966,42 @@ static std::string GetClassAbbreviationString()
 	return result;
 }
 
+// Hero tab (Class window): statEntries and ClassAbbr are file-local, so hero_tab.cpp reads them
+// through these accessors. Source: Rockin-Vik/NMS-Release hero_tab.cpp (docs/hero-tab-port-plan.md).
+uint32_t NMS_GetClassesBitmask()
+{
+	auto itr = statEntries.find(eStatClassesBitmask);
+	return itr == statEntries.end() ? 0u : static_cast<uint32_t>(itr->second);
+}
+
+int NMS_GetClassLevelRaw(int class_id)
+{
+	if (class_id < 1 || class_id > 16)
+		return 0;
+
+	auto itr = statEntries.find(static_cast<eStatEntry>(eStatClassLevel1 + class_id - 1));
+	return itr != statEntries.end() ? static_cast<int>(itr->second) : 0;
+}
+
+int NMS_GetClassLevel(int class_id)
+{
+	const int raw = NMS_GetClassLevelRaw(class_id);
+	if (raw != 0)
+		return raw;
+
+	// A class in play whose stat has not arrived yet: the on-screen level is the best guess.
+	// Callers asking about a class NOT in play must use NMS_GetClassLevelRaw.
+	if (pLocalPlayer && pLocalPlayer->Data.pSpawn)
+		return pLocalPlayer->Data.pSpawn->Level;
+
+	return 0;
+}
+
+const char* NMS_GetClassAbbr(int class_id)
+{
+	return (class_id >= 1 && class_id <= 16) ? ClassAbbr[class_id] : "???";
+}
+
 // NMS: Builds a multiline list of 3-letter class abbreviations from the multiclass bitmask for UI display.
 std::string EQDualManaLabelFunction(EQLabelTypes LabelID)
 {
@@ -1130,6 +1184,8 @@ PLUGIN_API BOOL OnRecvServerAuthStatLabelPacket(DWORD Type, PVOID Packet, DWORD 
 
 		statEntries[(eStatEntry)key] = val;
 	}
+
+	HeroTab_OnStatsUpdated();
 
 	if (pLocalPlayer)
 	{

@@ -14,7 +14,9 @@ sub EVENT_SPAWN {
 	# No other potimea boot has a spawn row for this npc, so the fleet's depop
 	# rule still holds for any future rows (static/farming instances must not
 	# carry a herald).
-	if ($instanceversion > 0 && $instanceversion != 9) {
+	# Same rule as global/A_Little_Bird.pl: depop inside any instance ($instanceid),
+	# except the Forsaken Hourglass boot (v9), whose herald is zone furniture.
+	if ($instanceid > 0 && $instanceversion != 9) {
 		$npc->Depop();
 	}
 }

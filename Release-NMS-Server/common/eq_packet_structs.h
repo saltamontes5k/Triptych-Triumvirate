@@ -1555,6 +1555,26 @@ enum StatEntry
 	statCapCR,
 	statCapDR,
 	statCapPR,
+	// Hero tab (multiclass): the per-class level shown in the Class window. A class the
+	// character holds reports the character level; a class it never took reports 0, which the
+	// client renders as available. Inserted BEFORE statDummyValue because SendBulkStatsUpdate
+	// transmits keys 0..statMax-2 -- a key after statDummyValue is never sent.
+	statClassLevel1,
+	statClassLevel2,
+	statClassLevel3,
+	statClassLevel4,
+	statClassLevel5,
+	statClassLevel6,
+	statClassLevel7,
+	statClassLevel8,
+	statClassLevel9,
+	statClassLevel10,
+	statClassLevel11,
+	statClassLevel12,
+	statClassLevel13,
+	statClassLevel14,
+	statClassLevel15,
+	statClassLevel16,
 	statDummyValue,
 	statMax
 };

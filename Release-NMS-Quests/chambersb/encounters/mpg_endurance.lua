@@ -84,6 +84,10 @@ function Start_Event(e)
 end
 
 function Boss_Say(e)
+	if e.message:findi("test_flag") and e.other:Admin() > 80 then
+		local mpg_helper = require("mpg_helper");
+		mpg_helper.UpdateRaidTrialFlag(eq.get_characters_in_instance(eq.get_zone_instance_id()), this_bit);
+	end
 	if e.message:findi("hail") and not event_started then
 		e.self:Say("This is the Mastery of Endurance trial. You must survive an endless onslaught of enemies for as long as necessary. Are you ready to [begin]?");
 	elseif e.message:findi("begin") and not event_started then

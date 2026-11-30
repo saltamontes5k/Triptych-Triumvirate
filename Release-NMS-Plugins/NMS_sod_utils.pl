@@ -168,7 +168,7 @@ my %SOD_OFFERS = (
     467064 => [[303118, ()]],                                       # Yvette Miller
     467075 => [[303119, ()]],                                       # Viktor Snowborn
     468057 => [[303116, ()]],                                       # Guard Ellery
-    456060 => [[303120, ()]],                                       # Diennic Lightheart
+    456060 => [[303120, ()], [304117, ()]],                         # Diennic Lightheart
     456059 => [[303121, ()], [303122, 303121], [303123, 303122]],   # Armsmaster Vohlen
     456067 => [[303124, ()]],                                       # Supplymaster Kibrek
     456106 => [[303125, ()]],                                       # Banesman Aalthene
@@ -183,7 +183,15 @@ my %SOD_OFFERS = (
     # Kunark / Field of Scale
     452147 => [[303020, ()], [303021, 303020], [303022, 303021],
                [303023, 303022], [303024, 303023],
-               [303062, ()]],                                       # Jaled`Dar
+               [303062, ()],
+               [304103, ()], [304112, ()],
+               [304119, ()], [304121, ()], [304122, ()]],            # Jaled`Dar
+    # Field of Scale -- Ring of Scale partisan set (v466, re-banded from
+    # nightstalker's 920197-920210; the five FoS dragons issue it).
+    452079 => [[304104, ()], [304105, ()], [304106, ()], [304107, ()],
+               [304120, ()], [304123, ()]],                          # Trakanon
+    452108 => [[304100, ()], [304101, ()]],                              # Severilous
+    452163 => [[304113, ()]],                                            # Emperor Ganak
     # Rathe
     476122 => [[303030, ()]],                                       # Sterik Gristmaker
     476115 => [[303031, 303030], [303032, 303031], [303033, 303032]],  # Nedsin Tabbels
@@ -410,6 +418,98 @@ sub SodRaidEnter {
     return 0;
 }
 
+# ---------------------------------------------------------------------------
+# Mission expeditions (v466): the re-authored nightstalker mission scenes
+# (Murdunk interception, Kithicor battle + refugee defense, Oceangreen
+# surge). The scene itself is driven lua-side by lua_modules/sod_scene.lua
+# off lua_modules/sod_missions.lua; the perl side handles request/zone-in
+# like the raids. Expeditions are 1-6 players (start gate 1) -- multiclass
+# solos run these alone.
+# ---------------------------------------------------------------------------
+my %SOD_MISSIONS = (
+    304114 => { name => "Murdunk's Last March", zone => 'korascian',
+                version => 61, zonein => [25, -1, 6] },
+    304115 => { name => 'Rain of Ruin', zone => 'oldkithicor',
+                version => 61, zonein => [-1500, 2200, 21] },
+    304116 => { name => 'Safe Passage', zone => 'oldkithicor',
+                version => 61, zonein => [-1500, 2200, 21] },
+    304118 => { name => 'The Undead Surge', zone => 'oceangreenvillage',
+                version => 61, zonein => [10, -20, 4] },
+    # v472: the five Field of Scale group missions (nightstalker re-authors).
+    304119 => { name => 'Audience with the Warmaster', zone => 'oldkurn',
+                version => 61, zonein => [-225, -23, 235] },
+    304120 => { name => 'The Brood of an Emperor', zone => 'oldkaesorab',
+                version => 61, zonein => [18, -34, 6] },
+    304121 => { name => 'The Price of Knowledge', zone => 'oldkaesoraa',
+                version => 61, zonein => [283, -2031, -154] },
+    304122 => { name => 'Defeat the Dragonbane Phalanx', zone => 'oldkurn',
+                version => 62, zonein => [-243, -139, 47] },
+    304123 => { name => 'An Impenetrable Shield', zone => 'oldkaesorab',
+                version => 62, zonein => [18, -34, 6] },
+);
+
+# Request a mission expedition for $task_id ('request' at the giver).
+sub SodMissionRequest {
+    my ($client, $task_id) = @_;
+    my $m = $SOD_MISSIONS{$task_id};
+    return 0 unless $m;
+
+    my $current = $client->GetExpedition();
+    if ($current) {
+        if ($current->GetName() eq $m->{name}) {
+            $client->Message(15, "Your expedition stands ready. Say 'ready' to enter.");
+        } else {
+            $client->Message(13, "You already hold a claim on another expedition.");
+        }
+        return 1;
+    }
+
+    my $dz = $client->CreateExpedition($m->{zone}, $m->{version},
+        6 * 60 * 60, $m->{name}, 1, 6);
+    if ($dz) {
+        $dz->AddReplayLockout(6 * 60 * 60);
+        $client->AssignTask($task_id, 0);
+        $client->Message(15, "$m->{name} is prepared. Say 'ready' to enter.");
+    } else {
+        $client->Message(13, "You are not yet able to claim that expedition.");
+    }
+    return 1;
+}
+
+# Zone the player into their held mission expedition.
+sub SodMissionEnter {
+    my ($client, $task_id) = @_;
+    my $m = $SOD_MISSIONS{$task_id};
+    return 0 unless $m;
+    my $dz = $client->GetExpedition();
+    return 0 unless $dz;
+    return 0 unless $dz->GetName() eq $m->{name};
+    my ($x, $y, $z) = @{$m->{zonein}};
+    $client->MovePCInstance($dz->GetZoneID(), $dz->GetInstanceID(), $x, $y, $z, 0);
+    return 1;
+}
+
+# Mission giver EVENT_SAY handler: 'request'/'ready'/'progress' consumed.
+sub SodMissionGiver {
+    my ($client, $task_id, $text) = @_;
+    my $m = $SOD_MISSIONS{$task_id};
+    return 0 unless $m;
+    return 0 unless $text =~ /hail|request|ready|progress/i;
+
+    if ($text =~ /progress/i) { SodReport($client); return 1; }
+    if ($text =~ /ready/i) {
+        return 1 if SodMissionEnter($client, $task_id);
+        $client->Message(13, "You hold no claim on that expedition. Say 'request'.");
+        return 1;
+    }
+    if ($text =~ /request/i) {
+        return SodMissionRequest($client, $task_id);
+    }
+    $client->Message(15, "$m->{name} awaits. Say 'request' to claim it, "
+        . "'ready' to enter once you hold it.");
+    return 1;
+}
+
 # Call from global_player.pl EVENT_TASK_COMPLETE.
 sub SodOnTaskComplete {
     my ($client, $task_id) = @_;
@@ -581,6 +681,7 @@ sub SodTaskGiver {
         foreach my $offer (@{$offers}) {
             my ($tid, @pres) = @{$offer};
             next if $SOD_RAIDS{$tid};   # raids go through 'request'
+            next if $SOD_MISSIONS{$tid};   # missions go through 'request' too
             next if $client->IsTaskCompleted($tid);
             next if $client->IsTaskActive($tid);
             my $ok = 1;
@@ -599,6 +700,17 @@ sub SodTaskGiver {
         my $hard = ($text =~ /request\s+hard/i) ? 1 : 0;
         foreach my $offer (@{$offers}) {
             my ($tid, @pres) = @{$offer};
+            if ($SOD_MISSIONS{$tid}) {
+                # v472 mission expeditions: same request flow, own identity
+                next if $client->IsTaskCompleted($tid);
+                next if $client->IsTaskActive($tid);
+                my $ok = 1;
+                foreach my $pre (@pres) {
+                    if (!_sod_prereq_met($client, $pre)) { $ok = 0; last; }
+                }
+                next unless $ok;
+                return SodMissionRequest($client, $tid);
+            }
             next unless $SOD_RAIDS{$tid};
             next if $client->IsTaskCompleted($tid);
             next if $client->IsTaskActive($tid);
@@ -617,7 +729,7 @@ sub SodTaskGiver {
     my $said = 0;
     foreach my $offer (@{$offers}) {
         my ($tid, @pres) = @{$offer};
-        my $title = $SOD_RAIDS{$tid}
+        my $title = ($SOD_RAIDS{$tid} || $SOD_MISSIONS{$tid})
             ? quest::saylink("request", 1, "[Request]") . " -- a raid awaits. "
               . quest::saylink("request hard", 1, "[Hard]")
               . " -- its harder thread."

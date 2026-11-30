@@ -14,14 +14,17 @@
 //   client -> server  0x140D  OP_NmsLootDecision 75B: offer id, item id, action, pass-to name
 //
 // Actions (module numbering, mirrored server-side): 1 Keep, 2 Sell, 3 Tribute, 4 Bank,
-// 5 Vault, 6 Destroy, 7 Pass (name), 9 Return. A decision removes its row locally; the server
-// re-sends the list when the action could not be carried out, which restores the row.
+// 5 Vault, 6 Destroy, 7 Pass (name), 9 Return, 10 Craft (send to the character's Craft
+// Hoard, an EQS extension). A decision removes its row locally; the server re-sends the
+// list when the action could not be carried out, which restores the row.
 //
 // Client-side rules ("<charname>_itemrules.ini" next to eqgame.exe, hailstone's convention):
-// Always Keep / Always Bank per item id, answered automatically when the list arrives, plus a
-// default for items with no rule (Ask / Keep / Bank). There are deliberately no sell rules and
-// no auto-sell default: the 150-byte offer entry carries no sell value, so an auto-sell of a
-// zero-value item would be refused, re-saved under a new offer id and answered again forever.
+// Always Keep / Always Bank / Always Craft per item id, answered automatically when the list
+// arrives, plus a default for items with no rule (Ask / Keep / Bank). There are deliberately
+// no sell rules and no auto-sell default: the 150-byte offer entry carries no sell value, so
+// an auto-sell of a zero-value item would be refused, re-saved under a new offer id and
+// answered again forever. Craft joins Keep/Bank because a refused hoard deposit re-offers
+// the same way (wrong item kind, hoard full).
 VOID CmdNmsLoot(PSPAWNINFO pChar, PCHAR szLine);
 
 class LootWnd : public CCustomWnd {
@@ -86,6 +89,7 @@ private:
         ACT_PASS    = 7,
         ACT_REFRESH = 8,   // /nmsloot: resend the pending list, no decision
         ACT_RETURN  = 9,
+        ACT_CRAFT   = 10,  // EQS: store in the character's Craft Hoard
     };
 
     struct PendingItem {
@@ -97,12 +101,12 @@ private:
         bool        passed_in; // raw name2 was set: this row arrived via Pass, so Pass returns it
     };
 
-    // A saved rule. Actions restricted to Keep (1) and Bank (4): both are always appliable
-    // (failure re-saves the offer for a benign retry); Sell is excluded for lack of a wire
-    // sell value (see class comment).
+    // A saved rule. Actions restricted to Keep (1), Bank (4) and Craft (10): all are always
+    // appliable (failure re-saves the offer for a benign retry); Sell is excluded for lack
+    // of a wire sell value (see class comment).
     struct RuleItem {
         uint32_t    item_id;
-        uint8_t     action; // ACT_KEEP or ACT_BANK
+        uint8_t     action; // ACT_KEEP, ACT_BANK or ACT_CRAFT
         std::string name;
     };
 
@@ -134,6 +138,7 @@ private:
     CButtonWnd* m_pSellBtn;
     CButtonWnd* m_pTributeBtn;
     CButtonWnd* m_pVaultBtn;
+    CButtonWnd* m_pCraftBtn;      // "Craft": send to the Craft Hoard
     CButtonWnd* m_pDestroyBtn;
     CButtonWnd* m_pPassBtn;       // was the Inspect button in the shared XML
     CButtonWnd* m_pBagAllBtn;     // "Keep All"

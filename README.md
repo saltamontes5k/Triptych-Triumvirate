@@ -6,6 +6,22 @@ LAN-oriented community server. Everything in this repo is tuned for play on a lo
 > **LAN only.** This release is intended for private/local-network play, of course it can be tweaked for network at discretion.
 
 ---
+### This update's changes (11/30)
+-more stability fixes esp regarding shroud and evolve code
+-arcade games don't look great but they work, added a slot machine game to the bazaar, plan to add more slot machines/arcade masters with zone specific pot
+-added handy class tab, handles both multiclass (for a price, same as what it costs at a big bird but in plat) and unshrouding
+-various progression fixes up to DoN, mostly regarding GoD
+-various quest fixes, blessing of gods rk 2 should be attainable for agnostics now, rk3-10 should be buyable for everyone (for now)
+-Moved Xeb to his void matching the NMS client loading art/monologue
+-scaffolding fixes Por/SoD/TSS mainly
+-npcs can now proc pet weapons among others, toggleable in rules, potentially very painful in raids but nice for pets
+-added tome tab and craft tab to store your ascendancy tomes and hoard your crafting items
+-bard song group items work in clickies
+-added battleclicky tab to nautilus vault, hold hostile-only clickies that will fire once on engage with hostile hit/nuke on a new target
+-made box of abu kar actually nice
+-8 races without robes now use heroic armor robes, color isn't always 100pct, toggleable in rules
+- simplstic marriage system in at docks in oasis, req lvl 65 and 2 silver rings and 2 bottles of kalish, needs extensive testing
+
 ### This update's changes (11/23)
 
 - Big one: Evolution tab works and now takes over what used to be the duty of the power source slot, you can evolve up to 3 worn items or socketed augs at once, see progress in your evolution tab
@@ -78,7 +94,7 @@ drops that folded together show their total count in the item name (e.g. "Bone C
 - Added a rule to gate gaining tradeskills from raidboss kills
 
 ### This update's changes (11/10)
-- compiled binaries removed from the repo - server exes, runtime dlls, map tools, all of it. Build from source (see Building); the client add-on builds from Release-NMS-Client too
+- Build from source (see Building); the client add-on builds from Release-NMS-Client too
 - lon card data (client-derived) removed from history too - one command puts it back from your own client: recreate-lon-data.bat <client-folder> (see Release-NMS-Server/docs/lon-card-data.md)
 - history scrubbed so the old binary blobs are gone for real, fresh clones are much lighter
 - the database zip and the maps are still included, nothing else moved
@@ -162,8 +178,6 @@ drops that folded together show their total count in the item name (e.g. "Bone C
   Daosheen, Freeport Arena, Corruption of Ro), Spirit Mark Armor, Arcstone, Tunare's Shrine,
   Black Orb of the Scrykin (rough, not quite completable, more scaffolding)
 - **GoD** — Qinimi events solo-requestable; Nalasrine stocks Muramite armor solvents
-- **Water theme** — First Ripple / Mal'zeth V'Tide questlines; **Echo of Memory renamed to
-  Triune of Fate** (matches modern upstream; client add-on + NPC updates)
 - **Heroic stats** — reworked to better represent actual classes, dinput8 also reflects this
 - **New rule** — `Custom:AllowAllClassesClickItems` (default **false**): let all classes click
   items regardless of class restrictions on click effects
@@ -176,8 +190,6 @@ drops that folded together show their total count in the item name (e.g. "Bone C
 - Added more waypoints to GoD, OoW
 - Added some holiday quest scaffolding
 - Added TBS/TSS quest placeholders, scaffolds
-- **Server binaries** rebuilt; **database re-sanitized** (housing, shroud state and guild
-  bank/ranks/tributes are now cleared as well)
 
 ### Earlier (9/9)
 
@@ -350,7 +362,7 @@ Honest state of the world, so you know what you are getting into:
   hooks are one of the biggest gaps in the content along with bad hps.
 - **DoN alternate currency** (radiant/ebon crystals) is not implemented yet.
 - **Shrouds and houses** are still being tuned, especially houses
-- Deity quests rank 3+ need to be put in
+- Deity quests rank 3+ need to be put in, current plat placeholder for 3+
 - Many OoW+ AAs don't do anything, there are broken swarm pet spells and broken spells in general
 - merchants LDoN-UF ranges have no or missing stock
 - you have to do everything again for travel achievements
@@ -359,18 +371,16 @@ Honest state of the world, so you know what you are getting into:
 - few silly OMM quests in, not properly level locked not properly tested
 - avatar of wing ring in poair is glitchy but completable
 - new librarian npc to act as offline guide for flagging, he's not 100pct correct on things yet
-- custom xeb (evil zeb) event in but needs finetuning/is buggy
 - tzvz can be cheesed for tradeskill grinding,
-- blessings of gods questline needs more tuning and some deities/agnostic line may not be completable yet
 - various npcs facing the wrong way, wrong appearance etc
-- Arcade added in hastily still needs buttons and doesn't work
 - curio traps in veeshan/poair (don't click the loot) has not been heavily tested
+- npcs in baz too close to walls
+- 8 robeless races robes aren't always the right color
+- loot rules 2-4 don't go through nmsloot
 
 ---
 
 ## Deity Quest
-
-Blessing of Gods is in, only rank 1 attainable for now. See Blessing of God NPC in bazaar for rank 1. for veeshaan/agnostic think of the one common gem unused for imbueds. Cleric merchant sells new imbued spell for Veeshan** You get these abilities without anything special, just upon question completion trigger automatically in combat. Will need tuning
 
 ## Deity Blessings — Proc Effect Chart
 
@@ -452,16 +462,16 @@ Rank I = idol hand-in as before (god-followers at the Bazaar keeper; agnostics: 
 - future plans for future xpansions/newbie quests at pok level - revamp these to pop-tier or better, especially zones that get looked over due to server's progression-style (crescent reach, eastern wastes, etc)
 - explorer path scaffold for ldon+ scaffold, only hero available right now
 - more quests for the Blessing of the gods line
+- make use of all those dials and jail area in potimeb/a
 - more 'monster' quests to grind tradeskills, also kill select raidbosses to raise skills ala the old non-graphical MUDs that inspired EQ
-- marriage system with live eq style con ally to spouse
 - nimbus and more illusion prizes
 - unique utility spells/aas
-- get arcade working when I remember to look at it, more card game fixes, fitting games for Crowe's
+- custom slot machine arcade game for crow's in qeynos, shadow haven, highpass hold and atiiki basement casinos
 - add ability to change religion at religious quest npc by giving them water of their religion
 - server rule opt in land rent and escrow with possible events like Georgist monopoly game 
 - way to attain trophies outside of gm summoning items
-- make shroud tab useful for multiclassing and shrouds
 - PoWar content and custom content, also a lvl 85 version of the zone if you are above 65
+- live like chapel marriage with custom marriage code
 
 ## Credits
 

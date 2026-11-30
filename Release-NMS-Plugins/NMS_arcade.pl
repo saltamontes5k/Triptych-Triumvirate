@@ -77,6 +77,19 @@ sub arcade_commas {
 
 sub _num { my ($v) = @_; return sprintf("%.0f", $v); }
 
+# Colours are ARGB with alpha 0xFF, i.e. values above 0x7FFFFFFF. The server
+# parses the canvas CSV with atoi (signed 32-bit), so an unsigned decimal like
+# 4278192344 overflows to INT_MAX and every fill came out as 50% white. Send the
+# same bits as a negative decimal instead: atoi parses it exactly and the server
+# casts the int back to uint32_t, giving the original ARGB.
+sub _argb {
+	my ($c) = @_;
+	return "0" unless defined $c;
+	my $v = $c + 0;
+	$v -= 4294967296 if $v > 2147483647;
+	return sprintf("%.0f", $v);
+}
+
 sub _data_key { my ($g, $cid, $n) = @_; return "arcade_${g}_${cid}_${n}"; }
 sub _lb_key { my ($g, $b) = @_; return "arcade_lb_${g}_${b}"; }
 
@@ -239,13 +252,13 @@ sub _piece {
 sub panel {
 	my ($self, $x, $y, $w, $h, $opts) = @_;
 	$opts //= {};
-	$self->_piece(join(",", 1, $x, $y, $w, $h, plugin::_num(plugin::arcade_color($opts->{fill}, 0xFF2A2416)), 0, $opts->{border_px} // 1, 0, ""));
+	$self->_piece(join(",", 1, $x, $y, $w, $h, plugin::_argb(plugin::arcade_color($opts->{fill}, 0xFF2A2416)), 0, $opts->{border_px} // 1, 0, ""));
 }
 
 sub rect {
 	my ($self, $x, $y, $w, $h, $opts) = @_;
 	$opts //= {};
-	$self->_piece(join(",", 2, $x, $y, $w, $h, plugin::_num(plugin::arcade_color($opts->{fill}, 0xFFFFFFFF)), $opts->{round} // 0, 0, 0, ""));
+	$self->_piece(join(",", 2, $x, $y, $w, $h, plugin::_argb(plugin::arcade_color($opts->{fill}, 0xFFFFFFFF)), $opts->{round} // 0, 0, 0, ""));
 }
 
 sub grid {
@@ -255,7 +268,7 @@ sub grid {
 	for my $row (0 .. $rows - 1) {
 		for my $col (0 .. $cols - 1) {
 			my $c = $color_fn ? $color_fn->($col, $row) : undef;
-			push @parts, ($row * $cols + $col) . "," . plugin::arcade_color($c, 0xFFFFFFFF) if defined $c;
+			push @parts, ($row * $cols + $col) . "," . plugin::_argb(plugin::arcade_color($c, 0xFFFFFFFF)) if defined $c;
 		}
 	}
 	my $action = $opts->{action} // 0;
@@ -275,26 +288,26 @@ sub grid {
 
 sub line {
 	my ($self, $x1, $y1, $x2, $y2, $c, $width) = @_;
-	$self->_piece(join(",", 4, $x1, $y1, $x2, $y2, plugin::_num(plugin::arcade_color($c, 0xFFFFFFFF)), $width // 1, 0, 0, ""));
+	$self->_piece(join(",", 4, $x1, $y1, $x2, $y2, plugin::_argb(plugin::arcade_color($c, 0xFFFFFFFF)), $width // 1, 0, 0, ""));
 }
 
 sub ring {
 	my ($self, $cx, $cy, $radius, $c, $width) = @_;
-	$self->_piece(join(",", 5, $cx, $cy, $radius, 0, plugin::_num(plugin::arcade_color($c, 0xFFFFFFFF)), $width // 2, 0, 0, ""));
+	$self->_piece(join(",", 5, $cx, $cy, $radius, 0, plugin::_argb(plugin::arcade_color($c, 0xFFFFFFFF)), $width // 2, 0, 0, ""));
 }
 
 sub text {
 	my ($self, $x, $y, $s, $opts) = @_;
 	$opts //= {};
 	$s = "$s";
-	$self->_piece(join(",", 6, $x, $y, 0, 0, plugin::_num(plugin::arcade_color($opts->{color}, 0xFFFFFFFF)), $opts->{size} // 14, $opts->{align} // 0, 0, $s));
+	$self->_piece(join(",", 6, $x, $y, 0, 0, plugin::_argb(plugin::arcade_color($opts->{color}, 0xFFFFFFFF)), $opts->{size} // 14, $opts->{align} // 0, 0, $s));
 }
 
 sub banner {
 	my ($self, $s, $c, $opts) = @_;
 	$opts //= {};
 	$s = "$s";
-	$self->_piece(join(",", 7, 0, $opts->{y} // 8, 0, 0, plugin::_num(plugin::arcade_color($c, 0xFFFFD700)), $opts->{size} // 24, ($opts->{pulse} ? 1 : 0), 0, $s));
+	$self->_piece(join(",", 7, 0, $opts->{y} // 8, 0, 0, plugin::_argb(plugin::arcade_color($c, 0xFFFFD700)), $opts->{size} // 24, ($opts->{pulse} ? 1 : 0), 0, $s));
 }
 
 sub label {
@@ -302,7 +315,7 @@ sub label {
 	$s = "$s";
 	my $w = length($s) * 8 + 14;
 	$w = 24 if $w < 24;
-	$self->_piece(join(",", 8, $x, $y, $w, 16, plugin::_num(plugin::arcade_color($c, 0xFF282C3C)), 0, 0, 0, $s));
+	$self->_piece(join(",", 8, $x, $y, $w, 16, plugin::_argb(plugin::arcade_color($c, 0xFF282C3C)), 0, 0, 0, $s));
 }
 
 sub clickable {
@@ -395,7 +408,11 @@ sub PIECE_LIMIT_GLOBAL { return $PIECE_LIMIT; }
 sub arcade_grid_piece {
 	my ($client, $win_id, $widget, $spec, $packed) = @_;
 	return unless $client;
-	$client->NMSWindowCanvasGrid($win_id, $widget, $spec, $packed);
+	# The server's grid CSV parser (AddCanvasGridCSV) requires a comma after
+	# EVERY field including the last one -- without it the whole grid piece is
+	# rejected and nothing is sent. That is why no grid ever drew (tic-tac-toe
+	# board, snake board). Keep the trailing comma.
+	$client->NMSWindowCanvasGrid($win_id, $widget, $spec . ",", $packed);
 }
 
 sub arcade_load {
@@ -440,23 +457,26 @@ sub arcade_draw_buttons {
 	my ($inst, $canvas) = @_;
 	return unless $inst->{buttons};
 	my $x = 12;
-	my $y = ($inst->{height} // 300) - 26;
+	my $y = ($inst->{height} // 300) - 28;
 	for my $btn (@{ $inst->{buttons} }) {
 		my ($label_src, $fn) = @$btn;
 		my %opts = @$btn;
 		my $enabled = 1;
 		if (ref($opts{enabled}) eq 'CODE') { $enabled = $opts{enabled}->($inst) ? 1 : 0; }
 		my $label = ref($label_src) eq 'CODE' ? $label_src->($inst) : "$label_src";
-		my $w = length($label) * 7 + 8;
-		$w = 28 if $w < 28;
-		$canvas->text($x + $w / 2, $y, $label, {
-			size => 13, align => 1,
-			color => $enabled ? 0xFFD9A641 : 0xFF6E6E6E,
+		my $w = length($label) * 7 + 16;
+		$w = 32 if $w < 32;
+		# live-client style: a small plate per button, coloured label, dimmed
+		# when the game says the action is not available right now
+		my $col = $enabled ? plugin::arcade_color($opts{color} // "gold", 0xFFD9A641) : 0xFF63636A;
+		$canvas->rect($x, $y - 4, $w, 21, {
+			fill => $enabled ? 0x33FFFFFF : 0x1AFFFFFF, round => 4,
 		});
+		$canvas->text($x + $w / 2, $y - 1, $label, { size => 12, align => 1, color => $col });
 		if ($enabled && ref($fn) eq 'CODE') {
-			$canvas->clickable($x - 2, $y - 3, $w + 4, 18, $fn);
+			$canvas->clickable($x - 1, $y - 5, $w + 2, 23, $fn);
 		}
-		$x += $w + 10;
+		$x += $w + 12;
 	}
 }
 

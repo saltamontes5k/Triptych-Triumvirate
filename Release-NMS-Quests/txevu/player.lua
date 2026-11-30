@@ -59,4 +59,16 @@ function event_enter_zone(e)
 		e.self:Message(MT.Default, "Illegal Bind!")
 		e.self:MovePC(69,840,70,0,0)
 	end
+
+	-- Belt-and-suspenders: entering Txevu after the Cipher (or with the zone
+	-- flag already set) writes the account bucket. The Qvic door handler also
+	-- writes it, but a door click can be consumed by native door handling
+	-- before the Lua handler sees the key item, so this cannot be missed.
+	local txevu_flag = tonumber(e.self:GetAccountBucket("god.flags.txevu")) or 0
+	if txevu_flag == 0 and (e.self:HasZoneFlag(297) or e.self:HasItem(60254)) then
+		if not e.self:HasZoneFlag(297) then
+			e.self:SetZoneFlag(297)
+		end
+		e.self:SetAccountBucket("god.flags.txevu", "1")
+	end
 end

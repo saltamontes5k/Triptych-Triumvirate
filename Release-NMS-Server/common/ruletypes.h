@@ -1219,6 +1219,8 @@ RULE_BOOL(Custom, 	MulticlassingEnabled, 					true, "Enable this to enable all m
 RULE_BOOL(Custom, 	UseDynamicAATimers, 					true, "Enable using dynamic AA timers. Required to deconflict multiclass AA timers")
 RULE_BOOL(Custom, 	DedupeAALines, 							true, "Collapse duplicate AA lines that share a name, showing and granting only the strongest line per name.")
 RULE_INT(Custom, 	MaxPlayerClasses, 						3,		"Highest number of classes a character may hold. Read by #multiclass, Client::AddExtraClass, NMS_multiclass_utils.pl and the class trainers; #multiclass forceadd can exceed it.")
+// Class tab (OP_HeroRequest) economy. Staff skip both this fee and the class cap.
+RULE_INT(Custom, 	HeroClassChangeCost, 					40000,	"Platinum charged to a player for one class add or remove through the client Class tab (OP_HeroRequest 0x1401). Default 40000 = the platinum equivalent of Big Bird's 10 Triune of Fate (1 ToF = 4000 plat). Staff (GM flag or GMAdmin+) are exempt from the fee and from MaxPlayerClasses. 0 = free. Quest/guildmaster/Big Bird paths are unaffected.")
 
 // Fellowships (native RoF2; see docs/rof2-fellowship.md)
 RULE_BOOL(Custom, 	Fellowships, 						false, 	"Enable the RoF2 fellowship system: membership, roster window, /fsay chat, campsites and vitality.")
@@ -1232,6 +1234,11 @@ RULE_INT(Custom, 	FellowshipRosterClass, 				0, 		"Which class the native fellow
 // client still renders its own player con until the dinput8 display hook lands.
 RULE_BOOL(Custom, 	FriendConsiderAmiable, 				true, 	"Consider characters on your friends list as Amiably. Player targets only.")
 
+// Spouse consider: the target whose charid matches the NMS_MarriageSpouse
+// character data bucket cons Ally, and every client also gets the beloved line.
+// Compiled default; no rule_values row is required.
+RULE_BOOL(Custom, 	SpouseConsiderAlly, 					true, 	"Consider your spouse as Ally and show the beloved line. Player targets only; the spouse is the NMS_MarriageSpouse data bucket.")
+
 // NMS windows / arcade (script-drawn client windows; see zone/nms_window.h)
 RULE_BOOL(Custom, 	NMSWindowEnabled, 					true, 	"Enable the NMSWindow script API (client:NMSWindowOpen etc). Clients without the patched dinput8.dll automatically get the plain-text chat fallback. Requires client dll for real windows.")
 RULE_INT(Custom, 	NMSWindowMaxWindows, 				8, 		"Maximum NMS windows a single player may have open at once. NMSWindowOpen refuses beyond this.")
@@ -1240,6 +1247,7 @@ RULE_INT(Custom, 	NMSWindowMaxEventsPerSec, 			30, 	"Window input events (button
 RULE_INT(Custom, 	NMSWindowMaxPacketsPerSec, 			60, 	"Window data packets sent per player per second; NMSWindowSend returns false while queued past this so scripts can retry next tick.")
 RULE_INT(Custom, 	NMSWindowCanvasPieces, 				290, 	"Maximum canvas draw pieces per game frame; the arcade library enforces this budget and the client renderer caps at the same count.")
 RULE_BOOL(Custom, 	NMSVaultScriptPanel, 				false, 	"Render the Nautilus Vault as the NMSWindow script panel (live-NMS style boxes). false = the classic native list window fed by VAULTDATA lines. Needs NMSWindowEnabled as well when true.")
+RULE_BOOL(Custom, 	NMSVaultBattleClicky, 				true, 	"Enable the Nautilus Vault BattleClicky page (slots 88-97): a hostile clicky (single-target or area) parked there fires at a new target on the owner's first melee, ranged, combat-ability or damaging-spell action against it, unless the target is mezzed, charmed, feared or fleeing. Each clicky still respects its item recast.")
 
 // Spirit Shrouds
 RULE_BOOL(Custom, 	ShroudsEnabled, 						true, "Enable the spirit-shroud system (Shrouds window and shroud forms).")
@@ -1297,6 +1305,19 @@ RULE_BOOL(Custom, 	NautilusVault,						true, "Enable the Nautilus Vault (#vault_
 RULE_BOOL(Custom, 	ProcLockerStacks,					true, "When true, the Nautilus Vault Proc Locker procs independently of the held weapon and its augs (all can proc in one swing). When false, the locker item replaces the held weapon's proc and suppresses its aug procs (reference behavior).")
 RULE_BOOL(Custom, 	ProcLockerModSlots,					true, "When true, Nautilus Vault slots 84-87 (the Foci/Skill Mod placeholders on the Proc Locker page) lend their item's skill mods, instrument mods, and focus effects - never stats or procs. Free-form: any non-container item can be parked, which is how a bard parks a second instrument.")
 
+// Craft Hoard (per-character tradeskill-only storage; Craft tab of the Nautilus Vault window,
+// #craft_* commands, and the loot-offer Craft action)
+RULE_BOOL(Custom, 	CraftHoard,							true, "Enable the Craft Hoard: the tradeskill-only storage behind the Nautilus Vault window's Craft tab (#craft_* commands) and the /nmsloot Craft action. Off = no hoard commands, no Craft tab data, and loot offers refuse the action.")
+RULE_INT(Custom, 	CraftHoardCapacity,					5000, "Maximum distinct stacks (rows) in one character's Craft Hoard. Identical items merge into one stack, so this caps variety, not unit count.")
+
+// Tome Hoard (per-character storage for the droppable tome family; Tome tab of the Nautilus Vault
+// window, #tome_* commands). Accepts "Illegible Tome of <tier> <class> Advancement" for the tiers
+// listed in TomeHoardTiers; the deciphered "Tome of Advancement - ... (tier)" items are not
+// included (add them with the item-name pattern when wanted).
+RULE_BOOL(Custom, 	TomeHoard,							true, "Enable the Tome Hoard: the droppable-tome storage behind the Nautilus Vault window's Tome tab (#tome_* commands). Off = no tome tab data and every deposit refused.")
+RULE_INT(Custom, 	TomeHoardCapacity,					100, "Maximum distinct stacks (rows) in one character's Tome Hoard. Identical tomes merge into one stack, so this caps variety, not unit count.")
+RULE_STRING(Custom, TomeHoardTiers,						"Greater,Exalted,Ascendant", "Tome tiers the Tome Hoard accepts, comma-separated (compiled default: all three drop tiers). Set 'Ascendant' to narrow the tab to Ascendant-tier tomes only.")
+
 // Loot distribution master rule: one switch for every loot style this server runs.
 //   0 = off: native corpse looting, nothing is stripped, no offers exist.
 //   1 = /nmsloot personal offers (needs the v375 table and a loot window client: our dinput8
@@ -1338,6 +1359,7 @@ RULE_REAL(Custom,   FrenzyScaleOnWeaponAmount,				3.0000000000000, "Add weapon d
 RULE_REAL(Custom,   MonkScaleOnWeaponAmount,				0.0000000000000, "Add weapon damage multiplied by this value to strikes & kicks")
 RULE_REAL(Custom,   MonkScaleOnHandFeetQuality,				.5, "Add Damage to strikes and kicks based on hand and foot item quality")
 RULE_BOOL(Custom,   ExcludeTempPetsFromProcChanceSPA,       false, "Enable this rule to prevent SE_ProcChance from affecting procs that spawn temporary pets")
+RULE_BOOL(Custom,   NPCWeaponModelProcs,                    true, "Let an NPC with an empty hand fire the combat proc of the weapon named by its appearance slot (npc_types.d_melee_texture1/2). Proc only: item stats, delay and augments are never applied.")
 RULE_BOOL(Custom,   BypassMulticlassStackConflict,			true, "Allow all of your class spells to stack")
 RULE_BOOL(Custom, 	ApplyPetAAToSwarm, 						true, "Apply 'Pet AAs' to Swarm Pets")
 RULE_INT(Custom, 	StaticInstanceVersion,					255, "Instances with the version will load as StaticInstanceTemplateVersion and have respawns disabled")
@@ -1469,6 +1491,14 @@ RULE_INT(Custom,    StarvationMaxGraceDeaths,               3,       "Starvation
 RULE_INT(Custom,    StarvationDeathMinLevel,                1,       "Starvation clock: characters below this level never accrue it (tutorial protection). 1 = everyone.")
 RULE_BOOL(Custom,   HousingTrophies,                        false,   "RoF2 personal housing trophies: the trophy window (0x51a9 open / 0x4b65 select / 0x756a toggle) activates hidden stat items 68733 (+45 AC, +20 heroic stamina) and 68736 (+400 HP/mana/endurance) while their placed source (68727 Trophy of the Landing, 68730 Trophy of the Giant) stands on the owner's estate. Max one per trophy item per estate; pickup or Store All clears the activation. Free tier: favor_cost is 0 in nms_housing_trophy_benefits -- paid favor billing (upstream reconstructs 75/250) is a separate follow-up and would be refused while absent. Fail-closed: false = the three opcodes stay unimplemented log-only. Seeded live by the v465 rule_values row.")
 RULE_BOOL(Custom,   HousingPets,                            false,   "RoF2 housing pets: a placed interior pet-profile item (nms_housing_placeable.pet_race set -- v466 seeds Holgresh 77408, Black Bear Cub 107152, White Nag Harness 51801) spawns a bound noncombat actor (0x21ea BindSpawn, row-id GUID) with the native Stay/Walk Around/Run Around/Follow Me/Play Dead item menu (0x51e3, action9 params 16175-16179 -- the label ids double as the client's dbstr category-28 text, no client changes). Interior zones only; containment is the zone bound itself. Owner-present authority revalidated every 5s, commands need the owner within 20 units, Follow drops to Stay when the owner leaves; pickup/Store All despawns. Walk/Run spiral 4-12 units around the placed pose over the collision map. Fail-closed: false = 0x51e3 stays log-only. Seeded live by the v466 rule_values row.")
+
+	// Heroic robes: the eight playable races whose Luclin model has no classic
+	// robe mesh receive a Hero's Forge robe model instead; the other eight
+	// playable races keep their classic robes. Players and robe-textured NPCs.
+	RULE_BOOL(Custom,   HeroicRobeFallback,                   false,  "Enable the Heroic robe fallback: chest items with material 10-16 on the eight robe-less races (barbarian, wood elf, half elf, dwarf, troll, ogre, halfling, Vah Shir) are sent a Hero's Forge robe model. The eight robe-capable races never enter the path. Rollback: set false.")
+	RULE_BOOL(Custom,   HeroicRobeColorMatch,                  true,   "Pick the Heroic robe model nearest to the item's tint colour (weighted RGB). false = always use Custom:HeroicRobeModel, which is useful for catalogue screenshots.")
+	RULE_INT(Custom,    HeroicRobeModel,                       11607,  "Heroic robe model used when Custom:HeroicRobeColorMatch is false or the item has no tint. 11607 = Heroic Argent (gold/cream in game), 11707 Sable, 11807 Purpure, 11907 Azure, 12007 Vert, 12107 Gules.")
+	RULE_BOOL(Custom,   HeroicRobeNpcFallback,                 true,   "Apply the same fallback to NPCs of the eight robe-less races whose npc_types.texture is 10-16 (robe texture). npc_types.herosforgemodel still wins.")
 
 RULE_CATEGORY_END()
 

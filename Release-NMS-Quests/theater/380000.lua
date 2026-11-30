@@ -3,11 +3,18 @@
 -- brings her an Inspiration looted from the Theater of Blood.
 local por = require("por_helper");
 
--- Inspirations of the six companions of Ayonae Ro (drop from the ToB encounter bosses).
+-- Inspirations of the six companions of Ayonae Ro. Each one is carried by a
+-- different Theater of Blood keeper, so the six names are the fragments'
+-- namesakes: the companions themselves are already dead and never spawn.
 local inspirations = { 52595, 52594, 52598, 52596, 52597, 52599 }
 
 local companions = {
-	"Cassindra", "Denon", "Ervaj", "Jonthan", "Rizlona", "Tuyen",
+	{ name = "Cassindra", boss = "Gnarlibramble" },
+	{ name = "Denon",     boss = "Maestro Tan`lor" },
+	{ name = "Ervaj",     boss = "Anastasia the Thought Drinker" },
+	{ name = "Jonthan",   boss = "Valik the Cruel" },
+	{ name = "Rizlona",   boss = "Vasella Fireblood" },
+	{ name = "Tuyen",     boss = "Mad Mary-Anne" },
 }
 
 -- The chime chain is complete once Arch Mage Galsin restores the final
@@ -21,7 +28,7 @@ function event_say(e)
 	if t:find("hail") then
 		e.self:Say("Do you hear it? The music has gone wrong. My companions and I came to the Theater of Blood to play for Ayonae Ro, but something has taken her, and now we are cursed. Will you help me free them?");
 	elseif t:find("what curse") then
-		e.self:Say("We are bound to this place. When one of us falls, a fragment of their inspiration lingers. Bring me such a fragment, and I can use it to open the way into the tower of Deathknell, where Ayonae Ro has withdrawn.");
+		e.self:Say("We are bound to this place. The keepers of this theater have taken our music for themselves - Gnarlibramble, Maestro Tan`lor, Anastasia the Thought Drinker, Valik the Cruel, Vasella Fireblood and Mad Mary-Anne. Each of them carries a fragment of one companion's inspiration. Slay them and bring me such a fragment, and I can use it to open the way into the tower of Deathknell, where Ayonae Ro has withdrawn.");
 	elseif t:find("what source") then
 		e.self:Say("The corruption comes from the same hand that has poisoned Sullon Zek's rage and closed the Plane of Music. Something is very wrong with the goddesses, and only by reaching Ayonae can we learn the truth.");
 	elseif t:find("deathknell") or t:find("enter") or t:find("tower") then
@@ -33,9 +40,9 @@ function event_say(e)
 			e.self:Say("The tower of Deathknell opens. Ayonae Ro waits above, and the music there has turned to something terrible.");
 		end
 	else
-		for _, name in ipairs(companions) do
-			if t:find(name:lower()) then
-				e.self:Say("That is one of my companions. Strike them down if you must, and bring me the inspiration they leave behind. It is the only way.");
+		for _, c in ipairs(companions) do
+			if t:find(c.name:lower()) then
+				e.self:Say(("%s's song lives on in %s now. Slay it and bring me back the inspiration it carries, or the tower will never open."):format(c.name, c.boss));
 				return;
 			end
 		end

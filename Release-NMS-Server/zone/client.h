@@ -655,6 +655,18 @@ bool RemoveItemByItemUniqueId(const std::string &item_unique_id, uint32 quantity
 	void LoadFriendState();
 	bool IsFriendName(const char *name) const;
 
+	// Spouse consider (Custom:SpouseConsiderAlly; zone/nms_marriage.cpp): the
+	// NMS_MarriageSpouse character bucket holds the spouse's charid, loaded at
+	// zone-in; a matching player target cons Ally and gets the beloved line.
+	void LoadMarriageState();
+	bool IsSpouseId(uint32 charid) const;
+	uint32 MarriageSpouseCharid() const { return m_spouse_charid; }
+	void SetMarriageSpouseCharid(uint32 spouse_charid);
+	void ClearMarriageSpouse();
+	// Divorce reclaims the ceremony gifts from both characters (inventory, bags,
+	// worn and bank slots) and clears the once-per-marriage gift flag.
+	void ReclaimWeddingGifts();
+
 	void OpenSpiritShrouds();
 	// Mission-scoped variant: only the listed template ids are offered (empty =
 	// the whole verified catalog). Same window, same protocol.
@@ -2051,8 +2063,8 @@ public:
 	void CheckEmoteHail(NPC* n, const char* message);
 
 	void HandleLDoNOpen(NPC *target);
-	void HandleLDoNSenseTraps(NPC *target, uint16 skill, uint8 type);
-	void HandleLDoNDisarm(NPC *target, uint16 skill, uint8 type);
+	void HandleLDoNSenseTraps(NPC *target, uint16 skill, uint8 type, bool vergalid_skill = false);
+	void HandleLDoNDisarm(NPC *target, uint16 skill, uint8 type, bool vergalid_skill = false);
 	void HandleLDoNPickLock(NPC *target, uint16 skill, uint8 type);
 	int LDoNChest_SkillCheck(NPC *target, int skill);
 
@@ -2748,6 +2760,11 @@ private:
 
 	glm::vec4 m_ZoneSummonLocation;
 	uint16 zonesummon_id;
+	// NMS: the real instance id behind a decoy-zone reconnect (shroud reloads
+	// send a fake zone id to force the RoF2 client to do a real zone-in). The
+	// client does not reliably echo it back, so the zone-change handler uses
+	// this instead of zc->instanceID for EvacToSafeCoords.
+	uint32 zonesummon_instance_id;
 	uint8 zonesummon_ignorerestrictions;
 	ZoneMode zone_mode;
 
@@ -2860,6 +2877,11 @@ private:
 	std::set<uint32_t>   m_spirit_shroud_aa_ranks;
 	std::shared_ptr<const SpiritShroud::Template> m_spirit_shroud_definition;
 	uint64_t             m_spirit_shroud_session_id = 0;
+	// Owns the ItemInstance objects whose raw pointers are embedded in the shroud
+	// inventory OP_CharInventory. The RoF2 encoder walks those pointers after the
+	// packet is queued (and SendAllPackets can defer that), so the instances must
+	// outlive SendShroudInventoryView(). Rebuilt on every view.
+	std::vector<std::unique_ptr<EQ::ItemInstance>> m_shroud_inventory_view;
 	bool                 m_fall_escrow = false;
 	bool                 m_fall_shrouded = false;
 	uint64_t             m_fall_run = 0;
@@ -2869,6 +2891,9 @@ private:
 	// Lower-cased /friend list names (friends table, type 1); loaded at zone-in
 	// and refreshed on OP_FriendsWho. Empty when the rule is off.
 	std::set<std::string> m_friend_names;
+	// Spouse charid from the NMS_MarriageSpouse character bucket (0 = unmarried);
+	// loaded once at zone-in by LoadMarriageState.
+	uint32 m_spouse_charid = 0;
 
 	bool bZoning;
 	bool tgb;
@@ -3105,6 +3130,10 @@ public:
 	void ShowZoneShardMenu();
 	void Handle_OP_ChangePetName(const EQApplicationPacket *app);
 	void Handle_OP_NMSWindowEvent(const EQApplicationPacket *app); // script windows, see nms_window.h
+	// stock RoF2 marketplace: the client asks for data when its window opens
+	void Handle_OP_MarketplaceRequest(const EQApplicationPacket *app);  // 0x356f
+	void Handle_OP_MarketplaceRequest2(const EQApplicationPacket *app); // 0x54e6
+	void Handle_OP_MarketplaceQuery(const EQApplicationPacket *app);    // 0x5bd5
 	bool IsFilteredAFKPacket(const EQApplicationPacket *p);
 	void CheckAutoIdleAFK(PlayerPositionUpdateClient_Struct *p);
 	void SyncWorldPositionsToClient(bool ignore_idle = false);

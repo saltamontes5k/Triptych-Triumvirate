@@ -3545,6 +3545,39 @@ int64_t Client::GetStatEntryValue(StatEntry label)
 			return GetEndurance();
 		case statClassesBitmask:
 			return GetClassesBits();
+		// Hero tab: per-class level. See docs/hero-tab-port-plan.md section 4 (P1).
+		case statClassLevel1:
+			return (GetClassesBits() & GetPlayerClassBit(1)) ? GetLevel() : 0;
+		case statClassLevel2:
+			return (GetClassesBits() & GetPlayerClassBit(2)) ? GetLevel() : 0;
+		case statClassLevel3:
+			return (GetClassesBits() & GetPlayerClassBit(3)) ? GetLevel() : 0;
+		case statClassLevel4:
+			return (GetClassesBits() & GetPlayerClassBit(4)) ? GetLevel() : 0;
+		case statClassLevel5:
+			return (GetClassesBits() & GetPlayerClassBit(5)) ? GetLevel() : 0;
+		case statClassLevel6:
+			return (GetClassesBits() & GetPlayerClassBit(6)) ? GetLevel() : 0;
+		case statClassLevel7:
+			return (GetClassesBits() & GetPlayerClassBit(7)) ? GetLevel() : 0;
+		case statClassLevel8:
+			return (GetClassesBits() & GetPlayerClassBit(8)) ? GetLevel() : 0;
+		case statClassLevel9:
+			return (GetClassesBits() & GetPlayerClassBit(9)) ? GetLevel() : 0;
+		case statClassLevel10:
+			return (GetClassesBits() & GetPlayerClassBit(10)) ? GetLevel() : 0;
+		case statClassLevel11:
+			return (GetClassesBits() & GetPlayerClassBit(11)) ? GetLevel() : 0;
+		case statClassLevel12:
+			return (GetClassesBits() & GetPlayerClassBit(12)) ? GetLevel() : 0;
+		case statClassLevel13:
+			return (GetClassesBits() & GetPlayerClassBit(13)) ? GetLevel() : 0;
+		case statClassLevel14:
+			return (GetClassesBits() & GetPlayerClassBit(14)) ? GetLevel() : 0;
+		case statClassLevel15:
+			return (GetClassesBits() & GetPlayerClassBit(15)) ? GetLevel() : 0;
+		case statClassLevel16:
+			return (GetClassesBits() & GetPlayerClassBit(16)) ? GetLevel() : 0;
 		case statMitigation:
 			return GetMitigationAC();
 		case statEvasion:

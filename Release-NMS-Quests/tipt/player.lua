@@ -1,3 +1,5 @@
+local task_ids = require('task_ids')
+
 function event_click_door(e)
   local door_id = e.door:GetDoorID()
   if door_id == 3 then -- Gate to Kyv Heartstriker area
@@ -15,13 +17,16 @@ function event_click_door(e)
       e.self:Message(MT.Red, "Despite your efforts, the barricade is solid.")
     end
   elseif door_id == 5 then -- obelisk zone out behind Master Stonespiritist Okkanu
-    -- if a player hasn't hailed Master Spiritist to get either temp or
-    -- permanent Tipt flag then the port out stone doesn't work for them
-    local qglobals = eq.get_qglobals(e.self) -- god_kodtaz_access currently represents permanent flag
-    local has_perm_flag = (qglobals.god_kodtaz_access and qglobals.god_kodtaz_access == "1")
-    local has_temp_flag = (eq.get_data(string.format("%s-god_tipt", e.self:CharacterID())) == "T")
+    -- The obelisk answers anyone Okkanu has attuned. The old god_kodtaz_access
+    -- qglobal and "<charid>-god_tipt" data key were never written by any script,
+    -- so the stone refused every non-GM. Key off the account bucket and the
+    -- tipt task that Okkanu actually sets instead.
+    local has_kt_flag = (tonumber(e.self:GetAccountBucket("god.flags.kt")) or 0) == 1
+    local has_okkanu_flag = (e.self:GetTaskActivityDoneCount(task_ids.tipt_task, 1) >= 1)
+    local has_completed_task = e.self:IsTaskCompleted(task_ids.tipt_task)
+    local is_gm = e.self:GetGM()
 
-    if not has_temp_flag and not has_perm_flag then
+    if not has_kt_flag and not has_okkanu_flag and not has_completed_task and not is_gm then
       e.self:Message(MT.Yellow, "Master Stonespiritist Okkanu glares at you as you touch the strangely runed obelisk.")
       return 1 -- prevent zone out
     end

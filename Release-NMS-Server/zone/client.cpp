@@ -16,6 +16,7 @@
 	Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 */
 #include "../common/global_define.h"
+#include "vergalid_mission_lua.h"
 #include <iostream>
 #include <string.h>
 #include <stdlib.h> 
@@ -91,6 +92,7 @@ extern volatile bool RunLoops;
 #include "../common/skill_caps.h"
 #include "client.h"
 #include "nms_vault.h"
+#include "nms_craft_hoard.h"
 #include "nms_window.h"
 #include "client_achievements.h"
 #include "reward_selection.h"
@@ -262,6 +264,7 @@ Client::Client() : Mob(
 	runmode = false;
 	linkdead_timer.Disable();
 	zonesummon_id = 0;
+	zonesummon_instance_id = 0;
 	zonesummon_ignorerestrictions = 0;
 	bZoning              = false;
 	m_lock_save_position = false;
@@ -578,6 +581,7 @@ Client::Client(EQStreamInterface *ieqs) : Mob(
 	runmode = false;
 	linkdead_timer.Disable();
 	zonesummon_id = 0;
+	zonesummon_instance_id = 0;
 	zonesummon_ignorerestrictions = 0;
 	bZoning              = false;
 	m_lock_save_position = false;
@@ -7394,6 +7398,8 @@ void Client::SendRespawnBinds()
 
 void Client::HandleLDoNOpen(NPC *target)
 {
+	if (target && VergalidMission::ReservedHazard(*target)) return;
+
 	if(target)
 	{
 		if(target->GetClass() != Class::LDoNTreasure)
@@ -7463,8 +7469,11 @@ void Client::HandleLDoNOpen(NPC *target)
 	}
 }
 
-void Client::HandleLDoNSenseTraps(NPC *target, uint16 skill, uint8 type)
+void Client::HandleLDoNSenseTraps(NPC *target, uint16 skill, uint8 type, bool vergalid_skill)
 {
+	if (target && VergalidMission::ReservedHazard(*target) &&
+		(!vergalid_skill || VergalidMission::HazardTarget(*this) != target)) return;
+
 	if(target && target->GetClass() == Class::LDoNTreasure)
 	{
 		if(target->IsLDoNTrapped())
@@ -7504,8 +7513,11 @@ void Client::HandleLDoNSenseTraps(NPC *target, uint16 skill, uint8 type)
 	}
 }
 
-void Client::HandleLDoNDisarm(NPC *target, uint16 skill, uint8 type)
+void Client::HandleLDoNDisarm(NPC *target, uint16 skill, uint8 type, bool vergalid_skill)
 {
+	const bool vergalid = target && VergalidMission::ReservedHazard(*target);
+	if (vergalid && (!vergalid_skill || VergalidMission::HazardTarget(*this) != target)) return;
+
 	if(target)
 	{
 		if(target->GetClass() == Class::LDoNTreasure)
@@ -7537,6 +7549,9 @@ void Client::HandleLDoNDisarm(NPC *target, uint16 skill, uint8 type)
 				target->SetLDoNTrapDetected(false);
 				target->SetLDoNTrapped(false);
 				target->SetLDoNTrapSpellID(0);
+				if (vergalid) {
+					target->SetEntityVariable(VergalidMission::DisarmedBy, std::to_string(CharacterID()));
+				}
 				MessageString(Chat::Skills, LDON_HAVE_DISARMED, target->GetCleanName());
 				break;
 			case 0:
@@ -7556,6 +7571,8 @@ void Client::HandleLDoNDisarm(NPC *target, uint16 skill, uint8 type)
 
 void Client::HandleLDoNPickLock(NPC *target, uint16 skill, uint8 type)
 {
+	if (target && VergalidMission::ReservedHazard(*target)) return;
+
 	if(target)
 	{
 		if(target->GetClass() == Class::LDoNTreasure)
@@ -15144,6 +15161,12 @@ int Client::GetMaxPlayerClasses()
 }
 
 bool Client::AddExtraClass(int class_id, bool ignore_limit) {
+	// A shroud snapshots class, race, spells and AAs and restores them later, so changing the
+	// class while shrouded corrupts what the shroud would restore (hero-tab-port-plan.md D5).
+	if (IsShrouded() || IsSpiritShrouded()) {
+		return false;
+	}
+
 	if (RuleB(Custom, MulticlassingEnabled) && class_id >= Class::Warrior && class_id <= Class::Berserker) {
 		int classes_bits = GetClassesBits();
 
@@ -15182,6 +15205,12 @@ bool Client::AddExtraClass(int class_id, bool ignore_limit) {
 }
 
 bool Client::RemoveExtraClass(int class_id) {
+	// See AddExtraClass: removing a class here would unscribe, untrain and eject against a
+	// shroud snapshot instead of the character's own state (hero-tab-port-plan.md D5).
+	if (IsShrouded() || IsSpiritShrouded()) {
+		return false;
+	}
+
     if (!(RuleB(Custom, MulticlassingEnabled) && class_id >= Class::Warrior && class_id <= Class::Berserker)) {
         LogDebug("Invalid usage of RemoveExtraClass");
         return false;

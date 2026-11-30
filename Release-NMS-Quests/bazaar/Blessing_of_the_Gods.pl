@@ -30,6 +30,9 @@ sub EVENT_SAY {
     my $task  = plugin::BlessingRank1Task($deity);
     my $status_link = quest::saylink("devotion", 1, "devotion");
     my $cause_link  = quest::saylink("cause", 1, "cause");
+    # Ranks III+ are bought rather than quested; the saylink is offered once the
+    # player has earned Rank II.
+    my $advance_link = quest::saylink("advance", 1, "bought");
     my $to    = plugin::BlessingDevotionTo($client);   # '' for Agnostic (no god named)
     my $of    = plugin::BlessingDevotionOf($client);   # '' for Agnostic
     # DEBUG (re-enable): uncomment the password branch below and change the
@@ -54,6 +57,20 @@ sub EVENT_SAY {
                 plugin::Whisper("Your devotion is bound. Now prove it: forge the blank idol of the Unaligned and bring it to me.");
             }
         }
+        return;
+    }
+    # Ranks III onward: bought from any Keeper of Devotion. Rank II is always
+    # earned -- the deity's favor, or all sixteen favors for the unaligned.
+    if ($text =~ /^\s*pay\s+plat/i) {
+        _bless_buy($client, $rank, 'plat');
+        return;
+    }
+    if ($text =~ /^\s*pay\s+triune/i) {
+        _bless_buy($client, $rank, 'triune');
+        return;
+    }
+    if ($text =~ /\badvance\b|\bbought\b/i) {
+        _bless_purchase_offer($client, $rank);
         return;
     }
     if ($text =~ /cause/i) {
@@ -94,7 +111,7 @@ sub EVENT_SAY {
                     plugin::Whisper("Your path is bound. Prove it, $name: forge the blank idol of the Unaligned (potter's wheel, then kiln -- the Plane of Knowledge tradeskill buildings will do) and deliver it to me. I have inscribed your [$status_link] upon your journal.");
                 }
             } elsif ($rank >= 2) {
-                plugin::Whisper("The gods have marked you, $name. Your devotion$to burns at Rank $rank. Show me your [$status_link]?");
+                plugin::Whisper("The gods have marked you, $name. Your devotion$to burns at Rank $rank. Show me your [$status_link]? The next rank may be [$advance_link], if you would rather not wait on the gods.");
             } elsif ($rank >= 1) {
                 plugin::Whisper("You carry Rank I of devotion, $name. Seek out " . plugin::BlessingFavorLocation($deity) . " and earn the deity's favor to awaken Rank II. Show me your [$status_link]?");
             } else {
@@ -109,7 +126,7 @@ sub EVENT_SAY {
             return;
         }
         if ($rank >= 2) {
-            plugin::Whisper("The gods have marked you, $name. Your devotion$to burns at Rank $rank. Show me your [$status_link]?");
+            plugin::Whisper("The gods have marked you, $name. Your devotion$to burns at Rank $rank. Show me your [$status_link]? The next rank may be [$advance_link], if you would rather not wait on the gods.");
         } elsif ($rank >= 1) {
             plugin::Whisper("The gods have marked you, $name. Seek out " . plugin::BlessingFavorLocation($deity) . " and earn the deity's favor to awaken Rank II. Show me your [$status_link]?");
         } elsif (!$task) {
@@ -202,4 +219,78 @@ sub EVENT_ITEM {
 
     plugin::Whisper("The Keeper accepts your offering with reverence. Go, $name, and be blessed.");
     quest::ding();
+}
+# ---------------------------------------------------------------------------
+# Rank purchases: Rank III onward, 20,000 platinum or five Triune of Fate.
+# Rank II is always earned; nothing here can buy it.
+# ---------------------------------------------------------------------------
+sub _bless_purchase_offer {
+    my ($client, $rank) = @_;
+    if ($rank < 2) {
+        my $deity = $client->GetDeity();
+        plugin::Whisper("Rank II is earned, never bought, $name -- "
+            . (plugin::BlessingIsAgnostic($deity)
+                ? "earn the favor of all sixteen gods."
+                : "earn the favor of " . plugin::BlessingDeityName($deity) . "."));
+        return;
+    }
+    unless (plugin::BlessingCanBuyRank($client)) {
+        plugin::Whisper("You already stand at the highest rank, $name.");
+        return;
+    }
+    my $next = $rank + 1;
+    plugin::Whisper("Rank $next of " . plugin::BlessingDevotionNoun($client)
+        . " can be bought rather than quested: " . plugin::BlessingBuyCostText() . ". Say "
+        . quest::saylink("pay plat", 1, "pay platinum") . " or "
+        . quest::saylink("pay triune", 1, "pay Triune of Fate") . ", $name.");
+}
+
+sub _bless_buy {
+    my ($client, $rank, $method) = @_;
+    if ($rank < 2) {
+        _bless_purchase_offer($client, $rank);
+        return;
+    }
+    unless (plugin::BlessingCanBuyRank($client)) {
+        plugin::Whisper("You already stand at the highest rank, $name.");
+        return;
+    }
+
+    if ($method eq 'triune') {
+        my $need = plugin::BlessingBuyTriune();
+        my $held = plugin::GetTriuneOfFate($client);
+        if ($held < $need) {
+            plugin::Whisper("You hold $held Triune of Fate, $name; the next rank asks for $need.");
+            return;
+        }
+        unless (plugin::SpendTriuneOfFate($client, $need)) {
+            plugin::Whisper("The Triune would not leave your purse, $name.");
+            return;
+        }
+        unless (plugin::BlessingBuyRank($client)) {
+            $client->AddAlternateCurrencyValue(6, $need);
+            plugin::Whisper("The offering could not be completed, $name. Your Triune of Fate is returned.");
+            return;
+        }
+    }
+    else {
+        my $need = plugin::BlessingBuyPlatinum();
+        my $held = int($client->GetCarriedMoney() / 1000);
+        if ($held < $need) {
+            plugin::Whisper("You carry $held platinum, $name; the next rank asks for $need, in coin on your person.");
+            return;
+        }
+        unless ($client->TakeMoneyFromPP($need * 1000, 1)) {
+            plugin::Whisper("The coin would not leave your purse, $name.");
+            return;
+        }
+        unless (plugin::BlessingBuyRank($client)) {
+            $client->AddMoneyToPP(0, 0, 0, $need);
+            plugin::Whisper("The offering could not be completed, $name. Your platinum is returned.");
+            return;
+        }
+    }
+
+    quest::ding();
+    plugin::Whisper("The Keeper accepts your offering. Your devotion deepens, $name.");
 }

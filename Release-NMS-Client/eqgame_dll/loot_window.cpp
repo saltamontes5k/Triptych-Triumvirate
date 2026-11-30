@@ -24,6 +24,7 @@ LootWnd::LootWnd() : CCustomWnd("NMSLootWnd") {
     m_pSellBtn       = (CButtonWnd*)GetChildItem("NMSLootSellBtn");
     m_pTributeBtn    = (CButtonWnd*)GetChildItem("NMSLootTributeBtn");
     m_pVaultBtn      = (CButtonWnd*)GetChildItem("NMSLootVaultBtn");
+    m_pCraftBtn      = (CButtonWnd*)GetChildItem("NMSLootCraftBtn");
     m_pDestroyBtn    = (CButtonWnd*)GetChildItem("NMSLootDestroyBtn");
     m_pPassBtn       = (CButtonWnd*)GetChildItem("NMSLootPassBtn");
     m_pBagAllBtn     = (CButtonWnd*)GetChildItem("NMSLootBagAllBtn");
@@ -226,9 +227,9 @@ void LootWnd::LoadRules() {
     if (m_iniPath.empty() || GetFileAttributesA(m_iniPath.c_str()) == INVALID_FILE_ATTRIBUTES) {
         return;
     }
-    const char* sections[] = { "AlwaysKeep", "AlwaysBank" };
-    const uint8_t actions[] = { ACT_KEEP, ACT_BANK };
-    for (int s = 0; s < 2; ++s) {
+    const char* sections[] = { "AlwaysKeep", "AlwaysBank", "AlwaysCraft" };
+    const uint8_t actions[] = { ACT_KEEP, ACT_BANK, ACT_CRAFT };
+    for (int s = 0; s < 3; ++s) {
         char names[32768] = { 0 };
         DWORD read = GetPrivateProfileStringA(sections[s], NULL, "", names, sizeof(names), m_iniPath.c_str());
         for (const char* k = names; k && *k && read; k += strlen(k) + 1) {
@@ -264,7 +265,9 @@ void LootWnd::SaveRules() const {
     }
     WritePrivateProfileStringA(NULL, NULL, NULL, m_iniPath.c_str()); // clear all sections
     for (const RuleItem& r : m_rules) {
-        const char* section = (r.action == ACT_BANK) ? "AlwaysBank" : "AlwaysKeep";
+        const char* section = (r.action == ACT_BANK) ? "AlwaysBank"
+                            : (r.action == ACT_CRAFT) ? "AlwaysCraft"
+                            : "AlwaysKeep";
         char ininame[32];
         sprintf(ininame, "%u", r.item_id);
         WritePrivateProfileStringA(section, ininame, r.name.c_str(), m_iniPath.c_str());
@@ -333,9 +336,11 @@ void LootWnd::MaybeSaveRule(const PendingItem& p, uint8_t action) {
     if (!m_pAlwaysCheck || m_pAlwaysCheck->Checked == 0) {
         return;
     }
-    if (action == ACT_KEEP || action == ACT_BANK) {
+    if (action == ACT_KEEP || action == ACT_BANK || action == ACT_CRAFT) {
         SetRule(p.item_id, p.name, action);
-        WriteChatf("[Loot] Always %s %s.", action == ACT_BANK ? "bank" : "keep", p.name.c_str());
+        WriteChatf("[Loot] Always %s %s.", action == ACT_BANK ? "bank"
+                                                : action == ACT_CRAFT ? "craft"
+                                                : "keep", p.name.c_str());
     }
 }
 
@@ -402,7 +407,7 @@ void LootWnd::PopulateRules() {
             int index = m_pRulesList->AddString(r.name.c_str(), 0xFFFFFFFF, (uint32_t)r.item_id, 0);
             CXStr szName(r.name.c_str());
             m_pRulesList->SetItemText(index, 1, &szName);
-            CXStr szAction(r.action == ACT_BANK ? "Bank" : "Keep");
+            CXStr szAction(r.action == ACT_BANK ? "Bank" : r.action == ACT_CRAFT ? "Craft" : "Keep");
             m_pRulesList->SetItemText(index, 2, &szAction);
             m_pRulesList->SetItemData(index, (uint32_t)r.item_id);
         }
@@ -529,6 +534,7 @@ int LootWnd::WndNotification(CXWnd* pWnd, unsigned int Message, void* data) {
         else if (LOOT_IS(m_pSellBtn))       DoAction(ACT_SELL);
         else if (LOOT_IS(m_pTributeBtn))    DoAction(ACT_TRIBUTE);
         else if (LOOT_IS(m_pVaultBtn))      DoAction(ACT_VAULT);
+        else if (LOOT_IS(m_pCraftBtn))      DoAction(ACT_CRAFT);
         else if (LOOT_IS(m_pDestroyBtn))    DoAction(ACT_DESTROY);
         else if (LOOT_IS(m_pPassBtn))       DoPass();
         else if (LOOT_IS(m_pBagAllBtn))     DoBulkAction(ACT_KEEP);

@@ -120,6 +120,16 @@ bool Lua_Door::GetDisableTimer() {
 	return self->GetDisableTimer();
 }
 
+void Lua_Door::SetOpenState(bool open) {
+	Lua_Safe_Call_Void();
+	self->SetOpenState(open);
+}
+
+bool Lua_Door::IsDoorOpen() {
+	Lua_Safe_Call_Bool();
+	return self->IsDoorOpen();
+}
+
 void Lua_Door::SetLockPick(uint32 pick) {
 	Lua_Safe_Call_Void();
 	self->SetLockpick(pick);
@@ -311,6 +321,7 @@ luabind::scope lua_register_door() {
 	.def("HasDestinationZone", (bool(Lua_Door::*)(void))&Lua_Door::HasDestinationZone)
 	.def("IsDestinationZoneSame", (bool(Lua_Door::*)(void))&Lua_Door::IsDestinationZoneSame)
 	.def("IsDoorBlacklisted", (bool(Lua_Door::*)(void))&Lua_Door::IsDoorBlacklisted)
+	.def("IsDoorOpen", (bool(Lua_Door::*)(void))&Lua_Door::IsDoorOpen)
 	.def("IsLDoNDoor", (bool(Lua_Door::*)(void))&Lua_Door::IsLDoNDoor)
 	.def("SetDisableTimer", (void(Lua_Door::*)(bool))&Lua_Door::SetDisableTimer)
 	.def("SetDoorName", (void(Lua_Door::*)(const char*))&Lua_Door::SetDoorName)
@@ -321,6 +332,7 @@ luabind::scope lua_register_door() {
 	.def("SetLocation", (void(Lua_Door::*)(float,float,float))&Lua_Door::SetLocation)
 	.def("SetLockPick", (void(Lua_Door::*)(uint32))&Lua_Door::SetLockPick)
 	.def("SetNoKeyring", (void(Lua_Door::*)(int))&Lua_Door::SetNoKeyring)
+	.def("SetOpenState", (void(Lua_Door::*)(bool))&Lua_Door::SetOpenState)
 	.def("SetOpenType", (void(Lua_Door::*)(uint32))&Lua_Door::SetOpenType)
 	.def("SetSize", (void(Lua_Door::*)(uint32))&Lua_Door::SetSize)
 	.def("SetX", (void(Lua_Door::*)(float))&Lua_Door::SetX)

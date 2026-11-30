@@ -18,6 +18,9 @@
 #include "MQ2Main.h"
 #include "nms_disc_bands.h"
 
+// Defined in _options.h, which only the eqgame.cpp translation unit pulls in.
+extern bool isListWndHooksEnabled;
+
 using namespace EQClasses;
 
 extern bool isToggleSpellBookOnScribeEnabled;
@@ -357,6 +360,96 @@ DETOUR_TRAMPOLINE_EMPTY(
 	class CXStr* __fastcall CListWnd__GetItemText_Trampoline(CListWnd*, void*, CXStr*, int, int)
 );
 
+// Non-faulting replacement for the Win32 IsBadReadPtr family. IsBadReadPtr *raises* an
+// access violation on the pointer it is testing and swallows it - every call costs a full
+// exception dispatch, and a faulting VEH sees each one. A list cell poisoned with 0xFE01
+// made this happen dozens of times per frame and the client stopped pumping messages.
+// VirtualQuery answers the same question without ever faulting.
+static BOOL NMS_BadPtr(const void *p)
+{
+	if (!p || (uintptr_t)p < 0x10000) {
+		return TRUE;
+	}
+	MEMORY_BASIC_INFORMATION mbi;
+	if (!VirtualQuery(p, &mbi, sizeof(mbi))) {
+		return TRUE;
+	}
+	return mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0;
+}
+
+static BOOL NMS_BadWritePtr(const void *p)
+{
+	if (!p || (uintptr_t)p < 0x10000) {
+		return TRUE;
+	}
+	MEMORY_BASIC_INFORMATION mbi;
+	if (!VirtualQuery(p, &mbi, sizeof(mbi))) {
+		return TRUE;
+	}
+	if (mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0) {
+		return TRUE;
+	}
+	return (mbi.Protect & (PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READWRITE |
+	                       PAGE_EXECUTE_WRITECOPY)) == 0;
+}
+
+// Every guard in this file uses the same two questions; route them through the non-faulting
+// implementations so no hook can put an exception dispatch on a per-frame path again.
+#define IsBadReadPtr(p, n)  NMS_BadPtr(p)
+#define IsBadWritePtr(p, n) NMS_BadWritePtr(p)
+
+// A list cell can be queried with a CXStr the caller never initialised. CXStr::operator=
+// releases whatever sits in Ptr first, so assigning into such a string frees a bogus
+// "pointer" (seen: 0x0000FE01), faults inside the client, and the detour's own
+// __except (EXCEPTION_EXECUTE_HANDLER) then swallows the fault and leaves the string half
+// written - which is how a cell write used to end in a corrupted window and a wild jump.
+// Only take the normal path when Ptr is null or readable; otherwise clear the field in
+// place, which is exactly the empty string the caller asked for.
+static void NMS_SetItemText(CXStr* pOut, const char* text)
+{
+	if (!pOut || IsBadWritePtr(pOut, sizeof(void*))) {
+		return;
+	}
+	if (pOut->Ptr && IsBadReadPtr(pOut->Ptr, 1)) {
+		char msg[160];
+		_snprintf_s(msg, sizeof(msg), _TRUNCATE,
+			"NMS: GetItemText dropped an uninitialised cell CXStr (Ptr=%p)\n", pOut->Ptr);
+		OutputDebugStringA(msg);
+		// Drop the poison *without* freeing it, then store the text normally. Returning here
+		// left the cell empty, the caller measured a zero column width, and the window asked
+		// for the cell again on the next pass - a livelock that looked like a hang, every
+		// iteration faulting on the same 0xFE01 IsBadReadPtr probe.
+		pOut->Ptr = nullptr;
+	}
+	SetCXStr(&pOut->Ptr, (PCHAR)text);
+}
+
+// The same hazard on the read side: a list can be asked for its cells while it is being torn
+// down, so GetXMLData() may be called through memory that is no longer a window, and ScreenID
+// can read as garbage (seen: 0x0000FE01). Handing that to GetCXStr faults inside strlen, and
+// the detour's __except then hides it. Validate before reading anything.
+static void NMS_GetListScreenID(CListWnd* pList, char* szScreenID, size_t outSize)
+{
+	szScreenID[0] = 0;
+	if (!pList || IsBadReadPtr(pList, sizeof(void*))) {
+		return;
+	}
+	CXMLData* pXml = nullptr;
+	__try {
+		pXml = pList->GetXMLData();
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER) {
+		return;
+	}
+	if (!pXml || IsBadReadPtr(pXml, sizeof(CXMLData))) {
+		return;
+	}
+	if (pXml->ScreenID.Ptr && !IsBadReadPtr(pXml->ScreenID.Ptr, 1)) {
+		GetCXStr(pXml->ScreenID.Ptr, szScreenID, (DWORD)outSize);
+	}
+}
+
+
 // CListWnd::SetColumnJustification detour to fix text alignment
 #define CListWnd__SetColumnJustification_x 0x853F10
 using SetColumnJustification_t = void(__fastcall*)(CListWnd*, void*, int, int);
@@ -419,9 +512,8 @@ static void RestoreBagNoDropState()
 static void __fastcall CListWnd__SetColumnJustification_Detour(CListWnd* pList, void* pEdx, int col, int justify)
 {
 	if (pList && (col == 2 || col == 3)) {
-		CXMLData* pXml = pList->GetXMLData();
 		char szScreenID[256] = { 0 };
-		if (pXml) GetCXStr(pXml->ScreenID.Ptr, szScreenID, 256);
+		NMS_GetListScreenID(pList, szScreenID, sizeof(szScreenID));
 		if (szScreenID[0] != 0 && _stricmp(szScreenID, "Character_List") == 0) {
 			justify = 0; // Force Left Justify
 		}
@@ -668,9 +760,9 @@ static bool NMS_ComputeSpellRowLvl(CListWnd* pList, void* pEdx, int row, const c
 	if (minLvl < 255) {
 		char szLvl[16];
 		sprintf_s(szLvl, "%d", minLvl);
-		SetCXStr(&pOut->Ptr, szLvl);
+		NMS_SetItemText(pOut, szLvl);
 	} else {
-		SetCXStr(&pOut->Ptr, "--");
+		NMS_SetItemText(pOut, "--");
 	}
 	return true;
 }
@@ -679,13 +771,12 @@ static class CXStr* __fastcall CListWnd__GetItemText_Detour(CListWnd* pList, voi
 {
 	if (pList && row >= 0) {
 		__try {
-			CXMLData* pXml = pList->GetXMLData();
 			char szScreenID[256] = { 0 };
-			if (pXml) GetCXStr(pXml->ScreenID.Ptr, szScreenID, 256);
+			NMS_GetListScreenID(pList, szScreenID, sizeof(szScreenID));
 
 			if (szScreenID[0] != 0 && _stricmp(szScreenID, "Character_List") == 0) {
 				if (col < 3) {
-					SetCXStr(&pOut->Ptr, "");
+					NMS_SetItemText(pOut, "");
 					return pOut;
 				}
 				if (col == 3) {
@@ -708,7 +799,7 @@ static class CXStr* __fastcall CListWnd__GetItemText_Detour(CListWnd* pList, voi
 						sprintf(szCombined, "%s", szLevel);
 					}
 					
-					SetCXStr(&pOut->Ptr, szCombined);
+					NMS_SetItemText(pOut, szCombined);
 					return pOut;
 				}
 			}
@@ -793,9 +884,8 @@ static class CTextureAnimation* __fastcall CListWnd__GetItemIcon_Detour(CListWnd
 {
 	if (pList && col < 3 && row >= 0) { 
 		__try {
-			CXMLData* pXml = pList->GetXMLData();
 			char szScreenID[256] = { 0 };
-			if (pXml) GetCXStr(pXml->ScreenID.Ptr, szScreenID, 256);
+			NMS_GetListScreenID(pList, szScreenID, sizeof(szScreenID));
 
 			if (szScreenID[0] != 0 && _stricmp(szScreenID, "Character_List") == 0) {
 				// Use Name-based lookup for reliability
@@ -1618,7 +1708,11 @@ static CXWnd* NMS_FindWndByScreenID(void* pWnd, const char* screenID, int depth 
 		CXMLData* pXml = ((CXWnd*)pWnd)->GetXMLData();
 		if (pXml && !IsBadReadPtr(pXml, 16)) {
 			char szID[256] = { 0 };
-			GetCXStr(pXml->ScreenID.Ptr, szID, 256);
+			// A window mid-teardown can still have a stale ScreenID; this walker runs on every
+			// window in the tree, so an unguarded read here faults on every pass.
+			if (pXml->ScreenID.Ptr && !IsBadReadPtr(pXml->ScreenID.Ptr, 1)) {
+				GetCXStr(pXml->ScreenID.Ptr, szID, 256);
+			}
 			if (szID[0] && !_stricmp(szID, screenID))
 				return (CXWnd*)pWnd;
 		}
@@ -2025,11 +2119,13 @@ bool InstallD3D9Hooks()
 					- 0x400000
 					+ baseAddress;
 
-				InstallDetour(
-					getItemIconAddr,
-					(GetItemIcon_t)CListWnd__GetItemIcon_Detour,
-					(GetItemIcon_t)CListWnd__GetItemIcon_Trampoline,
-					"CListWnd::GetItemIcon");
+				if (isListWndHooksEnabled) {
+					InstallDetour(
+						getItemIconAddr,
+						(GetItemIcon_t)CListWnd__GetItemIcon_Detour,
+						(GetItemIcon_t)CListWnd__GetItemIcon_Trampoline,
+						"CListWnd::GetItemIcon");
+				}
 
 				// -------------------------------
 				// CListWnd::GetItemText - shift name/level columns
@@ -2039,11 +2135,13 @@ bool InstallD3D9Hooks()
 					- 0x400000
 					+ baseAddress;
 
-				InstallDetour(
-					getItemTextAddr,
-					(GetItemText_t)CListWnd__GetItemText_Detour,
-					(GetItemText_t)CListWnd__GetItemText_Trampoline,
-					"CListWnd::GetItemText");
+				if (isListWndHooksEnabled) {
+					InstallDetour(
+						getItemTextAddr,
+						(GetItemText_t)CListWnd__GetItemText_Detour,
+						(GetItemText_t)CListWnd__GetItemText_Trampoline,
+						"CListWnd::GetItemText");
+				}
 
 
 				// -------------------------------
@@ -2072,11 +2170,13 @@ bool InstallD3D9Hooks()
 					- 0x400000
 					+ baseAddress;
 
-				InstallDetour(
-					setJustifyAddr,
-					(SetColumnJustification_t)CListWnd__SetColumnJustification_Detour,
-					(SetColumnJustification_t)CListWnd__SetColumnJustification_Trampoline,
-					"CListWnd::SetColumnJustification");
+				if (isListWndHooksEnabled) {
+					InstallDetour(
+						setJustifyAddr,
+						(SetColumnJustification_t)CListWnd__SetColumnJustification_Detour,
+						(SetColumnJustification_t)CListWnd__SetColumnJustification_Trampoline,
+						"CListWnd::SetColumnJustification");
+				}
 
 				// -------------------------------
 				// NMS: CMerchantWnd::DisplayBuyOrSellPrice - enable Sell button for bags

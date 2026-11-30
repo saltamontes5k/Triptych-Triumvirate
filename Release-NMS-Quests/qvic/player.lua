@@ -5,6 +5,15 @@ function event_enter_zone(e)
 	if (qglobals.god_qvic_access ~= nil and qglobals.god_qvic_access == "1" and e.self:HasZoneFlag(295)) then
 		eq.set_global("god_qvic_access","2",5,"F");
 	end
+
+	-- Belt-and-suspenders: reaching Qvic means the Sliver + Fragment barrier
+	-- was satisfied. The Kod'Taz/Yxtta enter-zone handler normally writes the
+	-- bucket, but a native door/zone-line transition can consume the event
+	-- before Lua sees the key items, so write it here too.
+	local qvic_flag = tonumber(e.self:GetAccountBucket("god.flags.qvic")) or 0
+	if qvic_flag == 0 and e.self:HasZoneFlag(295) then
+		e.self:SetAccountBucket("god.flags.qvic", "1")
+	end
 end
 
 function event_click_door(e)

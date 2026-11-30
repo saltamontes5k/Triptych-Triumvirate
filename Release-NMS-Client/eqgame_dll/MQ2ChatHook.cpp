@@ -21,6 +21,53 @@ GNU General Public License for more details.
 
 #include "MQ2Main.h"
 #include "vault_window.h"
+#include <intrin.h>
+
+
+// NMS: recursion probe for the chat link crash.
+//
+// A chat link the client can parse sends it into unbounded recursion until the stack is gone
+// (STATUS_STACK_OVERFLOW, EIP inside __chkstk). Every level comes back through this detour, so
+// counting depth here catches the loop while there is still stack to write a report with - and
+// returning stops it instead of dying.
+static volatile LONG g_chatDepth = 0;
+static volatile LONG g_chatDepthReported = 0;
+
+static void NmsReportChatRecursion(LONG depth, const char *msg)
+{
+	if (InterlockedExchange(&g_chatDepthReported, 1) != 0) {
+		return;
+	}
+
+	char buf[8192];
+	int n = sprintf_s(buf, sizeof(buf), "chat recursion depth %ld" "\r\n" "message: %.300s" "\r\n" "stack:" "\r\n", depth, msg ? msg : "(null)");
+	__try {
+		const DWORD *sp = (const DWORD *)_AddressOfReturnAddress();
+		for (int i = 0; i < 200 && n < (int)sizeof(buf) - 24; ++i) {
+			n += sprintf_s(buf + n, sizeof(buf) - n, "  %08X: %08X" "\r\n", (DWORD)(sp + i), sp[i]);
+		}
+	}
+	__except (EXCEPTION_EXECUTE_HANDLER) {
+	}
+
+	char path[MAX_PATH] = {};
+	if (GetModuleFileNameA(nullptr, path, MAX_PATH)) {
+		char *slash = strrchr(path, '\\');
+		if (slash) {
+			strcpy(slash + 1, "nms_recursion.txt");
+			HANDLE h = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+			if (h != INVALID_HANDLE_VALUE) {
+				DWORD wrote = 0;
+				WriteFile(h, buf, (DWORD)n, &wrote, nullptr);
+				CloseHandle(h);
+			}
+		}
+	}
+}
+
+struct NmsChatDepthGuard {
+	~NmsChatDepthGuard() { InterlockedDecrement(&g_chatDepth); }
+};
 
 class CChatHook 
 { 
@@ -28,6 +75,16 @@ public:
     VOID Trampoline(PCHAR szMsg, DWORD dwColor, bool EqLog, bool dopercentsubst); 
     VOID Detour(PCHAR szMsg, DWORD dwColor, bool EqLog, bool dopercentsubst) 
     { 
+        // See NmsReportChatRecursion: bail out before the stack dies instead of taking the
+        // client down, and record what the recursion looked like once.
+        const LONG nms_depth = InterlockedIncrement(&g_chatDepth);
+        NmsChatDepthGuard nms_guard;
+        if (nms_depth > 40) {
+            NmsReportChatRecursion(nms_depth, szMsg);
+            gbInChat = FALSE;
+            return;
+        }
+
         //DebugSpew("CChatHook::Detour(%s)",szMsg); 
         gbInChat = TRUE; 
 
@@ -37,9 +94,20 @@ public:
         BOOL Filtered=FALSE;
 
         // NMS: Nautilus Vault protocol lines (VAULTDATA|...) are machine data for the
-        // client add-on - consume them here and never show them in chat.
+        // client add-on - consume them here and never show them in chat. CRAFTDATA| is the
+        // Craft Hoard tab's burst and TOMESDATA| the Tome tab's; both are consumed the same way.
         if (szMsg && !strncmp(szMsg, "VAULTDATA|", 10)) {
             VaultWnd::OnIncomingChat(szMsg);
+            gbInChat = FALSE;
+            return;
+        }
+        if (szMsg && !strncmp(szMsg, "CRAFTDATA|", 10)) {
+            VaultWnd::OnCraftChat(szMsg);
+            gbInChat = FALSE;
+            return;
+        }
+        if (szMsg && !strncmp(szMsg, "TOMESDATA|", 10)) {
+            VaultWnd::OnTomeChat(szMsg);
             gbInChat = FALSE;
             return;
         }
