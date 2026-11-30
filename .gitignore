@@ -135,3 +135,5 @@ __pycache__/
 
 # --- Release DB snapshot: ships as a GitHub Release asset, never tracked ---
 Release-NMS-Server/database/*.zip
+!/recreate-lon-data.bat
+
