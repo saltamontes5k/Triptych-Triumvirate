@@ -1,4 +1,11 @@
 sub EVENT_SAY {
+	# The herald's own voice: bird-themed, but distinct from the newbie
+	# greeter (bazaar/A_Little_Bird.pl), which also answers to this name.
+	if ($text =~ /hail/i) {
+		quest::emote("tilts its head as if listening to a distant song");
+		quest::say("The song on the wind carries your name, $name. If you would test yourself against this place, say the word and I will open the way.");
+	}
+
 	plugin::OfferStandardInstance($zoneln, 1, 72, $zonesn);
 }
 
