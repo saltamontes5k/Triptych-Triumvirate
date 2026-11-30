@@ -347,7 +347,7 @@ SELECT 'v485 task text fixes (expect 4)' AS what,
   (SELECT COUNT(*) FROM tasks WHERE id=33 AND completion_emote LIKE '%made your way through Tipt%') AS value;
 SELECT 'v486 Destructive Protection unequippable (expect 12)' AS what, COUNT(*) AS value
   FROM items WHERE id IN (67736,67737,67738,67739,1067736,1067737,1067738,1067739,2067736,2067737,2067738,2067739) AND slots = 0;
-SELECT 'v486 Kod'taz see-all NPCs (expect 6)' AS what, COUNT(*) AS value
+SELECT 'v486 Kod''taz see-all NPCs (expect 6)' AS what, COUNT(*) AS value
   FROM npc_types WHERE id IN (293114,293115,293116,293117,293118,293119) AND see_invis = 100 AND see_improved_hide = 1;
 SELECT 'v487/v488 task variant turn-ins (expect >120)' AS what, COUNT(*) AS value
   FROM task_activities WHERE item_id_list REGEXP '(^|,)1[0-9]{6}' AND item_id_list REGEXP '(^|,)2[0-9]{6}';
@@ -365,9 +365,9 @@ SELECT 'v491 GoD base+enchanted heroics (expect 128)' AS what, COUNT(*) AS value
 
 SELECT 'v492 GoD guide clicky (expect 1)' AS what, COUNT(*) AS value
   FROM items WHERE id = 9015301 AND clickeffect = 7652;
-SELECT 'v493 Kod'taz 16h events (expect 3)' AS what, COUNT(*) AS value
+SELECT 'v493 Kod''taz 16h events (expect 3)' AS what, COUNT(*) AS value
   FROM spawn2 WHERE id IN (264345,45000632,137085) AND respawntime = 57600;
-SELECT 'v493 Kod'taz ground spawns all versions (expect 14)' AS what, COUNT(*) AS value
+SELECT 'v493 Kod''taz ground spawns all versions (expect 14)' AS what, COUNT(*) AS value
   FROM ground_spawns WHERE zoneid = 293 AND version = -1;
 SELECT 'v493 Forlorn Relic Devotees (expect 8 new spawns)' AS what, COUNT(*) AS value
   FROM spawn2 WHERE spawngroupID BETWEEN 39040 AND 39047;
