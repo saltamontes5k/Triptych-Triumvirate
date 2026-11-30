@@ -100,8 +100,9 @@ void Client::ReloadForShroudTransition(const char* why)
 	SetBucket("ShroudReturnPos", fmt::format("{:.2f},{:.2f},{:.2f},{:.2f},{}",
 		GetX(), GetY(), GetZ(), GetHeading(), static_cast<uint64_t>(std::time(nullptr))));
 
-	LogInfo("Client [{}] shroud transition reload ({}) at ({:.2f}, {:.2f}, {:.2f})",
-		GetCleanName(), why ? why : "form change", GetX(), GetY(), GetZ());
+	LogInfo("Client [{}] shroud transition reload ({}) at ({:.2f}, {:.2f}, {:.2f}) zone [{}] instance [{}]",
+		GetCleanName(), why ? why : "form change", GetX(), GetY(), GetZ(),
+		zone->GetZoneID(), GetInstanceID());
 
 	// Exactly upstream's call (nsqemu client_spirit_shroud.cpp:733):
 	//   MovePC(zone->GetZoneID(), zone->GetInstanceID(), x, y, z, heading, 1, EvacToSafeCoords)

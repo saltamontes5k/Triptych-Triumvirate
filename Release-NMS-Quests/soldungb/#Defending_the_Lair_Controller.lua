@@ -52,6 +52,9 @@ local state = "setup"
 local seen_unshrouded = {} -- char_id -> true (present last shroud poll)
 local start_countdown = -1 -- -1 = no dragon shrouded yet
 local empty_polls   = 0
+-- The shroud apply zones the client to itself; the lair is empty during the
+-- decoy-zone reload, so hold the fail until the hop has settled.
+local shroud_grace_until = 0
 local rez_countdown = REZ_POLLS
 
 local function party_alive()
@@ -115,6 +118,7 @@ local function shroud_work(members)
 			seen_unshrouded[id] = nil
 		elseif seen_unshrouded[id] then
 			client:ApplySpiritShroud(DRAGON_TEMPLATE)
+			shroud_grace_until = os.time() + 15
 			dismiss_pets(client)
 			-- Live-like: the shroud strips the real character's buffs so
 			-- nothing rides along into the hallucination.
@@ -196,7 +200,7 @@ function event_timer(e)
 		-- an abandoned lair is a lost lair
 		if #members == 0 then
 			empty_polls = empty_polls + 1
-			if empty_polls >= 2 then
+			if empty_polls >= 2 and os.time() >= shroud_grace_until then
 				fail_dream("The lair stands empty.")
 				return
 			end

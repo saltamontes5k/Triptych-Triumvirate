@@ -46,6 +46,9 @@ local seen_unshrouded = {} -- char_id -> true (present last shroud poll)
 local prepared      = {}   -- char_id -> true once the armor is worn
 local killed        = { [LEAPER_ID] = 0, [FIEND_ID] = 0, [ZOMBIE_ID] = 0 }
 local empty_polls   = 0
+-- The shroud apply zones the client to itself; no officer is present during
+-- the decoy-zone reload, so hold the empty-station fail until it has settled.
+local shroud_grace_until = 0
 
 local SIGNALS = { [10] = LEAPER_ID, [20] = FIEND_ID, [30] = ZOMBIE_ID }
 
@@ -193,7 +196,7 @@ function event_timer(e)
 			-- whatever -- an unattended purge is a lost purge
 			if #members == 0 then
 				empty_polls = empty_polls + 1
-				if empty_polls >= 2 then
+				if empty_polls >= 2 and os.time() >= shroud_grace_until then
 					fail_station("The Master Officers have left the station.")
 					return
 				end
@@ -219,6 +222,7 @@ function event_timer(e)
 			if client:GetRace() ~= 323 then
 				if seen_unshrouded[id] then
 					client:ApplySpiritShroud(STATION_SHROUD)
+					shroud_grace_until = os.time() + 15
 					dismiss_pets(client)
 					-- Live-like: the shroud strips the real character's
 					-- buffs so nothing rides along into the armor.

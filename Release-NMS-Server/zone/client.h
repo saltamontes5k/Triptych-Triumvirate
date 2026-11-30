@@ -2760,6 +2760,11 @@ private:
 
 	glm::vec4 m_ZoneSummonLocation;
 	uint16 zonesummon_id;
+	// NMS: the real instance id behind a decoy-zone reconnect (shroud reloads
+	// send a fake zone id to force the RoF2 client to do a real zone-in). The
+	// client does not reliably echo it back, so the zone-change handler uses
+	// this instead of zc->instanceID for EvacToSafeCoords.
+	uint32 zonesummon_instance_id;
 	uint8 zonesummon_ignorerestrictions;
 	ZoneMode zone_mode;
 
