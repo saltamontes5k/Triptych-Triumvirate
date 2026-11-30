@@ -182,6 +182,7 @@ Stock detail (syntax, subcommands) is documented locally in reference/GM Command
 | #suspendmulti | 150 | [Character Name One/Character Name Two/etc] [Days] [Reason] - Suspend multiple characters by name for specified number of days |
 | #takeplatinum | 200 | [Platinum] - Takes specified amount of platinum from you or your player target |
 | #task | 150 | (subcommand) - Task system commands |
+| #taskcredit | 100 | [task_id] [activity_id] [count] - Advance a task activity through the normal task system (probe/testing helper; GM `#kill` gives no task credit) |
 | #tim | 0 | Toggle Improved Models |
 | #traindisc | 150 | [level] - Trains all the disciplines usable by the target, up to level specified. (may freeze client for a few seconds) |
 | #tune | 100 | Calculate statistical values related to combat. |
@@ -290,6 +291,15 @@ A per-character, tradeskill-only storage tab of the Nautilus Vault window (table
 - `#craft_withdraw [item_id]` — withdraw a full stack (stack-size units, or one instance for non-stackables).
 
 The loot window's **Craft** button (action 10) runs the same deposit against a kill offer. The hoard is storage only — withdraw delivers the stack to your inventory for the combine.
+
+### Tome Hoard — `Custom:TomeHoard` (migration v536)
+A per-character storage tab of the Nautilus Vault window for the **droppable tome family only**: the `Illegible Tome of <tier> <class> Advancement` items (16 classes × 3 tiers = 48 ids, 121571–121618). Table `character_nms_tome_hoard`; capacity `Custom:TomeHoardCapacity` (default 100 distinct stacks); accepted tiers `Custom:TomeHoardTiers` (default `Greater,Exalted,Ascendant` — set it to `Ascendant` to narrow the tab to the Ascendant tier only, no rebuild needed). Identical tomes merge into one stack. Player-level commands, gated on the rule:
+
+- `#tome_page [n]` — open/refresh the Tome tab. The tab is one scrolling list of the whole hoard (one row per distinct stack, up to `Custom:TomeHoardCapacity`), so `n` is accepted for old macros but no longer selects a page.
+- `#tome_deposit` — deposit the cursor item; refuses anything outside the accepted tiers (including the *deciphered* `Tome of Advancement - ... (tier)` items), containers, augs, attuned items, and the vault key.
+- `#tome_withdraw [item_id]` — withdraw a full stack (stack-size units, or one instance for non-stackables).
+
+The hoard is storage only; withdraw delivers the stack to your inventory. The eligible-id count is logged once per zone process (`NmsTomeHoard: N droppable tome id(s) eligible for tiers [...]`) — expect 48 on healthy stock content; a zero means the item names or `Custom:TomeHoardTiers` do not match and every deposit will be refused.
 
 ### #soulmark — GMAdmin
 Add/remove the account CheaterFlag with a reason (#soulmark Add/Remove [Character] [Reason]).

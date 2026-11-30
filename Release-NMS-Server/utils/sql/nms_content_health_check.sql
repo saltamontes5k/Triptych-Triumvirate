@@ -385,6 +385,25 @@ SELECT 'v504 craft hoard primary key total cols (expect 2)' AS what, COUNT(*) AS
   WHERE table_schema = DATABASE() AND table_name = 'character_nms_craft_hoard'
     AND index_name = 'PRIMARY';
 
+SELECT 'v536 tome hoard table (expect 1)' AS what, COUNT(*) AS value
+  FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'character_nms_tome_hoard';
+SELECT 'v536 tome hoard primary key named cols (expect 2)' AS what, COUNT(*) AS value
+  FROM information_schema.statistics
+  WHERE table_schema = DATABASE() AND table_name = 'character_nms_tome_hoard'
+    AND index_name = 'PRIMARY'
+    AND column_name IN ('character_id', 'item_id');
+SELECT 'v536 tome hoard primary key total cols (expect 2)' AS what, COUNT(*) AS value
+  FROM information_schema.statistics
+  WHERE table_schema = DATABASE() AND table_name = 'character_nms_tome_hoard'
+    AND index_name = 'PRIMARY';
+-- The tier rule is the tunable copy of the compiled default; the eligible id
+-- count itself is logged by zone.exe at first tome-hoard use.
+SELECT 'v536 TomeHoardTiers (expect Greater,Exalted,Ascendant)' AS what, rule_value AS value
+  FROM rule_values
+ WHERE rule_name = 'Custom:TomeHoardTiers' AND ruleset_id = 1;
+SELECT 'v536 droppable tome items (expect 48)' AS what, COUNT(*) AS value
+  FROM items WHERE Name LIKE 'Illegible Tome of % Advancement';
+
 -- v525 NPC appearance-weapon procs (2026-11-28). Compiled default is true;
 -- the row is the tunable copy.
 SELECT 'v525 NPCWeaponModelProcs (expect true)' AS what, rule_value AS value

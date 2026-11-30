@@ -117,6 +117,7 @@ SET(zone_sources
     nms_waypoints.cpp
     nms_vault.cpp
     nms_craft_hoard.cpp
+    nms_tome_hoard.cpp
     nms_loot_offers.cpp
     nms_starvation.cpp
     nms_lon_session.cpp
@@ -352,6 +353,7 @@ set(gm_command_sources
     gm_commands/aggrozone.cpp
     gm_commands/ai.cpp
     gm_commands/craft.cpp
+    gm_commands/tome.cpp
     gm_commands/appearance.cpp
     gm_commands/appearanceeffects.cpp
     gm_commands/attack.cpp
@@ -490,6 +492,7 @@ set(gm_command_sources
     gm_commands/suspendmulti.cpp
     gm_commands/takeplatinum.cpp
     gm_commands/task.cpp
+    gm_commands/taskcredit.cpp
     gm_commands/traindisc.cpp
     gm_commands/tune.cpp
     gm_commands/undye.cpp

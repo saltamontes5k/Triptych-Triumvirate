@@ -772,6 +772,32 @@ CREATE TABLE IF NOT EXISTS `character_nms_craft_hoard` (
 	return s;
 }();
 
+// v536 (2026-11-29) -- Tome Hoard per-character droppable-tome storage table.
+// Twin: utils/sql/20261129_tome_hoard_v536.sql (keep in sync).
+// Rollback: utils/sql/20261129_tome_hoard_v536_rollback.sql
+static const std::string kTomeHoardSQL = [] {
+	std::string s;
+	s += R"TOMEHOARD536(-- Tome Hoard - per-character storage for the droppable tome family (v536).
+-- One row per distinct item id; qty accumulates on repeat deposits and the
+-- row is deleted when qty reaches 0. Access is via the Nautilus vault
+-- window's Tome tab and the #tome_* commands; the table holds only plain
+-- instances (no augs, no attunement) so a row can be rebuilt from
+-- item_id + qty + charges alone.
+-- Feature gates: Custom:TomeHoard (bool), Custom:TomeHoardCapacity (int,
+-- default 100 distinct stacks), Custom:TomeHoardTiers (string, compiled
+-- default 'Greater,Exalted,Ascendant'). The tier rule is read by the
+-- server, not by this migration; no item rows are seeded.
+-- Idempotent: world skips this migration once the table exists.
+CREATE TABLE IF NOT EXISTS `character_nms_tome_hoard` (
+  `character_id` int(10) unsigned NOT NULL,
+  `item_id` int(10) unsigned NOT NULL,
+  `qty` int(10) unsigned NOT NULL DEFAULT 0,
+  `charges` smallint(5) unsigned NOT NULL DEFAULT 1,
+  PRIMARY KEY (`character_id`, `item_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;)TOMEHOARD536";
+	return s;
+}();
+
 // v505 (2026-11-23) -- Legends of Norrath card-game PvP enabled.
 // Twin: utils/sql/20261123_lon_pvp_enabled_v505.sql (keep in sync).
 // Rollback: set Custom:LoNPvPEnabled back to 'false' (no schema change).
@@ -968,6 +994,26 @@ static const std::string kQeynosNobleFactionV527 = R"NMSNOBLE527(-- v527 (2026-1
 --
 -- Rollback: 20261128_qeynos_noble_faction_v527_rollback.sql
 UPDATE npc_types SET npc_faction_id = 0 WHERE id = 344316;)NMSNOBLE527";
+
+// ---------------------------------------------------------------------------
+// v535 (2026-11-29) -- Tutorial quest 2 ("... begins with the first steps.")
+// now teaches the Evolution tab instead of the Power Source slot. Content text
+// only; the behaviour is in Release-NMS-Quests/global/global_player.pl
+// (tutorial_ring_check). Twin: utils/sql/20261129_tutorial_evolution_tab_v535.sql.
+// ---------------------------------------------------------------------------
+static const std::string kTutorialEvolutionTabV535 = R"NMS535(
+UPDATE `tasks`
+SET `description` = 'Your journey continues!<br>[1,<br />Wear your <font color=''#00FF00''>Simple Ring of the Hero</font> in any equipment slot, then open the <font color=''#FFFF00''>Evolution</font> tab of your Inventory window and activate the ring there.<br />][2,<br />Keep the ring worn and active: as you gain experience it will eventually upgrade into a <font color=''#007BFF''>Simple Ring of the Hero (Enchanted)</font>.<br />][3,<br />The upgraded ring arrives inactive. Wear it and activate it in the <font color=''#FFFF00''>Evolution</font> tab again, and it will eventually upgrade into a <font color=''#FF8000''>Simple Ring of the Hero (Legendary)</font>.<br />][4,<br />The Iron Law of adventuring is that you must grow in power to succeed. Reach at least Level 51, your apex of power until you are ready to progress.<br>][5,<br />Throughout Norrath and beyond, you may encounter many <font color=''#FFFF00''>Heralds of the Triumvirate</font>. These projections of water can assist you in gaining access to a private pocket dimension of the memorable location which they are bound to. These private dimensions can be shared with up to five comrades, and are the only location where you can harvest the watery power needed for you to progress.<br />][6,<br />Challenge <font color=''#FFFF00''>Lord Nagafen</font> in his lair, found in Lavastorm. Remember that you must do so inside a private instance obtained from the <font color=''#FFFF00''>Herald of the Triumvirate</font>.<br />][7,<br />Challenge <font color=''#FFFF00''>Lady Vox</font> in her lair, found in Everfrost. Remember that you must do so inside a private instance obtained from the <font color=''#FFFF00''>Herald of the Triumvirate</font>.<br />]'
+WHERE `id` = 4;
+
+UPDATE `task_activities`
+SET `description_override` = 'Wear the Simple Ring of the Hero and activate it in the Evolution tab'
+WHERE `taskid` = 4 AND `activityid` = 0;
+
+SELECT 'v535_tutorial_evolution_tab' AS k,
+  (SELECT COUNT(*) FROM `tasks` WHERE `id` = 4 AND `description` LIKE '%Evolution%') AS task_text,
+  (SELECT COUNT(*) FROM `task_activities` WHERE `taskid` = 4 AND `activityid` = 0 AND `description_override` LIKE '%Evolution%') AS activity_text;
+)NMS535";
 
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
@@ -71435,6 +71481,41 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "empty",
 		.match = "",
 		.sql = kWeddingDocksV534,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v535 (2026-11-29) -- Tutorial quest 2 text: the Simple Ring of the Hero
+	// is upgraded through the Inventory window's Evolution tab now, not the
+	// Power Source slot (Custom:PowerSourceItemUpgrade is false; the ring is a
+	// real evolving item that accrues while worn and activated anywhere).
+	// Text only: tasks.description (task 4) and the activity-0 override.
+	// Behaviour: quests/global/global_player.pl, tutorial_ring_check.
+	// Twin: utils/sql/20261129_tutorial_evolution_tab_v535.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 535,
+		.description = "20261129_tutorial_evolution_tab_v535",
+		.check = "SELECT 'present' FROM tasks WHERE id = 4 AND description LIKE '%Evolution%' LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kTutorialEvolutionTabV535,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v536 (2026-11-29) -- Tome Hoard per-character droppable-tome storage.
+	// The Tome tab of the Nautilus Vault window holds the droppable tome
+	// family only ("Illegible Tome of <tier> <class> Advancement" for the
+	// tiers in Custom:TomeHoardTiers); the deciphered tomes are not accepted.
+	// Twin: utils/sql/20261129_tome_hoard_v536.sql (keep in sync).
+	// Rollback: utils/sql/20261129_tome_hoard_v536_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 536,
+		.description = "20261129_tome_hoard_v536",
+		.check = "SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='character_nms_tome_hoard'",
+		.condition = "empty",
+		.match = "",
+		.sql = kTomeHoardSQL,
 		.content_schema_update = false,
 	},
 };

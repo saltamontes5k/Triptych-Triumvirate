@@ -242,6 +242,7 @@ int command_init(void)
 		command_add("suspendmulti", "[Character Name One|Character Name Two|etc] [Days] [Reason] - Suspend multiple characters by name for specified number of days", AccountStatus::GMLeadAdmin, command_suspendmulti) ||
 		command_add("takeplatinum", "[Platinum] - Takes specified amount of platinum from you or your player target", AccountStatus::GMMgmt, command_takeplatinum) ||
 		command_add("task", "(subcommand) - Task system commands", AccountStatus::GMLeadAdmin, command_task) ||
+		command_add("taskcredit", "[task_id] [activity_id] [count] - Advance a task activity (probe helper)", AccountStatus::GMAdmin, command_taskcredit) ||
 		command_add("petname", "[newname] - Temporarily renames your pet. Leave name blank to restore the original name.", AccountStatus::GMAdmin, command_petname) ||
 		command_add("traindisc", "[level] - Trains all the disciplines usable by the target, up to level specified. (may freeze client for a few seconds)", AccountStatus::GMLeadAdmin, command_traindisc) ||
 		command_add("tim", "Toggle Improved Models", AccountStatus::Player, command_toggleimprovedmodels) ||
@@ -256,6 +257,9 @@ int command_init(void)
 		command_add("craft_page", "Open a Craft Hoard page of the Nautilus Vault", AccountStatus::Player, command_craft_page) ||
 		command_add("craft_deposit", "Deposit the cursor item into the Craft Hoard", AccountStatus::Player, command_craft_deposit) ||
 		command_add("craft_withdraw", "Withdraw a stack from the Craft Hoard by item id", AccountStatus::Player, command_craft_withdraw) ||
+		command_add("tome_page", "Open the Tome Hoard tab of the Nautilus Vault", AccountStatus::Player, command_tome_page) ||
+		command_add("tome_deposit", "Deposit the cursor item into the Tome Hoard", AccountStatus::Player, command_tome_deposit) ||
+		command_add("tome_withdraw", "Withdraw a stack from the Tome Hoard by item id", AccountStatus::Player, command_tome_withdraw) ||
 		command_add("marry", "Marry two players (GM officiant). Usage: #marry <player_one> <player_two>, or target one player and name the other", AccountStatus::QuestTroupe, command_marry) ||
 		command_add("divorce", "[player_name] - Divorce yourself (or a targeted player, for staff). Requires three confirmations", AccountStatus::Player, command_divorce) ||
 		command_add("nmsloot_decide", "Apply a /nmsloot decision (offer_id action [pass_to])", AccountStatus::GMAdmin, command_nmsloot_decide) ||

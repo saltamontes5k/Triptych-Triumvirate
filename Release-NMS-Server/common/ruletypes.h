@@ -1310,6 +1310,14 @@ RULE_BOOL(Custom, 	ProcLockerModSlots,					true, "When true, Nautilus Vault slot
 RULE_BOOL(Custom, 	CraftHoard,							true, "Enable the Craft Hoard: the tradeskill-only storage behind the Nautilus Vault window's Craft tab (#craft_* commands) and the /nmsloot Craft action. Off = no hoard commands, no Craft tab data, and loot offers refuse the action.")
 RULE_INT(Custom, 	CraftHoardCapacity,					5000, "Maximum distinct stacks (rows) in one character's Craft Hoard. Identical items merge into one stack, so this caps variety, not unit count.")
 
+// Tome Hoard (per-character storage for the droppable tome family; Tome tab of the Nautilus Vault
+// window, #tome_* commands). Accepts "Illegible Tome of <tier> <class> Advancement" for the tiers
+// listed in TomeHoardTiers; the deciphered "Tome of Advancement - ... (tier)" items are not
+// included (add them with the item-name pattern when wanted).
+RULE_BOOL(Custom, 	TomeHoard,							true, "Enable the Tome Hoard: the droppable-tome storage behind the Nautilus Vault window's Tome tab (#tome_* commands). Off = no tome tab data and every deposit refused.")
+RULE_INT(Custom, 	TomeHoardCapacity,					100, "Maximum distinct stacks (rows) in one character's Tome Hoard. Identical tomes merge into one stack, so this caps variety, not unit count.")
+RULE_STRING(Custom, TomeHoardTiers,						"Greater,Exalted,Ascendant", "Tome tiers the Tome Hoard accepts, comma-separated (compiled default: all three drop tiers). Set 'Ascendant' to narrow the tab to Ascendant-tier tomes only.")
+
 // Loot distribution master rule: one switch for every loot style this server runs.
 //   0 = off: native corpse looting, nothing is stripped, no offers exist.
 //   1 = /nmsloot personal offers (needs the v375 table and a loot window client: our dinput8

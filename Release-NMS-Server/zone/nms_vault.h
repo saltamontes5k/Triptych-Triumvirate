@@ -96,8 +96,9 @@ int NmsVaultLockerFocusList(Client *c, const EQ::ItemData **out, int max);
 void NmsVaultOnWindowEvent(Client *c, uint8 kind, uint16 action, uint32 value, uint32 window_id);
 int NmsVaultTryDepositInstance(Client *c, EQ::ItemInstance *inst);
 
-// Shared low-level helpers, exposed for the Craft Hoard (nms_craft_hoard.cpp). They carry the
-// vault's battle-tested cursor persistence and delivery behavior - do not reimplement them.
+// Shared low-level helpers, exposed for the Craft Hoard (nms_craft_hoard.cpp) and the Tome Hoard
+// (nms_tome_hoard.cpp). They carry the vault's battle-tested cursor persistence and delivery
+// behavior - do not reimplement them.
 EQ::ItemInstance *NmsVaultTakeCursorIfPersisted(Client *c);
 void NmsVaultRestoreTakenCursor(Client *c, EQ::ItemInstance *copy);
 bool NmsVaultDeliverToPlayer(Client *c, EQ::ItemInstance *inst);
