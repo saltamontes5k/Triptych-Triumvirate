@@ -230,12 +230,38 @@ drops that folded together show their total count in the item name (e.g. "Bone C
 
 | Folder | What it is |
 | --- | --- |
-| [`Release-NMS-Server/`](Release-NMS-Server/) | The server (EQEmu-based) source and the database dump |
+| [`Release-NMS-Server/`](Release-NMS-Server/) | The server (EQEmu-based) source; the database snapshot ships as a release asset |
 | [`Release-NMS-Client/`](Release-NMS-Client/) | `dinput8.dll` client add-on + the modified UI files |
 | [`Release-NMS-Quests/`](Release-NMS-Quests/) | Quest scripts (Perl / Lua) |
 | [`Release-NMS-Plugins/`](Release-NMS-Plugins/) | Perl plugins the quests depend on |
 
 Each folder has its own README with detailed instructions. Start with the server.
+
+## Repository history & releases
+
+This repo mirrors the project's real development history: each commit is a development commit
+(area prefix, with a body saying why), not a periodic whole-tree snapshot. That makes single
+features reviewable and portable — search for what you want and pull just that change:
+
+```
+git log --oneline --all --grep="housing"
+git show <sha>                 # inspect one change
+git cherry-pick <sha>          # pull it into your own fork
+git format-patch -1 <sha>      # or share it as a patch
+```
+
+Three things follow from that:
+
+- **The database snapshot is a release asset**, not a tracked file — download `release-peq.zip`
+  from the [latest release](https://github.com/saltamontes5k/Triptych-Triumvirate/releases) (see
+  Quick start below). Binaries were never tracked; build them from source.
+- **History was re-rooted once, on 2026-11-30.** Before that date the repo carried periodic
+  "content: refresh" snapshot commits in a separate lineage. That old lineage is preserved on the
+  `legacy/release-snapshots` branch (and its `release-2026-11-13` tag) if you need to compare.
+  Because of the re-root, GitHub cannot compute a diff against `tunaria/NMS-Release` even though
+  the code and credits trace there — upstream exchange here is patch-level, not shared ancestry.
+- Pull requests and issues are welcome, but merges happen in the development repo and land here
+  on the next release publish.
 
 ## What makes it different
 

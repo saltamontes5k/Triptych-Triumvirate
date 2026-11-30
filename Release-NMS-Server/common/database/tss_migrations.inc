@@ -13,7 +13,7 @@ inline const std::string kTssMigrationV512 = [] {
 -- (manifest max and live custom_version were both 511 when this was staged;
 -- versions 512-520 are the reserved TSS batch).
 --
--- Source: <dev-tree>\tmp\db-fork @ 16bc415,
+-- Source: upstream db-fork @ 16bc415,
 --   migrations/tss-ashengate-wings/00-ASHENGATE-PROGRESSION-SCHEMA.sql.
 -- Scope: the four SQL state tables behind the Ashengate wings event-credit and
 --   mark/lockout design. The per-event lockout and mark-consumption logic is
@@ -90,7 +90,7 @@ inline const std::string kTssMigrationV513 = [] {
 -- common/database/database_update_manifest_custom.cpp and has NOT been applied.
 -- Wire it as v513 only after re-grepping the manifest max and the version.h gate.
 --
--- Source: <dev-tree>\tmp\db-fork @ 16bc415,
+-- Source: upstream db-fork @ 16bc415,
 --   migrations/tss-vergalid/10-VERGALID-RAID-TASKS.sql.
 -- Scope: the two Vergalid DZ templates (zone 404 / zoneidnumber 404, zone
 --   versions 20 and 21), the two raid tasks bound to them, the level-average
@@ -160,7 +160,7 @@ inline const std::string kTssMigrationV514 = [] {
 -- common/database/database_update_manifest_custom.cpp and has NOT been applied.
 -- Wire it as v514 only after re-grepping the manifest max and the version.h gate.
 --
--- Source: <dev-tree>\tmp\db-fork @ 16bc415,
+-- Source: upstream db-fork @ 16bc415,
 --   migrations/tss-vergalid/20-VERGALID-RAID-CATALOG.sql (data unchanged).
 -- Scope: the Vergalid raid instances and their content, cloned from the live
 --   EQS stock rows inside one transaction:
@@ -511,7 +511,7 @@ inline const std::string kTssMigrationV515 = [] {
 -- common/database/database_update_manifest_custom.cpp and has NOT been applied.
 -- Wire it as v515 only after re-grepping the manifest max and the version.h gate.
 --
--- Source: <dev-tree>\tmp\db-fork @ 16bc415,
+-- Source: upstream db-fork @ 16bc415,
 --   migrations/tss-ashengate-wings/10-ASHENGATE-VERGALID-SIDE-TASKS.sql.
 -- Scope: the two quest tasks (920362 The Pretender, 920363 Severing the
 --   Strings) that hook the public quest giver Zhubis and the owned Vergalid's
@@ -564,7 +564,7 @@ inline const std::string kTssMigrationV516 = [] {
 -- common/database/database_update_manifest_custom.cpp and has NOT been applied.
 -- Wire it as v516 only after re-grepping the manifest max and the version.h gate.
 --
--- Source: <dev-tree>\tmp\db-fork @ 16bc415,
+-- Source: upstream db-fork @ 16bc415,
 --   migrations/tss-ashengate-wings/20-ASHENGATE-FACTION-TASKS.sql.
 -- Scope: eight Ashengate quest tasks (920367-920374, East and West wing
 --   faction lines: 1135 Infiltrators and Traitors of Ashengate, 1134 Scholars
@@ -637,7 +637,7 @@ inline const std::string kTssMigrationV517 = [] {
 -- common/database/database_update_manifest_custom.cpp and has NOT been applied.
 -- Wire it as v517 only after re-grepping the manifest max and the version.h gate.
 --
--- Source: <dev-tree>\tmp\db-fork @ 16bc415,
+-- Source: upstream db-fork @ 16bc415,
 --   migrations/tss-ashengate-wings/30-ASHENGATE-CATALOG.sql (EQS-adapted).
 -- Scope: the Ashengate East (v20) and West (v21) wing instances:
 --     * 2 zone version rows: id 6316 (zoneidnumber 406, version 20) and

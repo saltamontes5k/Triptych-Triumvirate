@@ -5,7 +5,7 @@ Status: server-side housing is implemented and working; the client-side neighbor
 the raw integer 5, and we were sending the IEEE bits of 5.0f. Everything below stands except
 where §9 corrects it.
 
-Client under test: RoF2 (`<client-root>\eqgame.exe`, ASLR on, image base 0x400000 in IDA).
+Client under test: RoF2 (`<client-root>\client\eqgame.exe`, ASLR on, image base 0x400000 in IDA).
 Server: EQS / Triptych Triumvirate (`Release-NMS-Server`).
 
 ---

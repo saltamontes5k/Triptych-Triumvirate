@@ -61,14 +61,14 @@ Client side (verified live by the dinput8 probe, plot 19, Judy):
 - 0x485d/0x2aa6 data delivery and the +152==estate refresh gate are satisfied live.
 - Bare-Screen XML test (main Screen stripped to a single Label) still rendered nothing
   → the failure is the window's own draw path, not TabBox/children/XML.
-  (Backup of the pristine client file: `<dev-tree>\<client-dump>\EQUI_RealEstateManageWnd.xml.orig`;
+  (Backup of the pristine client file: `<client-dump>\EQUI_RealEstateManageWnd.xml.orig`;
   the game-dir file was restored from it.)
 
 ## 4. Key IDA addresses (static, eqgame.i64, imagebase 0x400000)
 
-IDA database: `<dev-tree>\<client-dump>\ida\eqgame.i64` (client `eqgame.exe`).
-Relaunch: `Start-Process 'C:\Program Files\IDA Professional 9.3\ida.exe' '"<dev-tree>\<client-dump>\ida\eqgame.i64"'`
-— poll ~35-45 s. Helper: `python <dev-tree>\<client-dump>\ida\ida-helper.py call <tool> '<json>'`
+IDA database: `<client-dump>\ida\eqgame.i64` (client `eqgame.exe`).
+Relaunch: `Start-Process 'ida.exe' '"<client-dump>\ida\eqgame.i64"'`
+— poll ~35-45 s. Helper: `python <client-dump>\ida\ida-helper.py call <tool> '<json>'`
 (endpoint http://127.0.0.1:13337/mcp). Tools that work well: `server_health`, `find`
 (`{"targets":["..."],"type":"string"}`), `find_bytes` (`{"patterns":[".. .. .."],"limit":N}` —
 little-endian pointer search), `get_string` (`{"addrs":[...]}`), `xrefs_to`,
@@ -105,13 +105,13 @@ Field map of a SIDL window used by the probe: +0x1E0 (dword 120) piece pointer,
 
 State right now:
 
-- `<dev-tree>\Release-NMS-Client\eqgame_dll\MQ2Pulse.cpp` is **probe-free** (git-restored;
+- `<client-src>\eqgame_dll\MQ2Pulse.cpp` is **probe-free** (git-restored;
   verify with `git status` / grep HousingDiag = 0 hits).
-- `<dev-tree>\Release-NMS-Client\Release\dinput8.dll` (19:21 Nov 1) = clean build, copied to
-  `<client-root>\dinput8.new.dll`. **The game dir's live `dinput8.dll` is still the
+- `<client-src>\Release\dinput8.dll` (19:21 Nov 1) = clean build, copied to
+  `<client-root>\client\dinput8.new.dll`. **The game dir's live `dinput8.dll` is still the
   last probe build — swap in the clean one** (old known-good kept as `dinput8.old.dll`,
   Oct 15).
-- Untracked helper `<dev-tree>\Release-NMS-Client\build_eqgame_dll.bat`:
+- Untracked helper `<client-src>\build_eqgame_dll.bat`:
   MSBuild at `C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe`,
   args `/p:Configuration=Release /p:Platform=Win32
   /p:WindowsTargetPlatformVersion=10.0.19041.0 /p:PlatformToolset=v143`
@@ -125,13 +125,13 @@ To re-arm the probe:
 2. Add the consolidated source below (one block, before the pulse function is fine).
 3. Build: `cd /c/EQS/Release-NMS-Client && cmd //c build_eqgame_dll.bat`
 4. Deploy: close the client, copy `Release\dinput8.dll` over
-   `<client-root>\dinput8.dll` (keep `.old` as revert).
+   `<client-root>\client\dinput8.dll` (keep `.old` as revert).
 5. In game: log in, zone into `neighborhood`, stand on the owned lot. Within ~15 s of
    plot recognition the probe fires the one-shot forced Show (window pops by itself),
    the game **freezes ~6 s** (the poll sleeps on the render thread — expected), and:
-   - `<client-root>\NMS_housingdiag.log` gets one 5 s-cadence state line,
+   - `<client-root>\client\NMS_housingdiag.log` gets one 5 s-cadence state line,
      a `vtslots=` line, poll transitions, `poll done`.
-   - `<client-root>\NMS_housingdiag.bmp` gets the frame captured 3 s after Show.
+   - `<client-root>\client\NMS_housingdiag.bmp` gets the frame captured 3 s after Show.
 6. Remove the probe before any release: `git -C <dev-tree> checkout --
    Release-NMS-Client/eqgame_dll/MQ2Pulse.cpp`, rebuild, redeploy. **Never ship a probe
    build.**
@@ -373,7 +373,7 @@ resolved that session.
 1. **Kill the tips popup first** — it masks the real window. The per-page flag is
    `byte_B503FC[88*76]`; it is seeded from the UI ini "Tips" section (see
    `sub_5435E0(value, "Tips", name)` calls around `sub_776FF0` / `sub_775FD0`). Find the
-   key in `<client-root>\UI_Judy_Triptych.ini` / `defaults.ini` ("Tips" section,
+   key in `<client-root>\client\UI_Judy_Triptych.ini` / `defaults.ini` ("Tips" section,
    the manage-page entry — likely `ShowTips` style flags per context id), set it off,
    restart the client, press Manage, and look at what remains.
 2. **Dump the window while YOU open it** — the probe should also log plotwnd/mngwnd
@@ -396,10 +396,10 @@ resolved that session.
 
 - Commit `2af892d6` (content/xeru-custom): nms_housing.cpp fixes + findings §19.
 - Server: running the new binary since 2026-11-01 15:06 (all fixes live).
-- `<dev-tree>\<client-dump>\EQUI_RealEstateManageWnd.xml.orig` — pristine client XML backup
+- `<client-dump>\EQUI_RealEstateManageWnd.xml.orig` — pristine client XML backup
   (game-dir copy already restored).
-- `<client-root>\NMS_housingdiag.log` / `.bmp` — evidence from the last probe round.
-- `<client-root>\dinput8.old.dll` — Oct 15 known-good; `dinput8.new.dll` — clean
+- `<client-root>\client\NMS_housingdiag.log` / `.bmp` — evidence from the last probe round.
+- `<client-root>\client\dinput8.old.dll` — Oct 15 known-good; `dinput8.new.dll` — clean
   probeless build waiting to be swapped in; live `dinput8.dll` — last probe build.
 - This file is uncommitted; commit or move it as desired. It contains nothing that
   violates the push-hygiene rules.
@@ -494,7 +494,7 @@ Hide:
 
 ### 8.5 Preferred procedure from here: an external sampler, not a DLL
 
-`<dev-tree>\tools\state-sampler.ps1` reads the live client through `ReadProcessMemory` only — **no rebuild,
+`<dev-tools>\state-sampler.ps1` reads the live client through `ReadProcessMemory` only — **no rebuild,
 no deploy, no client restart**, which removes the entire probe-build cycle from §5 from the loop. It
 resolves the module base itself, re-resolves the window pointers every 60 ms and appends a line only
 when state changes, so a one-frame visibility blip is caught.
@@ -504,8 +504,8 @@ mode(+432) noch(+462) +288 clip rect rect style owner(+372) piece(+0x1E0) child(
 `drawlist=` — whether that window pointer is inside the manager array at `dword_15D3D00` +0x14/+0x18.
 
 ```
-powershell -NoProfile -ExecutionPolicy Bypass -File <dev-tree>\tools\state-sampler.ps1
-# env WNDSCAN_SEC overrides the 2 h default; output goes to <dev-tree>\tmp\wndscan.log
+powershell -NoProfile -ExecutionPolicy Bypass -File <dev-tools>\state-sampler.ps1
+# env WNDSCAN_SEC overrides the 2 h default; output goes to <dev-tmp>\statescan.log
 ```
 
 Run it, log in, stand on the owned lot, press Manage, then read the log:
@@ -841,7 +841,7 @@ would not close.
 
 `tools/trace_all_hides2.ps1` is that tracer. **It patches `sub_865290` in the live client and only
 restores it when it exits normally** — killing it leaves the patch in place, which is what happened
-during this session. `<dev-tree>\tmp\restore.ps1` verifies and restores every site the probes touch
+during this session. `<dev-tmp>\restore.ps1` verifies and restores every site the probes touch
 (`0x865290`, `0x7409D0`, `0x740940`, `0x864120`); run it after any interrupted trace.
 
 Also measured, for the record: two clients standing on the same lot had identical plot maps and
@@ -936,7 +936,7 @@ corrupt file`; clearing every non-unity object newer than the interruption fixed
 build: the interior kind-8 change, plot objects for every plot in the zone, and real street
 addresses from `nms_plot_address` (generated address remains the fallback).
 
-Map note: `<client-root>\maps\neighborhood.txt` and `neighborhood_1.txt` were checked for
+Map note: `<client-root>\client\maps\neighborhood.txt` and `neighborhood_1.txt` were checked for
 house addresses. The `P` labels are service markers only (`Brewing`, `Forge`, `Market`,
 `to_Guild_Lobby`); the large file has no text labels at all. Plot outlines exist as `L` line
 geometry, so real street addresses would have to be derived from those polygons and matched to

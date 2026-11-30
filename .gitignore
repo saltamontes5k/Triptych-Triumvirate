@@ -2,7 +2,6 @@
 Release-NMS-Server/eqemu_config.json
 Release-NMS-Server/eqemu_config.json.bak-pre-spire
 Release-NMS-Server/login.json
-agent-config.json
 
 # --- Server build / runtime ---
 Release-NMS-Server/Build/
@@ -13,12 +12,19 @@ Release-NMS-Server/shared_memory/
 Release-NMS-Server/spire.exe
 Release-NMS-Server/spire.exe.*
 Release-NMS-Server/release-peq.sql
+Release-NMS-Server/bin/
+Release-NMS-Server/shared/
 
 # --- DB-derived client data (regenerated via export-client-files.bat) ---
 Release-NMS-Server/export/
+Release-NMS-Client/ClientFiles/*.txt
+Release-NMS-Client/ClientFiles/*.dll
+Release-NMS-Client/ClientFiles/Resources/*.txt
+Release-NMS-Client/ClientFiles/*.bak-*
 
 # --- LoN card data: client-derived (Daybreak copyright) - recreate locally, never commit ---
 Release-NMS-Server/bin/Release/lon_data/
+/LoN_bundle/
 
 # --- Maps: repo-root maps/ not tracked; Release-NMS-Server/maps/ ships ---
 /maps/
@@ -49,91 +55,26 @@ Release-NMS-Client/Release/
 *.recipe
 *.tlog
 
-# --- Node / MCP ---
-local-mcp/node_modules/
-local-mcp/dist/
-local-mcp/.git/
-
 # --- OS cruft ---
 Thumbs.db
 .DS_Store
 desktop.ini
 
-# --- Local-only: harness config, internal docs, reference, tooling ---
-/AGENTS.md
-/agents/
-/Release-NMS-Deploy/
-/reference/
-/eqemu_docs/
-/<client-dump>/
-/race_content/
-/tools/
-/<client-folder>
-/.agent-config/
-
 # --- Local ops scripts / scratch (never published) ---
 /*.bat
 /*.py
-/shroud_state.py
 /tmp/
-/tmp_housing_ida/
-/tmp_housing_shots/
-
-# --- Server runtime (bin is a junction to Build/bin/Release) ---
-/Release-NMS-Server/bin/
-/Release-NMS-Server/shared/
-
-# --- Exported client data / build logs ---
-Release-NMS-Client/ClientFiles/*.txt
-Release-NMS-Client/ClientFiles/*.dll
-Release-NMS-Client/*.log
+/tmp*/
+/Temp/
+/export-client-files.ini
+*.patch
 *.log
 
-# --- Local-only MCP servers / patch scratch ---
-/local-mcp/
-/local-mcp/
-/*.patch
-Release-NMS-Client/ClientFiles/Resources/*.txt
-
-
-# --- Local-only personal folders / client backups (never commit) ---
-/local-content/
-/local-plugin/
-Release-NMS-Client/ClientFiles/*.bak-*
-
-# --- Internal audit notes / staging materials (local-only, never publish) ---
-/Release-NMS-Quests/_staging/
-/Release-NMS-Server/docs/quest-audit-*.md
-/Release-NMS-Server/docs/sod-progression.md
-
-# --- Local scratch / research bundles (session artifacts, never publish) ---
-/tmp_*.png
-/tmp-shots/
-/tmp_shots/
-/Temp/
-/scenario-hailtest.json
-/Release-NMS-Server/<client-folder>
-/local-plugin/
-/LoN_bundle/
-
-# Python scratch
+# --- Python scratch ---
 __pycache__/
-
-# MacroQuest-derived map module: local-only, not shipped (2026-11-17)
-/Release-NMS-Client/eqgame_dll/MQ2Map*
-
-# Local reverse-engineering socket: IDA databases, disassembly dumps and the dll bisect clone
-# (contains eqgame.exe / .i64 — compiled binaries never enter git).
-/tmp_re/
-/tmp_dll_bisect/
-/tmp_housing_ida/
-/tmp_ida_steps*.json
-/tmp_populate_disasm.txt
-/tmp_original_zon_authored_actor_catalog.h
-# Local client path for export-client-files.bat (per machine)
-/export-client-files.ini
 
 # --- Release DB snapshot: ships as a GitHub Release asset, never tracked ---
 Release-NMS-Server/database/*.zip
-!/recreate-lon-data.bat
 
+# --- Shipped helpers kept despite the local *.bat ignore ---
+!/recreate-lon-data.bat

@@ -5,7 +5,7 @@ No manifest entry and no version.h bump was added by this pass (task-1 scope).
 No DB writes were performed: every check below is a read-only query against the
 live peq database (MariaDB 12.3.2, db_version.custom_version = 511).
 
-**Source pin:** <dev-tree>\tmp\db-fork @ 16bc415 (2026-11-27 09:25:31 -0500,
+**Source pin:** upstream db-fork @ 16bc415 (2026-11-27 09:25:31 -0500,
 "Publish the fresh-install PEQ seed for RoF2 Guild Banners"), paths
 migrations/tss-vergalid/*.sql and migrations/tss-ashengate-wings/*.sql.
 Forward bodies are the pinned payloads byte-for-byte except the adaptations in

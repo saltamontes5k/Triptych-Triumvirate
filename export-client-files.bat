@@ -1,5 +1,5 @@
 @echo off
-REM export-client-files.bat — generates the 4 DB-derived client data files
+REM export-client-files.bat ï¿½ generates the 4 DB-derived client data files
 REM and copies them into <client>\ and <client>\Resources\
 REM Usage: export-client-files.bat [^<EQ-client-folder^>]
 REM   The folder can also live in export-client-files.ini next to this script:

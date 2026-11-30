@@ -332,5 +332,5 @@ carried `enabled=0` and was excluded rather than resurrected — it never reache
 loader in the old system either.
 
 Client files regenerated from the live DB with `export_client_files.exe` (40,979 spells,
-46,195 dbstr strings) and copied to `<client-root>` — `spells_us.txt`,
+46,195 dbstr strings) and copied to `<client-root>\client` — `spells_us.txt`,
 `dbstr_us.txt`, `BaseData.txt`, `SkillCaps.txt`, with `.bak-20261117` copies kept.

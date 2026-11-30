@@ -61,7 +61,7 @@ lon_data\
 ```powershell
 $client = "C:\EverQuest"                                        # a RoF2 client with the card game
 $src    = Join-Path $client "LegendsOfNorrath\data"
-$dest   = "<dev-tree>\Release-NMS-Server\Build\bin\Release\lon_data"
+$dest   = "<server-src>\Build\bin\Release\lon_data"
 robocopy $src $dest /E /NFL /NDL /NJH /NP /R:1 /W:1              # rc 0-7 = success
 (Get-ChildItem $dest -Recurse -File).Count                       # expect 62
 ```

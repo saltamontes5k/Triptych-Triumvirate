@@ -9,7 +9,7 @@ collapse the two server-side shroud implementations into one. Decision: **be tru
 (`reference/nsqemu-spirit-shrouds/` = nightstalker6669/EQEmu develop + the spirit-shroud extension,
 same RoF2 client, **no client patches**).
 
-Client: RoF2 `<client-root>\eqgame.exe` (May 10 2013, Release #630). Server: EQS.
+Client: RoF2 `<client-root>\client\eqgame.exe` (May 10 2013, Release #630). Server: EQS.
 
 ---
 
