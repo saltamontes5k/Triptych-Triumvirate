@@ -41,7 +41,7 @@
             "host": "127.0.0.1",
             "username": "eqemu",
             "password": "CHANGE_ME",
-            "db": "peq",
+            "db": "release_peq",
             "port": "3306"
         },
         "content_database": {
@@ -55,7 +55,7 @@
             "host": "127.0.0.1",
             "username": "eqemu",
             "password": "CHANGE_ME",
-            "db": "peq",
+            "db": "release_peq",
             "port": "3306"
         },
         "queryserver": {

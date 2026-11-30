@@ -6,6 +6,76 @@ LAN-oriented community server. Everything in this repo is tuned for play on a lo
 > **LAN only.** This release is intended for private/local-network play, of course it can be tweaked for network at discretion.
 
 ---
+### This update's changes (11/30)
+- more stability fixes esp regarding shroud and evolve code
+- arcade games don't look great but they work, added a slot machine game to the bazaar, plan to add more slot machines/arcade masters with zone specific pot
+- added handy class tab, handles both multiclass (for a price, same as what it costs at a big bird but in plat) and unshrouding
+- various progression fixes up to DoN, mostly regarding GoD
+- various quest fixes, blessing of gods rk 2 should be attainable for agnostics now, rk3-10 should be buyable for everyone (for now)
+- Moved Xeb to his void matching the NMS client loading art/monologue
+- scaffolding fixes Por/SoD/TSS mainly
+- npcs can now proc pet weapons among others, toggleable in rules, potentially very painful in raids but nice for pets
+- added tome tab and craft tab to store your ascendancy tomes and hoard your crafting items
+- bard song group items work in clickies
+- added battleclicky tab to nautilus vault, hold hostile-only clickies that will fire once on engage with hostile hit/nuke on a new target
+- made box of abu kar actually nice
+- 8 races without robes now use heroic armor robes, color isn't always 100pct, toggleable in rules
+- simplstic marriage system in at docks in oasis, req lvl 65 and 2 silver rings and 2 bottles of kalish, needs extensive testing
+
+### This update's changes (11/23)
+
+- Big one: Evolution tab works and now takes over what used to be the duty of the power source slot, you can evolve up to 3 worn items or socketed augs at once, see progress in your evolution tab
+by default evolving items from bags is off but that's an option too and you can use more than 3 by adjusting server rules
+- Some server stability fixes
+- Trophies, mounts on yards, service npcs and pets in, merchants in neighborhood (not for trophies yet)
+- Shrouds significantly less dependent on dll
+- Nautilus vault icon fix
+- Pets now con amiable, mutual friends also con amiable
+- Bards and enchanters can double charm, don't die
+- Retro races, post Kunark races without a no luclin option now have one
+- Another big one; Personal Loot offer system, default 0, has 5 settings
+#rules set Custom:LootSystem 5
+
+## Loot distribution modes (`Custom:LootSystem`)
+
+One setting controls how group loot works. Quest items and scripted drops always stay on the
+corpse in every mode and are looted normally.
+
+**0 — Classic (off):** No changes. Loot drops on the corpse exactly like stock EverQuest —
+open the corpse and take what you want.
+
+**1 — Personal offers (/nmsloot):** Loot goes to your /nmsloot window instead of the corpse.
+Everyone in the party is offered a copy of the same drops — first accept wins — and the corpse
+is emptied of dropped items (quest items stay). Coin is split automatically.
+
+**2 — Roll-off:** Each dropped item is rolled 1-100 among eligible players. The winner is
+offered the item through their loot window. Coin is split automatically.
+
+**3 — Random:** Each dropped item goes to a random eligible player, straight to their bags.
+Coin is split automatically.
+
+**4 — One looter:** All loot goes to one person (raid/party leader by default, with a
+fallback chain), straight to their bags. Coin is split automatically.
+
+**5 — Personal replay rolls:** Every group member gets their **own independent roll**
+of the monster's loot table, as if each of you had killed it — delivered to your /nmsloot
+window. The corpse keeps only quest items and the coin (loot the coin normally). Raids always
+use classic looting. This is the best mode for seeing rares in groups, since nobody competes
+for the same physical drop.
+
+In the window modes (1, 2, 5), unclaimed offers expire after a few minutes, and stackable
+drops that folded together show their total count in the item name (e.g. "Bone Chips (x12)").
+
+
+
+### This update's changes (11/14)
+
+- Some server stability fixes
+- Moved housing bags  so they're out of sight and leaving your house doesn't get you stuck inside of it in neighborhood zone (Kree)
+- fixed old housing instructions, replaced with new ones
+- more various housing fixes 
+- Gated Xeb dial encounter behind quarm flag so he doesn't yank and faceroll new to time players
+
 ### This update's changes (11/13)
 
 - Housing and furniture placement works at a basic level still has some kinks, follow the menu guide, lot rent isn't in so hold on to Georgist High Fantasy Monopoly dreams
@@ -13,16 +83,18 @@ LAN-oriented community server. Everything in this repo is tuned for play on a lo
 - Various fixes to potimeA, if you killed quarm should be able to click on one of the dials on the gem monster side of potimeA for a special battle
 - Starvation/thirst code, off by default, customizable
 - LoN cards save progress and free starter kits in the bazaar, also an npc that sells them
-- Personal loot is in with 0 (off) and 4 other options, only 1 where you and your group mate(s) each get a copy has been tested extensively, also loot theft halted with 1-4 on
+- Personal loot is in with 0 (off) and (soon 3 others) for now 1 where you and your group mate(s) each get a copy has been tested extensively, also loot theft halted with 1-4 on
 - No more grief kills of the vault merchant
 - Various quest fixes, powater/poearth issues
 - MacroQuest coexistence hardened: the old gCXStrAccess "drain" retired for read-only observation, plus a breadcrumb on the client's out-of-memory trap so crash dumps finally explain themselves.
-- LoN soundtrack stops with the card game; vault bag contents carry icon + slot.
+- LoN soundtrack stops with the card game
 - A little bird rebrand due to player bias against elementals
 - Rule-gated bazaar exile — unauthed-client handling is now a rule; disabled means one polite note per zone-in instead of the countdown
+- Keying is back for pre Pop zones to slow the rush
+- Added a rule to gate gaining tradeskills from raidboss kills
 
 ### This update's changes (11/10)
-- compiled binaries removed from the repo - server exes, runtime dlls, map tools, all of it. Build from source (see Building); the client add-on builds from Release-NMS-Client too
+- Build from source (see Building); the client add-on builds from Release-NMS-Client too
 - lon card data (client-derived) removed from history too - one command puts it back from your own client: recreate-lon-data.bat <client-folder> (see Release-NMS-Server/docs/lon-card-data.md)
 - history scrubbed so the old binary blobs are gone for real, fresh clones are much lighter
 - the database zip and the maps are still included, nothing else moved
@@ -106,8 +178,6 @@ LAN-oriented community server. Everything in this repo is tuned for play on a lo
   Daosheen, Freeport Arena, Corruption of Ro), Spirit Mark Armor, Arcstone, Tunare's Shrine,
   Black Orb of the Scrykin (rough, not quite completable, more scaffolding)
 - **GoD** — Qinimi events solo-requestable; Nalasrine stocks Muramite armor solvents
-- **Water theme** — First Ripple / Mal'zeth V'Tide questlines; **Echo of Memory renamed to
-  Triune of Fate** (matches modern upstream; client add-on + NPC updates)
 - **Heroic stats** — reworked to better represent actual classes, dinput8 also reflects this
 - **New rule** — `Custom:AllowAllClassesClickItems` (default **false**): let all classes click
   items regardless of class restrictions on click effects
@@ -120,8 +190,6 @@ LAN-oriented community server. Everything in this repo is tuned for play on a lo
 - Added more waypoints to GoD, OoW
 - Added some holiday quest scaffolding
 - Added TBS/TSS quest placeholders, scaffolds
-- **Server binaries** rebuilt; **database re-sanitized** (housing, shroud state and guild
-  bank/ranks/tributes are now cleared as well)
 
 ### Earlier (9/9)
 
@@ -176,7 +244,7 @@ Each folder has its own README with detailed instructions. Start with the server
 - **Triune of Fate** — an alternate currency that drops from kills and buys unlocks
 - **Item upgrade tiers** — drops can roll as Enchanted or Legendary versions
 - **Offline bazaar** — offline trader/buyer/barter support
-- **Glamour & languages** — mount glamour merchant, armour glamour, and a languages trainer
+- **Glamour & languages** — mount glamour merchant, armour glamour, and a languages trainer Also #illusion to store/use illusions from
 - **Personal Power** — Personal procs via blessing of the gods questline, not from AAs, clickies, and not from augs. It follows the PC around
 - **Tome trainers** — located in the bazaar backrooms
 - **Legends of Norrath Card Game** - Trading Card game, for nostalgia, has rewards, free 5 packs a month for existing, packs rare world drop**
@@ -186,7 +254,8 @@ Each folder has its own README with detailed instructions. Start with the server
 - **Shrouds** - Shrouds, transform into a different monster-singular class, currently includes one monster quest
 - **Tradeskill by Quest and Raiding** - Tradeskill via Monster quest (well inanimate object quest) and soon raise tradeskills directly via killing of select raid bosses
 - Assorted client-side quality-of-life fixes, shipped as `dinput8.dll`
-
+- **Housing and Lots** - Houses you can live in and furnish
+- **85 Level Cap and Goal of UF Reachable Progression** - Lvl 85 player cap and a goal of making up to UF reachable progression wise
 ---
 
 ## Quick start (LAN)
@@ -202,13 +271,29 @@ will need the RoF2-era client this server was built against. See
 
 They are already in place for a fresh checkout — no separate download needed.
 
-**3. Set up the database.** Unzip `Release-NMS-Server/database/release-peq.zip` and import it
-into an empty schema. It contains **no player data** — it is a fresh world.
+**3. Set up the database.** Download `release-peq.zip` from the
+[latest release](https://github.com/saltamontes5k/Triptych-Triumvirate/releases) (the snapshot is
+no longer tracked in the repo) and import it with a MariaDB client (tested with 12.3; the dump
+uses MariaDB-only collations, so MySQL cannot import it). The dump creates its own schema,
+**`release_peq`**, so there is no schema name to pass:
+
+```
+tar -xf release-peq.zip
+mariadb -u root < release-peq.sql
+```
+
+It contains **no player data** — it is a fresh world.
 
 **4. Build and run the server.** Binaries are **not shipped** — build from source (see
 **Building** below); they land in `Build\bin\Release\`. Copy
 `eqemu_config.json.example` and `login.json.example` to their real names and set your DB
-credentials, then start `world.exe` (or use the included `start-servers.bat`).
+credentials (both already point at `release_peq`), then start `world.exe` (or use the included
+`start-servers.bat`). The release database has **no accounts** — the loginserver creates yours
+on first login. To go GM after that:
+
+```
+UPDATE account SET status = 250 WHERE name = '<your login>';
+```
 
 **5. Install quests and plugins.** Copy `Release-NMS-Quests/` into your server's `quests/` folder
 and `Release-NMS-Plugins/` into `quests/plugins/`.
@@ -293,33 +378,25 @@ Honest state of the world, so you know what you are getting into:
   hooks are one of the biggest gaps in the content along with bad hps.
 - **DoN alternate currency** (radiant/ebon crystals) is not implemented yet.
 - **Shrouds and houses** are still being tuned, especially houses
-- Deity quests rank 3+ need to be put in
+- Deity quests rank 3+ need to be put in, current plat placeholder for 3+
 - Many OoW+ AAs don't do anything, there are broken swarm pet spells and broken spells in general
 - merchants LDoN-UF ranges have no or missing stock
-- quest tester went down this week, didn't test Halloween/deity quests yet
 - you have to do everything again for travel achievements
-- achievements hunter system isn't in and nms innate slayer system appears to be too distinct for a clean merge, at best maybe a hybrid system in the future
-- housing needs more passes
-- shroud code needs more passes
-- legendary/master mercs in and have bot brains in merc bodies, future availability for multiclassing possible though currently EQbot AI chokes on it, they're cheap right now but that will change in the future
+- housing and shroud code needs more passes
+- legendary/master mercs in and have bot brains in merc bodies, future availability for multiclassing possible though currently EQbot AI chokes on it
 - few silly OMM quests in, not properly level locked not properly tested
 - avatar of wing ring in poair is glitchy but completable
-- if there's any major delay entering emps room after engage you get multiple bloods with chance of multiple emperors, strategize wisely
 - new librarian npc to act as offline guide for flagging, he's not 100pct correct on things yet
-- custom xeb (evil zeb) event in but needs finetuning/is buggy
 - tzvz can be cheesed for tradeskill grinding,
-- blessings of gods questline needs more tuning and some deities/agnostic line may not be completable yet
 - various npcs facing the wrong way, wrong appearance etc
-- today you just faceroll and click into vexthal/ssra (emp area is keyed), in the future i may bring the keying quest back so you spend quality time on the moon
-- can also faceroll and click into vp, may change this in future and add vp as progression prereq for something
-- Arcade added in hastily still needs buttons and doesn't fully work
 - curio traps in veeshan/poair (don't click the loot) has not been heavily tested
+- npcs in baz too close to walls
+- 8 robeless races robes aren't always the right color
+- loot rules 2-4 don't go through nmsloot
 
 ---
 
 ## Deity Quest
-
-Blessing of Gods is in, only rank 1 attainable for now. See Blessing of God NPC in bazaar for rank 1. for veeshaan/agnostic think of the one common gem unused for imbueds. Cleric merchant sells new imbued spell for Veeshan** You get these abilities without anything special, just upon question completion trigger automatically in combat. Will need tuning
 
 ## Deity Blessings — Proc Effect Chart
 
@@ -396,18 +473,21 @@ Rank I = idol hand-in as before (god-followers at the Bazaar keeper; agnostics: 
 ## Future Plans
 - More modernization to match more current versions of EQEMU
 - Various changes that catch eye
-- more scaffolding, hope to have progression up to uf at least semi-retail, then after that start filling with custom
+- more scaffolding, hope to have progression up to uf, then after that start filling with custom
 - force lvl 60+ to v1 shards for better compatibility with ldon+ zones
 - future plans for future xpansions/newbie quests at pok level - revamp these to pop-tier or better, especially zones that get looked over due to server's progression-style (crescent reach, eastern wastes, etc)
 - explorer path scaffold for ldon+ scaffold, only hero available right now
 - more quests for the Blessing of the gods line
+- make use of all those dials and jail area in potimeb/a
 - more 'monster' quests to grind tradeskills, also kill select raidbosses to raise skills ala the old non-graphical MUDs that inspired EQ
-- more functional housing system, explore housing in non-neighborhood zone if possible
-- marriage system with live eq style con ally to spouse
 - nimbus and more illusion prizes
 - unique utility spells/aas
-- consolidate evolving items and our basic-enhanced-legendary scaffold to free up the powersource slot
-- fix the shroud tab and remove shroud dependency on external dll
+- custom slot machine arcade game for crow's in qeynos, shadow haven, highpass hold and atiiki basement casinos
+- add ability to change religion at religious quest npc by giving them water of their religion
+- server rule opt in land rent and escrow with possible events like Georgist monopoly game 
+- way to attain trophies outside of gm summoning items
+- PoWar content and custom content, also a lvl 85 version of the zone if you are above 65
+- live like chapel marriage with custom marriage code
 
 ## Credits
 

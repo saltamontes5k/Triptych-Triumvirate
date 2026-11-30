@@ -73,33 +73,36 @@ Binaries land in `build/bin/`.
 
 - CMake 3.12 or newer (CMake 4.x works)
 - A C++17 compiler
-- MariaDB 10.6+ or MySQL 8.0
+- MariaDB (tested with 12.3 — the release dump uses `utf8mb4_uca1400_ai_ci`, a MariaDB-only
+  collation, so MySQL cannot import it)
 - Perl (for quest scripting)
 
 ---
 
 ## Database
 
-The dump is in [`database/release-peq.zip`](database/release-peq.zip) (~40 MB zipped, ~540 MB
-unpacked). Unzip it and import into an empty schema:
+The dump ships as a **release asset** (`release-peq.zip` on the GitHub Releases page, ~55 MB
+zipped, ~540 MB unpacked) — it is not tracked in this repo. It creates and populates its own
+schema, **`release_peq`**, so do not pass a schema name: the shipped `eqemu_config.json.example`
+and `login.json.example` already point at it.
 
 **Linux / macOS**
 
 ```
-unzip database/release-peq.zip
-mysql -u <user> -p <dbname> < release-peq.sql
+unzip release-peq.zip
+mariadb -u <user> -p < release-peq.sql
 ```
 
 **Windows**
 
 ```
-tar -xf database\release-peq.zip
-mysql -u <user> -p <dbname> < release-peq.sql
+tar -xf release-peq.zip
+mariadb -u <user> -p < release-peq.sql
 ```
 
 It contains **no player data** — accounts, characters, inventories, guilds, mail and corpses
-all start empty, so this is a fresh world. The first account you create becomes yours; grant
-it GM status with:
+all start empty, so this is a fresh world. Your first login creates your account (loginserver
+`auto_create_accounts`); grant it GM status with:
 
 ```
 UPDATE account SET status = 250 WHERE name = '<your login>';
