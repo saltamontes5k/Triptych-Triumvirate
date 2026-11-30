@@ -2877,6 +2877,11 @@ private:
 	std::set<uint32_t>   m_spirit_shroud_aa_ranks;
 	std::shared_ptr<const SpiritShroud::Template> m_spirit_shroud_definition;
 	uint64_t             m_spirit_shroud_session_id = 0;
+	// Owns the ItemInstance objects whose raw pointers are embedded in the shroud
+	// inventory OP_CharInventory. The RoF2 encoder walks those pointers after the
+	// packet is queued (and SendAllPackets can defer that), so the instances must
+	// outlive SendShroudInventoryView(). Rebuilt on every view.
+	std::vector<std::unique_ptr<EQ::ItemInstance>> m_shroud_inventory_view;
 	bool                 m_fall_escrow = false;
 	bool                 m_fall_shrouded = false;
 	uint64_t             m_fall_run = 0;

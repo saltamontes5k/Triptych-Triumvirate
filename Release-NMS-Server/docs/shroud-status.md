@@ -129,19 +129,21 @@ rollback twins exist for v436–v441 except v432/v433 which are idempotent by de
    hypothesis: the profile holder-kind byte (`+0x340C`, see the shroud-UI decode
    notes in `<client-dump>/` and IDA db `<client-dump>/eqgame.i64`) not set for native
    forms.
-3. **0xC0000005 in the shrouded zone-in inventory encode.** Recurs on every shrouded
-   zone-in of a form WITH starter gear (`Handle_Connect_OP_ZoneEntry` →
-   `BulkSendInventoryItems` → `SendShroudInventoryView` → `RoF2` encode of
-   `OP_CharInventory`); contained by the SEH guard (zone survives, client misses the
-   cosmetic packet — log line `Shroud inventory view faulted (code [0xC0000005])`).
-   Ladder forms without gear never fault. Prime suspect: item 94074 (Backpack, the
-   starter container) — its DB row is clean (short strings), the shared-memory item
-   segment was force-rebuilt 11-17 and the fault has not been re-observed since
-   (no shrouded zone-in of a geared form has happened after the rebuild either —
-   **undetermined**). The exact faulting line was never captured: the crash logger
-   was broken at the time (see LogF fix); do NOT trust the disassembly chased at the
-   old logged IP — it was incoherent (incremental-link PDB skew). With the LogF fix
-   now live, the next occurrence logs a real faulting IP: resolve THAT.
+3. **0xC0000005 in the shrouded zone-in inventory encode — FIXED 2026-11-29.**
+   Not item 94074. `SendShroudInventoryViewInner` built `OP_CharInventory` from a
+   **stack-local** `EQ::ItemInstance`: `Serialize` writes only `{slot_id, inst*}`
+   (`common/item_instance.h`), the object and the `ItemData` copy its constructor
+   makes are destroyed at the end of the loop iteration, and
+   `RoF2::ENCODE(OP_CharInventory)` dereferences those pointers afterwards — freed
+   memory. Ladder forms without gear never faulted because they never pushed a
+   pointer. Proof: `logs/crashes/crash_poknowledge_…_27256.log` (11-15 20:15) is a
+   full zone kill, not a skip, with the stack `RoF2::SerializeItem` ←
+   `Encode_OP_CharInventory` ← `StructStrategy::Encode` ← `EQStreamProxy::QueuePacket`
+   ← `Client::QueuePacket` ← `Client::SendShroudInventoryView` ←
+   `BulkSendInventoryItems` ← `Handle_Connect_OP_ZoneEntry`. Fix: the instances are
+   owned by the client (`Client::m_shroud_inventory_view`) and rebuilt per view, so
+   they outlive both the immediate encode and the `AddPacket`/`SendAllPackets` deferral.
+   The SEH guard stays as a backstop; a zone-in of a geared form must now log no skip.
 4. **Log noise triage (the "too many errors").** Seen in zone logs: `Net error:
    Unhandled opcode 0x1d` (×2 per shroud reload — client opcode we do not handle;
    benign? uninvestigated), `Connection attempt failed for content_database: Access

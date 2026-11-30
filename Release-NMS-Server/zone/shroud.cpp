@@ -28,6 +28,7 @@
 #include "../common/shroud/wire.h"
 
 #include <fmt/format.h>
+#include <memory>
 
 #include <cstring>
 #include <string>
@@ -1315,7 +1316,7 @@ uint32 Client::ShroudInventoryTemplateId() const
 
 // The body lives in a free function so the SEH frame below carries no C++
 // objects (MSVC forbids unwinding objects in a __try function).
-static void SendShroudInventoryViewInner(Client *c)
+static void SendShroudInventoryViewInner(Client *c, std::vector<std::unique_ptr<EQ::ItemInstance>> &owned)
 {
 	EQ::OutBuffer ob;
 
@@ -1340,8 +1341,12 @@ static void SendShroudInventoryViewInner(Client *c)
 					continue;
 				}
 
-				EQ::ItemInstance inst(data, 1);
-				inst.Serialize(ob, slot);
+				// ItemInstance deep-copies the ItemData it is handed and the packet
+				// stores only a raw pointer to the instance. A stack instance died at
+				// the end of this iteration, so ENCODE(OP_CharInventory) walked freed
+				// memory -- the 0xC0000005 this SEH guard was containing.
+				owned.push_back(std::make_unique<EQ::ItemInstance>(data, 1));
+				owned.back()->Serialize(ob, slot);
 			}
 		}
 	}
@@ -1369,11 +1374,14 @@ static void SendShroudInventoryViewFaulted(unsigned long long code)
 
 void Client::SendShroudInventoryView()
 {
+	// The packet references these instances, so rebuild the list per view.
+	m_shroud_inventory_view.clear();
+
 	// The handler scope may not construct objects (C2712), so the code is
 	// captured in the filter expression and logged after the SEH frame.
 	DWORD seh_code = 0;
 	__try {
-		SendShroudInventoryViewInner(this);
+		SendShroudInventoryViewInner(this, m_shroud_inventory_view);
 	} __except (seh_code = GetExceptionCode(), EXCEPTION_EXECUTE_HANDLER) {
 		;
 	}
