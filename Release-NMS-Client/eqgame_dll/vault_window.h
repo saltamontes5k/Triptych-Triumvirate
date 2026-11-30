@@ -27,10 +27,11 @@ struct VaultItemData {
 	}
 };
 
-// One row of the Craft Hoard (the vault window's tradeskill-only tab), as sent by the
-// server's CRAFTDATA|ADD line. Same 15-field shape as the vault row; the charges field
-// carries the merged stack's qty and the bag/aug fields are always empty.
-struct CraftItemData {
+// One row of a hoard-style tab (the vault window's Craft Hoard and Tome tabs), as sent
+// by the server's CRAFTDATA|ADD / TOMESDATA|ADD lines. Same 15-field shape as the vault
+// row; the charges field carries the merged stack's qty and the bag/aug fields are
+// always empty.
+struct HoardItemData {
 	int page;
 	int slot;
 	uint32_t item_id;
@@ -39,11 +40,15 @@ struct CraftItemData {
 	std::string name;
 	bool nodrop;
 
-	CraftItemData()
+	HoardItemData()
 		: page(0), slot(0), item_id(0), qty(0), icon(0), nodrop(false)
 	{
 	}
 };
+
+// Which tab the single shared list is showing; the view decides how a row's data slot
+// and the Deposit/Withdraw buttons are interpreted.
+enum class VaultView { Vault, Craft, Tome };
 
 class VaultWnd : public CCustomWnd {
 public:
@@ -57,8 +62,10 @@ public:
 	// Feed every incoming chat line through here; only bare "VAULTDATA|" protocol
 	// lines are consumed, human chat (including the [NMS] prefixed text) is ignored.
 	static void OnIncomingChat(const char* line);
-	// Same contract for the Craft Hoard's CRAFTDATA| lines (routed by MQ2ChatHook).
+	// Same contract for the Craft Hoard's CRAFTDATA| lines (routed by MQ2ChatHook)...
 	static void OnCraftChat(const char* line);
+	// ...and for the Tome tab's TOMESDATA| lines.
+	static void OnTomeChat(const char* line);
 	static void OnSetGameState(int state);
 	static VaultWnd* GetInstance();
 
@@ -73,10 +80,11 @@ private:
 	CButtonWnd* m_pBankButton;
 	CButtonWnd* m_pMerchantButton;
 	CButtonWnd* m_pPageButtons[10];
-	// Craft Hoard tab + its page arrows. All three may be null on a skin whose
-	// NMS_VaultWnd.xml predates the Craft tab; the craft view stays unavailable then.
+	// Craft Hoard and Tome tabs + the craft page arrows. Any of these may be null on a
+	// skin whose NMS_VaultWnd.xml predates those tabs; that view stays unavailable then.
 	// A whole-hoard server ignores the arrows' page number (they refresh the list there).
 	CButtonWnd* m_pCraftButton;
+	CButtonWnd* m_pTomeButton;
 	CButtonWnd* m_pPrevButton;
 	CButtonWnd* m_pNextButton;
 	CXWnd* m_pDescriptionLabel;
@@ -84,15 +92,18 @@ private:
 	int m_open_page;
 	std::vector<VaultItemData> m_items;
 
-	// Craft view state. The server sends the whole hoard as one scrolling list; the page
-	// field is kept only because the wire still carries it (always 1 now).
-	bool m_craft_view;
+	// Hoard-style view state (Craft / Tome). The server sends each whole hoard as one
+	// scrolling list; the page field is kept only because the wire still carries it
+	// (always 1 now).
+	VaultView m_view;
 	int m_craft_page;
-	std::vector<CraftItemData> m_craft_items;
+	int m_tome_page;
+	std::vector<HoardItemData> m_craft_items;
+	std::vector<HoardItemData> m_tome_items;
 
 	const VaultItemData* FindSlot(int slot) const;
-	const CraftItemData* FindCraftItem(uint32_t item_id) const;
-	void PopulateCraftList();
+	const HoardItemData* FindHoardItem(const std::vector<HoardItemData>& items, uint32_t item_id) const;
+	void PopulateHoardList(const std::vector<HoardItemData>& items, const char* empty_text);
 	void UpdateDescription();
 	static void SendServerCommand(const char* format, ...);
 };

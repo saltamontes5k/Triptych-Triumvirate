@@ -347,6 +347,27 @@
 		<Template>BDT_Normal</Template>
 	</Button>
 
+	<Button item = "Vault_TomeButton">
+		<ScreenID>TomeButton</ScreenID>
+		<RelativePosition>true</RelativePosition>
+		<AutoStretch>true</AutoStretch>
+		<LeftAnchorOffset>696</LeftAnchorOffset>
+		<TopAnchorOffset>10</TopAnchorOffset>
+		<RightAnchorOffset>741</RightAnchorOffset>
+		<BottomAnchorOffset>40</BottomAnchorOffset>
+		<TopAnchorToTop>true</TopAnchorToTop>
+		<BottomAnchorToTop>true</BottomAnchorToTop>
+		<LeftAnchorToLeft>true</LeftAnchorToLeft>
+		<RightAnchorToLeft>true</RightAnchorToLeft>
+		<Text>Tome</Text>
+		<TextColor>
+			<R>255</R>
+			<G>255</G>
+			<B>255</B>
+		</TextColor>
+		<Template>BDT_Normal</Template>
+	</Button>
+
 	<Button item = "Vault_BankButton">
 		<ScreenID>BankButton</ScreenID>
 		<RelativePosition>true</RelativePosition>
@@ -445,6 +466,7 @@
 		<Pieces>Vault_CraftButton</Pieces>
 		<Pieces>Vault_BankButton</Pieces>
 		<Pieces>Vault_MerchantButton</Pieces>
+		<Pieces>Vault_TomeButton</Pieces>
 		<Pieces>Vault_PrevButton</Pieces>
 		<Pieces>Vault_NextButton</Pieces>
 		<Pieces>Vault_DescriptionLabel</Pieces>

@@ -9,10 +9,11 @@ VaultWnd* VaultWnd::s_instance = nullptr;
 
 // VAULTDATA|CLEAR and the ADD rows that follow it arrive before (or without) a live
 // window, so the in-flight burst has to be gathered outside the instance and is
-// committed to it on VAULTDATA|OPEN. The Craft Hoard's CRAFTDATA| burst works the
-// same way through s_craft_pending.
+// committed to it on VAULTDATA|OPEN. The Craft Hoard's CRAFTDATA| burst and the Tome's
+// TOMESDATA| burst work the same way through s_craft_pending / s_tome_pending.
 static std::vector<VaultItemData> s_pending;
-static std::vector<CraftItemData> s_craft_pending;
+static std::vector<HoardItemData> s_craft_pending;
+static std::vector<HoardItemData> s_tome_pending;
 
 VaultWnd* VaultWnd::GetInstance() {
 	return s_instance;
@@ -25,6 +26,7 @@ VaultWnd::VaultWnd() : CCustomWnd("VaultWnd") {
 	m_pBankButton = (CButtonWnd*)GetChildItem("BankButton");
 	m_pMerchantButton = (CButtonWnd*)GetChildItem("MerchantButton");
 	m_pCraftButton = (CButtonWnd*)GetChildItem("CraftButton");
+	m_pTomeButton = (CButtonWnd*)GetChildItem("TomeButton");
 	m_pPrevButton = (CButtonWnd*)GetChildItem("PrevButton");
 	m_pNextButton = (CButtonWnd*)GetChildItem("NextButton");
 	for (int i = 0; i < 10; ++i) {
@@ -37,10 +39,11 @@ VaultWnd::VaultWnd() : CCustomWnd("VaultWnd") {
 	if (!m_pVaultList) WriteChatf("[Vault] Failed to find VaultList!");
 	if (!m_pDepositButton) WriteChatf("[Vault] Failed to find DepositButton!");
 	if (!m_pWithdrawButton) WriteChatf("[Vault] Failed to find WithdrawButton!");
-	// A skin without the Craft tab pieces keeps the vault-only behavior; no warning,
-	// the previous XML simply predates the tab.
-	m_craft_view = false;
+	// A skin without the Craft/Tome tab pieces keeps the vault-only behavior; no warning,
+	// the previous XML simply predates those tabs.
+	m_view = VaultView::Vault;
 	m_craft_page = 1;
+	m_tome_page = 1;
 
 	SetWndNotification(VaultWnd);
 
@@ -66,6 +69,7 @@ void VaultWnd::Shutdown() {
 	}
 	s_pending.clear();
 	s_craft_pending.clear();
+	s_tome_pending.clear();
 }
 
 void VaultWnd::OnSetGameState(int state) {
@@ -143,9 +147,9 @@ void VaultWnd::OnIncomingChat(const char* line) {
 		if (s_instance) {
 			s_instance->m_items = s_pending;
 			s_instance->m_open_page = page;
-			s_instance->m_craft_view = false;
-			// The Craft tab retitles the window with its stack/capacity count; a vault page
-			// puts the window's own name back.
+			s_instance->m_view = VaultView::Vault;
+			// The Craft/Tome tabs retitle the window with their row/capacity count; a vault
+			// page puts the window's own name back.
 			CXStr title("Nautilus Vault");
 			((CXWnd*)s_instance)->SetWindowTextA(title);
 			s_instance->PopulateList();
@@ -173,7 +177,7 @@ void VaultWnd::OnCraftChat(const char* line) {
 			return;
 		}
 
-		CraftItemData item;
+		HoardItemData item;
 		item.page = atoi(fields[0].c_str());
 		item.slot = atoi(fields[1].c_str());
 		item.item_id = (uint32_t)strtoul(fields[2].c_str(), NULL, 10);
@@ -210,7 +214,7 @@ void VaultWnd::OnCraftChat(const char* line) {
 		if (s_instance) {
 			s_instance->m_craft_items = s_craft_pending;
 			s_instance->m_craft_page = page;
-			s_instance->m_craft_view = true;
+			s_instance->m_view = VaultView::Craft;
 
 			char title[96];
 			if (capacity > 0) {
@@ -221,10 +225,83 @@ void VaultWnd::OnCraftChat(const char* line) {
 			CXStr szTitle(title);
 			((CXWnd*)s_instance)->SetWindowTextA(szTitle);
 
-			s_instance->PopulateCraftList();
+			s_instance->PopulateHoardList(s_instance->m_craft_items, "< Craft Hoard is empty >");
 			((CXWnd*)s_instance)->Show(true, true);
 		}
 		s_craft_pending.clear();
+		return;
+	}
+}
+
+void VaultWnd::OnTomeChat(const char* line) {
+	if (!line || strncmp(line, "TOMESDATA|", 10) != 0) {
+		return;
+	}
+
+	const char* rest = line + 10;
+	if (strncmp(rest, "CLEAR", 5) == 0) {
+		s_tome_pending.clear();
+		return;
+	}
+
+	if (strncmp(rest, "ADD|", 4) == 0) {
+		std::vector<std::string> fields;
+		if (SplitFields(rest + 4, fields) != 15) {
+			return;
+		}
+
+		HoardItemData item;
+		item.page = atoi(fields[0].c_str());
+		item.slot = atoi(fields[1].c_str());
+		item.item_id = (uint32_t)strtoul(fields[2].c_str(), NULL, 10);
+		item.qty = atoi(fields[3].c_str());
+		item.icon = (uint32_t)strtoul(fields[4].c_str(), NULL, 10);
+		item.name = fields[5];
+		item.nodrop = atoi(fields[13].c_str()) != 0;
+		s_tome_pending.push_back(item);
+		return;
+	}
+
+	if (strncmp(rest, "OPEN|", 5) == 0) {
+		// OPEN carries page|rows|capacity, exactly like the Craft Hoard's burst. The Tome is
+		// also one scrolling list of the whole hoard, so the page never slices it; rows and
+		// capacity only feed the title.
+		int page = 1;
+		int rows = 0;
+		int capacity = 0;
+		sscanf_s(rest + 5, "%d|%d|%d", &page, &rows, &capacity);
+		if (page < 1) {
+			page = 1;
+		}
+
+		if (!pSidlMgr->FindScreenPieceTemplate("VaultWnd")) {
+			WriteChatf("[Vault] Template 'VaultWnd' not found! UI reload may be needed.");
+			s_tome_pending.clear();
+			return;
+		}
+
+		if (!s_instance) {
+			s_instance = new VaultWnd();
+		}
+
+		if (s_instance) {
+			s_instance->m_tome_items = s_tome_pending;
+			s_instance->m_tome_page = page;
+			s_instance->m_view = VaultView::Tome;
+
+			char title[96];
+			if (capacity > 0) {
+				sprintf_s(title, sizeof(title), "Nautilus Vault - Tome Hoard %d / %d", rows, capacity);
+			} else {
+				sprintf_s(title, sizeof(title), "Nautilus Vault - Tome Hoard");
+			}
+			CXStr szTitle(title);
+			((CXWnd*)s_instance)->SetWindowTextA(szTitle);
+
+			s_instance->PopulateHoardList(s_instance->m_tome_items, "< Tome Hoard is empty >");
+			((CXWnd*)s_instance)->Show(true, true);
+		}
+		s_tome_pending.clear();
 		return;
 	}
 }
@@ -330,27 +407,27 @@ const VaultItemData* VaultWnd::FindSlot(int slot) const {
 	return nullptr;
 }
 
-const CraftItemData* VaultWnd::FindCraftItem(uint32_t item_id) const {
-	for (size_t i = 0; i < m_craft_items.size(); ++i) {
-		if (m_craft_items[i].item_id == item_id) {
-			return &m_craft_items[i];
+const HoardItemData* VaultWnd::FindHoardItem(const std::vector<HoardItemData>& items, uint32_t item_id) const {
+	for (size_t i = 0; i < items.size(); ++i) {
+		if (items[i].item_id == item_id) {
+			return &items[i];
 		}
 	}
 	return nullptr;
 }
 
-void VaultWnd::PopulateCraftList() {
+void VaultWnd::PopulateHoardList(const std::vector<HoardItemData>& items, const char* empty_text) {
 	if (!m_pVaultList) {
 		return;
 	}
 	m_pVaultList->DeleteAll();
 
-	// The server sends the whole hoard (one row per distinct stack, bounded by
-	// Custom:CraftHoardCapacity), so this is one scrolling list: no page slicing and no
-	// empty-slot placeholders. The row's data slot carries the item id - #craft_withdraw
-	// is keyed by item id, not position.
-	if (m_craft_items.empty()) {
-		CXStr col_empty("< Craft Hoard is empty >");
+	// The server sends the whole hoard (one row per distinct stack, bounded by the
+	// hoard-capacity rules), so this is one scrolling list: no page slicing and no
+	// empty-slot placeholders. The row's data slot carries the item id - the withdraw
+	// command is keyed by item id, not position.
+	if (items.empty()) {
+		CXStr col_empty(empty_text);
 		int index = m_pVaultList->AddString("", 0xFFA0A0A0, 0, 0);
 		if (index != -1) {
 			m_pVaultList->SetItemText(index, 2, &col_empty);
@@ -358,8 +435,8 @@ void VaultWnd::PopulateCraftList() {
 		return;
 	}
 
-	for (size_t i = 0; i < m_craft_items.size(); ++i) {
-		const CraftItemData& item = m_craft_items[i];
+	for (size_t i = 0; i < items.size(); ++i) {
+		const HoardItemData& item = items[i];
 
 		char slot_text[16];
 		sprintf_s(slot_text, sizeof(slot_text), "%d", item.slot);
@@ -395,12 +472,18 @@ void VaultWnd::UpdateDescription() {
 	if (m_pVaultList) {
 		int sel = m_pVaultList->GetCurSel();
 		if (sel != -1) {
-			if (m_craft_view) {
-				// Craft rows key on item id, not vault slot.
-				const CraftItemData* item = FindCraftItem((uint32_t)m_pVaultList->GetItemData(sel));
+			if (m_view == VaultView::Craft || m_view == VaultView::Tome) {
+				// Hoard rows key on item id, not vault slot; the active tab picks the vector.
+				const std::vector<HoardItemData>& items = (m_view == VaultView::Craft)
+					? m_craft_items : m_tome_items;
+				const HoardItemData* item = FindHoardItem(items, (uint32_t)m_pVaultList->GetItemData(sel));
 				if (item) {
 					char desc[256];
-					sprintf_s(desc, sizeof(desc), "%s - %d in craft hoard", item->name.c_str(), item->qty);
+					if (m_view == VaultView::Craft) {
+						sprintf_s(desc, sizeof(desc), "%s - %d in craft hoard", item->name.c_str(), item->qty);
+					} else {
+						sprintf_s(desc, sizeof(desc), "%s - x%d in tome hoard", item->name.c_str(), item->qty);
+					}
 					text = desc;
 				}
 			} else {
@@ -459,7 +542,9 @@ void VaultWnd::UpdateDescription() {
 			}
 			}
 		}
-		((CXWnd*)this)->SetWindowTextA(text);
+		// The label is the description line; the titlebar belongs to the tab (set by the
+		// OPEN handlers), so never write row text there.
+		((CXWnd*)m_pDescriptionLabel)->SetWindowTextA(text);
 }
 
 void VaultWnd::SendServerCommand(const char* format, ...) {
@@ -481,9 +566,12 @@ int VaultWnd::WndNotification(CXWnd* pWnd, unsigned int Message, void* data) {
 			UpdateDescription();
 		}
 		else if (m_pDepositButton && pWnd == (CXWnd*)m_pDepositButton) {
-			if (m_craft_view) {
+			if (m_view == VaultView::Craft) {
 				// The hoard takes whatever is on the cursor; no row selection needed.
 				SendServerCommand("#craft_deposit");
+			} else if (m_view == VaultView::Tome) {
+				// Same for the tome: anything on the cursor goes into it.
+				SendServerCommand("#tome_deposit");
 			} else if (m_pVaultList) {
 				int sel = m_pVaultList->GetCurSel();
 				if (sel != -1) {
@@ -494,15 +582,28 @@ int VaultWnd::WndNotification(CXWnd* pWnd, unsigned int Message, void* data) {
 			}
 		}
 		else if (m_pWithdrawButton && pWnd == (CXWnd*)m_pWithdrawButton) {
-			if (m_craft_view) {
+			if (m_view == VaultView::Craft) {
 				if (m_pVaultList) {
 					int sel = m_pVaultList->GetCurSel();
 					if (sel != -1) {
 						uint32_t item_id = (uint32_t)m_pVaultList->GetItemData(sel);
-						if (item_id && FindCraftItem(item_id)) {
+						if (item_id && FindHoardItem(m_craft_items, item_id)) {
 							// Withdraw is keyed by item id: it delivers a full stack
 							// (stack-size units) of that one hoard row.
 							SendServerCommand("#craft_withdraw %u", item_id);
+						}
+					} else {
+						WriteChatf("[Vault] Select a stack to withdraw first.");
+					}
+				}
+			} else if (m_view == VaultView::Tome) {
+				if (m_pVaultList) {
+					int sel = m_pVaultList->GetCurSel();
+					if (sel != -1) {
+						uint32_t item_id = (uint32_t)m_pVaultList->GetItemData(sel);
+						if (item_id && FindHoardItem(m_tome_items, item_id)) {
+							// Same key as the craft hoard: item id, full stack.
+							SendServerCommand("#tome_withdraw %u", item_id);
 						}
 					} else {
 						WriteChatf("[Vault] Select a stack to withdraw first.");
@@ -542,13 +643,18 @@ int VaultWnd::WndNotification(CXWnd* pWnd, unsigned int Message, void* data) {
 			// comes back switches the window into craft view).
 			SendServerCommand("#craft_page %d", m_craft_page > 0 ? m_craft_page : 1);
 		}
+		else if (m_pTomeButton && pWnd == (CXWnd*)m_pTomeButton) {
+			// The Tome tab: same handshake, its burst answers with TOMESDATA.
+			SendServerCommand("#tome_page %d", m_tome_page > 0 ? m_tome_page : 1);
+		}
 		else if (m_pPrevButton && pWnd == (CXWnd*)m_pPrevButton) {
-			if (m_craft_view && m_craft_page > 1) {
+			// The arrows belong to the Craft Hoard only; the Tome has no paging.
+			if (m_view == VaultView::Craft && m_craft_page > 1) {
 				SendServerCommand("#craft_page %d", m_craft_page - 1);
 			}
 		}
 		else if (m_pNextButton && pWnd == (CXWnd*)m_pNextButton) {
-			if (m_craft_view) {
+			if (m_view == VaultView::Craft) {
 				// A whole-hoard server ignores the number and re-sends the whole list, so this
 				// is a refresh there; a paged server still turns it into the next page.
 				SendServerCommand("#craft_page %d", m_craft_page + 1);
@@ -557,8 +663,8 @@ int VaultWnd::WndNotification(CXWnd* pWnd, unsigned int Message, void* data) {
 		else if (pWnd) {
 			for (int i = 0; i < 10; ++i) {
 				if (m_pPageButtons[i] && pWnd == (CXWnd*)m_pPageButtons[i]) {
-					// In craft view these are still the vault's tabs - clicking one goes
-					// back to the vault (the VAULTDATA burst clears craft view on arrival).
+					// In the Craft/Tome views these are still the vault's tabs - clicking one
+					// goes back to the vault (the VAULTDATA burst clears the view on arrival).
 					SendServerCommand("#vault_page %d", i + 1);
 					break;
 				}

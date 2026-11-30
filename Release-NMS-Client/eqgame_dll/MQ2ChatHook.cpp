@@ -95,7 +95,7 @@ public:
 
         // NMS: Nautilus Vault protocol lines (VAULTDATA|...) are machine data for the
         // client add-on - consume them here and never show them in chat. CRAFTDATA| is the
-        // Craft Hoard tab's burst and is consumed the same way.
+        // Craft Hoard tab's burst and TOMESDATA| the Tome tab's; both are consumed the same way.
         if (szMsg && !strncmp(szMsg, "VAULTDATA|", 10)) {
             VaultWnd::OnIncomingChat(szMsg);
             gbInChat = FALSE;
@@ -103,6 +103,11 @@ public:
         }
         if (szMsg && !strncmp(szMsg, "CRAFTDATA|", 10)) {
             VaultWnd::OnCraftChat(szMsg);
+            gbInChat = FALSE;
+            return;
+        }
+        if (szMsg && !strncmp(szMsg, "TOMESDATA|", 10)) {
+            VaultWnd::OnTomeChat(szMsg);
             gbInChat = FALSE;
             return;
         }
