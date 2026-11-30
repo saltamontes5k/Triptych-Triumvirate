@@ -57,6 +57,35 @@ void command_taskcredit(Client *c, const Seperator *sep)
 		return;
 	}
 
+	if (sep->arg[1] && !strcasecmp(sep->arg[1], "shared")) {
+		if (!sep->IsNumber(2) || !sep->IsNumber(3)) {
+			c->Message(Chat::White, "Usage: #taskcredit shared <task_id> <npc_entity_id>");
+			return;
+		}
+		const uint32 task_id      = Strings::ToUnsignedInt(sep->arg[2]);
+		const int     npc_entity_id = Strings::ToInt(sep->arg[3]);
+		if (!target->HasTaskState()) {
+			c->Message(Chat::Red, "Task state is not loaded for %s.", c->GetTargetDescription(target).c_str());
+			return;
+		}
+		// Quest NPCs hand out shared tasks through a selector window that the
+		// headless probe cannot click. Call the same entry point the client's
+		// OP_SharedTaskAcceptNew handler uses, so a real shared-task identity
+		// and world coordination are created.
+		target->GetTaskState()->AcceptNewTask(target, task_id, npc_entity_id, std::time(nullptr));
+		c->Message(
+			Chat::White,
+			fmt::format(
+				"Accepted shared task {} (ID {}) for {} from NPC entity {}.",
+				TaskManager::Instance()->GetTaskName(task_id),
+				task_id,
+				c->GetTargetDescription(target),
+				npc_entity_id
+			).c_str()
+		);
+		return;
+	}
+
 	if (sep->arg[1] && !strcasecmp(sep->arg[1], "complete")) {
 		if (!sep->IsNumber(2)) {
 			c->Message(Chat::White, "Usage: #taskcredit complete <task_id>");
