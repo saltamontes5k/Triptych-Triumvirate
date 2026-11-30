@@ -1,0 +1,5 @@
+# Publish-time identity normalization (see Release-NMS-Deploy/lineage-cutover-playbook.md).
+# Canonical identity first, historical alias second.
+saltamontes5k <60667488+saltamontes5k@users.noreply.github.com> EQS <eqs@localhost>
+saltamontes5k <60667488+saltamontes5k@users.noreply.github.com> Triptych-Triumvirate <saltamontes5k@users.noreply.github.com>
+saltamontes5k <60667488+saltamontes5k@users.noreply.github.com> saltamontes5k <saltamontes5k@users.noreply.github.com>
