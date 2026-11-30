@@ -133,6 +133,7 @@ P1 and P2 can land without the dll; P3 is the first phase that needs a client bu
 - **Staff are exempt** from the fee and from `Custom:MaxPlayerClasses` (`GetGM()` or `Admin()` >= `AccountStatus::GMAdmin`).
 - The fee is charged *before* the change and **refunded** if the change fails, so a refused request never costs anything.
 - Preconditions are checked before money moves: already-held on add, not-held and last-class on remove, cap for players.
+- `OP_HeroRequest` op 3 (class_id unused) ends the shroud from the same page (`Hero_RemoveShroudButton`, 120×22 under the shroud detail pane); the server refuses when not shrouded or in combat and otherwise calls `Client::RemoveShroud()`, which restores the legacy snapshot or the native spirit form and reloads the client.
 - The player's own paths stay untouched: guildmasters, class trainers, Big Bird (10 Triune for removal, 500 plat/level for level changes) and quest script calls to `AddExtraClass` do not go through the tab handler.
 - To tune without a rebuild, add a `rule_values` row for `Custom:HeroClassChangeCost`; until then the compiled default applies.
 

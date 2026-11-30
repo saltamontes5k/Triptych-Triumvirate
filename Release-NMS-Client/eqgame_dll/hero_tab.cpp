@@ -15,7 +15,8 @@ namespace {
 	// 0x1401 (absent from the canonical RoF2 table; docs/hero-tab-port-plan.md section 2).
 	const uint16_t kOpHeroRequest = 0x1401;
 	const uint32_t kHeroAdd = 1;
-	const uint32_t kHeroRemove = 2;
+	const uint32_t kHeroRemove        = 2;
+	const uint32_t kHeroRemoveShroud  = 3;
 	const COLORREF kWhite = 0xFFFFFFFF;
 	const COLORREF kGreen = 0xFF80FF80;
 	const COLORREF kGold  = 0xFFE0C060; // current: played before, level kept, not in play
@@ -41,6 +42,7 @@ namespace {
 	CStmlWnd *InfoBox() { return (CStmlWnd *)Child("Hero_Info"); }
 	CXWnd *AddButton() { return Child("Hero_AddButton"); }
 	CXWnd *RemoveButton() { return Child("Hero_RemoveButton"); }
+	CXWnd *RemoveShroudButton() { return Child("Hero_RemoveShroudButton"); }
 
 	int CountBits(uint32_t mask)
 	{
@@ -296,6 +298,12 @@ bool HeroTab_HandleClick(void * /*thisPtr*/, void *sender)
 	if (list && sender == (void *)list) {
 		RenderInfo(NMS_GetClassesBitmask());
 		return false; // let the list keep its selection
+	}
+
+	// Ends the shroud from the Class tab. The server decides whether there is one to end.
+	if (sender == (void *)RemoveShroudButton()) {
+		SendRequest(kHeroRemoveShroud, 0);
+		return true;
 	}
 
 	const bool add = sender == (void *)AddButton();

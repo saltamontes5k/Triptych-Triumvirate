@@ -18593,7 +18593,25 @@ void Client::Handle_OP_HeroRequest(const EQApplicationPacket *app)
 	memcpy(&op, app->pBuffer, sizeof(op));
 	memcpy(&class_id, app->pBuffer + sizeof(op), sizeof(class_id));
 
-	if (class_id < Class::Warrior || class_id > Class::Berserker || (op != 1 && op != 2)) {
+	if (op != 1 && op != 2 && op != 3) {
+		return;
+	}
+	if (op != 3 && (class_id < Class::Warrior || class_id > Class::Berserker)) {
+		return;
+	}
+
+	// op 3: end the shroud from the Class tab. Client::RemoveShroud routes to the native
+	// restore when a spirit form is armed and reloads the client, so nothing else is needed.
+	if (op == 3) {
+		if (!IsShrouded() && !IsSpiritShrouded()) {
+			Message(Chat::Yellow, "You are not shrouded.");
+			return;
+		}
+		if (IsEngaged()) {
+			Message(Chat::Yellow, "You cannot leave your shroud in combat.");
+			return;
+		}
+		RemoveShroud();
 		return;
 	}
 

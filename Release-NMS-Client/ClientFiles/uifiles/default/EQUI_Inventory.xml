@@ -9984,7 +9984,7 @@
 		</Location>
 		<Size>
 			<CX>386</CX>
-			<CY>151</CY>
+			<CY>126</CY>
 		</Size>
 		<!--<DrawTemplate>WDT_Inner</DrawTemplate>
 		<AutoStretch>true</AutoStretch>
@@ -10117,6 +10117,29 @@
 		</TextColor>
 		<NoWrap>true</NoWrap>
 	</Label>
+	<Button item="IW_Hero_RemoveShroudButton">
+		<ScreenID>Hero_RemoveShroudButton</ScreenID>
+		<RelativePosition>true</RelativePosition>
+		<AutoStretch>false</AutoStretch>
+		<Location>
+			<X>137</X>
+			<Y>376</Y>
+		</Location>
+		<Size>
+			<CX>120</CX>
+			<CY>22</CY>
+		</Size>
+		<Style_Transparent>false</Style_Transparent>
+		<TooltipReference>End your shroud and return to your own form.</TooltipReference>
+		<Style_Checkbox>false</Style_Checkbox>
+		<Text>Remove Shroud</Text>
+		<TextColor>
+			<R>255</R>
+			<G>255</G>
+			<B>255</B>
+		</TextColor>
+		<Template>BDT_Normal</Template>
+	</Button>
 	<Page item="IW_AltCharProgPage">
 		<ScreenID>AltCharProgPage</ScreenID>
 		<RelativePosition>true</RelativePosition>
@@ -10142,6 +10165,7 @@
 		<Pieces>IW_Hero_RemoveButton</Pieces>
 		<Pieces>IW_HeroDivider</Pieces>
 		<Pieces>VerticalLayoutBox:ACP_ProgressionLayout</Pieces>
+		<Pieces>IW_Hero_RemoveShroudButton</Pieces>
 		<Location>
 			<X>0</X>
 			<Y>22</Y>
