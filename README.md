@@ -7,19 +7,19 @@ LAN-oriented community server. Everything in this repo is tuned for play on a lo
 
 ---
 ### This update's changes (11/30)
--more stability fixes esp regarding shroud and evolve code
--arcade games don't look great but they work, added a slot machine game to the bazaar, plan to add more slot machines/arcade masters with zone specific pot
--added handy class tab, handles both multiclass (for a price, same as what it costs at a big bird but in plat) and unshrouding
--various progression fixes up to DoN, mostly regarding GoD
--various quest fixes, blessing of gods rk 2 should be attainable for agnostics now, rk3-10 should be buyable for everyone (for now)
--Moved Xeb to his void matching the NMS client loading art/monologue
--scaffolding fixes Por/SoD/TSS mainly
--npcs can now proc pet weapons among others, toggleable in rules, potentially very painful in raids but nice for pets
--added tome tab and craft tab to store your ascendancy tomes and hoard your crafting items
--bard song group items work in clickies
--added battleclicky tab to nautilus vault, hold hostile-only clickies that will fire once on engage with hostile hit/nuke on a new target
--made box of abu kar actually nice
--8 races without robes now use heroic armor robes, color isn't always 100pct, toggleable in rules
+- more stability fixes esp regarding shroud and evolve code
+- arcade games don't look great but they work, added a slot machine game to the bazaar, plan to add more slot machines/arcade masters with zone specific pot
+- added handy class tab, handles both multiclass (for a price, same as what it costs at a big bird but in plat) and unshrouding
+- various progression fixes up to DoN, mostly regarding GoD
+- various quest fixes, blessing of gods rk 2 should be attainable for agnostics now, rk3-10 should be buyable for everyone (for now)
+- Moved Xeb to his void matching the NMS client loading art/monologue
+- scaffolding fixes Por/SoD/TSS mainly
+- npcs can now proc pet weapons among others, toggleable in rules, potentially very painful in raids but nice for pets
+- added tome tab and craft tab to store your ascendancy tomes and hoard your crafting items
+- bard song group items work in clickies
+- added battleclicky tab to nautilus vault, hold hostile-only clickies that will fire once on engage with hostile hit/nuke on a new target
+- made box of abu kar actually nice
+- 8 races without robes now use heroic armor robes, color isn't always 100pct, toggleable in rules
 - simplstic marriage system in at docks in oasis, req lvl 65 and 2 silver rings and 2 bottles of kalish, needs extensive testing
 
 ### This update's changes (11/23)
