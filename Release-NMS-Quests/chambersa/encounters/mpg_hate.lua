@@ -39,6 +39,10 @@ function Hate_Spawn(e)
 end
 
 function Hate_Say(e)
+	if e.message:findi("test_flag") and e.other:Admin() > 80 then
+		local mpg_helper = require("mpg_helper");
+		mpg_helper.UpdateRaidTrialFlag(eq.get_characters_in_instance(eq.get_zone_instance_id()), this_bit);
+	end
 	if e.message:findi("hail") and not event_active then
 		e.self:Say("This is the Mastery of Hate trial. You must incite your enemies to focus their rage on those who are best equpped to handle it. Should your force exhaust your defensive members at any point in time, you will fail. Are you ready to [begin]?");
 	elseif e.message:findi("begin") and not event_active then

@@ -60,6 +60,20 @@ sub EVENT_ENTERZONE {
         $client->AssignTask(4);
     }
 
+    # A ring left worn and activated from an earlier session finishes the first
+    # tutorial step on zone-in.
+    tutorial_ring_check($client);
+
+    # The Evolution tab toggle sends no quest event of its own, so while the
+    # tutorial's ring steps are open a short poll notices an activation (or a
+    # finished evolution) between kills. It stops itself once they are done.
+    if ($client->IsTaskActive(4)
+        && ($client->IsTaskActivityActive(4, 0)
+            || $client->IsTaskActivityActive(4, 1)
+            || $client->IsTaskActivityActive(4, 2))) {
+        quest::settimer("TutorialRingCheck", 2);
+    }
+
     my $entity_list = plugin::val('$entity_list');
     my @npcs = $entity_list->GetNPCList();
     if (plugin::IsNMS() && $instanceid) {
@@ -181,6 +195,11 @@ sub EVENT_RESPAWN {
 
 sub EVENT_EXP_GAIN {
     plugin::CustomEventExpGainEntry();
+
+    # Tutorial quest 2 checks the ring here too: an evolution can only be
+    # earned by experience, so this is where an activated ring first proves
+    # itself (see tutorial_ring_check).
+    tutorial_ring_check($client);
 }
 
 sub EVENT_AA_EXP_GAIN {
@@ -190,25 +209,15 @@ sub EVENT_AA_EXP_GAIN {
 sub EVENT_EQUIP_ITEM_CLIENT {
     plugin::CustomEventItemEquipEntry();
 
-    if ($slot_id == 21) {
-        # Simple Ring of the Hero, for Tutorial Quest 2
-        if ($client->IsTaskActivityActive(4, 0) && $item_id == 150000) {
-            $client->UpdateTaskActivity(4, 0, 1);
-            return;
-        }
-        if ($client->IsTaskActivityActive(4, 1) && $item_id == 1150000) {
-            $client->UpdateTaskActivity(4, 01, 1);
-            return;
-        }
-        if ($client->IsTaskActivityActive(4, 2) && $item_id == 2150000) {
-            $client->UpdateTaskActivity(4, 2, 1);
-            return;
-        }
-        if ($item_id == 2150000) {
-            plugin::dispatch_popup("symp_tutorial");
-        } {
-            plugin::dispatch_popup("power_source");
-        }
+    # Tutorial quest 2 ("... begins with the first steps.", task 4). The ring
+    # is upgraded through the Inventory window's Evolution tab now; the Power
+    # Source slot no longer upgrades anything, so any equippable slot counts
+    # and the ring has to be activated in that tab as well.
+    tutorial_ring_check($client);
+
+    # The Legendary ring is the tutorial's sympathetic-proc example.
+    if ($item_id == 2150000) {
+        plugin::dispatch_popup("symp_tutorial");
     }
 
     symp_proc_tutorial_helper($item_id, $client);
@@ -306,6 +315,7 @@ sub EVENT_POPUPRESPONSE {
 sub EVENT_TASK_COMPLETE {
     if ($task_id == 3 && !$client->IsTaskCompleted(4)) {
         $client->AssignTask(4);
+        quest::settimer("TutorialRingCheck", 2);
     }
 
     # Deity blessing system: rank advancement quest completion (ranks 1-10).
@@ -467,6 +477,51 @@ sub symp_proc_tutorial_helper {
             plugin::dispatch_popup("symp_tutorial", $client);
         }
     }
+}
+
+# Tutorial quest 2 ("... begins with the first steps.", task 4). The Simple
+# Ring of the Hero (150000) is upgraded through the Inventory window's
+# Evolution tab now, not the Power Source slot, so:
+#   activity 0 -- the ring is worn in an equipment slot AND activated
+#   activity 1 -- the Enchanted tier (1150000) is on the character
+#   activity 2 -- the Legendary tier (2150000) is on the character
+# A finished evolution drops the new tier on the cursor, so the upgraded tiers
+# are matched wherever the character carries them: worn slots 0-22, general
+# inventory 23-32 and the cursor slot 33. Called from equip, experience gain,
+# zone-in, and by the short TutorialRingCheck timer (the Evolution tab toggle
+# has no quest event of its own).
+sub tutorial_ring_check {
+    my $client = shift;
+
+    return unless $client && $client->IsTaskActive(4);
+
+    my $want_worn      = $client->IsTaskActivityActive(4, 0);
+    my $want_enchanted = $client->IsTaskActivityActive(4, 1);
+    my $want_legendary = $client->IsTaskActivityActive(4, 2);
+
+    return unless ($want_worn || $want_enchanted || $want_legendary);
+
+    my %ring_tier = (150000 => 1, 1150000 => 2, 2150000 => 3);
+    my $worn_active_tier = 0;
+    my $best_tier        = 0;
+
+    for my $slot (0 .. 33) {
+        my $inst = $client->GetItemAt($slot);
+        next unless $inst;
+
+        my $tier = $ring_tier{$inst->GetID()};
+        next unless $tier;
+
+        $best_tier = $tier if $tier > $best_tier;
+
+        if ($slot <= 22 && $inst->GetEvolveActivated()) {
+            $worn_active_tier = $tier if $tier > $worn_active_tier;
+        }
+    }
+
+    $client->UpdateTaskActivity(4, 0, 1) if ($want_worn && $worn_active_tier > 0);
+    $client->UpdateTaskActivity(4, 1, 1) if ($want_enchanted && $best_tier >= 2);
+    $client->UpdateTaskActivity(4, 2, 1) if ($want_legendary && $best_tier >= 3);
 }
 
 sub EVENT_COMBINE_VALIDATE {
@@ -1142,6 +1197,17 @@ sub POPZoneFlags {
 sub EVENT_TIMER {
     if ($timer eq "DayNightTimer") {
         UpdateDayNightCycle($zonesn, $instanceid, $zonetime);
+    }
+
+    if ($timer eq "TutorialRingCheck") {
+        tutorial_ring_check($client);
+
+        if (!$client->IsTaskActive(4)
+            || (!$client->IsTaskActivityActive(4, 0)
+                && !$client->IsTaskActivityActive(4, 1)
+                && !$client->IsTaskActivityActive(4, 2))) {
+            quest::stoptimer("TutorialRingCheck");
+        }
     }
 }
 

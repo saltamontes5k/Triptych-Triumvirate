@@ -104,6 +104,10 @@ function Boss_Spawn(e)
 end
 
 function Boss_Say(e)
+	if e.message:findi("test_flag") and e.other:Admin() > 80 then
+		local mpg_helper = require("mpg_helper");
+		mpg_helper.UpdateRaidTrialFlag(eq.get_characters_in_instance(eq.get_zone_instance_id()), this_bit);
+	end
 	if not event_started then
 		if ValidatePlayersAreInZone(e.other) then
 			if e.message:findi("hail") then

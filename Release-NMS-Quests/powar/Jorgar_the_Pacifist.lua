@@ -29,7 +29,7 @@ function event_say(e)
     end
   elseif e.message:findi("ready") then
     local exp = c:GetExpedition()
-    if exp.valid then
+    if exp.valid and exp:GetZoneName() == "powar" then
       c:MovePCDynamicZone(exp:GetZoneID())
     else
       P.say(e, "You hold no war-room. Say 'serious' first.")

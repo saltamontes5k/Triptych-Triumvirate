@@ -112,9 +112,13 @@ list_enchanter = {
 };
 
 function Huhn_Say(e)
+	if e.message:findi("test_flag") and e.other:Admin() > 80 then
+		local mpg_helper = require("mpg_helper");
+		mpg_helper.UpdateRaidTrialFlag(eq.get_characters_in_instance(eq.get_zone_instance_id()), this_bit);
+	end
 	if e.message:findi("hail") and not event_started then
 		e.self:Say("'Hail to you as well, " .. e.other:GetName() .. ", but what exactly are you doing here ? I'm sorry, but as you can see, you've arrived too late. Moments ago we defeated Huhn-Abram the Corrupted and we're currently regrouping and resurrecting our fallen members. Please respect our control of this area and leave at once. I have to admit your presence here is making me a bit nervous. We don't want any trouble.' They stare at you fearfully, 'So, are you going to leave us in peace, or did you come [expecting a fight]?' ");
-	elseif e.message:findi("expecting a fight") and not event_started then
+	elseif (e.message:findi("expecting a fight") or e.message:findi("begin")) and not event_started then
 		player_list		= eq.get_characters_in_instance(instance_id);
 		local dz = eq.get_expedition()
 		if dz.valid then

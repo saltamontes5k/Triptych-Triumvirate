@@ -57,6 +57,10 @@ function Destruction_Spawn(e)
 end
 
 function Destruction_Say(e)
+	if e.message:findi("test_flag") and e.other:Admin() > 80 then
+		local mpg_helper = require("mpg_helper");
+		mpg_helper.UpdateGroupTrialFlag(eq.get_characters_in_instance(eq.get_zone_instance_id()), this_bit);
+	end
 	if e.message:findi("hail") and not event_active then
 		e.self:Say("'This is the Mastery of Destruction trial. You must demonstrate your ability to annihilate your enemies, destroying as many opponents as possible within a given time frame. Are you ready to [begin]?'");
 	elseif e.message:findi("begin") and not event_active then
