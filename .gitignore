@@ -132,3 +132,6 @@ __pycache__/
 /tmp_original_zon_authored_actor_catalog.h
 # Local client path for export-client-files.bat (per machine)
 /export-client-files.ini
+
+# --- Release DB snapshot: ships as a GitHub Release asset, never tracked ---
+Release-NMS-Server/database/*.zip
