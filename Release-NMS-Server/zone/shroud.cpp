@@ -54,7 +54,7 @@ namespace {
 
 #if NMS_SHROUD_DIAG
 static void ShroudDiag(const char *fmt, ...) {
-  FILE *f = fopen("<dev-tree>\\shroud_dump\\server_shroud.log", "a");
+  FILE *f = fopen("shroud_dump/server_shroud.log", "a");
   if (!f)
     return;
   SYSTEMTIME st;

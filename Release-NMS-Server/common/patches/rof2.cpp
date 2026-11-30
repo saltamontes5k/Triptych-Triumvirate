@@ -5448,7 +5448,7 @@ namespace RoF2
 			GetLocalTime(&st);
 			char name[300];
 			snprintf(name, sizeof(name),
-				"<dev-tree>\\shroud_dump\\server_block_%02u%02u%02u_%02u%02u%02u%03u.bin",
+				"shroud_dump/server_block_%02u%02u%02u_%02u%02u%02u%03u.bin",
 				st.wYear % 100, st.wMonth, st.wDay, st.wHour, st.wMinute,
 				st.wSecond, st.wMilliseconds);
 			FILE *df = fopen(name, "wb");
@@ -5457,7 +5457,7 @@ namespace RoF2
 				fclose(df);
 			}
 			snprintf(name, sizeof(name),
-				"<dev-tree>\\shroud_dump\\server_spawn_%02u%02u%02u_%02u%02u%02u%03u.bin",
+				"shroud_dump/server_spawn_%02u%02u%02u_%02u%02u%02u%03u.bin",
 				st.wYear % 100, st.wMonth, st.wDay, st.wHour, st.wMinute,
 				st.wSecond, st.wMilliseconds);
 			df = fopen(name, "wb");
@@ -5470,7 +5470,7 @@ namespace RoF2
 
 #if NMS_SHROUD_DIAG
 		{
-			FILE *f = fopen("<dev-tree>\\shroud_dump\\server_shroud.log", "a");
+			FILE *f = fopen("shroud_dump/server_shroud.log", "a");
 			if (f) {
 				const uint8 *p = buf + 6 + spawn_len;
 				SYSTEMTIME st;
