@@ -1125,11 +1125,41 @@ bool SendPlacementPreview(Client *c, uint32_t door_id, uint32_t item_id, const s
                           float x, float y, float z, float heading,
                           const PreviewSuffix *suffix = nullptr);
 
+// Housing access capability bits and tiers (v538). These are this server's own policy:
+// the retail capability-mask semantics were never recovered, so the table below is what
+// both the handlers enforce and 0x485d advertises. Declared up here because the Go handler
+// (interior entry) consults kHousingCapEnter long before the access-list encoder.
+static constexpr uint32_t kHousingCapEnter    = 1u << 0;
+static constexpr uint32_t kHousingCapPlace    = 1u << 1;
+static constexpr uint32_t kHousingCapPickup   = 1u << 2;
+static constexpr uint32_t kHousingCapManage   = 1u << 3;
+static constexpr uint32_t kHousingCapRelease  = 1u << 4;
+static constexpr uint32_t kHousingCapTransfer = 1u << 5;
+static constexpr uint32_t kHousingCapAll      = 0x3Fu;
+
+static constexpr uint32_t kHousingTierOwner    = 6;
+static constexpr uint32_t kHousingTierCoOwner  = 5;
+static constexpr uint32_t kHousingTierTrustee  = 4;
+static constexpr uint32_t kHousingTierFriend   = 3;
+static constexpr uint32_t kHousingTierAcquaint = 2;
+
+// Housing access (v538). A plot's permission tier for this client: 6 owner, 5 co-owner,
+// 4 trustee, 3 friend, 2 acquaintance, 0 none. The tier is what the Manage window's
+// combobox calls a "group"; capability bits are this server's policy for each tier
+// (the retail mask bit semantics were never recovered -- see the access-list notes).
+uint32_t HousingAccessTier(Client *c, uint32_t door_id);
+// The same tier for an arbitrary character/guild, with no GM bypass: this is what a real
+// player resolves to, and what #housing access <door> check reports.
+uint32_t HousingAccessTierFor(uint32_t char_id, uint32_t guild_id, uint32_t door_id);
+uint32_t HousingTierCapabilities(uint32_t tier);
+bool     HousingCan(Client *c, uint32_t door_id, uint32_t capabilities);
+
 // Interior furniture (v1), defined with the wire encoders below. The placement Begin/Commit
 // handlers call these, and the identity burst renders the rows.
 bool IsPlaceableHousingItem(uint32_t item_id);
 bool ResolveOwnedInterior(Client *c, uint32_t &door_id, uint32_t &nb_id);
-bool FurniturePlotIsMine(Client *c, uint32_t door_id);
+bool ResolveInteriorEstate(Client *c, uint32_t &door_id, uint32_t &nb_id);
+bool ResolveAccessibleInterior(Client *c, uint32_t &door_id, uint32_t &nb_id, uint32_t capabilities);
 bool SendRealEstateFurnitureWorldItem(Client *c, uint32_t door_id, uint32_t row_id, uint32_t item_id,
                                       const std::string &model, uint32_t zone_id,
                                       float x, float y, float z, float heading, float scale);
@@ -1257,9 +1287,14 @@ void Client::Handle_OP_RealEstateItemMenu(const EQApplicationPacket *app)
 
 		auto f = furn.begin();
 
-		const bool owner = Strings::ToUnsignedInt(f[2] ? f[2] : "0") == CharacterID() ||
-			(Strings::ToUnsignedInt(f[3] ? f[3] : "0") != 0 &&
-			 Strings::ToUnsignedInt(f[3] ? f[3] : "0") == GuildID());
+		// v538: the menu offers what the client's tier allows. Move re-places a row (PLACE),
+		// Pick Up returns it (PICKUP); pet interactions stay owner-tier. Offering an action the
+		// handlers would refuse is worse than not offering it, so this reads the same tiers.
+		const uint32_t furn_tier  = HousingAccessTier(this, door);
+		const uint32_t furn_caps  = HousingTierCapabilities(furn_tier);
+		const bool     owner      = furn_tier == kHousingTierOwner;
+		const bool     can_move   = (furn_caps & kHousingCapPlace) != 0;
+		const bool     can_pickup = (furn_caps & kHousingCapPickup) != 0;
 
 		const std::string guid = MakeFurnitureId(zone->GetZoneID(), door, item_id);
 
@@ -1308,9 +1343,13 @@ void Client::Handle_OP_RealEstateItemMenu(const EQApplicationPacket *app)
 		};
 
 		action(7, 0, 720);            // eqstr 720: Inspect (the 0x58c7 handler serves rows too)
-		if (owner) {
+		if (can_move) {
 			action(2, 1, 5244);       // eqstr 5244: Move -- the client re-places via Begin/Commit
+		}
+		if (can_pickup) {
 			action(4, 0, 724);        // eqstr 724: Pick Up -- answered by 0x2036 -> row return
+		}
+		if (owner) {
 
 			// Housing pets (v466): pet-profile rows get the five native pet commands. The
 			// action type is 9 (custom interaction -> 0x51e3) and the menu parameter doubles
@@ -1353,8 +1392,9 @@ void Client::Handle_OP_RealEstateItemMenu(const EQApplicationPacket *app)
 		return;
 	}
 
-	const bool owner = owner_char_id == CharacterID() ||
-		(owner_guild_id && owner_guild_id == GuildID());
+	const uint32_t menu_tier = HousingAccessTier(this, door);
+	const bool     owner     = menu_tier == kHousingTierOwner;
+	const bool     may_enter = (HousingTierCapabilities(menu_tier) & kHousingCapEnter) != 0;
 
 	std::string title(data->Name);
 	if (title.size() > 63) {
@@ -1399,8 +1439,10 @@ void Client::Handle_OP_RealEstateItemMenu(const EQApplicationPacket *app)
 	};
 
 	action(7, 0, 720);            // eqstr 720: Inspect
-	if (owner) {
+	if (may_enter) {
 		action(1, 0, 723);         // eqstr 723: Enter
+	}
+	if (owner) {
 		action(17, 0, 5336);       // eqstr 5336: Swap Houses -- 0x21ba carries the choice
 	}
 
@@ -1428,32 +1470,6 @@ void Client::Handle_OP_RealEstateItemMenu(const EQApplicationPacket *app)
 // estate = door id, parent = zone id, definition = PlotDefinitionId(door).
 bool SendRealEstateInspection(Client *c, uint32_t estate_id, bool show);
 void SendRealEstateAccessList(Client *c, uint32_t estate_id);
-
-// Housing access capability bits and tiers (v538). These are this server's own policy:
-// the retail capability-mask semantics were never recovered, so the table below is what
-// both the handlers enforce and 0x485d advertises. Declared up here because the Go handler
-// (interior entry) consults kHousingCapEnter long before the access-list encoder.
-static constexpr uint32_t kHousingCapEnter    = 1u << 0;
-static constexpr uint32_t kHousingCapPlace    = 1u << 1;
-static constexpr uint32_t kHousingCapPickup   = 1u << 2;
-static constexpr uint32_t kHousingCapManage   = 1u << 3;
-static constexpr uint32_t kHousingCapRelease  = 1u << 4;
-static constexpr uint32_t kHousingCapTransfer = 1u << 5;
-static constexpr uint32_t kHousingCapAll      = 0x3Fu;
-
-static constexpr uint32_t kHousingTierOwner    = 6;
-static constexpr uint32_t kHousingTierCoOwner  = 5;
-static constexpr uint32_t kHousingTierTrustee  = 4;
-static constexpr uint32_t kHousingTierFriend   = 3;
-static constexpr uint32_t kHousingTierAcquaint = 2;
-
-// Housing access (v538). A plot's permission tier for this client: 6 owner, 5 co-owner,
-// 4 trustee, 3 friend, 2 acquaintance, 0 none. The tier is what the Manage window's
-// combobox calls a "group"; capability bits are this server's policy for each tier
-// (the retail mask bit semantics were never recovered -- see the access-list notes).
-uint32_t HousingAccessTier(Client *c, uint32_t door_id);
-uint32_t HousingTierCapabilities(uint32_t tier);
-bool     HousingCan(Client *c, uint32_t door_id, uint32_t capabilities);
 
 void Client::Handle_OP_RealEstateInspect(const EQApplicationPacket *app)
 {
@@ -2189,8 +2205,8 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 	// (same as Begin); #housing item place is the v1 path.
 	uint32_t door_id = 0, nb_id = 0;
 
-	if (!ResolveOwnedInterior(this, door_id, nb_id)) {
-		LogInfo("[Housing] furniture commit from [{}]: zone [{}] is not their interior",
+	if (!ResolveAccessibleInterior(this, door_id, nb_id, kHousingCapPlace)) {
+		LogInfo("[Housing] furniture commit from [{}]: zone [{}] is not an interior they may place in",
 		        GetName(), zone->GetShortName());
 		return;
 	}
@@ -2201,12 +2217,6 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket *app)
 		        GetName(), estate_id, door_id);
 	}
 
-	// The interior is the character's, but the lot behind it may have changed hands since
-	// the identity went out: the owner gate here is fail-closed.
-	if (!FurniturePlotIsMine(this, door_id)) {
-		LogInfo("[Housing] furniture commit from [{}]: lot [{}] is not theirs", GetName(), door_id);
-		return;
-	}
 
 	// A furniture row move inside the interior: same identity rule as the yard -- the commit
 	// echoes the row id the item list/menu/preview gave the client.
@@ -2397,7 +2407,7 @@ void Client::Handle_OP_RealEstateItemOperation(const EQApplicationPacket *app)
 	if (source_estate != UINT32_MAX && source_item != UINT32_MAX) {
 		const uint32_t source_door = NormalizeEstateDoor(source_estate);
 
-		if (!FurniturePlotIsMine(this, source_door)) {
+		if (!HousingCan(this, source_door, kHousingCapManage)) {
 			LogInfo(
 				"[Housing] withdraw from [{}]: row [{}] lot [{}] is not theirs",
 				GetName(), source_item, source_door
@@ -2542,14 +2552,12 @@ void Client::Handle_OP_RealEstateItemOperation(const EQApplicationPacket *app)
 	// Observed live: the client sends `closet` (2) while standing on the lot. Accept either
 	// word from the player's own property and let the standing context name the container.
 	uint32_t nb_id = 0;
-	const bool in_interior = ResolveOwnedInterior(this, door_id, nb_id);
+	const bool in_interior = ResolveAccessibleInterior(this, door_id, nb_id, kHousingCapManage);
 
 	if (!in_interior) {
 		const auto plot = FindNearestPlot(zone->GetShortName(), GetX(), GetY());
 
-		if (!plot.found ||
-		    !(plot.owner_char_id == CharacterID() ||
-		      (plot.owner_guild_id && plot.owner_guild_id == GuildID()))) {
+		if (!plot.found || !HousingCan(this, plot.door_id, kHousingCapPlace)) {
 			LogInfo("[Housing] item operation from [{}]: no owned lot underfoot", GetName());
 			SendRealEstateOperationResult(this, 23);
 			return;
@@ -3082,9 +3090,9 @@ void Client::Handle_OP_RealEstatePlacementBegin(const EQApplicationPacket *app)
 	// ghost at the player, the estate profile re-places a listed row.
 	uint32_t door_id = 0, nb_id = 0;
 
-	if (!ResolveOwnedInterior(this, door_id, nb_id)) {
+	if (!ResolveAccessibleInterior(this, door_id, nb_id, kHousingCapPlace)) {
 		LogInfo(
-			"[Housing] placement begin from [{}]: zone [{}] is not their interior",
+			"[Housing] placement begin from [{}]: zone [{}] is not an interior they may place in",
 			GetName(), zone->GetShortName()
 		);
 		return;
@@ -4043,28 +4051,57 @@ bool ResolveOwnedInterior(Client *c, uint32_t &door_id, uint32_t &nb_id)
 	return door_id != 0;
 }
 
-// True when the plot behind a door id belongs to this client (guild plots to the guild).
-bool FurniturePlotIsMine(Client *c, uint32_t door_id)
+// The interior identity for whoever is standing in it: a house row owns a zone instance, and
+// the plot behind that house row is the estate. ResolveOwnedInterior keys off the
+// *character's* own house row, which is why a guest could enter an interior but not act;
+// this finds the estate from the zone instance instead, so the caller can then ask what the
+// client's tier allows on it.
+bool ResolveInteriorEstate(Client *c, uint32_t &door_id, uint32_t &nb_id)
 {
-	auto plot = database.QueryDatabase(fmt::format(
-		"SELECT p.plot_type, p.owner_char_id, p.owner_guild_id FROM nms_plot p "
-		"WHERE p.door_id = {} LIMIT 1",
-		door_id
-	));
+	door_id = 0;
+	nb_id   = 0;
 
-	if (!plot.Success() || !plot.RowCount()) {
+	if (!c || !zone) {
 		return false;
 	}
 
-	auto row = plot.begin();
+	const uint32_t instance_id = zone->GetInstanceID();
+	if (!instance_id) {
+		return false;
+	}
 
-	const uint32_t plot_type   = Strings::ToUnsignedInt(row[0] ? row[0] : "0");
-	const uint32_t owner_char  = Strings::ToUnsignedInt(row[1] ? row[1] : "0");
-	const uint32_t owner_guild = Strings::ToUnsignedInt(row[2] ? row[2] : "0");
+	auto interior = database.QueryDatabase(fmt::format(
+		"SELECT p.door_id, n.id FROM house h "
+		"JOIN nms_plot p ON p.house_id = h.id "
+		"JOIN nms_neighborhood n ON n.id = p.neighborhood_id "
+		"WHERE h.zone = '{}' AND h.instance_id = {} LIMIT 1",
+		Strings::Escape(zone->GetShortName()), instance_id
+	));
 
-	return plot_type == 1
-		? (owner_guild != 0 && owner_guild == c->GuildID())
-		: (owner_char != 0 && owner_char == c->CharacterID());
+	if (!interior.Success() || !interior.RowCount() || !interior.begin()[0]) {
+		return false;
+	}
+
+	door_id = Strings::ToUnsignedInt(interior.begin()[0]);
+	nb_id   = Strings::ToUnsignedInt(interior.begin()[1] ? interior.begin()[1] : "0");
+
+	return door_id != 0;
+}
+
+// Resolve the interior this client is standing in and check a capability on the plot behind
+// it. The character's own house row stays as a fallback for rows written before
+// house.instance_id was populated.
+bool ResolveAccessibleInterior(Client *c, uint32_t &door_id, uint32_t &nb_id, uint32_t capabilities)
+{
+	if (!c) {
+		return false;
+	}
+
+	if (!ResolveInteriorEstate(c, door_id, nb_id) && !ResolveOwnedInterior(c, door_id, nb_id)) {
+		return false;
+	}
+
+	return HousingCan(c, door_id, capabilities);
 }
 
 // 0x1045 S2C for one furniture row: the same ActorRecord grammar as a building's world
@@ -4729,7 +4766,7 @@ void Client::Handle_OP_RealEstatePickup(const EQApplicationPacket *app)
 	}
 
 	// The row's plot must still belong to the sender: the GUID is client-echoed data.
-	if (!FurniturePlotIsMine(this, door_id)) {
+	if (!HousingCan(this, door_id, kHousingCapPickup)) {
 		LogInfo("[Housing] pickup from [{}]: row [{}] lot [{}] (guid zone [{}]) is not theirs",
 		        GetName(), row_id, door_id, guid_zone);
 		SendRealEstateOperationResult(this, 9);
@@ -4786,8 +4823,8 @@ void Client::Handle_OP_RealEstateStoreAll(const EQApplicationPacket *app)
 
 	uint32_t door_id = 0, nb_id = 0;
 
-	if (!ResolveOwnedInterior(this, door_id, nb_id)) {
-		LogInfo("[Housing] store-all from [{}]: not inside their own interior", GetName());
+	if (!ResolveAccessibleInterior(this, door_id, nb_id, kHousingCapManage)) {
+		LogInfo("[Housing] store-all from [{}]: not inside an interior they may manage storage in", GetName());
 		return;
 	}
 	(void) nb_id;
@@ -4943,7 +4980,7 @@ void SendRealEstateOwnedList(Client *c)
 
 		uint32_t interior_door = 0, interior_nb = 0;
 
-		if (ResolveOwnedInterior(c, interior_door, interior_nb) && interior_nb) {
+		if ((ResolveInteriorEstate(c, interior_door, interior_nb) || ResolveOwnedInterior(c, interior_door, interior_nb)) && interior_nb) {
 			auto nz = database.QueryDatabase(fmt::format(
 				"SELECT zone FROM nms_neighborhood WHERE id = {} LIMIT 1", interior_nb
 			));
@@ -5013,12 +5050,21 @@ uint32_t HousingTierCapabilities(uint32_t tier)
 // they never lock themselves out of a house they are testing.
 uint32_t HousingAccessTier(Client *c, uint32_t door_id)
 {
-	if (!c || !door_id || door_id == UINT32_MAX) {
+	if (!c) {
 		return 0;
 	}
 
 	if (c->Admin() >= AccountStatus::GMAdmin) {
 		return kHousingTierOwner;
+	}
+
+	return HousingAccessTierFor(c->CharacterID(), c->GuildID(), door_id);
+}
+
+uint32_t HousingAccessTierFor(uint32_t char_id, uint32_t guild_id, uint32_t door_id)
+{
+	if (!door_id || door_id == UINT32_MAX) {
+		return 0;
 	}
 
 	auto plot = database.QueryDatabase(fmt::format(
@@ -5038,8 +5084,8 @@ uint32_t HousingAccessTier(Client *c, uint32_t door_id)
 	const uint32_t owner_guild = Strings::ToUnsignedInt(row[2] ? row[2] : "0");
 
 	const bool is_owner = plot_type == 1
-		? (owner_guild != 0 && owner_guild == c->GuildID())
-		: (owner_char != 0 && owner_char == c->CharacterID());
+		? (owner_guild != 0 && owner_guild == guild_id)
+		: (owner_char != 0 && owner_char == char_id);
 
 	if (is_owner) {
 		return kHousingTierOwner;
@@ -5048,7 +5094,7 @@ uint32_t HousingAccessTier(Client *c, uint32_t door_id)
 	auto grants = database.QueryDatabase(fmt::format(
 		"SELECT MAX(tier) FROM nms_house_access "
 		"WHERE door_id = {} AND ((grantee_type = 0 AND grantee_id = {}) OR (grantee_type = 1 AND grantee_id = {}))",
-		door_id, c->CharacterID(), c->GuildID() ? c->GuildID() : 0
+		door_id, char_id, guild_id
 	));
 
 	if (!grants.Success() || !grants.RowCount() || !grants.begin()[0]) {
@@ -5670,6 +5716,7 @@ void command_housing(Client *c, const Seperator *sep)
 			c->Message(Chat::White, "#housing access <door_id> list");
 			c->Message(Chat::White, "#housing access <door_id> add <char|guild> <id> <tier 2-5>");
 			c->Message(Chat::White, "#housing access <door_id> remove <char|guild> <id>");
+			c->Message(Chat::White, "#housing access <door_id> check <char_id> [guild_id]");
 			c->Message(Chat::White, "  Tiers: 2 acquaintance, 3 friend, 4 trustee, 5 co-owner. Owner is implicit.");
 			return;
 		}
@@ -5717,6 +5764,38 @@ void command_housing(Client *c, const Seperator *sep)
 			if (!shown) {
 				c->Message(Chat::White, "  (no explicit grants; the owner is implicit tier 6)");
 			}
+
+			return;
+		}
+
+		// What a given character would resolve to, with no GM bypass: the number the gates
+		// actually use for a player. Useful when a grant "doesn't work" and the tier is the
+		// suspect (wrong grantee id, guild plot vs character plot, stale row).
+		if (action == "check" && sep->IsNumber(4)) {
+			const uint32_t check_char  = Strings::ToUnsignedInt(sep->arg[4]);
+			const uint32_t check_guild = sep->IsNumber(5) ? Strings::ToUnsignedInt(sep->arg[5]) : 0;
+			const uint32_t check_tier  = HousingAccessTierFor(check_char, check_guild, door_id);
+			const uint32_t caps        = HousingTierCapabilities(check_tier);
+
+			std::string cap_names;
+			auto add_cap = [&](uint32_t bit, const char *name) {
+				if (caps & bit) {
+					if (!cap_names.empty()) cap_names += ", ";
+					cap_names += name;
+				}
+			};
+			add_cap(kHousingCapEnter, "enter");
+			add_cap(kHousingCapPlace, "place");
+			add_cap(kHousingCapPickup, "pickup");
+			add_cap(kHousingCapManage, "manage");
+			add_cap(kHousingCapRelease, "release");
+			add_cap(kHousingCapTransfer, "transfer");
+
+			c->Message(Chat::White, fmt::format(
+				"[housing] char [{}] guild [{}] on lot [{}]: tier [{}], capabilities [{}].",
+				check_char, check_guild, door_id, check_tier,
+				cap_names.empty() ? std::string("none") : cap_names
+			).c_str());
 
 			return;
 		}
@@ -5964,8 +6043,8 @@ void command_housing(Client *c, const Seperator *sep)
 
 			uint32_t door_id = 0, nb_id = 0;
 
-			if (!ResolveOwnedInterior(c, door_id, nb_id)) {
-				c->Message(Chat::White, "[housing] stand inside your own house interior to place furniture.");
+			if (!ResolveAccessibleInterior(c, door_id, nb_id, kHousingCapPlace)) {
+				c->Message(Chat::White, "[housing] stand inside a house you may place furniture in.");
 				return;
 			}
 			(void) nb_id;
@@ -6039,8 +6118,8 @@ void command_housing(Client *c, const Seperator *sep)
 		if (op == "remove") {
 			uint32_t door_id = 0, nb_id = 0;
 
-			if (!ResolveOwnedInterior(c, door_id, nb_id)) {
-				c->Message(Chat::White, "[housing] stand inside your own house interior to pick furniture up.");
+			if (!ResolveAccessibleInterior(c, door_id, nb_id, kHousingCapPickup)) {
+				c->Message(Chat::White, "[housing] stand inside a house you may pick furniture up in.");
 				return;
 			}
 			(void) nb_id;
@@ -6102,8 +6181,8 @@ void command_housing(Client *c, const Seperator *sep)
 			if (sep->IsNumber(3)) {
 				door_id = Strings::ToUnsignedInt(sep->arg[3]);
 			}
-			else if (!ResolveOwnedInterior(c, door_id, nb_id)) {
-				c->Message(Chat::White, "[housing] stand inside your house interior or pass a door id.");
+			else if (!ResolveAccessibleInterior(c, door_id, nb_id, kHousingCapEnter)) {
+				c->Message(Chat::White, "[housing] stand inside a house you may enter, or pass a door id.");
 				return;
 			}
 			(void) nb_id;
@@ -6147,9 +6226,9 @@ void command_housing(Client *c, const Seperator *sep)
 		}
 		else {
 			uint32_t nb_id = 0;
-			if (!ResolveOwnedInterior(c, door_id, nb_id)) {
+			if (!ResolveAccessibleInterior(c, door_id, nb_id, kHousingCapEnter)) {
 				const auto plot = FindNearestPlot(zone_name, c->GetX(), c->GetY());
-				if (plot.found) {
+				if (plot.found && HousingCan(c, plot.door_id, kHousingCapEnter)) {
 					door_id = plot.door_id;
 				}
 			}
@@ -6187,10 +6266,9 @@ void command_housing(Client *c, const Seperator *sep)
 		uint32_t door_id = 0;
 		uint32_t nb_id   = 0;
 
-		if (!ResolveOwnedInterior(c, door_id, nb_id)) {
+		if (!ResolveAccessibleInterior(c, door_id, nb_id, kHousingCapManage)) {
 			const auto plot = FindNearestPlot(zone_name, c->GetX(), c->GetY());
-			if (plot.found && (plot.owner_char_id == c->CharacterID() ||
-			                   (plot.owner_guild_id && plot.owner_guild_id == c->GuildID()))) {
+			if (plot.found && HousingCan(c, plot.door_id, kHousingCapManage)) {
 				door_id = plot.door_id;
 			}
 		}
