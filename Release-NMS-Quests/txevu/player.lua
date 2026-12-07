@@ -23,7 +23,7 @@ function event_click_door(e)
 		if e.self:GetInventory():HasItem(64034, 1, 32) == Slot.Cursor then 
 			if not eq.get_entity_list():IsMobSpawnedByNpcTypeID(297150) then 
 				if not is_gm and e.self:GetGroupMemberCount() < 1 then
-					e.self:Message(MT.NPCQuestSay, "You don't have enough comrades with you to venture into this dangerous area. Come back when you have at least eighteen friends to join you on this perilous journey.")
+					e.self:Message(MT.NPCQuestSay, "You don't have enough comrades with you to venture into this dangerous area. Come back when you have a group to join you on this perilous journey.")
 				elseif not is_gm and e.self:DoesAnyPartyMemberHaveLockout(tacvi, "Replay Timer", 54) then
 					e.self:Message(MT.NPCQuestSay, "Someone in your party has been on this expedition too recently and cannot yet go again.'")
 				else

@@ -43,11 +43,17 @@ for i=1,#sewers do
 	sewers[i].safereturn = { zone="dranik", x=-133.375, y=-1239.125, z=-237.875, h=0.0 }
 end
 
+-- Rygua hands out three catacomb and three sewer instances.
+local dz_zones = {
+  dranikcatacombsa = true, dranikcatacombsb = true, dranikcatacombsc = true,
+  draniksewersa = true, draniksewersb = true, draniksewersc = true
+}
+
 function event_say(e)
   -- NMS: enter your active expedition directly (like the Echo projections)
   if e.message:findi("ready") then
     local __dz = e.other:GetExpedition()
-    if __dz.valid and __dz:GetZoneName() == "dranikcatacombsa" then
+    if __dz.valid and dz_zones[__dz:GetZoneName()] then
       e.other:MovePCDynamicZone(__dz:GetZoneID())
       return
     end

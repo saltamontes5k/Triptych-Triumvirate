@@ -35,11 +35,14 @@ local function create_sewer_expedition(e, sewer)
   end
 end
 
+-- Gamesh can send you into any of the four sewer instances.
+local dz_zones = { snplant = true, sncrematory = true, snlair = true, snpool = true }
+
 function event_say(e)
   -- NMS: enter your active expedition directly (like the Echo projections)
   if e.message:findi("ready") then
     local __dz = e.other:GetExpedition()
-    if __dz.valid and __dz:GetZoneName() == "snplant" then
+    if __dz.valid and dz_zones[__dz:GetZoneName()] then
       e.other:MovePCDynamicZone(__dz:GetZoneID())
       return
     end

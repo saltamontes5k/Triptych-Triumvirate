@@ -10,7 +10,7 @@ M.sections = {
     "Begin in the Abysmal Sea with Fezbin Fizzles. Speak to Taminoa Bialu, Vaifan Cogswin and " ..
     "L`diava Rexxen, complete their scouting reports, then return to Fezbin. Beanalle Banoam " ..
     "then sends you for the four Shards of Dark Matter from Qvic, Inktu'ta, Txevu and Tacvi. " ..
-    "Fezbin Fizzles can swap your augment if you want a different one.",
+    "Fezbin Fizzles replaces a lost BiC stone or sealer; the shards go to Beanalle.",
 
     "GoD GUIDE 2/6 - GROUP INSTANCES: " ..
     "In Barindu, Apprentice Udranda opens the way. The Sewers of Nihilia: Purifying Plant is " ..
@@ -26,21 +26,29 @@ M.sections = {
     "Summoner Ring (nine Pixtt Priest Summoners, then the Grand Summoner).",
 
     "GoD GUIDE 4/6 - IKKINZ RAIDS: " ..
-    "Tublik Narwethar assigns the four raid instances: Trial of Righteousness, Trial of " ..
-    "Glorification (root the Guardian, kill the Glorified Bolsterers), Trial of Transcendence, " ..
-    "and Chambers of Destruction. The Stalwart Caretaker handles the research step even when " ..
-    "your trio has no intelligence caster.",
+    "Tublik Narwethar opens the three Ikkinz sanctuaries: Righteousness, Glorification " ..
+    "(root the Guardian, kill the Glorified Bolsterers) and Transcendence. The Sentinel of " ..
+    "the Altar opens the fourth, the Antechamber of Destruction. The Stalwart Caretaker " ..
+    "handles the research step even when your trio has no intelligence caster.",
 
     "GoD GUIDE 5/6 - UQUA / QVIC / INKTU'TA: " ..
     "Jerimo Jiao in Yxtta opens Uqua, the Ocean God Chantry. Carry an item of Destructive " ..
-    "Protection to survive the Aura of Destruction. Madronoa in Natimbi sends you to Qvic. " ..
-    "In Inktu'ta, defeat Kelekdrix, then Jomica the Unforgiven, then Noqufiel.",
+    "Protection for the Aura of Destruction. Kill the Guardian of Destruction before Vrex " ..
+    "Barxt Qurat, then hail the Specter of Barxt for the Fragment of the High Temple. " ..
+    "With that Fragment and the Sliver from Kod'Taz, the Kod'Taz and Yxtta barriers (or " ..
+    "Madronoa in Natimbi) let you into Qvic. In Inktu'ta, clear Kelekdrix, the stonemite " ..
+    "exiles, the clay monoliths (save or let Jomica die) and Noqufiel's Cursecaller event; " ..
+    "hail An Ancient Sentinel for the Splinter of the High Temple.",
 
     "GoD GUIDE 6/6 - TXEVU / TACVI: " ..
-    "Txevu: free the Ukun Bloodfeaster, kill the Ancient Cragbeast Matriarch after the Bearer " ..
-    "of Nascency, then Zun`Muram Tkarish Zyk - keep the Ikaav Ritualists alive to control his " ..
-    "adds. Tacvi: six bosses ending with Zun`muram Kvxe Pirik (balance the scales, hail to " ..
-    "force a balance check) and Pixtt Riel Tavas. The whole zone shares one 14 hour lockout.",
+    "Hand the Sliver, Fragment and Splinter to Brevik Kalaner in Abysmal Sea for the Cipher " ..
+    "of Txevu. Txevu: free the Ukun Bloodfeaster, kill the bearers that empower the Ancient " ..
+    "Cragbeast Matriarch, then the Matriarch herself, then Zun`Muram Tkarish Zyk - keep the " ..
+    "Ikaav Ritualists alive to slow his adds. Tacvi: Pixtt Xxeric Kex, Pixtt Kretv Krakxt, " ..
+    "Pixtt Riel Tavas, Zun`Muram Kvxe Pirik (balance the four scales; hail a scale to force " ..
+    "the check), Zun`Muram Shaldn Boc, Zun`Muram Mordl Delt, Zun`Muram Yihst Vor, then " ..
+    "Tunat`Muram Cuu Vauax. Each boss has its own 14 hour lockout; the zone does not share " ..
+    "one. Tunat's memory opens Omens of War and half of Depths of Darkhollow.",
 }
 
 function M.show(client)

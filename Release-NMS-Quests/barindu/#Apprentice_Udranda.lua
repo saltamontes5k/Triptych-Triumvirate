@@ -39,11 +39,14 @@ local function create_expedition(client, expedition_info)
   end
 end
 
+-- Both Vxed and Tipt expeditions are created from this NPC.
+local dz_zones = { vxed = true, tipt = true }
+
 function event_say(e)
   -- NMS: enter your active expedition directly (like the Echo projections)
   if e.message:findi("ready") then
     local __dz = e.other:GetExpedition()
-    if __dz.valid and __dz:GetZoneName() == "barindu" then
+    if __dz.valid and dz_zones[__dz:GetZoneName()] then
       e.other:MovePCDynamicZone(__dz:GetZoneID())
       return
     end

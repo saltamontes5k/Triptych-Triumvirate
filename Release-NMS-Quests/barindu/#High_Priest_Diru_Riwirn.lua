@@ -37,11 +37,14 @@ end
 
 task_ids = require('task_ids')
 
+-- Diru runs all four sewer instances; the ready shortcut must accept any of them.
+local dz_zones = { snplant = true, sncrematory = true, snlair = true, snpool = true }
+
 function event_say(e)
   -- NMS: enter your active expedition directly (like the Echo projections)
   if e.message:findi("ready") then
     local __dz = e.other:GetExpedition()
-    if __dz.valid and __dz:GetZoneName() == "snplant" then
+    if __dz.valid and dz_zones[__dz:GetZoneName()] then
       e.other:MovePCDynamicZone(__dz:GetZoneID())
       return
     end
