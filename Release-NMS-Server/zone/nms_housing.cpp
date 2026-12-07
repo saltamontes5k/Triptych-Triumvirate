@@ -22,6 +22,7 @@
 #include "nms_housing_portal.h"
 #include "nms_housing_service.h"
 #include "nms_housing_trophies.h"
+#include "nms_guild_trophies.h"
 
 #include "../common/strings.h"
 
@@ -3709,6 +3710,9 @@ void HousingClientProcess(Client *c)
 	// a source leaves placement). One branch when nothing is dirty.
 	NmsHousingTrophies::ClientProcess(c);
 
+	// Guild trophies: one snapshot per zone for a guild member (available + active lists).
+	NmsGuildTrophies::ClientProcess(c);
+
 	// Housing pets: the zone-settle reconcile + binding publish + 250ms movement tick,
 	// interior zones only (the zone is the containment bound). One branch when no pets.
 	if (NmsHousingPets::IsInteriorZone()) {
@@ -5690,6 +5694,11 @@ void command_housing(Client *c, const Seperator *sep)
 	// Guild-hall teleport pad (nms_housing_portal.cpp): the hand-in alignment and its status.
 	if (sub == "portal") {
 		NmsHousingPortal::HandleCommand(c, sep);
+		return;
+	}
+	// Guild trophies (nms_guild_trophies.cpp): guild-wide selection, toggle and diagnostics.
+	if (sub == "guildtrophy" || sub == "guildtrophies") {
+		NmsGuildTrophies::HandleCommand(c, sep);
 		return;
 	}
 	const std::string zone_name = zone ? zone->GetShortName() : "";

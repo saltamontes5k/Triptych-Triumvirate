@@ -48,6 +48,13 @@ void Refresh(Client *c, bool notify);
 void Invalidate(Client *c);
 } // namespace NmsHousingTrophies
 
+// RoF2 guild trophies (zone/nms_guild_trophies.cpp)
+namespace NmsGuildTrophies {
+void ClientProcess(Client *c);
+void Refresh(Client *c);
+void RefreshGuild(uint32_t guild_id);
+} // namespace NmsGuildTrophies
+
 namespace SpiritShroud { struct Template; }
 
 namespace EQ
@@ -2500,6 +2507,9 @@ public:
 protected:
 	friend class Mob;
 	// trophy subsystem mutates the m_housing_trophy_* members below
+	friend void NmsGuildTrophies::ClientProcess(Client *c);
+	friend void NmsGuildTrophies::Refresh(Client *c);
+	friend void NmsGuildTrophies::RefreshGuild(uint32_t guild_id);
 	friend void NmsHousingTrophies::ClientProcess(Client *c);
 	friend void NmsHousingTrophies::OnSourceRemoved(Client *c, uint32_t item_id);
 	friend void NmsHousingTrophies::Refresh(Client *c, bool notify);
@@ -2709,6 +2719,7 @@ private:
 	std::vector<uint32_t> m_housing_trophy_stat_items;
 	bool m_housing_trophy_dirty = true;
 	bool m_housing_trophy_sent  = false;
+	bool m_guild_trophy_sent    = false;
 	std::chrono::steady_clock::time_point m_housing_trophy_open_last{};
 public:
 	bool IsLockSavePosition() const;

@@ -192,12 +192,6 @@ static const LogOnlyOpcode k_log_only_rof2[] = {
 	NMS_LOG_ONLY(OP_RealEstateOwnedListToggle)
 	NMS_LOG_ONLY(OP_RealEstateItemSummaryForget)
 	NMS_LOG_ONLY(OP_RealEstateOwnedItemListToggle)
-	NMS_LOG_ONLY(OP_GuildTrophyAvailable)
-	NMS_LOG_ONLY(OP_GuildTrophyActive)
-	NMS_LOG_ONLY(OP_GuildTrophyToggle)
-	NMS_LOG_ONLY(OP_GuildTrophySave)
-	NMS_LOG_ONLY(OP_GuildTrophyModify)
-	NMS_LOG_ONLY(OP_GuildTrophyOptIn)
 	NMS_LOG_ONLY(OP_MercenaryAutoAssist)
 	NMS_LOG_ONLY(OP_MercenaryAssist)
 	NMS_LOG_ONLY(OP_MercenaryUnshroud)
@@ -541,6 +535,10 @@ void MapOpcodes()
 	ConnectedOpcodes[OP_RealEstateTrophyOpen] = &Client::Handle_OP_RealEstateTrophyOpen;
 	ConnectedOpcodes[OP_RealEstateTrophy] = &Client::Handle_OP_RealEstateTrophy;
 	ConnectedOpcodes[OP_RealEstateTrophyToggle] = &Client::Handle_OP_RealEstateTrophyToggle;
+	ConnectedOpcodes[OP_GuildTrophyToggle] = &Client::Handle_OP_GuildTrophyToggle;
+	ConnectedOpcodes[OP_GuildTrophySave] = &Client::Handle_OP_GuildTrophySave;
+	ConnectedOpcodes[OP_GuildTrophyOptIn] = &Client::Handle_OP_GuildTrophyOptIn;
+	ConnectedOpcodes[OP_GuildTrophyModify] = &Client::Handle_OP_GuildTrophyModify;
 	ConnectedOpcodes[OP_RealEstatePickup] = &Client::Handle_OP_RealEstatePickup;
 	ConnectedOpcodes[OP_RealEstateStoreAll] = &Client::Handle_OP_RealEstateStoreAll;
 

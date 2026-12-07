@@ -4,6 +4,7 @@
 #include "sod_migrations.inc"
 #include "housing_migrations.inc"
 #include "collections_migrations.inc"
+#include "guild_trophy_migrations.inc"
 
 // v523 (2026-11-28) -- Kalim`Kar the Gold, the Plane of Time A merchant copy.
 // Alive because the live DB carried the Dragonscale Hills merchant (442026) and
@@ -71590,6 +71591,23 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "empty",
 		.match = "",
 		.sql = kCollectionsShardslandingV539,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v540 (2026-12-07) -- guild trophies: catalogue (90 benefit/tier rows from
+	// the RoF2 reconstruction), per-guild four-slot selection and enabled state,
+	// and member opt-in. The guild favour pool is the existing guilds.favor
+	// column. v1 is wire + persistence + display; applying benefit stat items is
+	// v2 because only 31 of the 75 catalogue stat items exist here yet.
+	// Twin: utils/sql/20261207_guild_trophies_v540.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 540,
+		.description = "20261207_guild_trophies_v540",
+		.check = "SELECT 1 FROM nms_guild_trophy_catalogue LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kGuildTrophiesV540,
 		.content_schema_update = false,
 	},
 };

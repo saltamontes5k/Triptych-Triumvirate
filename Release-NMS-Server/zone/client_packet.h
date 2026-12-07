@@ -296,6 +296,10 @@
 	void Handle_OP_RealEstateTrophy(const EQApplicationPacket *app);
 	void Handle_OP_RealEstateTrophyOpen(const EQApplicationPacket *app);
 	void Handle_OP_RealEstateTrophyToggle(const EQApplicationPacket *app);
+	void Handle_OP_GuildTrophyToggle(const EQApplicationPacket *app);
+	void Handle_OP_GuildTrophySave(const EQApplicationPacket *app);
+	void Handle_OP_GuildTrophyOptIn(const EQApplicationPacket *app);
+	void Handle_OP_GuildTrophyModify(const EQApplicationPacket *app);
 	void Handle_OP_RealEstateVotingOptOut(const EQApplicationPacket *app);
 	void Handle_OP_ReadBook(const EQApplicationPacket *app);
 	void Handle_OP_Unimplemented(const EQApplicationPacket *app);
