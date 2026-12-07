@@ -1,6 +1,7 @@
 local ids = require("rof2_dodh_public_key_bindings")
 local receipt = require("rof2_dodh_scene_receipts").read_one
 local runtime = require("rof2_dodh_raid_runtime")
+local item_lib = require("items")
 local M = {}
 local functionary = 505745
 local misty_area = 351108
@@ -219,6 +220,71 @@ function M.coldwind(e)
     elseif words == keys.eye_bound and client:CountItem(88021) > 0 then
         offer(e, "eye_bound")
     end
+end
+
+local function turn_in(e, task, activity, required, completed_say, missing_say)
+    local client = e.other
+    if not task or not client or not client.valid or
+        not client:IsTaskActive(task) or not client:IsTaskActivityActive(task, activity) then
+        return false
+    end
+    local check = {}
+    for i, item_id in ipairs(required) do check["item" .. i] = item_id end
+    if not item_lib.check_turn_in(e.trade, check) then
+        -- The primary item is present but the companion item is not: say which
+        -- one is missing instead of silently returning the trade.
+        for i = 1, 4 do
+            local inst = e.trade["item" .. i]
+            if inst and inst.valid and inst:GetID() == required[1] then
+                e.self:Say(missing_say)
+                item_lib.return_items(e.self, e.other, e.trade)
+                return true
+            end
+        end
+        return false
+    end
+    client:UpdateTaskActivity(task, activity, 1)
+    e.self:Say(completed_say)
+    return true
+end
+
+-- Coldwind's hand-in completes the final activity of each public key task.
+-- The lens each task rewards is granted by the task system on completion.
+function M.coldwind_trade(e)
+    if not e.self.valid or not e.other.valid or not e.trade then return 0 end
+    local client = e.other
+
+    if turn_in(e, ids.misty, 4, {88022, 88020},
+        "Misty... so it is true. Take the Lens of Bound Eyes. Use it to find Vule, and end this.",
+        "The pendant is not enough. Bring the Blurry Lens as well.") then
+        return 1
+    end
+    if turn_in(e, ids.eye_bound, 0, {88035, 88021},
+        "Vule's eye. You have done the impossible. Take the Lens of Eye-Glass to Treddlehoop; he will fashion the Monocle of Blood.",
+        "Vule's eye alone will not serve. Bring the Lens of Bound Eyes as well.") then
+        return 1
+    end
+
+    -- Legacy single-task keys still held by older characters.
+    if client:IsTaskActive(505748) or client:IsTaskCompleted(505748) then
+        if item_lib.check_turn_in(e.trade, {item1 = 88022}) then
+            client:UpdateTaskActivity(505748, 1, 1)
+            if not client:HasItem(88021) then client:SummonFixedItem(88021) end
+            e.self:Say("Misty... so it is true. Take the Lens of Bound Eyes. Use it to find Vule, and end this.")
+            return 1
+        end
+    end
+    if client:IsTaskActive(505749) or client:IsTaskCompleted(505749) then
+        if item_lib.check_turn_in(e.trade, {item1 = 88035}) then
+            client:UpdateTaskActivity(505749, 1, 1)
+            if not client:HasItem(88034) then client:SummonFixedItem(88034) end
+            e.self:Say("Vule's eye. You have done the impossible. Take the Lens of Eye-Glass to Treddlehoop; he will fashion the Monocle of Blood.")
+            return 1
+        end
+    end
+
+    item_lib.return_items(e.self, e.other, e.trade)
+    return 1
 end
 
 function M.combine(e)
