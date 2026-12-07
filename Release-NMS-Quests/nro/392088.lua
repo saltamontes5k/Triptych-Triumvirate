@@ -1,6 +1,7 @@
--- northro/392088.lua - Queen Tak`Yaliz
+-- nro/392088.lua - Queen Tak`Yaliz
 -- Prophecy of Ro: restores the enchantment to the Twisted Chime once the
--- three Ruins of Takish-Hiz tasks are complete.
+-- three Ruins of Takish-Hiz tasks are complete. The NPC spawns in nro
+-- (zone 34, spawn2 105896), not in the northro revamp (zone 392).
 local por = require("por_helper");
 
 local function nro_complete(c)

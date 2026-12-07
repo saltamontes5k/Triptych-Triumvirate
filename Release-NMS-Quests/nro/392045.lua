@@ -1,5 +1,6 @@
--- northro/392045.lua - Tak`Valnakor
+-- nro/392045.lua - Tak`Valnakor
 -- Prophecy of Ro: offers the three Ruins of Takish-Hiz level 70 spell tasks.
+-- The NPC spawns in nro (zone 34, spawn2 105817); the zone gate below is 34.
 local por = require("por_helper");
 
 -- Which task activity each sandstone tablet corresponds to (deliver steps 5..9).
