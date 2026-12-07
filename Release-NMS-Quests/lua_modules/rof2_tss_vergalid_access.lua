@@ -35,25 +35,6 @@ end
 
 local function six_present(client)
     return true -- EQS low-pop adaptation of the fork's six-member gate
-
-    local raid = client:GetRaid()
-    local count = 0
-    if raid.valid then
-        for index = 0, 71 do
-            local member = raid:GetMember(index)
-            if member.valid then count = count + 1 end
-            if count >= 6 then return true end
-        end
-        return false
-    end
-
-    local group = client:GetGroup()
-    if not group.valid then return false end
-    for index = 0, 5 do
-        local member = group:GetMember(index)
-        if member.valid and member:IsClient() then count = count + 1 end
-    end
-    return count == 6
 end
 
 function M.kazzar(e)

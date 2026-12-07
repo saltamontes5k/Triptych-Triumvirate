@@ -1,42 +1,55 @@
--- Original concise dialogue. Native task engine handles exploration/hails/completion and rewards.
-local offers = {
-  { id=3039401, previous=0, level=15 },
-  { id=3039402, previous=3039401, level=15 },
-  { id=3039404, previous=3039403, level=15 },
-  { id=3039406, previous=3039405, level=25 },
-  { id=3039408, previous=3039407, level=45 },
-  { id=3039409, previous=3039408, level=55 },
-  { id=3039410, previous=3039409, level=55 },
-  { id=3039411, previous=3039410, level=60 },
-  { id=3039412, previous=3039411, level=60 },
-  { id=3039416, previous=3039415, level=65 },
-  { id=3039418, previous=3039417, level=75 },
+-- Master Vanguard Regan (394164) - Wanderlust Guild chain.
+-- The previous ID-keyed script offered task ids (3039401+) that do not exist
+-- in this server's task table, so it shadowed the working Perl chain and left
+-- the loadstone augmentation unobtainable. Offer the live 600050/6002xx chain.
+local chain = {
+    600050, -- On Guard (#1)
+    600207, -- The Crossroads (#2)
+    600208, -- Far Afield (#3)
+    600209, -- Into the Reeds (#4)
+    600212, -- All Abuzz (#5)
+    600224, -- Northbound Trails (#6)
+    600225, -- Pie-Eyed Pipers (#7)
+    600226, -- West of the Mesa (#8)
+    600227, -- Spring in Your Step (#9)
+    600228, -- Into the Mines (#10)
+    600200, -- Into the Spine (#11)
+    600201, -- Meet Your Map Maker (#12)
+    600205, -- The Journey Beyond (#16)
+    600229, -- Into the Reliquary (#18)
 }
-local function completed(id)
-  local v = eq.is_task_completed(id)
-  return v == 1 or v == true
-end
-function event_say(e)
-  if e.message:lower():find("hail", 1, true) then
-    e.self:Say("Welcome, traveler. Ask to [explore] when you are ready for another journey.")
-    return
-  end
-  if not e.message:lower():find("explore", 1, true) then return end
-  local choices = {}
-  for _, offer in ipairs(offers) do
-    local active = eq.is_task_active(offer.id)
-    if not completed(offer.id) and active ~= 1 and active ~= true and
-       (offer.previous == 0 or completed(offer.previous)) and e.other:GetLevel() >= offer.level then
-      choices[#choices + 1] = offer.id
-    end
-  end
-  if #choices > 0 then eq.task_selector(choices)
-  else e.self:Say("Finish your current exploration, or gain more experience before continuing.") end
+
+local function done(id)
+    local v = eq.is_task_completed(id)
+    return v == 1 or v == true
 end
 
--- Mesa cross-zone route; preserve the NPC's existing quests and callbacks.
-local mesa_cross_before_say=event_say
 function event_say(e)
- if mesa_cross_before_say then mesa_cross_before_say(e)end
- require('achievement_quest_mesa').cross_say(e)
+    local msg = e.message:lower()
+    if msg:find("hail", 1, true) then
+        e.self:Say("Welcome to the Wanderlust Guild, " .. e.other:GetCleanName() .. ". Ask to [explore] when you are ready for another journey.")
+    end
+    if msg:find("explore", 1, true)
+        or msg:find("do this", 1, true)
+        or msg:find("seek out the crossroads", 1, true)
+        or msg:find("into the reeds", 1, true)
+        or msg:find("northbound trails", 1, true)
+        or msg:find("west of the mesa", 1, true)
+        or msg:find("spring in your step", 1, true)
+        or msg:find("into the mines", 1, true)
+        or msg:find("into the Spine", 1, true)
+        or msg:find("meet your map maker", 1, true)
+        or msg:find("abroad again", 1, true)
+    then
+        for _, id in ipairs(chain) do
+            local active = eq.is_task_active(id)
+            if not done(id) and active ~= 1 and active ~= true then
+                eq.task_selector({ id })
+                return
+            end
+        end
+        e.self:Say("Finish your current exploration before asking for another journey.")
+    end
+    -- Mesa cross-zone dialogue must survive this repair.
+    require('achievement_quest_mesa').cross_say(e)
 end

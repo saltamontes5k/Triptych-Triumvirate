@@ -67,9 +67,9 @@ end
 function event_enter_zone(e)
 	check_frog_zone(e)
 	-- Stock reconstruction: the Wayfarers Brotherhood whisper.
-	local qg = quest.get_qglobals(e.self)
+	local qg = eq.get_qglobals(e.self)
 	if e.self:GetLevel() >= 15 and not qg.Wayfarer
-		and e.self:GetStartZone() == e.zone_id and quest.is_lost_dungeons_of_norrath_enabled() then
+		and e.self:GetStartZone() == eq.get_zone_id() and eq.is_lost_dungeons_of_norrath_enabled() then
 		e.self:Message(15, "A mysterious voice whispers to you, 'Vladnelg Galvern has just joined the Wayfarers Brotherhood and has some information about them, and how you can start doing odd jobs for them. You looked like the heroic sort, so I wanted to contact you . . . discreetly.'")
 	end
 	welcome.player_event(e)
