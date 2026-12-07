@@ -1429,6 +1429,32 @@ void Client::Handle_OP_RealEstateItemMenu(const EQApplicationPacket *app)
 bool SendRealEstateInspection(Client *c, uint32_t estate_id, bool show);
 void SendRealEstateAccessList(Client *c, uint32_t estate_id);
 
+// Housing access capability bits and tiers (v538). These are this server's own policy:
+// the retail capability-mask semantics were never recovered, so the table below is what
+// both the handlers enforce and 0x485d advertises. Declared up here because the Go handler
+// (interior entry) consults kHousingCapEnter long before the access-list encoder.
+static constexpr uint32_t kHousingCapEnter    = 1u << 0;
+static constexpr uint32_t kHousingCapPlace    = 1u << 1;
+static constexpr uint32_t kHousingCapPickup   = 1u << 2;
+static constexpr uint32_t kHousingCapManage   = 1u << 3;
+static constexpr uint32_t kHousingCapRelease  = 1u << 4;
+static constexpr uint32_t kHousingCapTransfer = 1u << 5;
+static constexpr uint32_t kHousingCapAll      = 0x3Fu;
+
+static constexpr uint32_t kHousingTierOwner    = 6;
+static constexpr uint32_t kHousingTierCoOwner  = 5;
+static constexpr uint32_t kHousingTierTrustee  = 4;
+static constexpr uint32_t kHousingTierFriend   = 3;
+static constexpr uint32_t kHousingTierAcquaint = 2;
+
+// Housing access (v538). A plot's permission tier for this client: 6 owner, 5 co-owner,
+// 4 trustee, 3 friend, 2 acquaintance, 0 none. The tier is what the Manage window's
+// combobox calls a "group"; capability bits are this server's policy for each tier
+// (the retail mask bit semantics were never recovered -- see the access-list notes).
+uint32_t HousingAccessTier(Client *c, uint32_t door_id);
+uint32_t HousingTierCapabilities(uint32_t tier);
+bool     HousingCan(Client *c, uint32_t door_id, uint32_t capabilities);
+
 void Client::Handle_OP_RealEstateInspect(const EQApplicationPacket *app)
 {
 	LogHousingOpcode(this, app, "OP_RealEstateInspect");
@@ -2743,15 +2769,23 @@ void Client::Handle_OP_RealEstateGo(const EQApplicationPacket *app)
 
 	const uint32_t estate_id = ReadU32(app, 0);
 
+	// v538: access is a tier, not ownership. A grant with the ENTER capability (any tier
+	// from acquaintance up) may follow the estate into its interior; the owner always may.
+	// A refused client is told so -- the lookup below would otherwise fall through to
+	// "no interior linked", which reads like a data fault rather than a permission answer.
+	if (!HousingCan(this, estate_id, kHousingCapEnter)) {
+		Message(Chat::White, "[housing] you do not have access to this estate.");
+		return;
+	}
+
 	auto query_instance = [&]() {
 		return database.QueryDatabase(fmt::format(
 			"SELECT h.instance_id FROM nms_plot p "
 			"JOIN nms_neighborhood n ON n.id = p.neighborhood_id "
 			"JOIN house h ON h.id = p.house_id "
 			"WHERE n.zone = '{}' AND p.door_id = {} "
-			"  AND (p.owner_char_id = {} OR (p.owner_guild_id > 0 AND p.owner_guild_id = {})) "
 			"LIMIT 1",
-			Strings::Escape(zone->GetShortName()), estate_id, CharacterID(), GuildID()
+			Strings::Escape(zone->GetShortName()), estate_id
 		));
 	};
 
@@ -4955,6 +4989,81 @@ void SendRealEstateOwnedList(Client *c)
 	LogInfo("[Housing] sent owned list to [{}]: {} estate(s), {} bytes", c->GetName(), ids.size(), buf.size());
 }
 
+// ---------------------------------------------------------------------------
+// Housing access (v538). A grant row names a character or a guild and a tier; the
+// owner is implicit and is never stored. Capability bits are this server's own
+// policy: the retail mask semantics were never recovered, so a tier is enforced
+// from the table below rather than guessed from the wire. The same policy is what
+// 0x485d advertises per tier, so the Manage window and the server agree.
+// ---------------------------------------------------------------------------
+uint32_t HousingTierCapabilities(uint32_t tier)
+{
+	switch (tier) {
+		case kHousingTierOwner:   return kHousingCapAll;
+		case kHousingTierCoOwner: return kHousingCapEnter | kHousingCapPlace | kHousingCapPickup | kHousingCapManage;
+		case kHousingTierTrustee: return kHousingCapEnter | kHousingCapPlace | kHousingCapPickup;
+		case kHousingTierFriend:  return kHousingCapEnter;
+		case kHousingTierAcquaint:return kHousingCapEnter;
+		default:                  return 0;
+	}
+}
+
+// Resolves the client's tier on a plot. Guild plots grant to the guild, player plots
+// to the owning character; explicit grants can be either kind. GMs act as owner so
+// they never lock themselves out of a house they are testing.
+uint32_t HousingAccessTier(Client *c, uint32_t door_id)
+{
+	if (!c || !door_id || door_id == UINT32_MAX) {
+		return 0;
+	}
+
+	if (c->Admin() >= AccountStatus::GMAdmin) {
+		return kHousingTierOwner;
+	}
+
+	auto plot = database.QueryDatabase(fmt::format(
+		"SELECT p.plot_type, p.owner_char_id, p.owner_guild_id FROM nms_plot p "
+		"WHERE p.door_id = {} LIMIT 1",
+		door_id
+	));
+
+	if (!plot.Success() || !plot.RowCount()) {
+		return 0;
+	}
+
+	auto row = plot.begin();
+
+	const uint32_t plot_type   = Strings::ToUnsignedInt(row[0] ? row[0] : "0");
+	const uint32_t owner_char  = Strings::ToUnsignedInt(row[1] ? row[1] : "0");
+	const uint32_t owner_guild = Strings::ToUnsignedInt(row[2] ? row[2] : "0");
+
+	const bool is_owner = plot_type == 1
+		? (owner_guild != 0 && owner_guild == c->GuildID())
+		: (owner_char != 0 && owner_char == c->CharacterID());
+
+	if (is_owner) {
+		return kHousingTierOwner;
+	}
+
+	auto grants = database.QueryDatabase(fmt::format(
+		"SELECT MAX(tier) FROM nms_house_access "
+		"WHERE door_id = {} AND ((grantee_type = 0 AND grantee_id = {}) OR (grantee_type = 1 AND grantee_id = {}))",
+		door_id, c->CharacterID(), c->GuildID() ? c->GuildID() : 0
+	));
+
+	if (!grants.Success() || !grants.RowCount() || !grants.begin()[0]) {
+		return 0;
+	}
+
+	return Strings::ToUnsignedInt(grants.begin()[0]);
+}
+
+bool HousingCan(Client *c, uint32_t door_id, uint32_t capabilities)
+{
+	const uint32_t tier = HousingAccessTier(c, door_id);
+	return tier != 0 && (HousingTierCapabilities(tier) & capabilities) == capabilities;
+}
+
 // 0x485d S2C access list: the Manage window's Access/Permissions data. Recovered grammar
 // (upstream protocol docs): u32 estate id, SEVEN unconditional u32 group / u32 capability-mask
 // pairs, u32 member count, then per member an LP32 name and a u32 group id. The client's
@@ -4964,8 +5073,10 @@ void SendRealEstateOwnedList(Client *c)
 //
 // Group ids follow the Manage window's own tier combobox (Everyone, Visitor, Acquaintance,
 // Friend, Trustee, Co-Owner, Owner), so 6 is the owner tier. Capability-mask bit semantics
-// were never recovered; this server does not enforce plot permissions, so every tier is sent
-// fully permissive -- labelled emulator policy, to be narrowed if a tier gate ever matters.
+// were never recovered, so the masks sent here are this server's own policy
+// (HousingTierCapabilities) and nothing else: the same function gates the handlers, which
+// is what keeps the window honest. Grants live in nms_house_access (v538); the owner is
+// implicit and never stored.
 void SendRealEstateAccessList(Client *c, uint32_t estate_id)
 {
 	if (!c || !zone || !estate_id || estate_id == UINT32_MAX) {
@@ -4994,21 +5105,49 @@ void SendRealEstateAccessList(Client *c, uint32_t estate_id)
 	}
 
 	constexpr uint32_t kTierCount = 7;
-	constexpr uint32_t kOwnerTier = 6;
 
 	Writer w;
 	w.U32(estate_id);
 	for (uint32_t tier = 0; tier < kTierCount; ++tier) {
-		w.U32(tier);             // group id
-		w.U32(0xFFFFFFFFu);      // capability mask: every permission (see note above)
+		w.U32(tier);                              // group id (the Manage combobox tier)
+		w.U32(HousingTierCapabilities(tier));     // this server's policy mask for that tier
 	}
 
-	if (owner_name.empty()) {
-		w.U32(0);
-	} else {
-		w.U32(1);
-		w.Str(owner_name);
-		w.U32(kOwnerTier);
+	// Members: the owner first (tier 6), then every explicit grant. The client renders this
+	// list in the Manage window's access panel; a grant whose grantee row no longer exists
+	// is skipped rather than sent nameless.
+	std::vector<std::pair<std::string, uint32_t>> members;
+
+	if (!owner_name.empty()) {
+		members.emplace_back(owner_name, kHousingTierOwner);
+	}
+
+	auto grants = database.QueryDatabase(fmt::format(
+		"SELECT a.grantee_type, a.tier, COALESCE(c.name, ''), COALESCE(g.name, '') "
+		"FROM nms_house_access a "
+		"LEFT JOIN character_data c ON a.grantee_type = 0 AND c.id = a.grantee_id "
+		"LEFT JOIN guilds g ON a.grantee_type = 1 AND g.id = a.grantee_id "
+		"WHERE a.door_id = {} ORDER BY a.tier DESC, a.grantee_id",
+		estate_id
+	));
+
+	if (grants.Success()) {
+		for (auto row = grants.begin(); row != grants.end(); ++row) {
+			const uint32_t   grantee_type = Strings::ToUnsignedInt(row[0] ? row[0] : "0");
+			const uint32_t   tier         = Strings::ToUnsignedInt(row[1] ? row[1] : "0");
+			const char      *raw_name     = row[grantee_type == 1 ? 3 : 2];
+			const std::string name        = raw_name ? raw_name : "";
+
+			if (!name.empty() && tier != 0) {
+				members.emplace_back(name, tier);
+			}
+		}
+	}
+
+	w.U32(static_cast<uint32_t>(members.size()));
+	for (const auto &member : members) {
+		w.Str(member.first);
+		w.U32(member.second);
 	}
 
 	const auto &buf = w.Buffer();
@@ -5519,7 +5658,131 @@ void command_housing(Client *c, const Seperator *sep)
 			? static_cast<uint8_t>(Strings::ToUnsignedInt(sep->arg[2]) & 0xFF)
 			: 1;
 		SendRealEstatePlotSearchOpen(c, mode);
-		c->Message(Chat::White, "[housing] plot-search open sent with mode [{}].", mode);
+		c->Message(Chat::White, fmt::format("[housing] plot-search open sent with mode [{}].", mode).c_str());
+		return;
+	}
+
+	// Housing access (v538): list, grant and revoke plot permissions. The retail client's own
+	// edit packet (0x3146) was never decoded, so this command is the write path for now; the
+	// Manage window still *displays* the list the server sends on 0x485d.
+	if (sub == "access") {
+		if (!sep->IsNumber(2)) {
+			c->Message(Chat::White, "#housing access <door_id> list");
+			c->Message(Chat::White, "#housing access <door_id> add <char|guild> <id> <tier 2-5>");
+			c->Message(Chat::White, "#housing access <door_id> remove <char|guild> <id>");
+			c->Message(Chat::White, "  Tiers: 2 acquaintance, 3 friend, 4 trustee, 5 co-owner. Owner is implicit.");
+			return;
+		}
+
+		const uint32_t door_id = Strings::ToUnsignedInt(sep->arg[2]);
+		const uint32_t tier    = HousingAccessTier(c, door_id);
+
+		if (tier != kHousingTierOwner && c->Admin() < AccountStatus::GMAdmin) {
+			c->Message(Chat::White, fmt::format("[housing] lot [{}] is not yours (you are tier {}).", door_id, tier).c_str());
+			return;
+		}
+
+		const std::string action = sep->arg[3] ? sep->arg[3] : "list";
+
+		if (action == "list") {
+			auto grants = database.QueryDatabase(fmt::format(
+				"SELECT a.grantee_type, a.grantee_id, a.tier, COALESCE(ch.name, ''), COALESCE(g.name, '') "
+				"FROM nms_house_access a "
+				"LEFT JOIN character_data ch ON a.grantee_type = 0 AND ch.id = a.grantee_id "
+				"LEFT JOIN guilds g ON a.grantee_type = 1 AND g.id = a.grantee_id "
+				"WHERE a.door_id = {} ORDER BY a.tier DESC, a.grantee_id",
+				door_id
+			));
+
+			c->Message(Chat::White, fmt::format("[housing] access on lot [{}] -- you are tier [{}]:", door_id, tier).c_str());
+
+			uint32_t shown = 0;
+			if (grants.Success()) {
+				for (auto row = grants.begin(); row != grants.end(); ++row) {
+					const bool  guild     = Strings::ToUnsignedInt(row[0] ? row[0] : "0") == 1;
+					const char *raw_name  = row[guild ? 4 : 3];
+					c->Message(
+						Chat::White, fmt::format(
+							"  {} [{}] tier [{}] ({})",
+							guild ? "guild" : "character",
+							Strings::ToUnsignedInt(row[1] ? row[1] : "0"),
+							Strings::ToUnsignedInt(row[2] ? row[2] : "0"),
+							raw_name && *raw_name ? raw_name : "no such id"
+						).c_str()
+					);
+					++shown;
+				}
+			}
+
+			if (!shown) {
+				c->Message(Chat::White, "  (no explicit grants; the owner is implicit tier 6)");
+			}
+
+			return;
+		}
+
+		if ((action != "add" && action != "remove") || !sep->arg[4] || !sep->IsNumber(5)) {
+			c->Message(Chat::White, "[housing] usage: #housing access <door_id> %s <char|guild> <id> [tier]",
+				action.c_str());
+			return;
+		}
+
+		const std::string kind = sep->arg[4];
+		if (kind != "char" && kind != "character" && kind != "guild") {
+			c->Message(Chat::White, "[housing] grantee must be 'char' or 'guild'.");
+			return;
+		}
+
+		const uint32_t grantee_type = kind == "guild" ? 1 : 0;
+		const uint32_t grantee_id   = Strings::ToUnsignedInt(sep->arg[5]);
+
+		if (!grantee_id) {
+			c->Message(Chat::White, "[housing] grantee id must be non-zero.");
+			return;
+		}
+
+		if (action == "remove") {
+			auto removed = database.QueryDatabase(fmt::format(
+				"DELETE FROM nms_house_access WHERE door_id = {} AND grantee_type = {} AND grantee_id = {}",
+				door_id, grantee_type, grantee_id
+			));
+
+			c->Message(Chat::White, fmt::format(
+				"[housing] removed {} [{}] from lot [{}] ({} row(s)).",
+				kind, grantee_id, door_id, removed.Success() ? removed.RowsAffected() : 0
+			).c_str());
+
+			return;
+		}
+
+		const uint32_t grant_tier = sep->IsNumber(6) ? Strings::ToUnsignedInt(sep->arg[6]) : kHousingTierFriend;
+
+		if (grant_tier < kHousingTierAcquaint || grant_tier > kHousingTierCoOwner) {
+			c->Message(Chat::White, "[housing] tier must be 2-5 (owner tier 6 is implicit).");
+			return;
+		}
+
+		auto saved = database.QueryDatabase(fmt::format(
+			"INSERT INTO nms_house_access (door_id, grantee_type, grantee_id, tier, capability_mask, granted_by) "
+			"VALUES ({}, {}, {}, {}, {}, {}) "
+			"ON DUPLICATE KEY UPDATE tier = VALUES(tier), capability_mask = VALUES(capability_mask), "
+			"  granted_by = VALUES(granted_by), granted_at = CURRENT_TIMESTAMP",
+			door_id, grantee_type, grantee_id, grant_tier,
+			HousingTierCapabilities(grant_tier), c->CharacterID()
+		));
+
+		if (!saved.Success()) {
+			c->Message(Chat::White, fmt::format("[housing] grant failed: {}", saved.ErrorMessage()).c_str());
+			return;
+		}
+
+		c->Message(Chat::White, fmt::format(
+			"[housing] {} [{}] is now tier [{}] on lot [{}].",
+			kind, grantee_id, grant_tier, door_id
+		).c_str());
+
+		// Refresh the Manage window's Access panel for the owner who just changed it.
+		SendRealEstateAccessList(c, door_id);
 		return;
 	}
 

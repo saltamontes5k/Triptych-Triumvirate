@@ -2,6 +2,7 @@
 #include "tss_migrations.inc"
 #include "blessings_migrations.inc"
 #include "sod_migrations.inc"
+#include "housing_migrations.inc"
 
 // v523 (2026-11-28) -- Kalim`Kar the Gold, the Plane of Time A merchant copy.
 // Alive because the live DB carried the Dragonscale Hills merchant (442026) and
@@ -71550,6 +71551,26 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "not_empty",
 		.match = "",
 		.sql = kGoDTask27StrayActivityV537,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v538 (2026-12-07) -- housing access grants: nms_house_access, one row
+	// per explicit plot permission. The owner stays implicit (nms_plot says
+	// who that is) and the server treats it as tier 6. Tiers follow the
+	// Manage combobox (2 acquaintance .. 5 co-owner); the capability policy
+	// is ours because the retail mask bits were never recovered.
+	// Write path: #housing access <door_id> add|remove|list. The client's
+	// own edit packet (0x3146) is still undecoded, so the Manage window
+	// displays the list (0x485d) but cannot edit it yet.
+	// Twin: utils/sql/20261207_housing_access_v538.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 538,
+		.description = "20261207_housing_access_v538",
+		.check = "SELECT 'present' FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'nms_house_access' LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kHousingAccessV538,
 		.content_schema_update = false,
 	},
 };
