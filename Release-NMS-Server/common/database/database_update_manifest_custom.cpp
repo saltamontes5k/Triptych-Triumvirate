@@ -798,6 +798,24 @@ CREATE TABLE IF NOT EXISTS `character_nms_tome_hoard` (
 	return s;
 }();
 
+// v537 (2026-12-06) -- The Purifying Plant task (27) carried a stray fifth
+// activity copied verbatim from tutorial task 5102: "Find Guard Hobart" in
+// tutorialb (zone 189). The plant task is a four-step Barindu/snplant task and
+// Guard Hobart is not part of it; the row made the task's activity list
+// inconsistent with its own description and sent players to the tutorial.
+// Idempotent: delete only that exact row, if present.
+static const std::string kGoDTask27StrayActivityV537 = R"NMS537(
+DELETE FROM task_activities
+WHERE taskid = 27 AND activityid = 4
+  AND target_name = 'Guard Hobart' AND zones = '189';
+DELETE FROM character_activities
+WHERE taskid = 27 AND activityid = 4;
+
+SELECT 'v537_god_task27_stray_activity' AS k,
+  (SELECT COUNT(*) FROM task_activities WHERE taskid = 27) AS activities,
+  (SELECT COUNT(*) FROM task_activities WHERE taskid = 27 AND activityid = 4) AS stray;
+)NMS537";
+
 // v505 (2026-11-23) -- Legends of Norrath card-game PvP enabled.
 // Twin: utils/sql/20261123_lon_pvp_enabled_v505.sql (keep in sync).
 // Rollback: set Custom:LoNPvPEnabled back to 'false' (no schema change).
@@ -71516,6 +71534,22 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "empty",
 		.match = "",
 		.sql = kTomeHoardSQL,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v537 (2026-12-06) -- Remove the stray fifth activity (Guard Hobart,
+	// tutorialb zone 189) that had been copied into the Purifying Plant task
+	// (27). The plant task is a four-step Barindu/snplant task; the extra row
+	// sent players to the tutorial and did not belong to the task.
+	// Twin: utils/sql/20261206_god_task27_stray_activity_v537.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 537,
+		.description = "20261206_god_task27_stray_activity_v537",
+		.check = "SELECT 'present' FROM task_activities WHERE taskid = 27 AND activityid = 4 UNION ALL SELECT 'present' FROM character_activities WHERE taskid = 27 AND activityid = 4 LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kGoDTask27StrayActivityV537,
 		.content_schema_update = false,
 	},
 };
