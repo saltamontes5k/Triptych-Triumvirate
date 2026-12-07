@@ -39,7 +39,10 @@ enum class EventType : uint8_t {
 	AlternateAdvancement   = 10,
 	AchievementComplete    = 11,
 	NpcNameKill            = 12,
-	SkillCap               = 13
+	SkillCap               = 13,
+	// RoF2 Collections: a collectible piece was taken from its ground spawn. target_id is
+	// the item id; the criterion's target_id names the piece it satisfies.
+	Collect                = 14
 };
 
 enum class ProgressMode : uint8_t {

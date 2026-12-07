@@ -3514,6 +3514,9 @@ void Client::ReplayDeferredAchievementStateUpdates()
 		case DeferredAchievementStateUpdateType::AlternateAdvancement:
 			UpdateAchievementForAA(update.value1);
 			break;
+		case DeferredAchievementStateUpdateType::Collect:
+			UpdateAchievementForCollectItem(update.value1);
+			break;
 		case DeferredAchievementStateUpdateType::SetProgress:
 			SetAchievementProgress(
 				update.value1,
@@ -3630,6 +3633,34 @@ void Client::UpdateAchievementForLoot(uint32 item_id, uint32 quantity)
 		return;
 	}
 	m_achievement_state->ProcessEvent(EQ::Achievements::EventType::LootItem, item_id, 0, quantity);
+}
+
+bool Client::IsCollectionPiece(uint32 item_id)
+{
+	if (!item_id) {
+		return false;
+	}
+	for (const auto *criterion : AchievementManager::Instance().Criteria(EQ::Achievements::EventType::Collect)) {
+		if (criterion && criterion->target_id == item_id) {
+			return true;
+		}
+	}
+	return false;
+}
+
+void Client::UpdateAchievementForCollectItem(uint32 item_id)
+{
+	if (!AchievementProgressAllowed(*this) || !item_id) {
+		return;
+	}
+	if (ShouldDeferAchievementStateUpdate()) {
+		QueueAchievementStateUpdate({DeferredAchievementStateUpdateType::Collect, item_id, 1});
+		return;
+	}
+	if (!m_achievement_state) {
+		return;
+	}
+	m_achievement_state->ProcessEvent(EQ::Achievements::EventType::Collect, item_id);
 }
 
 void Client::UpdateAchievementForOwnItem(uint32 item_id)

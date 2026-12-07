@@ -2174,6 +2174,10 @@ public:
 	void UpdateAchievementForZone(uint32 zone_id);
 	void UpdateAchievementForLoot(uint32 item_id, uint32 quantity = 1);
 	void UpdateAchievementForOwnItem(uint32 item_id);
+	// RoF2 Collections: a collectible was taken from its ground spawn, and whether an item
+	// is a collection piece at all (a Collect criterion names it in target_id).
+	void UpdateAchievementForCollectItem(uint32 item_id);
+	bool IsCollectionPiece(uint32 item_id);
 	void BeginAchievementInventoryTransaction();
 	void EndAchievementInventoryTransaction(bool committed);
 	void UpdateAchievementForTradeskill(uint32 recipe_id);
@@ -3015,6 +3019,7 @@ private:
 		Tradeskill,
 		Skill,
 		AlternateAdvancement,
+		Collect,
 		SetProgress,
 		Complete
 	};

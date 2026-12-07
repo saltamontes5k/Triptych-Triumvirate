@@ -900,6 +900,7 @@ private:
 
 		TEST_ASSERT(static_cast<uint8_t>(EventType::NpcNameKill) == 12);
 		TEST_ASSERT(static_cast<uint8_t>(EventType::SkillCap) == 13);
+	TEST_ASSERT(static_cast<uint8_t>(EventType::Collect) == 14);
 		TEST_ASSERT(NpcNameIdentityHash("Vishimtar_the_Fallen00") == 0x708BEE77u);
 		TEST_ASSERT(
 			NpcNameIdentityHash("  VISHIMTAR__the   Fallen 99 ") ==

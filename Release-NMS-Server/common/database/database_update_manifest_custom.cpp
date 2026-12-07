@@ -3,6 +3,7 @@
 #include "blessings_migrations.inc"
 #include "sod_migrations.inc"
 #include "housing_migrations.inc"
+#include "collections_migrations.inc"
 
 // v523 (2026-11-28) -- Kalim`Kar the Gold, the Plane of Time A merchant copy.
 // Alive because the live DB carried the Dragonscale Hills merchant (442026) and
@@ -71571,6 +71572,24 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "empty",
 		.match = "",
 		.sql = kHousingAccessV538,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v539 (2026-12-07) -- RoF2 Collections, first two sets (Fear in Pieces,
+	// Alaran in Chains, Shard's Landing). Sixteen item rows become collectibles
+	// (itemtype 66), sixteen Collect criteria land on the existing components,
+	// completion pays experience, eight ground spawns place the Fear in Pieces
+	// pieces, and both achievements (already present but disabled) go live.
+	// The zone raises EventType::Collect when a ground spawn is clicked.
+	// Twin: utils/sql/20261207_collections_shardslanding_v539.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 539,
+		.description = "20261207_collections_shardslanding_v539",
+		.check = "SELECT 'present' FROM achievement_criteria WHERE id = 304098000 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kCollectionsShardslandingV539,
 		.content_schema_update = false,
 	},
 };

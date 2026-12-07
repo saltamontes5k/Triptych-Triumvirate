@@ -334,16 +334,34 @@ bool AchievementManager::LoadSnapshot()
 		const auto target_id = row.target_id;
 		const auto target_id2 = row.target_id2;
 		const auto target_value = row.target_value;
+		// Each of these is a separate refusal with its own name: they used to share one
+		// misleading "component type 3 is presentation-only" message, which sent a reader
+		// looking at the component when the offending field was the event type.
+		if (component_type > 2) {
+			LogError(
+				"Invalid enabled achievement criterion [{}]; RoF2 component type 3 is presentation-only",
+				row.id
+			);
+			Clear();
+			return false;
+		}
+		if (event_type > static_cast<uint32_t>(EventType::Collect)) {
+			LogError(
+				"Invalid enabled achievement criterion [{}]; unknown event type [{}]",
+				row.id, event_type
+			);
+			Clear();
+			return false;
+		}
 		if (
-			component_type > 2 ||
-			event_type > static_cast<uint32_t>(EventType::SkillCap) ||
 			progress_mode > static_cast<uint32_t>(ProgressMode::Boolean) ||
 			behavior > static_cast<uint32_t>(CriterionBehavior::Blocker) ||
 			target_value < 0
 		) {
 			LogError(
-				"Invalid enabled achievement criterion [{}]; RoF2 component type 3 is presentation-only",
-				row.id
+				"Invalid enabled achievement criterion [{}]; progress mode [{}], behavior [{}], "
+				"target value [{}] out of range",
+				row.id, progress_mode, behavior, target_value
 			);
 			Clear();
 			return false;

@@ -5724,7 +5724,39 @@ void Client::Handle_OP_ClickObject(const EQApplicationPacket *app)
 	if (entity && entity->IsObject()) {
 		auto* object = entity->CastToObject();
 
-		object->HandleClick(this, click_object);
+		// RoF2 Collections (v539): a collectible is absorbed by the click, never carried. The
+		// item id is the achievement event target and the criteria for EventType::Collect name
+		// it in target_id, so ProcessEvent does the matching and ignores every other ground
+		// spawn. Intercepting BEFORE HandleClick is deliberate: letting the pickup run first
+		// lands the piece in the first free inventory slot (the cursor can already be full),
+		// and removing it afterwards has to guess that slot.
+		const uint32_t clicked_item = object->GetItemID();
+
+		// A collection piece is whatever a Collect criterion names, not whatever carries an
+		// item type: the criteria are the content contract and the item type is presentation.
+		if (IsCollectionPiece(clicked_item)) {
+			UpdateAchievementForCollectItem(clicked_item);
+
+			// Hide the piece for the collector only; the spawn itself stays in the zone (its
+			// respawn timer owns reuse) and other players still see it.
+			auto collected = new EQApplicationPacket(OP_ClickObject, sizeof(ClickObject_Struct));
+			std::memcpy(collected->pBuffer, click_object, sizeof(ClickObject_Struct));
+			reinterpret_cast<ClickObject_Struct *>(collected->pBuffer)->drop_id = 0;
+			QueuePacket(collected);
+			safe_delete(collected);
+
+			// The pickup event still fires: quests that watch ground spawns must see it.
+			if (parse->PlayerHasQuestSub(EVENT_CLICK_OBJECT)) {
+				std::vector<std::any> args = { object };
+				parse->EventPlayer(EVENT_CLICK_OBJECT, this, std::to_string(click_object->drop_id), GetID(), &args);
+			}
+
+			return;
+		}
+
+		if (!object->HandleClick(this, click_object)) {
+			return;
+		}
 
 		if (parse->PlayerHasQuestSub(EVENT_CLICK_OBJECT)) {
 			std::vector<std::any> args = { object };
