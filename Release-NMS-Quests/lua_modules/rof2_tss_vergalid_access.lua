@@ -22,6 +22,9 @@ local function zheren_finished(client)
 end
 
 local function kel_finished(client)
+    -- The receipt helper's DB join has been unreliable in this deployment;
+    -- a bucket set on Kellak completion is the authoritative low-pop fallback.
+    if (tonumber(client:GetBucket("tss.kellak_done")) or 0) == 1 then return true end
     return completed_shared(client, layout.kellak.task)
 end
 
