@@ -2,5 +2,5 @@
 
 sub EVENT_AGGRO {
   quest::shout("Frost to slash, slash to frost!");
-  $npc->SetSpecialAttacks("flurry");
+  $npc->SetSpecialAbility(5, 100);
 }

@@ -3,7 +3,7 @@
 
 sub EVENT_AGGRO {
   quest::shout("WHO DISTURBS THE GRAVES OF MY FLOCK?");
-  $npc->SetSpecialAttacks("flurry");
+  $npc->SetSpecialAbility(5, 100);
 }
 
 sub EVENT_DEATH_COMPLETE {

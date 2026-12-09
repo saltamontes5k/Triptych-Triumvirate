@@ -7,5 +7,5 @@ sub EVENT_SPAWN {
 }
 
 sub EVENT_AGGRO {
-  $npc->SetSpecialAttacks("flurry");
+  $npc->SetSpecialAbility(5, 100);
 }

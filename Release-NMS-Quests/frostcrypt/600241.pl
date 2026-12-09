@@ -3,5 +3,5 @@
 
 sub EVENT_AGGRO {
   quest::shout("The traps are set. Walk into them, meat.");
-  $npc->SetSpecialAttacks("flurry");
+  $npc->SetSpecialAbility(5, 100);
 }

@@ -8,7 +8,7 @@ sub EVENT_SPAWN {
 
 sub EVENT_AGGRO {
   quest::shout("Rise, my children! Rise and defend the lore!");
-  $npc->SetSpecialAttacks("flurry,rampage");
+  $npc->SetSpecialAbility(3, 100); $npc->SetSpecialAbility(5, 100);
   $npc->SetEntityVariable("rezzed", 0);
   for my $i (0 .. 9) {
     my $a = 0.6283 * $i;

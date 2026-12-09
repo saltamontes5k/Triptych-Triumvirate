@@ -7,7 +7,7 @@ sub EVENT_SPAWN {
 
 sub EVENT_AGGRO {
   quest::shout("Wake up, you lazy rot bags! This fight isn't over!");
-  $npc->SetSpecialAttacks("rampage,flurry");
+  $npc->SetSpecialAbility(3, 100); $npc->SetSpecialAbility(5, 100);
 }
 
 sub EVENT_HP {

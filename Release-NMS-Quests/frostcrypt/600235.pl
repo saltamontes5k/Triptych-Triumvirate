@@ -2,5 +2,5 @@
 
 sub EVENT_AGGRO {
   quest::shout("No silence will comfort us now - only your silence!");
-  $npc->SetSpecialAttacks("flurry");
+  $npc->SetSpecialAbility(5, 100);
 }

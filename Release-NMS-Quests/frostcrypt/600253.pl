@@ -6,7 +6,7 @@ sub EVENT_SPAWN {
 
 sub EVENT_AGGRO {
   quest::shout("Guards! Come deal with these pests!");
-  $npc->SetSpecialAttacks("rampage");
+  $npc->SetSpecialAbility(3, 100);
 }
 
 sub EVENT_HP {

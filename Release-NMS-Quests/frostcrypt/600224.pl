@@ -16,7 +16,7 @@ sub EVENT_AGGRO {
     return;
   }
   quest::shout("Freeze where you stand!");
-  $npc->SetSpecialAttacks("rampage");
+  $npc->SetSpecialAbility(3, 100);
 }
 
 sub EVENT_HP {

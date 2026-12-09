@@ -50,7 +50,7 @@ sub EVENT_AGGRO {
     return;
   }
   quest::shout("Brothers! To arms! None shall pass!");
-  $npc->SetSpecialAttacks("flurry");
+  $npc->SetSpecialAbility(5, 100);
 }
 
 sub EVENT_DEATH_COMPLETE {

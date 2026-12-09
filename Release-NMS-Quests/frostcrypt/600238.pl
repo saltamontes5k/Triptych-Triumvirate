@@ -2,5 +2,5 @@
 
 sub EVENT_AGGRO {
   quest::shout("The grind of ice upon bone!");
-  $npc->SetSpecialAttacks("rampage");
+  $npc->SetSpecialAbility(3, 100);
 }

@@ -2,5 +2,5 @@
 
 sub EVENT_AGGRO {
   quest::shout("The fury of the dead fumes within us!");
-  $npc->SetSpecialAttacks("rampage");
+  $npc->SetSpecialAbility(3, 100);
 }

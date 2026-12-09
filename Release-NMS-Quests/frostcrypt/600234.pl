@@ -2,5 +2,5 @@
 
 sub EVENT_AGGRO {
   quest::shout("Cold eyes upon you, warm thing.");
-  $npc->SetSpecialAttacks("flurry");
+  $npc->SetSpecialAbility(5, 100);
 }
