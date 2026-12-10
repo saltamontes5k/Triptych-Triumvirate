@@ -6,6 +6,29 @@
 #include "collections_migrations.inc"
 #include "guild_trophy_migrations.inc"
 
+// v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
+// (npc 12000212) on the south terrace, spawned by the name-keyed quest script
+// Release-NMS-Quests/bazaar/Epic_Creature.pl.
+// Twin: utils/sql/20261210_bazaar_epic_creature_v541.sql (keep in sync).
+static const std::string kEpicCreatureV541 = R"EPICCREATURE541(
+DELETE FROM `spawn2` WHERE `spawngroupID` = 5004506;
+DELETE FROM `spawnentry` WHERE `spawngroupID` = 5004506;
+DELETE FROM `spawngroup` WHERE `id` = 5004506;
+DELETE FROM `npc_types` WHERE `id` = 12000212;
+
+INSERT INTO `npc_types`
+	(`id`,`Name`,`lastname`,`level`,`race`,`class`,`bodytype`,`hp`,`gender`,`texture`,`helmtexture`,`size`,`runspeed`,`mindmg`,`maxdmg`,`attack_delay`,`AC`,`npc_aggro`,`aggroradius`,`npc_faction_id`,`npc_spells_id`,`merchant_id`,`loottable_id`,`see_invis_undead`,`see_invis`,`findable`,`show_name`)
+VALUES
+	(12000212,'Epic_Creature','Keeper of the Epics',70,13,1,1,1000000,2,1,0,7,0,0,0,30,0,0,0,0,0,0,0,0,1,1,1);
+
+INSERT INTO `spawngroup` (`id`,`name`) VALUES (5004506,'epic_creature_bazaar');
+INSERT INTO `spawnentry` (`spawngroupID`,`npcID`,`chance`) VALUES (5004506,12000212,100);
+INSERT INTO `spawn2`
+	(`spawngroupID`,`zone`,`version`,`x`,`y`,`z`,`heading`,`respawntime`,`variance`)
+VALUES
+	(5004506,'bazaar',0,28,-642,25,256,640,0);
+)EPICCREATURE541";
+
 // v523 (2026-11-28) -- Kalim`Kar the Gold, the Plane of Time A merchant copy.
 // Alive because the live DB carried the Dragonscale Hills merchant (442026) and
 // the script-less Ashengate rune vendor (406000) but no Plane of Time A spawn,
@@ -71608,6 +71631,21 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "empty",
 		.match = "",
 		.sql = kGuildTrophiesV540,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v541 (2026-12-10) -- the Bazaar's Epic Creature: an Aviak loremaster who
+	// reads the epic 1.0/1.5/2.0 chains. Static quest NPC, no loot, no aggro.
+	// Script: Release-NMS-Quests/bazaar/Epic_Creature.pl.
+	// Twin: utils/sql/20261210_bazaar_epic_creature_v541.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 541,
+		.description = "20261210_bazaar_epic_creature_v541",
+		.check = "SELECT 1 FROM npc_types WHERE id = 12000212 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kEpicCreatureV541,
 		.content_schema_update = false,
 	},
 };
