@@ -410,9 +410,11 @@ pTimerType Client::GetCombatTimer(uint32 skill) {
 			case EQ::skills::SkillFrenzy:
 				return pTimerFrenzy;
 			case EQ::skills::SkillTigerClaw:
-			case EQ::skills::SkillEagleStrike:
-			case EQ::skills::SkillDragonPunch:
 				return pTimerStrike;
+			case EQ::skills::SkillEagleStrike:
+				return pTimerEagleStrike;
+			case EQ::skills::SkillDragonPunch:
+				return pTimerDragonPunch;
 			default:
 				return pTimerCombatAbility;
 		}

@@ -50,7 +50,9 @@ enum : int {    //values for pTimerType
     pTimerFrenzy = 52,
     pTimerKick = 54,
     pTimerBashSlam = 55,
-    pTimerStrike = 56,
+    pTimerStrike = 56,          // Tiger Claw (and the shared strike bucket for non-RoF2/stock paths)
+    pTimerEagleStrike = 57,     // separate monk special attack: the client's skill table gives it its own timer
+    pTimerDragonPunch = 58,     // separate monk special attack: the client's skill table gives it its own timer
 
     pTimerShieldAbility = 86,
 
