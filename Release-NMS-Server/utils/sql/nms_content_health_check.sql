@@ -523,3 +523,9 @@ SELECT 'v552 zone metas enabled (expect 9)' AS what, COUNT(*) AS value
   FROM achievements WHERE enabled = 1 AND id IN (2080752,2080753,2080754,2080755,2080756,2080757,2080758,2080759,2080760);
 SELECT 'v552 collection rewards range (expect 49)' AS what, COUNT(*) AS value
   FROM rewards WHERE reward_id BETWEEN 304098553 AND 304098616;
+
+-- v553 latent-content registry (Phase 4 follow-up).
+SELECT 'v553 latent registry rows (expect 3)' AS what, COUNT(*) AS value
+  FROM nms_latent_content;
+SELECT 'v553 latent missions row (expect 1)' AS what, COUNT(*) AS value
+  FROM nms_latent_content WHERE area = 'rof2_post85_missions' AND manifest_version = 547 AND state = 'latent';

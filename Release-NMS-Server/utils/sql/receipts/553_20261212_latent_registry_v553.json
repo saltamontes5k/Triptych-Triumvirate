@@ -1,0 +1,26 @@
+{
+  "version": 553,
+  "description": "20261212_latent_registry_v553",
+  "applied_at": "2026-12-12T22:25:00-05:00",
+  "db_stamp_before": 544,
+  "source": "docs/upstream-content-port-plan.md section 5.1",
+  "forward_sha256": "c97f1a8d7771f7752460c69bcfeaedb3a1219ead21e5b86a08a560d1120422aa",
+  "rollback_sha256": "e905bcedbe0ea767e9829d6699b79f9077561936f15d4d9b6de56a13e9cc8dda",
+  "changes": {
+    "tables_created": 1,
+    "rows": 3
+  },
+  "verification_result": {
+    "rows": 3,
+    "areas": [
+      "rof2_post85_missions",
+      "sod_void_fg_mission_copies",
+      "por_staged_shells"
+    ]
+  },
+  "qualifiers": [
+    "Registry records state only; nothing becomes reachable.",
+    "Mirrors plan section 5.1; the v547 latent batch is now auditable.",
+    "No push."
+  ]
+}

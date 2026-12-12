@@ -170,7 +170,7 @@ receipt `utils/sql/receipts/547_*`). 676 rows from the seven post-85 mission pac
 dormant: 11 zone rows (versions 21-23 only), 11 DZ templates, 60 NPCs, 59 spawn groups,
 13 loot tables, 30 tasks (all enabled=0), 158 activities, reward rows disabled. Verified
 after apply: 0 version-0 spawns, 11/11 zone rows in 21-23, 0/30 tasks enabled, 0 Yioan spawns.
-The one base-world spawn was excluded; the flip-later checklist in §5.4 is unchanged.
+The one base-world spawn was excluded; the flip-later checklist in §5.4 is unchanged. v553 adds the §5.1 audit registry (`nms_latent_content`): the latent mission batch plus the staged Void F/G copies and PoR shells are now recorded by area, source tag, manifest version and state.
 
 Import the post-85 RoF mission/raid content **now, inert**, so it is available if the level
 cap moves post-Underfoot later — **without setting RoF as the default era and without
