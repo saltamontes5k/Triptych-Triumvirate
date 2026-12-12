@@ -11,6 +11,7 @@
 #include "void_fg_migrations.inc"
 #include "guild_banners_migrations.inc"
 #include "por_migrations.inc"
+#include "collections_rewards_migrations.inc"
 
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
@@ -72132,6 +72133,22 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "empty",
 		.match = "",
 		.sql = kPorWiringV550,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v551 (2026-12-12) -- Phase 1 follow-up: automatic XP rewards for the 24
+	// enabled RoF2 collection sets that carry one upstream (2000752 and
+	// 2020752 have none). 24 reward rows + 24 source entries, exact upstream
+	// ids and amounts. Twin:
+	// utils/sql/20261212_collections_rewards_v551.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 551,
+		.description = "20261212_collections_rewards_v551",
+		.check = "SELECT 1 FROM rewards WHERE reward_id = 304098553 AND amount = 18414643 AND enabled = 1 AND (SELECT COUNT(*) FROM reward_source_entries WHERE source_type = 1 AND source_id BETWEEN 2000000 AND 2100000) = 26 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kCollectionsRewardsV551,
 		.content_schema_update = false,
 	},
 };

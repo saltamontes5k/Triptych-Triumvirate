@@ -1,0 +1,26 @@
+{
+  "version": 551,
+  "description": "20261212_collections_rewards_v551",
+  "applied_at": "2026-12-12T21:45:00-05:00",
+  "db_stamp_before": 544,
+  "source": "docs/upstream-content-port-plan.md Phase 1 follow-up; upstream rof2-may-collections 30-MAY-COLLECTIONS-PROGRESSION-AND-REWARDS.sql",
+  "forward_sha256": "b561eb2914d5feee243449a84b42d30385e3eb741bfd58f560a6cf88c870db83",
+  "rollback_sha256": "a3c71deeb4d11d9b75ea99dd4c1d4fb7a0b0b5bcae30f06def7f715a1ec603bf",
+  "changes": {
+    "rewards": 24,
+    "reward_source_entries": 24,
+    "xp_rewards": 24
+  },
+  "verification_query": "SELECT COUNT(*) FROM rewards WHERE reward_id BETWEEN 304098553 AND 304098616; SELECT COUNT(*) FROM reward_source_entries WHERE source_type=1 AND source_id BETWEEN 2000000 AND 2100000",
+  "verification_result": {
+    "rewards": 24,
+    "automatic_source_entries_total": 26,
+    "xp_rewards": 24
+  },
+  "qualifiers": [
+    "24 of the 26 enabled sets carry an upstream reward; 2000752 and 2020752 have none upstream and stay reward-less.",
+    "Automatic achievement rewards (reward_source_entries source_type=1) are granted on completion; no claim-window set is created.",
+    "Exact upstream ids/values kept: 304098553-304098616 and the 24 matching source entries.",
+    "No push performed."
+  ]
+}
