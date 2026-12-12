@@ -1,0 +1,39 @@
+{
+  "version": 550,
+  "description": "20261212_por_wiring_v550",
+  "applied_at": "2026-12-12T21:40:00-05:00",
+  "db_stamp_before": 544,
+  "source": "docs/upstream-content-port-plan.md Phase 3; upstream migrations/por-group-theater, por-deathknell, por-deathknell-tower, por-tunare",
+  "forward_sha256": "ec7fcdb9f34cd36d61b9d0e3ef60e48a0efb7465dbb51280d148c141af14d357",
+  "rollback_sha256": "4dc9665fc3dbfa30bda7a9a9673688a7b98e15cf67bc39943909ce561f8bb282",
+  "changes": {
+    "por_tables": 6,
+    "por_rows": 0,
+    "tasks_disabled": 4,
+    "task_activities": 7,
+    "reward_sets": 3,
+    "reward_options": 34,
+    "rewards": 34,
+    "reward_option_entries": 34,
+    "skipped_duplicate_titles": 25
+  },
+  "verification_query": "SELECT 4/7/3/34/34/34/6/0 counts (see phase3_por_diff.json)",
+  "verification_result": {
+    "tasks": 4,
+    "activities": 7,
+    "reward_sets": 3,
+    "reward_options": 34,
+    "rewards": 34,
+    "option_entries": 34,
+    "por_tables": 6,
+    "por_rows": 0
+  },
+  "qualifiers": [
+    "Schema-only custody/scene layer: the consumers are upstream C++ and remain owed; the six tables stay empty.",
+    "25 of 29 upstream task titles already exist live and were skipped (mapped, not duplicated); the 4 imported titles are staged enabled=0 and flagged do-not-enable because the live Lua PoR port already implements their flows.",
+    "The upstream por-* batch is the source of EQS's already-shipped public-zone PoR design; bulk-importing owned-scene instances/doors/spawns would recreate duplicates.",
+    "Non-additive upstream fixups (zone min_status/min_level, npc/merchant/faction preimages, lootdrop deletes, task enables, achievements) were not imported.",
+    "Phase 3 is not player-reachable from this batch alone: the C++ scene/custody runtime is owed.",
+    "Applied in place while world/zones ran; no push."
+  ]
+}

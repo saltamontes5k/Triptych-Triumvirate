@@ -131,8 +131,18 @@ normal-mode Korafax raids, and seven Tower of Discord events.
 
 ## 4. Phase 3 — PoR wiring (Deathknell / Tower / Tunare / group theater)
 
-**STATUS: in progress (v550)** — schema tables and dedupe-aware task import are being authored
-in a follow-up batch; the C++ scene/custody runtime remains owed.
+**STATUS: schema staged 2026-12-12 as v550** (`utils/sql/20261212_por_wiring_v550.sql`,
+receipt `utils/sql/receipts/550_*`). Six empty upstream custody/scene tables landed
+(por_group_scene_state, por_deathknell_raid_credit, por_tunare_chalice_sources /
+exchange_receipts / orgaf / reward_chests) plus four disabled task shells with 7 activities and
+a 34-option reward branch. 25 of 29 upstream task titles already exist live and were skipped
+(mapped to the live canonical ids, not duplicated) — the upstream por-* batch turns out to be the
+source of EQS's already-shipped public-zone PoR port, so bulk-importing its owned-scene
+instances/doors/spawns would have recreated the Phase 0 duplicate problem. The four imported
+titles are staged `enabled=0` and flagged do-not-enable until the live Lua flows are reconciled.
+**Runtime owed:** the C++ consumers for all six tables (owned-scene step machine, Deathknell
+raid-credit ledger, Tunare custody), Deathknell tower scripting, and multiclass validation of the
+class-masked reward branches.
 
 Task shells already exist here (Skylance 3010-3012, Saga Skins, Become the Vessel, Samples
 of Corruption, Chalice of Life, Tunare's four chain tasks). What is absent is the

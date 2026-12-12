@@ -10,6 +10,7 @@
 #include "latent_migrations.inc"
 #include "void_fg_migrations.inc"
 #include "guild_banners_migrations.inc"
+#include "por_migrations.inc"
 
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
@@ -72115,6 +72116,22 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "empty",
 		.match = "",
 		.sql = kGuildBannersV549,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v550 (2026-12-12) -- Phase 3: PoR wiring. Six empty custody/scene
+	// tables from upstream DDL plus four disabled task shells (920335/6/7,
+	// 920345) with 7 activities and a 34-option reward branch. 25 of 29
+	// upstream titles already exist live and were skipped; the runtime
+	// consumers are owed. Twin: utils/sql/20261212_por_wiring_v550.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 550,
+		.description = "20261212_por_wiring_v550",
+		.check = "SELECT 1 FROM tasks WHERE id = 920335 AND enabled = 0 AND (SELECT COUNT(*) FROM reward_option_entries WHERE reward_set_id = 920335) = 16 AND (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('por_group_scene_state','por_deathknell_raid_credit','por_tunare_chalice_sources','por_tunare_exchange_receipts','por_tunare_orgaf','por_tunare_reward_chests')) = 6 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kPorWiringV550,
 		.content_schema_update = false,
 	},
 };

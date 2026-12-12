@@ -1,0 +1,846 @@
+{
+  "phase": 3,
+  "title": "Prophecy of Ro wiring: owned-scene/custody schema + the four non-duplicate tasks (disabled)",
+  "version": 550,
+  "description": "20261212_por_wiring_v550",
+  "state": "authored_not_applied",
+  "authored_at": "2026-12-12",
+  "authored_by": "read-only authoring session against live peq (no DB writes, no server restart, no commit)",
+  "source_plan": "Release-NMS-Server/docs/upstream-content-port-plan.md - Phase 3 (PoR wiring: Deathknell / Tower / Tunare / group theater)",
+  "live_measurement": {
+    "database": "peq @ 127.0.0.1:3306 (read-only SELECT via eqemu MCP)",
+    "db_version": 9332,
+    "custom_version_stamp": 544,
+    "custom_binary_gate": 545,
+    "note": "The v545 Phase 0 payload is present (288 losers disabled, 115 criteria repointed) but db_version.custom_version was not advanced; parallel v546-v549 sessions applied content out-of-band during this session (tasks 1994 -> 2006). Every preimage this batch depends on was re-measured immediately before the files were written.",
+    "tasks_total": 2006,
+    "tasks_enabled": 1675,
+    "tasks_disabled": 331
+  },
+  "upstream": {
+    "repo": "nightstalker6669/EQEmu-Database",
+    "ref": "main @ 4ed48b873679f8d85ca8e73d9668fd601ced081c (\"Add the Void G PEQ release\", 2026-12-11)",
+    "local_clone": "nightstalker6669/EQEmu-Database @ 4ed48b87",
+    "packages": [
+      {
+        "file": "migrations/por-group-theater/00-owned-scene-schema.sql",
+        "bytes": 813,
+        "sha256": "ac9a9d976b9ce315cf7df1cf5439461d3bf9930837c727764ac82df2a0c28d85"
+      },
+      {
+        "file": "migrations/por-group-theater/10-stage-por-catalog.sql",
+        "bytes": 83737,
+        "sha256": "2c3883d26024786b5d4200cc8852cd3fa867206a89f772e44c74f92556eb8e13"
+      },
+      {
+        "file": "migrations/por-group-theater/20-enable-por-catalog.sql",
+        "bytes": 1299,
+        "sha256": "27799f7270baa428f307c867f43d6f2401e3384b60f726859327bfc9b9659509"
+      },
+      {
+        "file": "migrations/por-group-theater/30-stage-sverag-controllers.sql",
+        "bytes": 3653,
+        "sha256": "60f00842e4b5c35d652d17d84f7fb0586781fb522c7720a309981bae43b4e737"
+      },
+      {
+        "file": "migrations/por-group-theater/40-enable-skull-route.sql",
+        "bytes": 1573,
+        "sha256": "4150a89d4ad55be9c81db809301fb0085b80430a55d248fde88d0d7fdad9c7c3"
+      },
+      {
+        "file": "migrations/por-deathknell/00-DEATHKNELL-PROGRESSION-SCHEMA.sql",
+        "bytes": 456,
+        "sha256": "73dbde5bdd714bb487b591390ed8d53377f875cf35c566618ed9942b140baf7b"
+      },
+      {
+        "file": "migrations/por-deathknell/10-requester-tasks.sql",
+        "bytes": 1190,
+        "sha256": "5634411a171bce77fef92936a159bf980adf878f047d156ac7c51d972c15569b"
+      },
+      {
+        "file": "migrations/por-deathknell/20-raid-instances.sql",
+        "bytes": 19793,
+        "sha256": "a1778db0b8836bf66d40635901105579271444dd9e7ee0025d227ca830db6e55"
+      },
+      {
+        "file": "migrations/por-deathknell/30-progression-loot.sql",
+        "bytes": 6915,
+        "sha256": "c536c0e8aba7b5cae58fe71c35eeff6c2f9af9386efe209f6273cd137ef0c31b"
+      },
+      {
+        "file": "migrations/por-deathknell/40-raid-actors.sql",
+        "bytes": 64254,
+        "sha256": "896adbb61b2451aff901bac80d08a30887c0b062001506415fa6aa58d832bda1"
+      },
+      {
+        "file": "migrations/por-deathknell/daosheen-crystal-spirit.sql",
+        "bytes": 1351,
+        "sha256": "bd8aaa8f676f26a4b684b0eadf0b8073dd93689cb737da3495e77bbf358ac300"
+      },
+      {
+        "file": "migrations/por-deathknell/suchun-wall-targetability.sql",
+        "bytes": 1294,
+        "sha256": "b791ba84fbfcff8001a20b174233089c4ebed7bd1497d8483dc8739bf6959114"
+      },
+      {
+        "file": "migrations/por-deathknell-tower/00-tower-content.sql",
+        "bytes": 14234,
+        "sha256": "9f50a663c307653dc150f4c1e37f206b76b03ea78996be4b7a0351e3ae274797"
+      },
+      {
+        "file": "migrations/por-tunare/00-TUNARE-CUSTODY.sql",
+        "bytes": 1704,
+        "sha256": "ca9495f99c5107c67fbfcba05d4ba14fb07f1fa9e2fa11fa90af9ce758a8cc61"
+      },
+      {
+        "file": "migrations/por-tunare/10-TUNARE-TASKS.sql",
+        "bytes": 4990,
+        "sha256": "4482d569a621b56c480c60eaf18afad32f3b5d391cdaa9e402635997a7bb3532"
+      },
+      {
+        "file": "migrations/por-tunare/20-TUNARE-CATALOG.sql",
+        "bytes": 71311,
+        "sha256": "6950415695b18a8ba6e20770992e23bdb881afba440292f518e181cb67c0b622"
+      },
+      {
+        "file": "migrations/por-tunare/30-TUNARE-TAKISH-GROUND-DOOR.sql",
+        "bytes": 1227,
+        "sha256": "de197f8c0540bdf8fba19184cec8f812fd9263d464b5e9cea47c2ba2f0f58e45"
+      }
+    ],
+    "not_local": "The paired EQEmu C++/quests repository is NOT in this workspace; every runtime consumer of the ported schema stays owed."
+  },
+  "deliverables": {
+    "forward": {
+      "path": "Release-NMS-Server/utils/sql/20261212_por_wiring_v550.sql",
+      "sha256": "ec7fcdb9f34cd36d61b9d0e3ef60e48a0efb7465dbb51280d148c141af14d357",
+      "bytes": 29844,
+      "statements": 24
+    },
+    "rollback": {
+      "path": "Release-NMS-Server/utils/sql/20261212_por_wiring_v550_rollback.sql",
+      "sha256": "4dc9665fc3dbfa30bda7a9a9673688a7b98e15cf67bc39943909ce561f8bb282",
+      "bytes": 2233,
+      "statements": 14
+    },
+    "diff": {
+      "path": "Release-NMS-Server/reference/phase3_por_diff.json"
+    },
+    "receipt": null
+  },
+  "measurements": {
+    "note": "Read-only SELECTs against live peq. The formatter prints numeric 0 as blank; every value below is the actual count.",
+    "por_tables_present": 0,
+    "task_range_920300_920349": 0,
+    "reward_set_range_920300_920352": 0,
+    "reward_range_3842000000_3842001279": 0,
+    "zone_ids_6300_6313": 0,
+    "dz_templates_920300_920352": 0,
+    "spawn2_304080000_304090999": 0,
+    "spawngroup_304080000_304090999": 0,
+    "loottable_304084000_304090500": 0,
+    "lootdrop_304084000_304090500": 0,
+    "traps_304088072_304088095": 0,
+    "doors_304080000_304090500": 0,
+    "npc_scene_ids_checked": 0,
+    "owned_tasks_free": {
+      "920335": true,
+      "920336": true,
+      "920337": true,
+      "920345": true
+    },
+    "owned_reward_sets_free": {
+      "920335": true,
+      "920336": true,
+      "920337": true
+    },
+    "owned_reward_ids_free": true,
+    "reward_item_ids_present": "34/34 required reward items present (of the 41 class-reward items 77980-78018/84159/84163 checked, all present)",
+    "dedupe_preimage_present": "25/25 live equivalents present with the exact titles used by the guard (23 exact + 3016 + 3027)",
+    "live_equivalents_sample": [
+      {
+        "live_id": 3010,
+        "title": "Skylance: The Library",
+        "enabled": true
+      },
+      {
+        "live_id": 3000,
+        "title": "Saga Skins",
+        "enabled": true
+      },
+      {
+        "live_id": 3016,
+        "title": "Message from the Past",
+        "enabled": true
+      },
+      {
+        "live_id": 3027,
+        "title": "Key to Corruption",
+        "enabled": true
+      },
+      {
+        "live_id": 3379,
+        "title": "Entrance to Daosheen's Chamber",
+        "enabled": true
+      },
+      {
+        "live_id": 3025,
+        "title": "Investigating the Elddar",
+        "enabled": true
+      }
+    ]
+  },
+  "dedupe": {
+    "rule": "A task title that already exists in live tasks (exact, or the same quest under a renamed title) is skipped, never imported. Phase 0 (v545) already disabled 288 duplicate rows; a second duplicate import would be a regression. All 29 upstream task titles were measured by SELECT on 2026-12-12.",
+    "counts": {
+      "upstream_titles": 29,
+      "imported_disabled": 4,
+      "skipped_exact_title": 23,
+      "skipped_mapped_title": 2
+    },
+    "decisions": [
+      {
+        "upstream_id": 920300,
+        "upstream_title": "Skylance: The Library",
+        "source": "10-stage-por-catalog.sql:20",
+        "action": "skipped_exact_title",
+        "live_id": 3010,
+        "live_title": "Skylance: The Library",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920301,
+        "upstream_title": "Skylance: The Oubliette",
+        "source": "10-stage-por-catalog.sql:21",
+        "action": "skipped_exact_title",
+        "live_id": 3011,
+        "live_title": "Skylance: The Oubliette",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920302,
+        "upstream_title": "Skylance: The Laboratory",
+        "source": "10-stage-por-catalog.sql:22",
+        "action": "skipped_exact_title",
+        "live_id": 3012,
+        "live_title": "Skylance: The Laboratory",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920303,
+        "upstream_title": "Saga Skins",
+        "source": "10-stage-por-catalog.sql:23",
+        "action": "skipped_exact_title",
+        "live_id": 3000,
+        "live_title": "Saga Skins",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920304,
+        "upstream_title": "Preparing Your New Skins",
+        "source": "10-stage-por-catalog.sql:24",
+        "action": "skipped_exact_title",
+        "live_id": 3001,
+        "live_title": "Preparing Your New Skins",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920305,
+        "upstream_title": "Become the Vessel",
+        "source": "10-stage-por-catalog.sql:25",
+        "action": "skipped_exact_title",
+        "live_id": 3002,
+        "live_title": "Become the Vessel",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920306,
+        "upstream_title": "Samples of Corruption",
+        "source": "10-stage-por-catalog.sql:26",
+        "action": "skipped_exact_title",
+        "live_id": 3013,
+        "live_title": "Samples of Corruption",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920307,
+        "upstream_title": "The Key to the Past",
+        "source": "10-stage-por-catalog.sql:27",
+        "action": "skipped_exact_title",
+        "live_id": 3014,
+        "live_title": "The Key to the Past",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920308,
+        "upstream_title": "The Burning Prince",
+        "source": "10-stage-por-catalog.sql:28",
+        "action": "skipped_exact_title",
+        "live_id": 3015,
+        "live_title": "The Burning Prince",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920309,
+        "upstream_title": "Message to the Past",
+        "source": "10-stage-por-catalog.sql:29",
+        "action": "skipped_mapped_title",
+        "live_id": 3016,
+        "live_title": "Message from the Past",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920310,
+        "upstream_title": "The Chalice of Life",
+        "source": "10-stage-por-catalog.sql:30",
+        "action": "skipped_exact_title",
+        "live_id": 3017,
+        "live_title": "The Chalice of Life",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920326,
+        "upstream_title": "Bring Me the Head of a Giant!",
+        "source": "10-stage-por-catalog.sql:31",
+        "action": "skipped_exact_title",
+        "live_id": 303225,
+        "live_title": "Bring Me the Head of a Giant!",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920327,
+        "upstream_title": "Bring Me Their Skulls!",
+        "source": "10-stage-por-catalog.sql:32",
+        "action": "skipped_exact_title",
+        "live_id": 303226,
+        "live_title": "Bring Me Their Skulls!",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920328,
+        "upstream_title": "Paws for Effect!",
+        "source": "10-stage-por-catalog.sql:33",
+        "action": "skipped_exact_title",
+        "live_id": 303227,
+        "live_title": "Paws for Effect!",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920329,
+        "upstream_title": "Bring Me Their Heads!",
+        "source": "10-stage-por-catalog.sql:34",
+        "action": "skipped_exact_title",
+        "live_id": 303228,
+        "live_title": "Bring Me Their Heads!",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920330,
+        "upstream_title": "Eye Want Them Dead!",
+        "source": "10-stage-por-catalog.sql:35",
+        "action": "skipped_exact_title",
+        "live_id": 303229,
+        "live_title": "Eye Want Them Dead!",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920331,
+        "upstream_title": "Bring Me Their Paws!",
+        "source": "10-stage-por-catalog.sql:36",
+        "action": "skipped_exact_title",
+        "live_id": 303230,
+        "live_title": "Bring Me Their Paws!",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920332,
+        "upstream_title": "Drachnid Heads",
+        "source": "10-stage-por-catalog.sql:37",
+        "action": "skipped_exact_title",
+        "live_id": 303231,
+        "live_title": "Drachnid Heads",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920333,
+        "upstream_title": "Take Their Tentacles!",
+        "source": "10-stage-por-catalog.sql:38",
+        "action": "skipped_exact_title",
+        "live_id": 303232,
+        "live_title": "Take Their Tentacles!",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920334,
+        "upstream_title": "Axe Them No Questions!",
+        "source": "10-stage-por-catalog.sql:39",
+        "action": "skipped_exact_title",
+        "live_id": 303233,
+        "live_title": "Axe Them No Questions!",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920335,
+        "upstream_title": "Saga Skin Translations",
+        "source": "10-stage-por-catalog.sql:40",
+        "action": "imported_disabled",
+        "live_id": 920335,
+        "live_title": "Saga Skin Translations",
+        "evidence": "no live task title matches; imported enabled=0 (see overlap_with_live_script_layer)"
+      },
+      {
+        "upstream_id": 920336,
+        "upstream_title": "Ao’s Chime",
+        "source": "10-stage-por-catalog.sql:41",
+        "action": "imported_disabled",
+        "live_id": 920336,
+        "live_title": "Ao's Chime (ASCII apostrophe)",
+        "evidence": "no live task title matches; imported enabled=0 (see overlap_with_live_script_layer)"
+      },
+      {
+        "upstream_id": 920337,
+        "upstream_title": "The Theater of Blood",
+        "source": "10-stage-por-catalog.sql:42",
+        "action": "imported_disabled",
+        "live_id": 920337,
+        "live_title": "The Theater of Blood",
+        "evidence": "no live task title matches; imported enabled=0 (see overlap_with_live_script_layer)"
+      },
+      {
+        "upstream_id": 920344,
+        "upstream_title": "Entrance to Daosheen's Chamber",
+        "source": "10-requester-tasks.sql:4",
+        "action": "skipped_exact_title",
+        "live_id": 3379,
+        "live_title": "Entrance to Daosheen's Chamber",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920345,
+        "upstream_title": "Legendary Berserker Bones",
+        "source": "10-requester-tasks.sql:5",
+        "action": "imported_disabled",
+        "live_id": 920345,
+        "live_title": "Legendary Berserker Bones",
+        "evidence": "no live task title matches; imported enabled=0 (see overlap_with_live_script_layer)"
+      },
+      {
+        "upstream_id": 920346,
+        "upstream_title": "Investigating the Elddar",
+        "source": "10-TUNARE-TASKS.sql:16",
+        "action": "skipped_exact_title",
+        "live_id": 3025,
+        "live_title": "Investigating the Elddar",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920347,
+        "upstream_title": "Questioning the Priest",
+        "source": "10-TUNARE-TASKS.sql:17",
+        "action": "skipped_exact_title",
+        "live_id": 3026,
+        "live_title": "Questioning the Priest",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920348,
+        "upstream_title": "The Key to Corruption",
+        "source": "10-TUNARE-TASKS.sql:18",
+        "action": "skipped_mapped_title",
+        "live_id": 3027,
+        "live_title": "Key to Corruption",
+        "evidence": "measured live by SELECT"
+      },
+      {
+        "upstream_id": 920349,
+        "upstream_title": "The Corruption of Ro",
+        "source": "10-TUNARE-TASKS.sql:19",
+        "action": "skipped_exact_title",
+        "live_id": 3398,
+        "live_title": "The Corruption of Ro",
+        "evidence": "measured live by SELECT"
+      }
+    ],
+    "overlap_with_live_script_layer": {
+      "note": "The four imported titles exist nowhere in live tasks, but the same four flows are ALREADY implemented by the live Lua PoR port. They are staged disabled only; do not enable until reconciled, or the server would expose two parallel versions of the same turn-ins.",
+      "evidence": [
+        "920335 Saga Skin Translations: poknowledge/Grand_Librarian_Maelin.lua:107-158 binds the nine translations into 88087/88089 and awards the task 3000 activities; task 3000 already tracks the delivery.",
+        "920336 Ao's Chime: arcstone/369083.lua:72-76 turns Tarnished Chime (36144) into Harmonic Chime (84159) directly.",
+        "920337 The Theater of Blood: arcstone/369011.lua:42-52 turns the blank Twisted Harmonic Chime (84162) into 84163 and grants the Harmonic Dissonance AA.",
+        "920345 Legendary Berserker Bones: poknowledge/Grand_Librarian_Maelin.lua:38-44 consumes 88102/88103/88104 and sets the por.sullon_key bucket (same flow as the upstream task shell)."
+      ]
+    }
+  },
+  "imported": {
+    "custody_scene_tables": [
+      {
+        "table": "por_group_scene_state",
+        "columns": 6,
+        "source": "migrations/por-group-theater/00-owned-scene-schema.sql:1-17"
+      },
+      {
+        "table": "por_deathknell_raid_credit",
+        "columns": 6,
+        "source": "migrations/por-deathknell/00-DEATHKNELL-PROGRESSION-SCHEMA.sql:1-10"
+      },
+      {
+        "table": "por_tunare_chalice_sources",
+        "columns": 10,
+        "source": "migrations/por-tunare/00-TUNARE-CUSTODY.sql:1-14"
+      },
+      {
+        "table": "por_tunare_exchange_receipts",
+        "columns": 5,
+        "source": "migrations/por-tunare/00-TUNARE-CUSTODY.sql:16-25"
+      },
+      {
+        "table": "por_tunare_orgaf",
+        "columns": 6,
+        "source": "migrations/por-tunare/00-TUNARE-CUSTODY.sql:27-36"
+      },
+      {
+        "table": "por_tunare_reward_chests",
+        "columns": 4,
+        "source": "migrations/por-tunare/00-TUNARE-CUSTODY.sql:38-44"
+      }
+    ],
+    "rows": [
+      {
+        "table": "tasks",
+        "count": 4,
+        "ids": [
+          920335,
+          920336,
+          920337,
+          920345
+        ],
+        "enabled": 0
+      },
+      {
+        "table": "task_activities",
+        "count": 7,
+        "keys": [
+          "920335/0",
+          "920335/1",
+          "920336/0",
+          "920337/0",
+          "920345/0",
+          "920345/1",
+          "920345/2"
+        ]
+      },
+      {
+        "table": "reward_sets",
+        "count": 3,
+        "ids": [
+          920335,
+          920336,
+          920337
+        ]
+      },
+      {
+        "table": "reward_sources",
+        "count": 3,
+        "rows": [
+          [
+            2,
+            920335,
+            920335,
+            1
+          ],
+          [
+            2,
+            920336,
+            920336,
+            1
+          ],
+          [
+            2,
+            920337,
+            920337,
+            1
+          ]
+        ]
+      },
+      {
+        "table": "reward_options",
+        "count": 34,
+        "sets": {
+          "920335": 16,
+          "920336": 17,
+          "920337": 1
+        }
+      },
+      {
+        "table": "rewards",
+        "count": 34,
+        "ids": [
+          3842001121,
+          3842001122,
+          3842001123,
+          3842001124,
+          3842001125,
+          3842001126,
+          3842001127,
+          3842001128,
+          3842001129,
+          3842001130,
+          3842001131,
+          3842001132,
+          3842001133,
+          3842001134,
+          3842001135,
+          3842001136,
+          3842001153,
+          3842001154,
+          3842001155,
+          3842001156,
+          3842001157,
+          3842001158,
+          3842001159,
+          3842001160,
+          3842001161,
+          3842001162,
+          3842001163,
+          3842001164,
+          3842001165,
+          3842001166,
+          3842001167,
+          3842001168,
+          3842001169,
+          3842001185
+        ]
+      },
+      {
+        "table": "reward_option_entries",
+        "count": 34
+      }
+    ],
+    "traceability": {
+      "tasks_920335_920337": "migrations/por-group-theater/10-stage-por-catalog.sql:40-42",
+      "task_920345": "migrations/por-deathknell/10-requester-tasks.sql:5",
+      "activities": "migrations/por-group-theater/10-stage-por-catalog.sql:80-83; migrations/por-deathknell/10-requester-tasks.sql:13-15",
+      "reward_sets_sources": "migrations/por-group-theater/10-stage-por-catalog.sql:154-170",
+      "reward_options": "migrations/por-group-theater/10-stage-por-catalog.sql:506-572",
+      "rewards": "migrations/por-group-theater/10-stage-por-catalog.sql:908-974",
+      "reward_option_entries": "migrations/por-group-theater/10-stage-por-catalog.sql:1143-1176",
+      "reward_method_3": "migrations/por-group-theater/10-stage-por-catalog.sql:1177 (upstream post-state; the enable flips of 20-enable-por-catalog.sql are not applied)"
+    }
+  },
+  "transforms": [
+    {
+      "what": "tasks.enabled",
+      "from": "upstream enable state (20-enable-por-catalog.sql:19-21 sets 920335/920336/920337 enabled=1; 920345 has no enable file)",
+      "to": "0 for all four",
+      "why": "prompt requirement: imported tasks stay DISABLED; EQS already has these flows in Lua."
+    },
+    {
+      "what": "title 920336",
+      "from": "Ao’s Chime (U+2019 RIGHT SINGLE QUOTATION MARK in 10-stage-por-catalog.sql:41)",
+      "to": "Ao's Chime (ASCII apostrophe)",
+      "why": "keeps the manifest C++ raw-string literal ASCII-clean and matches the EQS task-title convention; the live DB is utf8mb4 so either would store, but a mixed glyph would be harder to search."
+    },
+    {
+      "what": "tasks.reward_method (920335/920336/920337)",
+      "from": "0 at INSERT time in 10-stage-por-catalog.sql:40-42",
+      "to": "3",
+      "why": "the upstream catalog sets reward_method=3 in its post-state (10-stage-por-catalog.sql:1177); imported directly so the disabled rows already carry the final upstream shape."
+    },
+    {
+      "what": "reward labels/descriptions",
+      "from": "SELECT name FROM items at apply time (upstream pattern)",
+      "to": "kept as SELECT name FROM items at apply time",
+      "why": "no literal invented; the 34 item ids are asserted present by the guard, so a missing item fails closed instead of silently inserting a short row set."
+    },
+    {
+      "what": "reward enabled flags",
+      "from": "upstream 1/1/1/1",
+      "to": "1/1/1/1 (unchanged)",
+      "why": "parents (tasks) are disabled, so the branch is unreachable; documented in the header so a later enable does the multiclass-resolver check first."
+    },
+    {
+      "what": "ids",
+      "from": "published upstream ids",
+      "to": "unchanged (no renumbering)",
+      "why": "every owned id measured free (see measurements)."
+    },
+    {
+      "what": "rewards AUTO_INCREMENT side effect",
+      "from": "live auto_increment 3839202282 (measured)",
+      "to": "advanced to 3842001186 by the explicit reward ids",
+      "why": "EQEmu reward ids are arbitrary; the same pattern is already used by v547 (explicit 304049xxx ids). Future auto-generated reward ids jump forward by ~2.8M, which is harmless but recorded so a later import that assumes a low range is warned."
+    }
+  ],
+  "not_imported": {
+    "note": "Every row below was extracted and classified but is intentionally absent from the batch. Reasons are additive-safety and/or a live EQS equivalent; the C++/quests runtime that would consume it is not in this tree (owed).",
+    "items": [
+      {
+        "area": "owned-scene instance zones",
+        "source": "por-group-theater/10-stage-por-catalog.sql:1340-1629 (zone copies 6300-6306); por-deathknell/20-raid-instances.sql:5-18,16-18,31-33,46-48 (zone copies 6307-6310); por-tunare/20-TUNARE-CATALOG.sql:5-28 (zone copies 6311-6313)",
+        "rows": "14 zone rows, versions 10-12/20-22",
+        "why": "EQS has no zone versions>0 for these bases (measured 0) and no C++ owned-scene step machine; these rows are inert without it and belong with the runtime port. Owed."
+      },
+      {
+        "area": "instance doors",
+        "source": "10-stage-por-catalog.sql:1375-1483 etc.; por-deathknell/20-raid-instances.sql:9-11,20-22,35-37,50-52; por-tunare/20-TUNARE-CATALOG.sql:10-13,20-23,30-33",
+        "rows": "~40 door rows generated from live base doors",
+        "why": "owned-scene only; no consumer. Owed."
+      },
+      {
+        "area": "instance spawn2/spawngroup/spawnentry",
+        "source": "10-stage-por-catalog.sql:1351-1633; por-deathknell/20-raid-instances.sql:27-29,42-44,57-59; por-deathknell/40-raid-actors.sql:71-120+; por-tunare/20-TUNARE-CATALOG.sql:95-138",
+        "rows": "~150 spawn rows",
+        "why": "owned-scene only; and the copies are generated from live base rows whose values were not verified against upstream preimages. Owed."
+      },
+      {
+        "area": "dynamic_zone_templates",
+        "source": "10-stage-por-catalog.sql:1635-1645 (920300-920309); por-deathknell/20-raid-instances.sql:13-14,24-25,39-40,54-55 (920340-920343); por-tunare/10-TUNARE-TASKS.sql:3-10 (920350-920352)",
+        "rows": "14 templates",
+        "why": "a template pointing at a zone version this batch does not import is broken; #dz would surface a dead instance. Import together with the owned-scene layer. Owed."
+      },
+      {
+        "area": "scene NPC copies",
+        "source": "10-stage-por-catalog.sql:1219-1307; por-deathknell/40-raid-actors.sql:3-69+; por-deathknell-tower/00-tower-content.sql:87-163; por-tunare/20-TUNARE-CATALOG.sql:35-93",
+        "rows": "~100 npc rows (371960-371965,375960,376960-376965,377960,379940-379951,381946-381981, plus tunare donors)",
+        "why": "every one is an owned-instance actor; live EQS already implements the accessible versions (theatera v0 carries 381010-381015 and 20 spawns; 380018-380059 are the live raid actors with 92185-92191 loot; 1500000522/1500000523 are the Tunare instance actors). A second copy would be a parallel dead design."
+      },
+      {
+        "area": "tower traps",
+        "source": "por-deathknell-tower/00-tower-content.sql:207+",
+        "rows": "24 traps 304088072-304088095",
+        "why": "owned-scene only."
+      },
+      {
+        "area": "tower/group/deathknell/tunare loot",
+        "source": "10-stage-por-catalog.sql:1311-1330; por-deathknell/30-progression-loot.sql:1-158; por-deathknell-tower/00-tower-content.sql:25-85; por-tunare/20-TUNARE-CATALOG.sql:140-196",
+        "rows": "~60 loottable/lootdrop + ~120 entry rows in ids 304084xxx/304087xxx/304088xxx/304090xxx",
+        "why": "each table is either unreferenced without the instance NPCs, or (deathknell progression) would have to DELETE live entries first; non-additive and forbidden. Owed with the instance layer."
+      },
+      {
+        "area": "deathknell progression loot rework",
+        "source": "por-deathknell/30-progression-loot.sql",
+        "rows": "20 inserts + 9 deletes",
+        "why": "NON-ADDITIVE: DELETEs live lootdrop_entries 108337/108343/108320/108960/108963/108966/108969/108975/108978. Measured live: the same items are already present in those very lootdrops (Inspirations 52594-52599 + Last Blood 33315 in 108959-108978; dragon teeth 85646-85648 in 108320/108337/108343). A pure-add import would duplicate drops; the deletes are out of scope."
+      },
+      {
+        "area": "npc stat preimages / targetability fixes",
+        "source": "por-deathknell/daosheen-crystal-spirit.sql; por-deathknell/suchun-wall-targetability.sql; por-deathknell/40-raid-actors.sql:105-115; por-tunare/20-TUNARE-CATALOG.sql:207-223",
+        "rows": "~15 UPDATE statements",
+        "why": "non-additive UPDATEs against specific live preimages. Owed as a separate guarded fix batch if the Deathknell raid actors are ever wired."
+      },
+      {
+        "area": "zone min_status/min_level and door probes",
+        "source": "por-deathknell/20-raid-instances.sql:3; 10-stage-por-catalog.sql:1653-1659; por-tunare/30-TUNARE-TAKISH-GROUND-DOOR.sql",
+        "rows": "7 UPDATEs",
+        "why": "explicitly out of scope (no zone min_status/min_expansion changes) and non-additive."
+      },
+      {
+        "area": "faction/merchant updates",
+        "source": "10-stage-por-catalog.sql:1190-1196",
+        "rows": "1 npc_faction insert + 2 UPDATEs",
+        "why": "the INSERT is useless without the two UPDATEs that link npc 369004/merchantlist; non-additive. Owed with the Scribe Luritem multiclass vendor work."
+      },
+      {
+        "area": "achievements",
+        "source": "por-tunare/10-TUNARE-TASKS.sql:63-71",
+        "rows": "5 achievement_criteria rows for achievement 500990210",
+        "why": "the achievements rows do not exist here; nothing is inserted or enabled. Owed with the achievement port."
+      },
+      {
+        "area": "recipes",
+        "source": "10-stage-por-catalog.sql:1205-1218 (30752100/30752101); por-tunare/10-TUNARE-TASKS.sql:51-61 (304090000)",
+        "rows": "3 recipes + 18 entries",
+        "why": "superseded live content: 991001 \"Sealed Runed Silver Box\" already does the 10x 84156 -> 84158 combine; poknowledge/Grand_Librarian_Maelin.lua:146-156 summons 88087/88089; elddar/378059.lua:47 summons 85078. Adding them would create a second progression path."
+      },
+      {
+        "area": "task enable flips / sverag controllers",
+        "source": "20-enable-por-catalog.sql; 30-stage-sverag-controllers.sql; 40-enable-skull-route.sql",
+        "rows": "2 task flips + spawn condition machinery",
+        "why": "enable flips are excluded by the prompt; the Sverag controller needs spawn_conditions/zone_state_spawns machinery and scripts that EQS owns in a different form."
+      },
+      {
+        "area": "rule_values / level / AA / merc",
+        "source": "none present in the four packages",
+        "rows": "0",
+        "why": "none appear; nothing touched."
+      }
+    ]
+  },
+  "proposed_manifest": {
+    "file": "common/database/database_update_manifest_custom.cpp (NOT edited by this session)",
+    "entry": "ManifestEntry{\n\t.version = 550,\n\t.description = \"20261212_por_wiring_v550\",\n\t.check = \"SELECT 1 FROM tasks WHERE id = 920335 AND enabled = 0 AND (SELECT COUNT(*) FROM reward_option_entries WHERE reward_set_id = 920335) = 16 AND (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('por_group_scene_state','por_deathknell_raid_credit','por_tunare_chalice_sources','por_tunare_exchange_receipts','por_tunare_orgaf','por_tunare_reward_chests')) = 6 LIMIT 1\",\n\t.condition = \"empty\",\n\t.match = \"\",\n\t.sql = kPorWiringV550,\n\t.content_schema_update = false,\n}",
+    "sql_symbol": "inline const std::string kPorWiringV550 = R\"PORWIRING550( <contents of utils/sql/20261212_por_wiring_v550.sql> )PORWIRING550\";",
+    "sql_storage_note": "v544 embeds its SQL inline in the manifest and v545 uses common/database/dedupe_migrations.inc. A new common/database/por_migrations.inc with the same inline-const pattern is the cleanest way to keep the manifest readable; either is fine as long as the raw-string delimiter does not appear in the payload (it does not).",
+    "check_rationale": "condition=empty means \"apply only while check returns no row\". The check is the full post-image (task disabled + 16 reward entries + all 6 tables), so a partially-applied DB is NOT silently treated as done - the updater would re-run V550 and the guard would fail loudly on the existing tables instead of skipping."
+  },
+  "verification_sql": {
+    "note": "Read-only, run after apply (and again after rollback where marked).",
+    "forward_tables": "SELECT table_name, (SELECT COUNT(*) FROM information_schema.columns c WHERE c.table_schema=DATABASE() AND c.table_name=t.table_name) AS cols FROM information_schema.tables t WHERE t.table_schema=DATABASE() AND t.table_name IN ('por_group_scene_state','por_deathknell_raid_credit','por_tunare_chalice_sources','por_tunare_exchange_receipts','por_tunare_orgaf','por_tunare_reward_chests');",
+    "forward_rows": "SELECT 'tasks' t, COUNT(*) n FROM tasks WHERE id IN (920335,920336,920337,920345) UNION ALL SELECT 'activities', COUNT(*) FROM task_activities WHERE taskid IN (920335,920336,920337,920345) UNION ALL SELECT 'reward_sets', COUNT(*) FROM reward_sets WHERE reward_set_id IN (920335,920336,920337) UNION ALL SELECT 'reward_sources', COUNT(*) FROM reward_sources WHERE reward_set_id IN (920335,920336,920337) UNION ALL SELECT 'reward_options', COUNT(*) FROM reward_options WHERE reward_set_id IN (920335,920336,920337) UNION ALL SELECT 'rewards', COUNT(*) FROM rewards WHERE reward_id BETWEEN 3842001121 AND 3842001185 UNION ALL SELECT 'reward_option_entries', COUNT(*) FROM reward_option_entries WHERE reward_set_id IN (920335,920336,920337);",
+    "forward_disabled": "SELECT id,title,enabled,reward_method FROM tasks WHERE id IN (920335,920336,920337,920345) ORDER BY id;  -- expect enabled=0 on all four",
+    "custody_empty": "SELECT (SELECT COUNT(*) FROM por_group_scene_state)+(SELECT COUNT(*) FROM por_deathknell_raid_credit)+(SELECT COUNT(*) FROM por_tunare_chalice_sources)+(SELECT COUNT(*) FROM por_tunare_exchange_receipts)+(SELECT COUNT(*) FROM por_tunare_orgaf)+(SELECT COUNT(*) FROM por_tunare_reward_chests) AS custody_rows;  -- expect 0",
+    "reward_orphans": "SELECT COUNT(*) AS orphan_entries FROM reward_option_entries e LEFT JOIN rewards r ON r.reward_id=e.reward_id WHERE e.reward_set_id IN (920335,920336,920337) AND r.reward_id IS NULL;  -- expect 0",
+    "after_rollback": "SELECT (SELECT COUNT(*) FROM tasks WHERE id IN (920335,920336,920337,920345))+(SELECT COUNT(*) FROM task_activities WHERE taskid IN (920335,920336,920337,920345))+(SELECT COUNT(*) FROM reward_sets WHERE reward_set_id IN (920335,920336,920337))+(SELECT COUNT(*) FROM reward_options WHERE reward_set_id IN (920335,920336,920337))+(SELECT COUNT(*) FROM reward_option_entries WHERE reward_set_id IN (920335,920336,920337)) AS v550_rows;  -- expect 0"
+  },
+  "rollback_ledger": {
+    "deletes": [
+      "reward_option_entries.reward_set_id IN (920335,920336,920337)",
+      "rewards.reward_id IN (34 explicit ids)",
+      "reward_options.reward_set_id IN (920335,920336,920337)",
+      "reward_sources.reward_set_id IN (920335,920336,920337)",
+      "reward_sets.reward_set_id IN (920335,920336,920337)",
+      "task_activities.taskid IN (920335,920336,920337,920345)",
+      "tasks.id IN (920335,920336,920337,920345)"
+    ],
+    "drops": [
+      "por_tunare_reward_chests",
+      "por_tunare_orgaf",
+      "por_tunare_exchange_receipts",
+      "por_tunare_chalice_sources",
+      "por_deathknell_raid_credit",
+      "por_group_scene_state"
+    ],
+    "untouched": "No base zone/npc/spawn/loot/task/achievement row and no live table outside the six created ones."
+  },
+  "owed": [
+    {
+      "item": "por_group_scene_state consumer (owned-scene step machine, group theater)",
+      "why": "no C++ in this tree; the paired EQEmu repository is not local.",
+      "where": "skylance v10-12 / ragea v10 / takishruins v10-11 / takishruinsa v10 instance rows (NOT imported)"
+    },
+    {
+      "item": "por_deathknell_raid_credit consumer (8-raid credit ledger)",
+      "why": "C++ absent; the 4 Deathknell instance zones + DZ templates 920340-920343 are NOT imported.",
+      "where": "relic v20, ragea v20, takishruinsa v20, theatera v20"
+    },
+    {
+      "item": "por_tunare_* custody consumers (chalice source, exchange receipt, Orgaf fighthook, reward chest)",
+      "why": "C++ absent; the 3 Tunare shrine zone versions + DZ templates 920350-920352 are NOT imported.",
+      "where": "elddara v20-22"
+    },
+    {
+      "item": "Deathknell tower event script + chest Harp/lockout logic",
+      "why": "file note: \"the earned event script adds one Harp to each chest\"; that script is in the paired quests repo (not local).",
+      "where": "por-deathknell-tower/00-tower-content.sql:1-3"
+    },
+    {
+      "item": "multiclass reward-resolver validation for class-masked reward options",
+      "why": "the 34 imported options are single-class bitmasks (class_mask 1..32768) from a single-class server; EQS multiclass characters need both classes to get a valid branch before any of these tasks is enabled.",
+      "where": "reward_options rows for 920335/920336; por_helper.lua grant_* helpers already solve the same problem in Lua for the live port."
+    },
+    {
+      "item": "Deathknell / Tower / Tunare task narrative set named by the plan (Tolling, Vertigo, Unwelcome Guests, Mad Choir, Tower encounters)",
+      "why": "these titles are NOT in the local DB clone at all (searched every .sql); they belong to the paired EQEmu/quests release.",
+      "where": "not in nightstalker6669/EQEmu-Database @ 4ed48b87"
+    },
+    {
+      "item": "non-additive fix-up batch for the Deathknell/Suchun NPC preimages and tunare loot-chance corrections",
+      "why": "requires the instance layer first; see not_imported entries.",
+      "where": "daosheen-crystal-spirit.sql, suchun-wall-targetability.sql, 40-raid-actors.sql:105-115, 20-TUNARE-CATALOG.sql:207-223"
+    }
+  ],
+  "honesty": {
+    "what_this_batch_does_not_achieve": "It does not make any Phase 3 content reachable. It ports the custody/scene schema empty and stages four disabled task shells + their reward branch. The Phase 3 exit criteria (Deathknell/Tower raid admission and chest loot, Tunare chalice exchange) still require the C++/quests runtime, which is absent from this workspace.",
+    "why_so_little_content": "The upstream DB batch is the SOURCE of EQS's already-shipped public-zone PoR port. Every task title (29/29), every instance actor and every progression loot row already has a live EQS counterpart (different ids, same content). Importing them would recreate the duplicate-content problem Phase 0 just cleaned up, and the non-additive deletes/updates are out of scope by instruction."
+  }
+}
