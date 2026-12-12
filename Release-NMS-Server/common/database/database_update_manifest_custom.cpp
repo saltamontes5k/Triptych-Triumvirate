@@ -29,6 +29,342 @@ VALUES
 	(5004506,'bazaar',0,28,-642,25,256,640,0);
 )EPICCREATURE541";
 
+// v542 (2026-12-11) -- Seeds of Destruction capstone / Underfoot and
+// post-Underfoot gates. Lord Brekt is the fourth Korafax raid (task 303069,
+// zone discord v54); his memory writes UF "lord brekt". The Convorteum First
+// Creation writes PostUF "the first creation" (quest script side).
+// Twin: utils/sql/20261211_sod_brekt_underfoot_v542.sql (keep in sync).
+static const std::string kSodBrektV542 = R"SODBREKT542(
+-- v542 (2026-12-11) -- Seeds of Destruction capstone / Underfoot and
+-- post-Underfoot gates. Lord Brekt (Korafax raid 4, task 303069) writes UF
+-- "lord brekt"; the Convorteum First Creation now writes PostUF
+-- "the first creation".
+-- Twin: utils/sql/20261211_sod_brekt_underfoot_v542.sql.
+
+DELETE FROM `task_activities` WHERE `taskid` = 303069;
+DELETE FROM `tasks` WHERE `id` = 303069;
+
+INSERT INTO `tasks`
+	(`id`,`type`,`duration`,`duration_code`,`title`,`description`,`reward_text`,`reward_id_list`,`cash_reward`,`exp_reward`,`reward_method`,`reward_points`,`reward_point_type`,`min_level`,`max_level`,`level_spread`,`min_players`,`max_players`,`repeatable`,`faction_reward`,`completion_emote`,`replay_timer_group`,`replay_timer_seconds`,`request_timer_group`,`request_timer_seconds`,`dz_template_id`,`lock_activity_id`,`faction_amount`,`enabled`)
+SELECT
+	303069,`type`,`duration`,`duration_code`,
+	'Korafax Raid: Lord Brekt',
+	'Herald of Druzzil Ro requests the raid. Lord Brekt, Rider of Discord, holds the last thread of the Korafax campaign. Request with ''request'', zone in with ''ready''.',
+	`reward_text`,`reward_id_list`,`cash_reward`,`exp_reward`,`reward_method`,`reward_points`,`reward_point_type`,`min_level`,`max_level`,`level_spread`,`min_players`,`max_players`,`repeatable`,`faction_reward`,`completion_emote`,`replay_timer_group`,`replay_timer_seconds`,`request_timer_group`,`request_timer_seconds`,`dz_template_id`,`lock_activity_id`,`faction_amount`,`enabled`
+FROM `tasks` WHERE `id` = 303067;
+
+INSERT INTO `task_activities`
+	(`taskid`,`activityid`,`req_activity_id`,`step`,`activitytype`,`target_name`,`goalmethod`,`goalcount`,`description_override`,`npc_match_list`,`item_id_list`,`item_list`,`dz_switch_id`,`min_x`,`min_y`,`min_z`,`max_x`,`max_y`,`max_z`,`skill_list`,`spell_list`,`zones`,`zone_version`,`optional`,`list_group`)
+VALUES
+	(303069,0,-1,1,2,'Lord Brekt',0,1,'Lord Brekt','478770','','',0,0,0,0,0,0,0,'-1','0','discord',54,0,0);
+
+DELETE FROM `npc_types` WHERE `id` IN (478770,478771,478772,1120001424);
+
+DROP TEMPORARY TABLE IF EXISTS sod_brekt_nt;
+CREATE TEMPORARY TABLE sod_brekt_nt AS SELECT * FROM npc_types WHERE 0;
+
+INSERT INTO sod_brekt_nt SELECT * FROM npc_types WHERE id = 471001;
+UPDATE sod_brekt_nt SET id = 478770, name = '#Lord_Brekt', lastname = 'Rider of Discord', level = 90, hp = 1200000, mana = 0, loottable_id = 0, merchant_id = 0 WHERE id = 471001;
+
+INSERT INTO sod_brekt_nt SELECT * FROM npc_types WHERE id = 470001;
+UPDATE sod_brekt_nt SET id = 478771, name = 'an_anchor_of_the_timeshear', lastname = '', level = 100, hp = 100000, mana = 0, loottable_id = 0, merchant_id = 0 WHERE id = 470001;
+
+INSERT INTO sod_brekt_nt SELECT * FROM npc_types WHERE id = 460580;
+UPDATE sod_brekt_nt SET id = 478772, name = 'Treasure_of_Lord_Brekt', lastname = '', level = 65, hp = 7375, mana = 0, loottable_id = 0, merchant_id = 0 WHERE id = 460580;
+
+INSERT INTO sod_brekt_nt SELECT * FROM npc_types WHERE id = 12000156;
+UPDATE sod_brekt_nt SET id = 1120001424, name = 'A_Deep_Delver', lastname = '', level = 100, hp = 1000000, mana = 0, loottable_id = 0, merchant_id = 0 WHERE id = 12000156;
+
+INSERT INTO `npc_types` SELECT * FROM sod_brekt_nt;
+DROP TEMPORARY TABLE sod_brekt_nt;
+
+DELETE FROM `spawnentry` WHERE `spawngroupID` IN (1900000609,1900000610,1900000611);
+DELETE FROM `spawn2` WHERE `spawngroupID` IN (1900000609,1900000610,1900000611);
+DELETE FROM `spawngroup` WHERE `id` IN (1900000609,1900000610,1900000611);
+
+INSERT INTO `spawngroup` (`id`,`name`,`spawn_limit`,`dist`,`delay`,`mindelay`,`despawn`) VALUES
+	(1900000609,'sod_raid_478770_discord_v54',0,0,600,300,0),
+	(1900000610,'sod_raid_478771_discord_v54',0,0,600,300,0),
+	(1900000611,'underfoot_tracker_bazaar',0,0,600,300,0);
+
+INSERT INTO `spawnentry` (`spawngroupID`,`npcID`,`chance`) VALUES
+	(1900000609,478770,100),
+	(1900000610,478771,100),
+	(1900000611,1120001424,100);
+
+INSERT INTO `spawn2` (`spawngroupID`,`zone`,`version`,`x`,`y`,`z`,`heading`,`respawntime`) VALUES
+	(1900000609,'discord',54,278,230,-16,0,600),
+	(1900000610,'discord',54,28,-20,-16,0,600),
+	(1900000611,'bazaar',0,12,-776,26,250,640);
+)SODBREKT542";
+
+// v543 (2026-12-11) -- Aurelian Stoneward: Ages 6-11 (GoD/LDoN through
+// Underfoot), Fifth Age re-tune, and 12 custom titles. Gate checks follow the
+// v542 model: SoD capstone = Lord Brekt (UF stage), UF capstone = The First
+// Creation (PostUF stage).
+// Twin: utils/sql/20261211_aurelian_ages_v543.sql (keep in sync).
+static const std::string kAurelianAgesV543 = R"AURELIAN543(
+-- v543 (2026-12-11) -- Aurelian Stoneward: Ages 6-11.
+--
+-- Extends the Charm of the Nth Age line from the Fifth Age (PoP) through
+-- Underfoot, using the current progression model:
+--   * UF stage  = Lord Brekt, Rider of Discord (Korafax) -> opens Underfoot
+--   * PostUF    = The First Creation (Convorteum)        -> completes Underfoot
+-- Ages 6-11 pair the post-PoP expansions:
+--   6  Gates of Discord + Lost Dungeons   (Tunat + Imal Ojun)
+--   7  Omens of War + Dragons of Norrath  (Mata Muram + Vishimtar)
+--   8  Depths of Darkhollow + Prophecy of Ro (Mayong + Daosheen/Sullon/Suchun)
+--   9  Serpent's Spine + Buried Sea       (Ayonae Ro + Dyn'Leth + Solusek/Mayong)
+--   10 Secrets of Faydwer + Seeds of Destruction (Kerafyrm Crystallos + Brekt)
+--   11 Underfoot                          (The First Creation)
+--
+-- Also re-tunes the Fifth Age (121854), which was stat-identical to the
+-- Fourth, and adds 12 custom titles (422-433).
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v543 (keep in sync).
+-- Idempotent: defensive DELETE/UPDATE and temp-table clones.
+
+-- ------------------------------------------------------------------
+-- Fifth Age re-tune: a real step above the Fourth Age.
+-- ------------------------------------------------------------------
+UPDATE `items` SET
+    `ac` = 35, `hp` = 340, `mana` = 320, `endur` = 290,
+    `astr` = 20, `asta` = 22, `aagi` = 18, `adex` = 20,
+    `aint` = 19, `awis` = 21, `acha` = 19,
+    `pr` = 16, `dr` = 16, `fr` = 18, `cr` = 22, `mr` = 18,
+    `heroic_str` = 8, `heroic_sta` = 9, `heroic_agi` = 7, `heroic_dex` = 8,
+    `heroic_int` = 8, `heroic_wis` = 7, `heroic_cha` = 7,
+    `regen` = 10, `manaregen` = 10, `enduranceregen` = 10,
+    `updated` = NOW()
+WHERE `id` = 121854;
+
+-- Defensive: re-runnable item block.
+DELETE FROM `items` WHERE `id` BETWEEN 121878 AND 121883;
+
+-- ------------------------------------------------------------------
+-- Charm of the Sixth Age
+-- ------------------------------------------------------------------
+DROP TEMPORARY TABLE IF EXISTS `tmp_aurelian_item`;
+CREATE TEMPORARY TABLE `tmp_aurelian_item` AS SELECT * FROM `items` WHERE `id` = 121854;
+UPDATE `tmp_aurelian_item` SET
+    `id` = 121878,
+    `Name` = 'Charm of the Sixth Age',
+    `lore` = 'The Discord has been spanked. The Rujarkian hills have been looted.',
+    `icon` = 1649,
+    `ac` = 42, `hp` = 430, `mana` = 398, `endur` = 360,
+    `astr` = 23, `asta` = 25, `aagi` = 21, `adex` = 23,
+    `aint` = 22, `awis` = 21, `acha` = 21,
+    `pr` = 20, `dr` = 20, `fr` = 22, `cr` = 20, `mr` = 20,
+    `heroic_str` = 8, `heroic_sta` = 9, `heroic_agi` = 7, `heroic_dex` = 8,
+    `heroic_int` = 8, `heroic_wis` = 7, `heroic_cha` = 7,
+    `regen` = 12, `manaregen` = 12, `enduranceregen` = 12,
+    `shielding` = 2, `dotshielding` = 2, `spellshield` = 2,
+    `avoidance` = 3, `accuracy` = 3,
+    `strikethrough` = 1, `stunresist` = 1, `attack` = 20,
+    `clickeffect` = 3343, `clicklevel2` = 1, `casttime` = 1200, `recastdelay` = 600,
+    `worneffect` = 3660,
+    `updated` = NOW()
+;
+INSERT INTO `items` SELECT * FROM `tmp_aurelian_item`;
+DROP TEMPORARY TABLE `tmp_aurelian_item`;
+
+-- ------------------------------------------------------------------
+-- Charm of the Seventh Age
+-- ------------------------------------------------------------------
+DROP TEMPORARY TABLE IF EXISTS `tmp_aurelian_item`;
+CREATE TEMPORARY TABLE `tmp_aurelian_item` AS SELECT * FROM `items` WHERE `id` = 121854;
+UPDATE `tmp_aurelian_item` SET
+    `id` = 121879,
+    `Name` = 'Charm of the Seventh Age',
+    `lore` = 'The Overlord has been overlorded, and the Nest has been nested.',
+    `icon` = 1650,
+    `ac` = 50, `hp` = 544, `mana` = 496, `endur` = 446,
+    `astr` = 27, `asta` = 29, `aagi` = 24, `adex` = 27,
+    `aint` = 26, `awis` = 24, `acha` = 24,
+    `pr` = 23, `dr` = 23, `fr` = 25, `cr` = 23, `mr` = 23,
+    `heroic_str` = 10, `heroic_sta` = 11, `heroic_agi` = 9, `heroic_dex` = 10,
+    `heroic_int` = 10, `heroic_wis` = 9, `heroic_cha` = 9,
+    `regen` = 14, `manaregen` = 14, `enduranceregen` = 14,
+    `shielding` = 3, `dotshielding` = 3, `spellshield` = 3,
+    `avoidance` = 4, `accuracy` = 4,
+    `strikethrough` = 2, `stunresist` = 2, `attack` = 35,
+    `clickeffect` = 3343, `clicklevel2` = 1, `casttime` = 1200, `recastdelay` = 600,
+    `worneffect` = 3660,
+    `updated` = NOW()
+;
+INSERT INTO `items` SELECT * FROM `tmp_aurelian_item`;
+DROP TEMPORARY TABLE `tmp_aurelian_item`;
+
+-- ------------------------------------------------------------------
+-- Charm of the Eighth Age
+-- ------------------------------------------------------------------
+DROP TEMPORARY TABLE IF EXISTS `tmp_aurelian_item`;
+CREATE TEMPORARY TABLE `tmp_aurelian_item` AS SELECT * FROM `items` WHERE `id` = 121854;
+UPDATE `tmp_aurelian_item` SET
+    `id` = 121880,
+    `Name` = 'Charm of the Eighth Age',
+    `lore` = 'Mayong''s doorbell has been rung. The prophecy has been filed under profit.',
+    `icon` = 1651,
+    `ac` = 59, `hp` = 688, `mana` = 617, `endur` = 555,
+    `astr` = 31, `asta` = 34, `aagi` = 28, `adex` = 31,
+    `aint` = 30, `awis` = 28, `acha` = 28,
+    `pr` = 27, `dr` = 27, `fr` = 29, `cr` = 27, `mr` = 27,
+    `heroic_str` = 12, `heroic_sta` = 13, `heroic_agi` = 11, `heroic_dex` = 12,
+    `heroic_int` = 12, `heroic_wis` = 11, `heroic_cha` = 11,
+    `regen` = 16, `manaregen` = 16, `enduranceregen` = 16,
+    `shielding` = 5, `dotshielding` = 5, `spellshield` = 5,
+    `avoidance` = 6, `accuracy` = 6,
+    `strikethrough` = 3, `stunresist` = 3, `attack` = 50,
+    `clickeffect` = 10674, `clicklevel2` = 1, `casttime` = 1200, `recastdelay` = 600,
+    `worneffect` = 3660,
+    `updated` = NOW()
+;
+INSERT INTO `items` SELECT * FROM `tmp_aurelian_item`;
+DROP TEMPORARY TABLE `tmp_aurelian_item`;
+
+-- ------------------------------------------------------------------
+-- Charm of the Ninth Age
+-- ------------------------------------------------------------------
+DROP TEMPORARY TABLE IF EXISTS `tmp_aurelian_item`;
+CREATE TEMPORARY TABLE `tmp_aurelian_item` AS SELECT * FROM `items` WHERE `id` = 121854;
+UPDATE `tmp_aurelian_item` SET
+    `id` = 121881,
+    `Name` = 'Charm of the Ninth Age',
+    `lore` = 'Deathknell has been silenced, and Solusek has been sunburned.',
+    `icon` = 1652,
+    `ac` = 70, `hp` = 870, `mana` = 768, `endur` = 691,
+    `astr` = 36, `asta` = 39, `aagi` = 32, `adex` = 36,
+    `aint` = 35, `awis` = 32, `acha` = 32,
+    `pr` = 32, `dr` = 32, `fr` = 34, `cr` = 32, `mr` = 32,
+    `heroic_str` = 14, `heroic_sta` = 15, `heroic_agi` = 13, `heroic_dex` = 14,
+    `heroic_int` = 14, `heroic_wis` = 13, `heroic_cha` = 13,
+    `regen` = 18, `manaregen` = 18, `enduranceregen` = 18,
+    `shielding` = 7, `dotshielding` = 7, `spellshield` = 7,
+    `avoidance` = 8, `accuracy` = 8,
+    `strikethrough` = 4, `stunresist` = 4, `attack` = 65,
+    `clickeffect` = 10674, `clicklevel2` = 1, `casttime` = 1200, `recastdelay` = 600,
+    `worneffect` = 3660,
+    `updated` = NOW()
+;
+INSERT INTO `items` SELECT * FROM `tmp_aurelian_item`;
+DROP TEMPORARY TABLE `tmp_aurelian_item`;
+
+-- ------------------------------------------------------------------
+-- Charm of the Tenth Age
+-- ------------------------------------------------------------------
+DROP TEMPORARY TABLE IF EXISTS `tmp_aurelian_item`;
+CREATE TEMPORARY TABLE `tmp_aurelian_item` AS SELECT * FROM `items` WHERE `id` = 121854;
+UPDATE `tmp_aurelian_item` SET
+    `id` = 121882,
+    `Name` = 'Charm of the Tenth Age',
+    `lore` = 'Kerafyrm has been babysat, and the timeline has been thoroughly tourism''d.',
+    `icon` = 1653,
+    `ac` = 84, `hp` = 1101, `mana` = 956, `endur` = 860,
+    `astr` = 42, `asta` = 46, `aagi` = 38, `adex` = 42,
+    `aint` = 41, `awis` = 38, `acha` = 38,
+    `pr` = 37, `dr` = 37, `fr` = 39, `cr` = 37, `mr` = 37,
+    `heroic_str` = 17, `heroic_sta` = 18, `heroic_agi` = 15, `heroic_dex` = 17,
+    `heroic_int` = 16, `heroic_wis` = 15, `heroic_cha` = 15,
+    `regen` = 21, `manaregen` = 21, `enduranceregen` = 21,
+    `shielding` = 9, `dotshielding` = 9, `spellshield` = 9,
+    `avoidance` = 10, `accuracy` = 10,
+    `strikethrough` = 6, `stunresist` = 6, `attack` = 80,
+    `clickeffect` = 14572, `clicklevel2` = 1, `casttime` = 1200, `recastdelay` = 600,
+    `worneffect` = 3660,
+    `updated` = NOW()
+;
+INSERT INTO `items` SELECT * FROM `tmp_aurelian_item`;
+DROP TEMPORARY TABLE `tmp_aurelian_item`;
+
+-- ------------------------------------------------------------------
+-- Charm of the Eleventh Age
+-- ------------------------------------------------------------------
+DROP TEMPORARY TABLE IF EXISTS `tmp_aurelian_item`;
+CREATE TEMPORARY TABLE `tmp_aurelian_item` AS SELECT * FROM `items` WHERE `id` = 121854;
+UPDATE `tmp_aurelian_item` SET
+    `id` = 121883,
+    `Name` = 'Charm of the Eleventh Age',
+    `lore` = 'Brell''s favourite mistake, now in convenient charm form.',
+    `icon` = 1654,
+    `ac` = 99, `hp` = 1393, `mana` = 1190, `endur` = 1071,
+    `astr` = 49, `asta` = 53, `aagi` = 45, `adex` = 49,
+    `aint` = 47, `awis` = 45, `acha` = 45,
+    `pr` = 44, `dr` = 44, `fr` = 44, `cr` = 44, `mr` = 44,
+    `heroic_str` = 20, `heroic_sta` = 22, `heroic_agi` = 18, `heroic_dex` = 20,
+    `heroic_int` = 19, `heroic_wis` = 18, `heroic_cha` = 18,
+    `regen` = 25, `manaregen` = 25, `enduranceregen` = 25,
+    `shielding` = 12, `dotshielding` = 12, `spellshield` = 12,
+    `avoidance` = 14, `accuracy` = 14,
+    `strikethrough` = 8, `stunresist` = 8, `attack` = 100,
+    `clickeffect` = 18630, `clicklevel2` = 1, `casttime` = 1200, `recastdelay` = 600,
+    `worneffect` = 3660,
+    `updated` = NOW()
+;
+INSERT INTO `items` SELECT * FROM `tmp_aurelian_item`;
+DROP TEMPORARY TABLE `tmp_aurelian_item`;
+
+-- ------------------------------------------------------------------
+-- Custom titles (422-433). title_set = id, same convention as 398-421.
+-- ------------------------------------------------------------------
+DELETE FROM `titles` WHERE `id` BETWEEN 422 AND 433;
+INSERT INTO `titles`
+    (`id`,`skill_id`,`min_skill_value`,`max_skill_value`,`min_aa_points`,`max_aa_points`,
+     `class`,`gender`,`char_id`,`status`,`item_id`,`prefix`,`suffix`,`title_set`)
+VALUES
+    (422,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,'','the Spanker of Discord',422),
+    (423,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,'','the Maze Hamster',423),
+    (424,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,'Omen-Walker','',424),
+    (425,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,'','the Nest Nester',425),
+    (426,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,'Demi-Plane','',426),
+    (427,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,'','the Profit Prophet',427),
+    (428,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,'Dissonant','',428),
+    (429,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,'','the Sunburned',429),
+    (430,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,'Awakened','',430),
+    (431,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,'','the Temporal Tourist',431),
+    (432,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,'Underfoot','',432),
+    (433,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,'','Brell''s Favourite Mistake',433);
+
+-- ------------------------------------------------------------------
+-- Verification: expect 6 items and 12 titles.
+-- ------------------------------------------------------------------
+SELECT 'aurelian_items' AS k, COUNT(*) AS c FROM `items` WHERE `id` BETWEEN 121878 AND 121883;
+SELECT 'aurelian_titles' AS k, COUNT(*) AS c FROM `titles` WHERE `id` BETWEEN 422 AND 433;
+)AURELIAN543";
+
+// v544 (2026-12-11) -- Crow Classic Reels: the A_Suspicious_Halfling host in
+// Crow's Pub & Casino, North Qeynos (qeynos2). Twin:
+// utils/sql/20261211_crow_classic_reels_v544.sql (keep in sync).
+static const std::string kCrowClassicReelsV544 = R"CROWCLASSIC544(
+-- v544 (2026-12-11) -- Crow Classic Reels host/spawn in North Qeynos.
+INSERT IGNORE INTO npc_types
+  (id, name, lastname, level, race, class, bodytype, hp, mana, gender, texture, size,
+   runspeed, attack_delay, npc_aggro, aggroradius, assistradius, special_abilities,
+   show_name, trackable, loottable_id, merchant_id, npc_spells_id, npc_faction_id,
+   unique_spawn_by_name)
+VALUES
+  (1120001160, 'A_Suspicious_Halfling', 'Crow''s Classic Reels', 70, 153, 1, 1, 22500, 0, 2, 2, 4.0,
+   0, 30, 0, 0, 0,
+   '12,1^13,1^14,1^15,1^16,1^17,1^18,1^19,1^20,1^21,1^22,1^23,1^24,1^25,1^28,1^31,1^35,1^39,1^46,1',
+   1, 1, 0, 0, 0, 0, 1);
+
+INSERT IGNORE INTO spawngroup (id, name, spawn_limit, dist)
+VALUES (1120001160, 'qeynos2_crows_reel_master', 1, 0);
+
+INSERT INTO spawnentry (spawngroupID, npcID, chance)
+SELECT 1120001160, 1120001160, 100
+WHERE NOT EXISTS (
+  SELECT 1 FROM spawnentry WHERE spawngroupID = 1120001160 AND npcID = 1120001160
+);
+
+INSERT INTO spawn2
+  (spawngroupID, zone, version, x, y, z, heading, respawntime, variance, pathgrid,
+   _condition, cond_value)
+SELECT 1120001160, 'qeynos2', 0, 330.0, 100.0, 3.75, 128.0, 0, 0, 0, 0, 1
+WHERE NOT EXISTS (
+  SELECT 1 FROM spawn2 WHERE spawngroupID = 1120001160 AND zone = 'qeynos2'
+);
+)CROWCLASSIC544";
+
 // v523 (2026-11-28) -- Kalim`Kar the Gold, the Plane of Time A merchant copy.
 // Alive because the live DB carried the Dragonscale Hills merchant (442026) and
 // the script-less Ashengate rune vendor (406000) but no Plane of Time A spawn,
@@ -71646,6 +71982,56 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "empty",
 		.match = "",
 		.sql = kEpicCreatureV541,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v542 (2026-12-11) -- Seeds of Destruction capstone: Lord Brekt, Rider
+	// of Discord, is the fourth Korafax raid (task 303069, zone discord v54).
+	// His death memory writes UF "lord brekt", opening the Underfoot; the
+	// Convorteum First Creation writes PostUF "the first creation", opening
+	// the post-Underfoot custom gate. Also adds the Bazaar's Underfoot tracker.
+	// Scripts: discord/478770.lua, discord/478771.lua, bazaar/A_Deep_Delver.pl.
+	// Twin: utils/sql/20261211_sod_brekt_underfoot_v542.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 542,
+		.description = "20261211_sod_brekt_underfoot_v542",
+		.check = "SELECT 1 FROM npc_types WHERE id = 478770 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kSodBrektV542,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v543 (2026-12-11) -- Aurelian Stoneward: Ages 6-11 (GoD/LDoN through
+	// Underfoot), the Fifth Age re-tune, and 12 custom titles. The gate
+	// checks follow the v542 model: SoD capstone = Lord Brekt (UF stage),
+	// UF capstone = The First Creation (PostUF stage).
+	// Scripts: bazaar/Aurelian_Stoneward.pl, guildlobby/Aurelian_Stoneward.pl.
+	// Twin: utils/sql/20261211_aurelian_ages_v543.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 543,
+		.description = "20261211_aurelian_ages_v543",
+		.check = "SELECT 1 FROM items WHERE id = 121883 AND (SELECT COUNT(*) FROM titles WHERE id BETWEEN 422 AND 433) = 12 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kAurelianAgesV543,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v544 (2026-12-11) -- Crow Classic Reels: A_Suspicious_Halfling host and
+	// spawn in Crow's Pub & Casino, North Qeynos (qeynos2). The check is the
+	// NPC id, so a live DB that already has the test rows skips cleanly.
+	// Twin: utils/sql/20261211_crow_classic_reels_v544.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 544,
+		.description = "20261211_crow_classic_reels_v544",
+		.check = "SELECT 1 FROM npc_types WHERE id = 1120001160 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kCrowClassicReelsV544,
 		.content_schema_update = false,
 	},
 };
