@@ -1,9 +1,9 @@
 # Upstream content port — maintenance-window deployment runbook
 
 State as of 2026-12-12: all database content for the upstream port is **already applied** to the
-live `peq` database out of band, verified, and committed. The checked-in gate is **554** while the
+live `peq` database out of band, verified, and committed. The checked-in gate is **555** while the
 database still reports `custom_version = 544`; the next boot of a rebuilt `world.exe` walks the
-new manifest entries, sees every check already satisfied, skips the SQL, and stamps 554.
+new manifest entries, sees every check already satisfied, skips the SQL, and stamps 555.
 
 This runbook is the owed deployment step. It requires a maintenance window and the maintainer's
 go-ahead; nothing here may be run while players are online.
@@ -55,7 +55,7 @@ entries as `ok` and applies nothing (the checks are satisfied). It is safe to ru
 `start-servers.bat`. In the world log confirm:
 
 - lines for versions 545–553 show the entries as already up to date (no `missing`),
-- `db_version.custom_version = 554`.
+- `db_version.custom_version = 555`.
 - no migration error lines.
 
 ## 4. Rebuild shared memory
@@ -77,11 +77,11 @@ Zones are launched by `start-servers.bat` via eqlaunch. Check:
 ## 6. Post-deploy SQL verification
 
 ```sql
-SELECT version, custom_version FROM db_version;                     -- 9332, 554
+SELECT version, custom_version FROM db_version;                     -- 9332, 555
 SELECT COUNT(*) FROM items WHERE itemtype=66;                        -- 389
 SELECT COUNT(*) FROM achievement_criteria
  WHERE id BETWEEN 304099400 AND 304099733;                           -- 334
-SELECT COUNT(*) FROM nms_latent_content;                              -- 4
+SELECT COUNT(*) FROM nms_latent_content;                              -- 5
 SELECT COUNT(*) FROM loottable WHERE id BETWEEN 304098981 AND 304098988;  -- 8
 SELECT COUNT(*) FROM tasks WHERE id BETWEEN 304126001 AND 304126030 AND enabled=1; -- 0
 SELECT COUNT(*) FROM spawn2 WHERE version=0
@@ -140,3 +140,28 @@ that is the intent.
   `housing_guild_portal`/`housing_service_npcs` files are intentionally not ported.
 - Phase 2/3 runtime remains a design decision (see `docs/upstream-runtime-conflicts.md`); this
   runbook does not enable those scripts.
+
+
+## 10. Executed maintenance record (2026-12-12)
+
+Performed with the maintainer's go-ahead:
+
+1. Manual logical backup of `peq` taken to the local reference directory (510,516,541 bytes, exit 0).
+2. `stop-servers.bat` — all world/zone/service processes stopped (exit 0, 0 remaining).
+3. `rebuild_server.bat` — exit 0; `world.exe`/`zone.exe` relinked (18:47/18:48), runtime
+   `patch_RoF2.conf` refreshed to 28,910 bytes. A second rebuild after the v555 batch integrated
+   also exited 0.
+4. Boot 1 (stamp): `start-servers.bat` brought up login/world/ucs/queryserv/eqlaunch and the zone
+   pool; world log clean (0 errors), `db_version.custom_version = 555` confirmed, the new
+   `Guild:BannerMinimumMembers` rule auto-registered.
+5. Shared-memory rebuild: because the existing `shared/items` and `shared/spells` kept their old
+   mtimes even after a successful `shared_memory.exe items spells` run, both files were renamed
+   aside and regenerated from scratch (exit 0) — new files dated 18:51/18:52 with the expected
+   3.2 GiB / 47.9 MB sizes. The stale `.old` copies were removed after boot 2 verified.
+6. Boot 2 (live): all services and 35 zones up, world log still clean (0 error/fatal lines),
+   `db_version.custom_version` remains 555, and the full content health check passes including
+   every v545–v555 assertion.
+
+Owed after this record: in-game acceptance (collections click/loot, banner plant/portal,
+latent-dormancy checks) with a real client/probe, the SoD/PoR runtime design decision, and the
+v555 House-of-Thule flip-time items listed in the flip checklist.

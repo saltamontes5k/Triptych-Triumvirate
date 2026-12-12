@@ -89,9 +89,32 @@ After enabling, run the server health check, rebuild shared memory, restart zone
 in-game route with the paired quest scripts. Keep a database backup before the flip; the flip itself is
 one-way for player progress.
 
+## 5b. v555 — House of Thule quests/missions + Hunter/Slayer (latent)
+
+**Dormant shape:** 10 zone rows at version 20, 10 DZ templates (920390-920399), 54 NPCs
+(50 mission actors + 4 Pillars of Alra peacekeepers), 77 spawn groups at version 20 only, 45 tasks
+and 6 rewards all `enabled=0`, 222 achievement criteria `enabled=0` (204 hunter kill objectives,
+10 mission criteria, 7 peacekeeper criteria, 1 slayer criterion), and the registry row
+`hot_hunter_slayer`.
+
+**Enable (after cap move, cache-gear retune, and the paired Lua/C++ quest port):**
+```sql
+UPDATE tasks SET enabled = 1 WHERE id BETWEEN 920380 AND 920435 AND enabled = 0;
+UPDATE achievement_criteria SET enabled = 1 WHERE id IN (<the 222 owned criteria ids>);
+UPDATE rewards SET enabled = 1 WHERE reward_id IN (<the six owned reward ids>);
+UPDATE reward_source_entries SET enabled = 1 WHERE reward_id IN (<the six owned reward ids>);
+UPDATE nms_latent_content SET state = 'superseded' WHERE area = 'hot_hunter_slayer';
+```
+The 222 criteria ids and six reward ids are listed in
+`reference/phase4c_hot_hunter_manifest.json` (`id_ledger`), and the flip's non-additive pieces are
+recorded there too: the 549 hunter actor NPCs + 336 loot tables + 1,001 lootdrop entries + 473
+spawnentry UPDATEs, 356 criteria retargets, 16 hunter titles/rewards, the Sarith/Rubak door and
+public-zone `min_status`/gate UPDATEs, task 920131, and the Banestrike AA/spell work (excluded
+per the no-AA-change rule). Task title 920407 "What a Mess" was skipped as a duplicate of v547's
+3040521 and stays out of this batch.
+
 ## 6. What is NOT latent-imported yet
 
-- House of Thule / Hunter / Slayer pack (level 90-100 objectives, achievements, HoT missions): being
-  authored as v555; will get its own section here when committed.
+- The v555 House of Thule / Hunter / Slayer pack is imported and documented in section 5b.
 - The 33-item and other achievements excluded from v547/v554.
 - Any client-side assets, quest scripts, opcodes, or C++ runtime consumers.

@@ -11,7 +11,8 @@
     551,
     552,
     553,
-    554
+    554,
+    555
   ],
   "live_db": {
     "engine_version": 9332,
@@ -102,6 +103,14 @@
         "17 checks: 13 zone rows, 13 DZ, 125 NPC, 27 spawn groups/entries, 28 loot tables, 96 loot drops, 706 drop entries, 3 tasks, 47 activities, 9 rewards, 600 merc stats, 188 merc spells, 40 merc inventory, registry row"
       ],
       "identical": true
+    },
+    {
+      "version": 555,
+      "method": "rollback then forward (patched post-check)",
+      "checks": [
+        "zone v20=10, tasks=45 disabled, activities=216, criteria=222 disabled, NPC=54, zero version-0 spawns, rewards disabled, registry row"
+      ],
+      "identical": true
     }
   ],
   "health_check": {
@@ -119,7 +128,7 @@
     "latent RoF2 reachability (by design dormant)",
     "Phase 2/3 runtime consumers (upstream C++/quests not in the database package)"
   ],
-  "latest_gate": 554,
+  "latest_gate": 555,
   "runtime_ports": [
     {
       "feature": "guild banners (Phase 5)",
@@ -149,5 +158,17 @@
       }
     }
   ],
-  "deployment_runbook": "docs/upstream-port-deployment-runbook.md"
+  "deployment_runbook": "docs/upstream-port-deployment-runbook.md",
+  "maintenance_window_20261212": {
+    "backup": "reference/peq_pre_boot_554.sql (510,516,541 bytes)",
+    "build": "rebuild_server.bat exit 0; world.exe/zone.exe relinked; runtime patch_RoF2.conf 28,910 bytes",
+    "boot1": "all services + zone pool up; world log 0 errors; custom_version stamped 555; Guild:BannerMinimumMembers registered",
+    "shared_memory": "items+spells regenerated from scratch after stale-mtime discovery; new sizes 3,221,224,156 / 47,917,708",
+    "boot2": "all services + 35 zones up; world log 0 errors; custom_version 555; content health check all assertions pass",
+    "pending": [
+      "in-game acceptance with a real client/probe",
+      "SoD/PoR runtime design decision",
+      "v555 flip-time items"
+    ]
+  }
 }

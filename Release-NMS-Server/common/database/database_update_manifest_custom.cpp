@@ -15,6 +15,7 @@
 #include "collection_loot_migrations.inc"
 #include "latent_registry_migrations.inc"
 #include "latent_raids_merc_migrations.inc"
+#include "latent_hot_hunter_migrations.inc"
 
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
@@ -72201,6 +72202,23 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "empty",
 		.match = "",
 		.sql = kLatentRof2RaidsMercV554,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v555 (2026-12-12) -- Phase 4c latent import: House of Thule quests and
+	// group missions, Hunter objectives and Slayer rewards. Ten instance-version
+	// zone rows (v20), ten DZ templates, 45 disabled tasks, 222 disabled
+	// criteria, 54 NPCs, 77 spawn groups and six disabled rewards; nothing is
+	// reachable at a version-0 boot. Twin:
+	// utils/sql/20261212_latent_hot_hunter_v555.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 555,
+		.description = "20261212_latent_hot_hunter_v555",
+		.check = "SELECT 1 FROM zone WHERE id = 304101795 AND version = 20 AND (SELECT COUNT(*) FROM tasks WHERE id BETWEEN 920380 AND 920435 AND enabled = 0) = 45 AND (SELECT COUNT(*) FROM achievement_criteria WHERE achievement_id IN (1800000,1800010,1800175,1870060,1870160,1870260,1900190,1900200,1972560,1972860,1973060,1973160,1973360,2075381,2076080,2076375,2076455,11000084) AND enabled = 0) = 222 AND (SELECT COUNT(*) FROM nms_latent_content WHERE area = 'hot_hunter_slayer' AND manifest_version = 555) = 1 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kLatentHotHunterV555,
 		.content_schema_update = false,
 	},
 };

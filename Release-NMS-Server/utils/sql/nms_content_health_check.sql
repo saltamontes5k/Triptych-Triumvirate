@@ -550,3 +550,16 @@ SELECT 'v554 raid receipt tables (expect 7, all empty)' AS what, COUNT(*) AS val
     'rof_corrupted_tov_raid_victories');
 SELECT 'v554 latent registry row (expect 1)' AS what, COUNT(*) AS value
   FROM nms_latent_content WHERE area = 'rof2_raids_merc_xorbb' AND state = 'latent';
+
+-- v555 latent House of Thule quests/missions + Hunter/Slayer objectives.
+SELECT 'v555 latent HoT zone rows (expect 10)' AS what, COUNT(*) AS value
+  FROM zone WHERE id BETWEEN 304101795 AND 304101804 AND version = 20;
+SELECT 'v555 latent HoT version-0 spawns (expect 0)' AS what, COUNT(*) AS value
+  FROM spawn2 WHERE id BETWEEN 304101838 AND 304102240 AND version = 0;
+SELECT 'v555 latent HoT tasks disabled (expect 45)' AS what, COUNT(*) AS value
+  FROM tasks WHERE id BETWEEN 920380 AND 920435 AND enabled = 0;
+SELECT 'v555 hunter criteria disabled (expect 222)' AS what, COUNT(*) AS value
+  FROM achievement_criteria WHERE id IN (SELECT id FROM achievement_criteria WHERE achievement_id IN
+    (1800000,1800010,1800175,1870060,1870160,1870260,1900190,1900200,1972560,1972860,1973060,1973160,1973360,2075381,2076080,2076375,2076455,11000084)) AND enabled = 0;
+SELECT 'v555 latent registry row (expect 1)' AS what, COUNT(*) AS value
+  FROM nms_latent_content WHERE area = 'hot_hunter_slayer' AND manifest_version = 555;

@@ -341,3 +341,11 @@ for the flip task. A registry row (`rof2_raids_merc_xorbb`, latent) was added to
 The consolidated flip procedure for every dormant batch (v547 missions, v554 raids/merc/partisan, plus
 the do-not-enable v548/v550 rows) is in `docs/upstream-latent-flip-checklist.md`: prerequisites, exact
 enable SQL, the still-owed scripts/doors/achievements, and post-flip verification.
+
+**Phase 4c (v555)**: House of Thule quests and group missions, the hunter objectives and slayer
+rewards are now latently imported too — 10 instance-version zone rows (v20), 10 DZ templates,
+54 NPCs (50 mission actors + 4 Pillars of Alra peacekeepers), 77 spawn groups at v20 only,
+45 disabled tasks, 222 disabled criteria, 4 titles and six disabled rewards. The non-additive
+activation rows (549 hunter actors, 336 loot tables, 473 spawnentry updates, 356 criteria retargets,
+travel/zone-unlock updates) and the Banestrike AA work are recorded as flip-time items in
+`reference/phase4c_hot_hunter_manifest.json` and the flip checklist.
