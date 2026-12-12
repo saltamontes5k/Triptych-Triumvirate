@@ -169,6 +169,20 @@
       "in-game acceptance with a real client/probe",
       "SoD/PoR runtime design decision",
       "v555 flip-time items"
-    ]
-  }
+    ],
+    "post_deploy_audit": {
+      "processes": "login/world/ucs/queryserv/eqlaunch=1 each, zone=35, stable",
+      "world_log": "307 lines, 0 error/warning/fatal, no crash directory",
+      "listeners": "9000, 9001, 7xxx zone range",
+      "gate_and_db": "555 / 555, all v545-v555 checks skip",
+      "runtime_artifacts": "zone.exe has banner Lua bindings and OP_GuildBannerPlant; runtime patch_RoF2.conf 28,910 bytes with five banner opcodes; Guild:BannerMinimumMembers rule row seeded",
+      "quest_parity": "guildhall/#Porter.lua, Zeflmin_Werlikanin.lua, player.lua staging == runtime",
+      "latent_dormancy": "0 latent tasks enabled, 0 version-0 latent spawns, registry rows present"
+    }
+  },
+  "followups": [
+    "in-game acceptance with client/probe (needs login permission)",
+    "SoD/PoR runtime design decision (docs/upstream-runtime-conflicts.md)",
+    "v555/v554 flip-time items (docs/upstream-latent-flip-checklist.md)"
+  ]
 }

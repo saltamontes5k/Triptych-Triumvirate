@@ -165,3 +165,25 @@ Performed with the maintainer's go-ahead:
 Owed after this record: in-game acceptance (collections click/loot, banner plant/portal,
 latent-dormancy checks) with a real client/probe, the SoD/PoR runtime design decision, and the
 v555 House-of-Thule flip-time items listed in the flip checklist.
+
+
+## 11. Post-deploy live audit (2026-12-12, after boot 2)
+
+- Processes stable: login/world/ucs/queryserv/eqlaunch each 1, **35 zone processes**, still up
+  after the boot settled; no online characters in the last ten minutes at audit time.
+- `logs/world_134824.log`: 307 lines, **0 error/warning/fatal lines**; no crash directory.
+- Listeners confirmed on 9000 (world console), 9001 (world TCP) and the 7xxx zone range.
+- Gate/DB agreement: `db_version.custom_version = 555`, checked-in gate 555, all v545–v555
+  manifest checks verified to return a row so the boot skipped every migration.
+- Runtime artifacts: `zone.exe` contains the `OfferBasicGuildBannerPortal` and
+  `CanAlignBasicGuildBannerPortal` bindings and the `OP_GuildBannerPlant` name; the runtime
+  `patch_RoF2.conf` carries all five guild-banner opcodes (28,910 bytes).
+- `Guild:BannerMinimumMembers` is seeded in `rule_values` (ruleset 1, value 12) by the first boot.
+- Quest parity: `guildhall/#Porter.lua`, `Zeflmin_Werlikanin.lua` and `player.lua` in the
+  runtime tree are byte-identical to the staging tree.
+- Latent dormancy: 0 of the v547/v554/v555 tasks enabled; 0 version-0 latent spawns; registry rows
+  present; the content health check's v545–v555 assertions all match.
+
+Remaining acceptance (needs a client/probe and the maintainer's login permission): collection
+ground-click and corpse-loot credit, banner plant/portal/remove with a real guild, and a quest-hook
+smoke test. The SoD/PoR runtime decision remains the only design-level blocker.
