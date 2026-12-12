@@ -15,6 +15,7 @@ M.EVENT = {
     AVATAR     = "Avatar",
     KSATHRAX   = "Ksathrax",
     MINDBLIGHT = "Mindblight",
+    BREKT      = "Lord Brekt",
     MALARIAN   = "Malarian",
     CORE       = "Crystal Core",
 }
@@ -29,6 +30,7 @@ M.CHEST = {
     AVATAR     = 478745,
     KSATHRAX   = 478746,
     MINDBLIGHT = 478747,
+    BREKT      = 478772,
     MALARIAN   = 478748,
     CORE       = 478749,
 }
@@ -43,6 +45,7 @@ M.CTRL = {
     AVATAR     = 478735,
     KSATHRAX   = 478736,
     MINDBLIGHT = 478737,
+    BREKT      = 478771,
     MALARIAN   = 478738,
     CORE       = 478739,
 }
@@ -150,6 +153,7 @@ M.HARD_CHEST = {
     AVATAR     = 478805,
     KSATHRAX   = 478806,
     MINDBLIGHT = 478807,
+    BREKT      = 478772,   -- scaffold: Brekt reuses the normal chest in hard mode
     MALARIAN   = 478808,
     CORE       = 478809,
 }

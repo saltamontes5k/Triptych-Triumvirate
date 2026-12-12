@@ -13,6 +13,7 @@
 #     rathe-group       303030-303036     rathe-raid       303063, 303079
 #     korafax-kuua      303040-303051     korafax-raid-1/2/3  303064-303066
 #                                         discord-tower    303067
+#                                         korafax-raid-4   303069 (Lord Brekt capstone)
 #   Theme solo/partisan tasks (v145, no chain membership):
 #     oceangreen 303100-303119, kithicor 303120-303135,
 #     old commonlands 303140-303146
@@ -236,7 +237,8 @@ my %SOD_OFFERS = (
     # Korafax raids + Citadel
     470001 => [[303064, 'korafax-kuua'], [303065, 303064],
                [303066, 303065],
-               [303067, 303064, 303065, 303066, 'towerkey']],       # Herald of Druzzil Ro
+               [303067, 303064, 303065, 303066, 'towerkey'],
+               [303069, 303064, 303065, 303066, 303067]],           # Herald of Druzzil Ro
 );
 
 # ---------------------------------------------------------------------------
@@ -295,6 +297,9 @@ my %SOD_RAIDS = (
                 compass => ['discord', -51, 33, 27] },
     303067 => { name => 'The Mindblight',           zone => 'discordtower',
                 version => 51, zonein => [0, -48, -48],
+                compass => ['discord', -51, 33, 27] },
+    303069 => { name => 'Lord Brekt',               zone => 'discord',
+                version => 54, zonein => [28, -20, -16],
                 compass => ['discord', -51, 33, 27] },
     # v111 miscProgression bonus raids (givers: Cadmael / Ulgin Darkhammer).
     303078 => { name => 'Queen Malarian',           zone => 'oceangreenhills',
