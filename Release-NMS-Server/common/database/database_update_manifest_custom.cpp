@@ -72148,7 +72148,7 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 	ManifestEntry{
 		.version = 551,
 		.description = "20261212_collections_rewards_v551",
-		.check = "SELECT 1 FROM rewards WHERE reward_id = 304098553 AND amount = 18414643 AND enabled = 1 AND (SELECT COUNT(*) FROM reward_source_entries WHERE source_type = 1 AND source_id BETWEEN 2000000 AND 2100000) = 26 LIMIT 1",
+		.check = "SELECT 1 FROM rewards WHERE reward_id = 304098553 AND amount = 18414643 AND enabled = 1 AND (SELECT COUNT(*) FROM reward_source_entries WHERE source_type = 1 AND source_id IN (2000753,2000757,2000758,2020754,2020755,2020756,2020758,2020759,2020760,2040753,2040754,2040755,2040756,2040757,2040759,2040760,2060753,2060754,2060755,2060756,2060757,2060758,2060759,2060760)) = 24 LIMIT 1",
 		.condition = "empty",
 		.match = "",
 		.sql = kCollectionsRewardsV551,

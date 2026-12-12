@@ -113,7 +113,7 @@
     "world_target": "all translation units compile; link fails only with LNK1104 cannot open world.exe (live process)",
     "zone_target": "compile of zone/corpse.cpp succeeded; link fails only with LNK1104 cannot open zone.exe because the live zone process is running"
   },
-  "manifest_checks": "every v546-v551 check query was verified to return a row against the applied database, so the next boot skips (does not re-run) the migrations and stamps custom_version 551",
+  "manifest_checks": "all v545-v554 check queries were run against the applied live DB and each returns a row, so the first boot with the rebuilt binary skips every entry and stamps 554. v551's check was corrected to count its own 24 source ids instead of the whole 2M-2.1M range (v552 later added entries in that range).",
   "not_verified": [
     "in-game collection completion / ground-spawn clicking (needs zone reload and shared-memory rebuild)",
     "latent RoF2 reachability (by design dormant)",
