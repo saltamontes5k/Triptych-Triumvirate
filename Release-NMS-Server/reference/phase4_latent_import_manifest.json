@@ -1,0 +1,1078 @@
+{
+  "phase": 4,
+  "title": "Latent (dormant) import of the post-85 RoF2 mission packs",
+  "version": 547,
+  "description": "20261212_latent_rof2_missions_v547",
+  "state": "authored_not_applied",
+  "authored_at": "2026-12-12",
+  "authored_by": "read-only authoring session against live peq (no DB writes, no server restart, no commit)",
+  "source_plan": "Release-NMS-Server/docs/upstream-content-port-plan.md - Phase 4 (latent RoF2 import), section 5",
+  "upstream": {
+    "repo": "nightstalker6669/EQEmu-Database",
+    "ref": "nightstalker6669/EQEmu-Database main @ 4ed48b87",
+    "packages": [
+      {
+        "package": "rof2-breeding-ancients",
+        "file": "migrations/rof2-breeding-ancients/BREEDING-ANCIENTS.sql",
+        "bytes": 42737,
+        "sha256": "a420ed1d6a933d0cd1d389f123d9549abc0e4f260752438cc44458ae088e2553"
+      },
+      {
+        "package": "rof2-zalikor",
+        "file": "migrations/rof2-zalikor/ZALIKOR.sql",
+        "bytes": 40035,
+        "sha256": "a286883a8dec1d5ae65b6b1df28895cc0016ff882fba3046efc94fb7c42520e3"
+      },
+      {
+        "package": "rof2-rivervale",
+        "file": "migrations/rof2-rivervale/RIVERVALE.sql",
+        "bytes": 37830,
+        "sha256": "a487d93f6f0c8b00f959130e9f22f1310df8d21ac991980c6087031f67cac7f1"
+      },
+      {
+        "package": "rof2-xorbb-hero",
+        "file": "migrations/rof2-xorbb-hero/XORBB-HERO.sql",
+        "bytes": 71177,
+        "sha256": "3460ffc068b3ec71f70383094ad353d89b2d20c7a2b6fa29b6eb1bd08735d09e"
+      },
+      {
+        "package": "rof2-evantil",
+        "file": "migrations/rof2-evantil/EVANTIL.sql",
+        "bytes": 89274,
+        "sha256": "9079ef0d9086db0449eb5cd7d4e3875dcee3c0ae991b315cd5c7203d772330b7"
+      },
+      {
+        "package": "rof2-grelleths-palace",
+        "file": "migrations/rof2-grelleths-palace/GRELLETH.sql",
+        "bytes": 102559,
+        "sha256": "8f9af5fbdd950d97a575e3c31aefceaaf6d4c01af882df3442b9a1062e7a60ae"
+      },
+      {
+        "package": "rof2-chapterhouse-of-the-fallen",
+        "file": "migrations/rof2-chapterhouse-of-the-fallen/CHAPTERHOUSE.sql",
+        "bytes": 94671,
+        "sha256": "7461d27a814425e6e282a63f3cda2348ffbd65a45e660390f55463579e009ad6"
+      }
+    ]
+  },
+  "deliverables": {
+    "forward": {
+      "path": "Release-NMS-Server/utils/sql/20261212_latent_rof2_missions_v547.sql",
+      "sha256": "e664e35fed81f201d6d76f2c21c8ab4631e28e7fe595f8a09f42bc06408a49f0",
+      "bytes": 143410,
+      "statements": 48
+    },
+    "rollback": {
+      "path": "Release-NMS-Server/utils/sql/20261212_latent_rof2_missions_v547_rollback.sql",
+      "sha256": "c93c292cff0892dad373dfe452fdca8ff1ebf7bdf14a668ac3c1370816f49be9",
+      "bytes": 5339,
+      "statements": 18
+    },
+    "manifest": {
+      "path": "Release-NMS-Server/reference/phase4_latent_import_manifest.json"
+    },
+    "receipt": {
+      "path": "Release-NMS-Server/utils/sql/receipts/547_20261212_latent_rof2_missions_v547.json"
+    }
+  },
+  "counts": {
+    "zone": 11,
+    "dynamic_zone_templates": 11,
+    "npc_types": 60,
+    "spawngroup": 59,
+    "spawn2": 59,
+    "spawnentry": 59,
+    "loottable": 13,
+    "lootdrop": 24,
+    "loottable_entries": 24,
+    "lootdrop_entries": 147,
+    "tasks": 30,
+    "task_activities": 158,
+    "reward_sets": 3,
+    "reward_sources": 3,
+    "reward_options": 3,
+    "rewards": 6,
+    "reward_option_entries": 6,
+    "achievement_criteria": 0,
+    "achievements": 0
+  },
+  "counts_by_package": {
+    "rof2-breeding-ancients": {
+      "zone": 1,
+      "npc_types": 5,
+      "dynamic_zone_templates": 1,
+      "spawngroup": 5,
+      "spawn2": 5,
+      "spawnentry": 5,
+      "loottable": 1,
+      "lootdrop": 2,
+      "loottable_entries": 2,
+      "lootdrop_entries": 14,
+      "tasks": 4,
+      "task_activities": 19,
+      "achievement_criteria_skipped": 4
+    },
+    "rof2-zalikor": {
+      "zone": 1,
+      "npc_types": 5,
+      "dynamic_zone_templates": 1,
+      "spawngroup": 5,
+      "spawn2": 5,
+      "spawnentry": 5,
+      "loottable": 1,
+      "lootdrop": 2,
+      "loottable_entries": 2,
+      "lootdrop_entries": 14,
+      "tasks": 1,
+      "task_activities": 7,
+      "reward_sets": 1,
+      "reward_sources": 1,
+      "reward_options": 1,
+      "rewards": 2,
+      "reward_option_entries": 2,
+      "achievement_criteria_skipped": 1
+    },
+    "rof2-rivervale": {
+      "zone": 1,
+      "npc_types": 5,
+      "dynamic_zone_templates": 1,
+      "spawngroup": 5,
+      "spawn2": 5,
+      "spawnentry": 5,
+      "loottable": 1,
+      "lootdrop": 2,
+      "loottable_entries": 2,
+      "lootdrop_entries": 11,
+      "tasks": 1,
+      "task_activities": 7,
+      "achievement_criteria_skipped": 1
+    },
+    "rof2-xorbb-hero": {
+      "zone": 2,
+      "npc_types": 10,
+      "dynamic_zone_templates": 2,
+      "spawngroup": 10,
+      "spawn2": 10,
+      "spawnentry": 10,
+      "loottable": 4,
+      "lootdrop": 6,
+      "loottable_entries": 6,
+      "lootdrop_entries": 25,
+      "tasks": 2,
+      "task_activities": 14,
+      "achievement_criteria_skipped": 2
+    },
+    "rof2-evantil": {
+      "zone": 2,
+      "npc_types": 11,
+      "dynamic_zone_templates": 2,
+      "spawngroup": 10,
+      "spawn2": 10,
+      "spawnentry": 10,
+      "loottable": 2,
+      "lootdrop": 4,
+      "loottable_entries": 4,
+      "lootdrop_entries": 29,
+      "tasks": 6,
+      "task_activities": 28,
+      "reward_sets": 2,
+      "reward_sources": 2,
+      "reward_options": 2,
+      "rewards": 4,
+      "reward_option_entries": 4,
+      "achievement_criteria_skipped": 6
+    },
+    "rof2-grelleths-palace": {
+      "zone": 2,
+      "npc_types": 12,
+      "dynamic_zone_templates": 2,
+      "spawngroup": 12,
+      "spawn2": 12,
+      "spawnentry": 12,
+      "loottable": 2,
+      "lootdrop": 4,
+      "loottable_entries": 4,
+      "lootdrop_entries": 28,
+      "tasks": 8,
+      "task_activities": 43,
+      "achievement_criteria_skipped": 8
+    },
+    "rof2-chapterhouse-of-the-fallen": {
+      "zone": 2,
+      "npc_types": 12,
+      "dynamic_zone_templates": 2,
+      "spawngroup": 12,
+      "spawn2": 12,
+      "spawnentry": 12,
+      "loottable": 2,
+      "lootdrop": 4,
+      "loottable_entries": 4,
+      "lootdrop_entries": 26,
+      "tasks": 8,
+      "task_activities": 40,
+      "achievement_criteria_skipped": 5
+    }
+  },
+  "transform_summary": {
+    "tasks_enabled_forced_0": 30,
+    "reward_sets_enabled_forced_0": 3,
+    "reward_sources_enabled_forced_0": 3,
+    "reward_options_enabled_forced_0": 3,
+    "rewards_enabled_forced_0": 6,
+    "reward_option_entries": "no enabled column in either lineage; all 3 parent reward_sets disabled",
+    "rows_materialised_from_live_base_rows": {
+      "zone": 11,
+      "npc_types": 48
+    },
+    "npc_chest_rows_resolved_through_named_upstream_templates": 12,
+    "achievement_criteria_rows_skipped": 27,
+    "achievement_enable_updates_stripped": 5,
+    "upstream_statement_kinds": {
+      "INSERT zone": 11,
+      "INSERT dynamic_zone_templates": 11,
+      "INSERT npc_types": 60,
+      "INSERT spawngroup": 60,
+      "INSERT spawn2": 60,
+      "INSERT spawnentry": 60,
+      "INSERT loottable": 13,
+      "INSERT lootdrop": 24,
+      "INSERT loottable_entries": 24,
+      "INSERT lootdrop_entries": 24,
+      "INSERT tasks": 30,
+      "INSERT task_activities": 30,
+      "INSERT achievement_criteria": 27,
+      "UPDATE achievements": 5,
+      "INSERT reward_sets": 3,
+      "INSERT reward_sources": 3,
+      "INSERT reward_options": 3,
+      "INSERT rewards": 3,
+      "INSERT reward_option_entries": 3
+    }
+  },
+  "id_ledger": {
+    "note": "Explicit ids owned by this batch. The forward file deletes exactly these before inserting; the rollback deletes exactly these.",
+    "zone": {
+      "ids": [
+        304102371,
+        304102383,
+        304102395,
+        304102416,
+        304102417,
+        304102442,
+        304102443,
+        304104000,
+        304104001,
+        304104100,
+        304104101
+      ],
+      "count": 11,
+      "min": 304102371,
+      "max": 304104101
+    },
+    "dynamic_zone_templates": {
+      "ids": [
+        920400,
+        920401,
+        920402,
+        920403,
+        920404,
+        920405,
+        920406,
+        920407,
+        920408,
+        920409,
+        920410
+      ],
+      "count": 11,
+      "min": 920400,
+      "max": 920410
+    },
+    "npc_types": {
+      "ids": [
+        757980,
+        757981,
+        757982,
+        757983,
+        757985,
+        757986,
+        757987,
+        757988,
+        753985,
+        753986,
+        753987,
+        753989,
+        753990,
+        753991,
+        753992,
+        753995,
+        753996,
+        753997,
+        753998,
+        728985,
+        758985,
+        758986,
+        758987,
+        758988,
+        758990,
+        758991,
+        758992,
+        758993,
+        759980,
+        759981,
+        759982,
+        759983,
+        759984,
+        759986,
+        759987,
+        759988,
+        759989,
+        759990,
+        760980,
+        760981,
+        760982,
+        760983,
+        760984,
+        760986,
+        760987,
+        760988,
+        760989,
+        760990,
+        757984,
+        757989,
+        753988,
+        753993,
+        753994,
+        753999,
+        758989,
+        758994,
+        759985,
+        759991,
+        760985,
+        760991
+      ],
+      "count": 60,
+      "min": 728985,
+      "max": 760991
+    },
+    "spawngroup": {
+      "ids": [
+        304102361,
+        304102362,
+        304102363,
+        304102364,
+        304102365,
+        304102373,
+        304102374,
+        304102375,
+        304102376,
+        304102377,
+        304102385,
+        304102386,
+        304102387,
+        304102388,
+        304102389,
+        304102396,
+        304102397,
+        304102398,
+        304102399,
+        304102400,
+        304102401,
+        304102402,
+        304102403,
+        304102404,
+        304102405,
+        304102420,
+        304102421,
+        304102422,
+        304102423,
+        304102424,
+        304102425,
+        304102426,
+        304102427,
+        304102428,
+        304102429,
+        304104010,
+        304104011,
+        304104012,
+        304104013,
+        304104014,
+        304104015,
+        304104016,
+        304104017,
+        304104018,
+        304104019,
+        304104020,
+        304104021,
+        304104110,
+        304104111,
+        304104112,
+        304104113,
+        304104114,
+        304104115,
+        304104116,
+        304104117,
+        304104118,
+        304104119,
+        304104120,
+        304104121
+      ],
+      "count": 59,
+      "min": 304102361,
+      "max": 304104121
+    },
+    "spawn2": {
+      "ids": [
+        304102366,
+        304102367,
+        304102368,
+        304102369,
+        304102370,
+        304102378,
+        304102379,
+        304102380,
+        304102381,
+        304102382,
+        304102390,
+        304102391,
+        304102392,
+        304102393,
+        304102394,
+        304102406,
+        304102407,
+        304102408,
+        304102409,
+        304102410,
+        304102411,
+        304102412,
+        304102413,
+        304102414,
+        304102415,
+        304102431,
+        304102432,
+        304102433,
+        304102434,
+        304102435,
+        304102436,
+        304102437,
+        304102438,
+        304102439,
+        304102440,
+        304104040,
+        304104041,
+        304104042,
+        304104043,
+        304104044,
+        304104045,
+        304104046,
+        304104047,
+        304104048,
+        304104049,
+        304104050,
+        304104051,
+        304104140,
+        304104141,
+        304104142,
+        304104143,
+        304104144,
+        304104145,
+        304104146,
+        304104147,
+        304104148,
+        304104149,
+        304104150,
+        304104151
+      ],
+      "count": 59,
+      "min": 304102366,
+      "max": 304104151
+    },
+    "spawnentry": {
+      "key": "spawngroupID",
+      "parent_ids": [
+        304102361,
+        304102362,
+        304102363,
+        304102364,
+        304102365,
+        304102373,
+        304102374,
+        304102375,
+        304102376,
+        304102377,
+        304102385,
+        304102386,
+        304102387,
+        304102388,
+        304102389,
+        304102396,
+        304102397,
+        304102398,
+        304102399,
+        304102400,
+        304102401,
+        304102402,
+        304102403,
+        304102404,
+        304102405,
+        304102420,
+        304102421,
+        304102422,
+        304102423,
+        304102424,
+        304102425,
+        304102426,
+        304102427,
+        304102428,
+        304102429,
+        304104010,
+        304104011,
+        304104012,
+        304104013,
+        304104014,
+        304104015,
+        304104016,
+        304104017,
+        304104018,
+        304104019,
+        304104020,
+        304104021,
+        304104110,
+        304104111,
+        304104112,
+        304104113,
+        304104114,
+        304104115,
+        304104116,
+        304104117,
+        304104118,
+        304104119,
+        304104120,
+        304104121
+      ],
+      "count": 59
+    },
+    "loottable": {
+      "ids": [
+        304103010,
+        304103013,
+        304103016,
+        304103025,
+        304103027,
+        304103019,
+        304103022,
+        304103029,
+        304103032,
+        304104070,
+        304104071,
+        304104170,
+        304104171
+      ],
+      "count": 13,
+      "min": 304103010,
+      "max": 304104171
+    },
+    "lootdrop": {
+      "ids": [
+        304103011,
+        304103012,
+        304103014,
+        304103015,
+        304103017,
+        304103018,
+        304103026,
+        304103028,
+        304103020,
+        304103021,
+        304103023,
+        304103024,
+        304103030,
+        304103031,
+        304103033,
+        304103034,
+        304104080,
+        304104081,
+        304104082,
+        304104083,
+        304104180,
+        304104181,
+        304104182,
+        304104183
+      ],
+      "count": 24,
+      "min": 304103011,
+      "max": 304104183
+    },
+    "loottable_entries": {
+      "key": "loottable_id",
+      "parent_ids": [
+        304103010,
+        304103013,
+        304103016,
+        304103025,
+        304103027,
+        304103019,
+        304103022,
+        304103029,
+        304103032,
+        304104070,
+        304104071,
+        304104170,
+        304104171
+      ],
+      "count": 24
+    },
+    "lootdrop_entries": {
+      "key": "lootdrop_id",
+      "parent_ids": [
+        304103011,
+        304103012,
+        304103014,
+        304103015,
+        304103017,
+        304103018,
+        304103026,
+        304103028,
+        304103020,
+        304103021,
+        304103023,
+        304103024,
+        304103030,
+        304103031,
+        304103033,
+        304103034,
+        304104080,
+        304104081,
+        304104082,
+        304104083,
+        304104180,
+        304104181,
+        304104182,
+        304104183
+      ],
+      "count": 147
+    },
+    "tasks": {
+      "ids": [
+        3040488,
+        3040489,
+        3040490,
+        3040491,
+        3040492,
+        3040493,
+        3040494,
+        3040495,
+        3040520,
+        3040521,
+        3040522,
+        3040523,
+        3040524,
+        3040525,
+        3040526,
+        3040527,
+        3040528,
+        3040529,
+        3040530,
+        3040531,
+        3040532,
+        3040533,
+        3040534,
+        3040535,
+        3040536,
+        3040537,
+        3040538,
+        3040539,
+        3040540,
+        3040541
+      ],
+      "count": 30,
+      "min": 3040488,
+      "max": 3040541
+    },
+    "task_activities": {
+      "key": "taskid",
+      "parent_ids": [
+        3040488,
+        3040489,
+        3040490,
+        3040491,
+        3040492,
+        3040493,
+        3040494,
+        3040495,
+        3040520,
+        3040521,
+        3040522,
+        3040523,
+        3040524,
+        3040525,
+        3040526,
+        3040527,
+        3040528,
+        3040529,
+        3040530,
+        3040531,
+        3040532,
+        3040533,
+        3040534,
+        3040535,
+        3040536,
+        3040537,
+        3040538,
+        3040539,
+        3040540,
+        3040541
+      ],
+      "count": 158
+    },
+    "reward_sets": {
+      "ids": [
+        3040492,
+        3040520,
+        3040523
+      ],
+      "count": 3
+    },
+    "reward_sources": {
+      "key": "reward_set_id",
+      "parent_ids": [
+        3040492,
+        3040520,
+        3040523
+      ],
+      "count": 3
+    },
+    "reward_options": {
+      "key": "reward_set_id",
+      "parent_ids": [
+        3040492,
+        3040520,
+        3040523
+      ],
+      "count": 3
+    },
+    "rewards": {
+      "ids": [
+        304049202,
+        304049203,
+        304052001,
+        304052002,
+        304052301,
+        304052302
+      ],
+      "count": 6
+    },
+    "reward_option_entries": {
+      "key": "reward_set_id",
+      "parent_ids": [
+        3040492,
+        3040520,
+        3040523
+      ],
+      "count": 6
+    },
+    "achievement_criteria": {
+      "ids": [],
+      "count": 0
+    },
+    "achievements": {
+      "ids": [],
+      "count": 0
+    }
+  },
+  "excluded_rows": {
+    "base_world_spawn": {
+      "spawn2": 304102441,
+      "spawngroup": 304102430,
+      "spawnentry": {
+        "spawngroupID": 304102430,
+        "npcID": 728985
+      },
+      "zone": "beastdomain",
+      "version": 0,
+      "npc_kept": 728985
+    },
+    "base_world_spawn_note": "spawn2 304102441 is the only version-0 spawn in the seven packages; its spawngroup+spawnentry are excluded with it. npc_types 728985 (#Yioan, cloned from live npc 728044) is kept as a latent row with no spawn link; #5.4 flip-later re-adds the base-zone requester.",
+    "achievement_criteria_skipped": [
+      {
+        "id": 304102357,
+        "achievement_id": 2075725,
+        "target_id": 3040488
+      },
+      {
+        "id": 304102358,
+        "achievement_id": 2075725,
+        "target_id": 3040489
+      },
+      {
+        "id": 304102359,
+        "achievement_id": 2075725,
+        "target_id": 3040490
+      },
+      {
+        "id": 304102360,
+        "achievement_id": 2075730,
+        "target_id": 3040491
+      },
+      {
+        "id": 304102372,
+        "achievement_id": 2075730,
+        "target_id": 3040492
+      },
+      {
+        "id": 304102384,
+        "achievement_id": 2075330,
+        "target_id": 3040493
+      },
+      {
+        "id": 304102418,
+        "achievement_id": 2075330,
+        "target_id": 3040494
+      },
+      {
+        "id": 304102419,
+        "achievement_id": 2075330,
+        "target_id": 3040495
+      },
+      {
+        "id": 304102444,
+        "achievement_id": 2075820,
+        "target_id": 3040520
+      },
+      {
+        "id": 304102445,
+        "achievement_id": 2075820,
+        "target_id": 3040521
+      },
+      {
+        "id": 304102446,
+        "achievement_id": 2075820,
+        "target_id": 3040522
+      },
+      {
+        "id": 304102447,
+        "achievement_id": 2075820,
+        "target_id": 3040523
+      },
+      {
+        "id": 304102448,
+        "achievement_id": 2075830,
+        "target_id": 3040524
+      },
+      {
+        "id": 304102449,
+        "achievement_id": 2075830,
+        "target_id": 3040525
+      },
+      {
+        "id": 304104002,
+        "achievement_id": 2075920,
+        "target_id": 3040526
+      },
+      {
+        "id": 304104003,
+        "achievement_id": 2075920,
+        "target_id": 3040527
+      },
+      {
+        "id": 304104004,
+        "achievement_id": 2075920,
+        "target_id": 3040528
+      },
+      {
+        "id": 304104005,
+        "achievement_id": 2075920,
+        "target_id": 3040529
+      },
+      {
+        "id": 304104006,
+        "achievement_id": 2075920,
+        "target_id": 3040530
+      },
+      {
+        "id": 304104007,
+        "achievement_id": 2075920,
+        "target_id": 3040531
+      },
+      {
+        "id": 304104008,
+        "achievement_id": 2075930,
+        "target_id": 3040532
+      },
+      {
+        "id": 304104009,
+        "achievement_id": 2075930,
+        "target_id": 3040533
+      },
+      {
+        "id": 304104102,
+        "achievement_id": 2076020,
+        "target_id": 3040534
+      },
+      {
+        "id": 304104103,
+        "achievement_id": 2076020,
+        "target_id": 3040538
+      },
+      {
+        "id": 304104104,
+        "achievement_id": 2076020,
+        "target_id": 3040539
+      },
+      {
+        "id": 304104105,
+        "achievement_id": 2076030,
+        "target_id": 3040540
+      },
+      {
+        "id": 304104106,
+        "achievement_id": 2076030,
+        "target_id": 3040541
+      }
+    ],
+    "achievement_enable_updates_stripped": [
+      {
+        "package": "BREEDING-ANCIENTS.sql",
+        "target_achievement_id": 2075730,
+        "original_sql": "UPDATE achievements SET enabled=1 WHERE id=2075730 AND enabled=0"
+      },
+      {
+        "package": "RIVERVALE.sql",
+        "target_achievement_id": 2075330,
+        "original_sql": "UPDATE achievements SET enabled=1 WHERE id=2075330 AND enabled=0"
+      },
+      {
+        "package": "EVANTIL.sql",
+        "target_achievement_id": 2075830,
+        "original_sql": "UPDATE achievements SET enabled=1 WHERE id=2075830 AND enabled=0"
+      },
+      {
+        "package": "GRELLETH.sql",
+        "target_achievement_id": 2075930,
+        "original_sql": "UPDATE achievements SET enabled=1 WHERE id=2075930 AND enabled=0"
+      },
+      {
+        "package": "CHAPTERHOUSE.sql",
+        "target_achievement_id": 2076030,
+        "original_sql": "UPDATE achievements SET enabled=1 WHERE id=2076030 AND enabled=0"
+      }
+    ],
+    "rule_values": "none present in the seven upstream packages (verified by statement inventory)",
+    "achievements_rows": "none inserted: upstream only flips existing achievement rows; those UPDATEs are stripped and all six referenced achievements are already enabled=0 in live peq",
+    "npc_spells_grids_doors_zone_points": "none present in the seven upstream packages (0 statements each)",
+    "receipt_custody_tables": "none created by the seven upstream packages (0 CREATE statements)",
+    "zone_gating_level_merc_aa": "none: no rule_values/content_flags/min_expansion/min_status/level/merc/AA/skill-cap statement exists in the sources; zone rows copy the live public row's gating columns verbatim (asserted post-insert)"
+  },
+  "collision_resolutions": {
+    "result": "no renumbering needed; every published id was free in live peq at authoring time",
+    "measured": {
+      "zone_ids_occupied": 0,
+      "dynamic_zone_templates_ids_occupied": 0,
+      "npc_types_ids_occupied": 0,
+      "spawngroup_ids_occupied": 0,
+      "spawn2_ids_occupied": 0,
+      "loottable_ids_occupied": 0,
+      "lootdrop_ids_occupied": 0,
+      "task_ids_occupied": 0,
+      "reward_set_ids_occupied": 0,
+      "task_title_collisions_live": 0,
+      "loot_item_ids_found": 105,
+      "loot_item_ids_missing": 0
+    },
+    "id_range_notes": [
+      "zone rows 304102371-304104101 were free; live zone MAX(id) is 9195.",
+      "tasks 3040488-3040495 and 3040520-3040541 were free, but 15 unrelated RoF partisan tasks already occupy 3040501-3040515, so post-apply validation must be id-exact, NOT the plan's proposed range query over 3040488-3040570.",
+      "spawn2/spawngroup/loottable/lootdrop ranges 304102361-304104183 were free; live per-table MAX ids are in the 1.52e9-1.9e9 custom ranges.",
+      "dynamic_zone_templates 920400-920410 were free; live MAX(id) is 920376.",
+      "reward ids 3040492xx/3040520xx/3040523xx were free; live reward_set MAX is 500010600 and reward MAX is 3839202281."
+    ]
+  },
+  "external_template_sources": [
+    {
+      "created_npc": 304101837,
+      "used_by": "breeding chest 757984 (roster of the Breeding Ancients pack)",
+      "source": "upstream migrations/320-MAY-HOT-ORIGINAL-MISSION-SCENES.sql:49 (INSERT ... SELECT FROM npc_types WHERE id=381978)",
+      "resolved_via": "upstream migrations/por-deathknell-tower/00-tower-content.sql creates 381978 ('a_mystical_chest', level 70, hp 1, loottable 304088064) as a union row over live npc 379014; the 29 explicitly authored columns were resolved against live peq, the remaining npc_types columns are engine defaults (upstream authored none of them either)"
+    },
+    {
+      "created_npc": 753981,
+      "used_by": "xorbb boss 753993 the_crownbound_overseer",
+      "source": "upstream migrations/160-MAY-ROF-VETERAN-EXPERT-MASTER-HUNTER.sql:210 (INSERT ... SELECT FROM npc_types donor JOIN npc_types profile ON profile.id=752234 WHERE donor.id=753179)",
+      "resolved_via": "donor 753179 (a_clouded_eye) and profile 752234 (#Cragbeak) both exist in live peq; the full 131-column row was evaluated against live, so no defaults are involved"
+    },
+    {
+      "created_npcs": [
+        757984,
+        757989,
+        753988,
+        753993,
+        753994,
+        753999,
+        758989,
+        758994,
+        759985,
+        759991,
+        760985,
+        760991
+      ],
+      "note": "the other 11 chest clones chain through npcs created inside this same batch (757984 -> 757989 -> 753988, and 753981/753988 -> evantil/grelleth/chapterhouse caches); resolved in dependency order with literal substitution"
+    }
+  ],
+  "dormancy_invariants": [
+    "all 11 inserted zone rows have version in (21,22,23); no version-0 zone row is created or modified",
+    "all 59 inserted spawn2 rows have version in (21,22,23); zero inserted spawn2 rows are version 0",
+    "the only version-0 spawn in the sources (beastdomain 304102441) is excluded with its spawngroup+spawnentry",
+    "all 30 tasks are inserted enabled=0 and the post-insert block asserts zero enabled rows in the batch",
+    "all inserted reward_sets/reward_sources/reward_options/rewards rows are enabled=0 (post-asserted); reward_option_entries carries no enabled column in either lineage",
+    "achievements are not inserted or enabled; the six referenced achievement rows are already enabled=0 live and the post-insert block asserts none is enabled=1",
+    "inserted zone rows keep the live public row's min_status/min_expansion/max_expansion/content_flags/content_flags_disabled verbatim (join-asserted in the post-insert block)",
+    "no rule_values, content_flags, Character:MaxLevel, skill_caps, AA, merc_stats or spell row is touched (statement inventory: 0 such statements)",
+    "no quest script is added; dynamic_zone_templates are only reachable via GM #dz, and no normal-entry spawner exists"
+  ],
+  "baseline_measurements_2026_12_12": {
+    "live_db": "peq: db_version 9332/544 (gate CUSTOM_BINARY_DATABASE_VERSION=545); Character:MaxLevel=85; Custom:MulticlassingEnabled=true",
+    "owned_ids_occupied": 0,
+    "task_title_collisions_live": 0,
+    "loot_item_ids_found": 105,
+    "loot_item_ids_missing": 0,
+    "loot_items_reqlevel_gt_85": "99 of 105 (max reqlevel 98) - the gear stays unwearable at the level-85 cap; this is why the import is latent",
+    "achievements_enabled_1_of_six": 0,
+    "base_public_zone_rows_present": 6,
+    "stock_base_version_spawns_in_the_five_zones": 2302,
+    "forward_insert_statements_explain_validated": "22/22",
+    "rollback_delete_statements_explain_validated": "17/17",
+    "preimage_guard_checks_evaluated_true": "40/40 against live peq"
+  },
+  "verification": {
+    "preimage_guard": "In-file temp CHECK guard: schema + exact live preimage (base zone rows, 105 item ids, owned ids absent-or-ours, name/title/zone match, no foreign child rows). All 40 boolean checks were evaluated individually against live peq and returned 1 before authoring completed.",
+    "post_apply_assertions": "In-file temp CHECK verify: exact row counts, zone versions in (21,22,23), zero version-0 spawn2, zero enabled tasks/rewards, zero enabled referenced achievements, zone gating identical to the six public rows.",
+    "proposed_check_query": "SELECT 'present' FROM zone WHERE id = 304102371 AND version = 21 AND (SELECT `enabled` FROM tasks WHERE id = 3040488) = 0 LIMIT 1",
+    "operator_verification_sql": [
+      "SELECT COUNT(*) FROM zone WHERE id IN (304102371,304102383,304102395,304102416,304102417,304102442,304102443,304104000,304104001,304104100,304104101); -- expect 11",
+      "SELECT COUNT(*) FROM zone WHERE id IN (304102371,304102383,304102395,304102416,304102417,304102442,304102443,304104000,304104001,304104100,304104101) AND version IN (21,22,23); -- expect 11",
+      "SELECT COUNT(*) FROM spawn2 WHERE version = 0 AND spawngroupID IN (SELECT id FROM spawngroup WHERE id BETWEEN 304102361 AND 304104125); -- expect 0 (no version-0 row for our spawn groups)",
+      "SELECT COUNT(*) FROM tasks WHERE id IN (3040488,3040489,3040490,3040491,3040492,3040493,3040494,3040495,3040520,3040521,3040522,3040523,3040524,3040525,3040526,3040527,3040528,3040529,3040530,3040531,3040532,3040533,3040534,3040535,3040536,3040537,3040538,3040539,3040540,3040541) AND enabled = 1; -- expect 0",
+      "SELECT COUNT(*) FROM reward_sets WHERE reward_set_id IN (3040492,3040520,3040523) AND enabled = 1; -- expect 0 (same for reward_sources/reward_options/rewards)",
+      "SELECT COUNT(*) FROM achievements WHERE id IN (2075725,2075730,2075330,2075830,2075930,2076030) AND enabled = 1; -- expect 0",
+      "SELECT COUNT(*) FROM dynamic_zone_templates WHERE id BETWEEN 920400 AND 920410; -- expect 11",
+      "SELECT COUNT(*) FROM spawnentry WHERE npcID = 728985; -- expect 0 (excluded base-world requester)",
+      "SELECT COUNT(*) FROM spawn2 WHERE zone IN ('breedinggrounds','xorbb','eviltree','grelleth','chapterhouse') AND version IN (21,22,23); -- expect 59"
+    ],
+    "not_run_here": "The forward migration was NOT applied by the authoring session (live DB is read-only by task constraint); the post-insert block therefore remains unexecuted and must be exercised by the applying operator/boot."
+  },
+  "proposed_manifest_entry": {
+    "version": 547,
+    "description": "20261212_latent_rof2_missions_v547",
+    "check": "SELECT 'present' FROM zone WHERE id = 304102371 AND version = 21 AND (SELECT `enabled` FROM tasks WHERE id = 3040488) = 0 LIMIT 1",
+    "condition": "empty",
+    "match": "",
+    "content_schema_update": false,
+    "comment": "Phase 4 latent RoF2 mission packs (7 packages, zone versions 21-23, tasks/rewards forced enabled=0). Twin: utils/sql/20261212_latent_rof2_missions_v547.sql"
+  },
+  "deviations_and_notes": [
+    "The plan's proposed validation query `tasks WHERE id BETWEEN 3040488 AND 3040570 AND enabled = 1 = 0` is not usable as written: live peq already has 15 unrelated RoF partisan tasks at 3040501-3040515 (some enabled). This batch validates id-exactly.",
+    "The plan's suggested nms_latent_content registry table is NOT created: the plan text lists it as a stamping device, but the Phase 4 task contract's import list and deliverables do not include it, no code reads it, and this manifest + the receipt are the audit record. If the lead wants the DB-side registry, it is a 2-statement follow-up.",
+    "The twelve mission-chest npc_types rows depend on template chains outside the seven packages (HoT mission scenes and the PoR Tower bank). They were resolved from the named upstream files rather than skipped, so loot caches are complete; the 40 authored columns are literalised and the rest take live npc_types defaults, matching the upstream authoring.",
+    "A normal boot loads only zone version 0; this batch touches no version-0 row. GM-only #dz can still request the 11 templates (plan 5.2 item 5 accepts that: no quest script means no normal entry).",
+    "Applying this file requires the operator/boot path (world.exe database:updates) and a manifest entry; the authoring session made no DB or server change and did not commit anything."
+  ]
+}

@@ -1,0 +1,881 @@
+{
+  "batch": {
+    "version": 546,
+    "description": "20261212_collections_full_v546",
+    "generated_at": "2026-12-12",
+    "forward": "utils/sql/20261212_collections_full_v546.sql",
+    "rollback": "utils/sql/20261212_collections_full_v546_rollback.sql",
+    "forward_sha256": "c4775ad9008b96c24f0771b99e88f9fe46f8f2fce8be1e0709e3b30a5c51a1e4",
+    "rollback_sha256": "f2864018b54ffdad3ca40e7f84454bc7679d21c08b0bf90365b92f0151761040",
+    "db_preimage": {
+      "custom_version": 544,
+      "binary_gate": 545,
+      "engine_schema": 9332,
+      "measured": "2026-12-12 against live peq (SELECT only)"
+    },
+    "status": "authored, not applied"
+  },
+  "upstream": {
+    "repo": "nightstalker6669/EQEmu-Database",
+    "commit": "4ed48b87",
+    "files": [
+      "migrations/rof2-collections/00-ROF2-COLLECTIONS-CATALOG-AND-ARENA.sql",
+      "migrations/rof2-collections/10-ROF2-COLLECTIONS-GROUND.sql",
+      "migrations/rof2-may-collections/00-MAY-COLLECTIONS-GROUND-POOL-SCHEMA.sql",
+      "migrations/rof2-may-collections/10-MAY-COLLECTIONS-SHARDSLANDING.sql",
+      "migrations/rof2-may-collections/20-MAY-COLLECTIONS-ADDITIONAL-PROVEN-GROUND.sql",
+      "migrations/rof2-may-collections/30-MAY-COLLECTIONS-PROGRESSION-AND-REWARDS.sql",
+      "migrations/rof2-may-collections/40-MAY-COLLECTIONS-APRIL-PUBLIC-ACCESS.sql",
+      "migrations/rof2-may-collections/45-MAY-COLLECTIONS-REMAINING-GROUND.sql",
+      "migrations/rof2-may-collections/50-MAY-COLLECTIONS-COLLECTORS-GROUND.sql",
+      "migrations/rof2-may-collections/60-MAY-COLLECTIONS-LIVING-ACQUISITION.sql",
+      "migrations/rof2-may-collections/70-MAY-COLLECTIONS-ENABLE.sql",
+      "releases/peq-rof2-2026-11-26-collections/{CHANGELOG.md,SOURCE-CONTENT-BINDING.json,NATIVE-QUALIFICATIONS.json}",
+      "releases/peq-rof2-2026-11-26-may-collections/{CHANGELOG.md,SOURCE-CONTENT-BINDING.json,NATIVE-QUALIFICATIONS.json}"
+    ],
+    "catalog": {
+      "sets": 45,
+      "pieces": 389,
+      "completion_achievements": 15,
+      "public_zones": 11,
+      "reward_bindings": 69
+    }
+  },
+  "scope": {
+    "zones_covered": [
+      "shardslanding",
+      "xorbb",
+      "kaelshard",
+      "eastwastesshard",
+      "crystalshard",
+      "breedinggrounds",
+      "eviltree",
+      "grelleth",
+      "chapterhouse"
+    ],
+    "sets_in_scope": 34,
+    "sets_ground_sourced": 26,
+    "sets_loot_only_deferred": 8,
+    "metas_in_scope": 9,
+    "pieces_in_scope": 373,
+    "criteria_rows": 334
+  },
+  "items": {
+    "referenced": 373,
+    "exist_live": 373,
+    "missing": [],
+    "retyped_to_66": 373,
+    "already_66_from_v539": 16,
+    "note": "Every upstream piece already exists in EQS items as itemtype 11. No item is invented; the only item change is itemtype."
+  },
+  "criteria": {
+    "id_block": "304099400-304099733",
+    "rows": 334,
+    "collect_event14_progress_mode2": 298,
+    "achievement_complete_event11_progress_mode3": 36,
+    "sets": 34,
+    "metas": 9,
+    "preimage": "no achievement_criteria rows existed for any of the 43 achievements; ids 304099400-304099733 were free",
+    "component_source": "live achievement_components (component_id + sequence copied, never invented)",
+    "event11_precedent": "event_type 11 already has 680 live criteria (all progress_mode 3, 625 with component_type 1)"
+  },
+  "ground": {
+    "model": "fixed ground spawns built on the zones' existing inert Collector rows (pooled ground_spawn_collectibles does not exist here and its loader is upstream C++)",
+    "loader_cap": {
+      "evidence": "zone/object.cpp ZoneDatabase::LoadGroundSpawns: \"`zoneid` = ? AND (`version` = ? OR `version` = -1) ... LIMIT 50\" into GroundSpawns::spawn[50] (common/eq_packet_structs.h:4465)",
+      "rows_before": {
+        "752": 45,
+        "753": 32,
+        "754": 30,
+        "755": 29,
+        "756": 23,
+        "757": 37,
+        "758": 32,
+        "759": 93,
+        "760": 103
+      },
+      "rows_after": {
+        "752": 46,
+        "753": 32,
+        "754": 30,
+        "755": 29,
+        "756": 25,
+        "757": 37,
+        "758": 32,
+        "759": 93,
+        "760": 103
+      },
+      "pre_existing_overflow": {
+        "759": "93 rows, only 50 load (43 silently dropped today)",
+        "760": "103 rows, only 50 load (53 silently dropped today)"
+      }
+    },
+    "upstream_sites": 165,
+    "upstream_sites_in_existing_zones": 159,
+    "delivered_pieces": 231,
+    "reused_collector_rows": 227,
+    "inserted_rows": 4,
+    "inserted": [
+      {
+        "id": 304099750,
+        "zone": "shardslanding",
+        "item": 77423,
+        "comment": "RoF2 Collections 2020752 piece 9/9; upstream site 304098615"
+      },
+      {
+        "id": 304099751,
+        "zone": "crystalshard",
+        "item": 75975,
+        "comment": "RoF2 Collections 2060756 piece 6/8; upstream site 304098832"
+      },
+      {
+        "id": 304099752,
+        "zone": "crystalshard",
+        "item": 75976,
+        "comment": "RoF2 Collections 2060756 piece 7/8; upstream site 304098833"
+      },
+      {
+        "id": 304099753,
+        "zone": "crystalshard",
+        "item": 75977,
+        "comment": "RoF2 Collections 2060756 piece 8/8; upstream site 304098834"
+      }
+    ],
+    "reserved_stalking_fear_rows_kept_free": {
+      "1273": "breedinggrounds",
+      "1354": "chapterhouse",
+      "1412": "crystalshard",
+      "1436": "eastwastesshard",
+      "1455": "eviltree",
+      "1487": "grelleth",
+      "1590": "kaelshard",
+      "1616": "shardslanding",
+      "1636": "xorbb"
+    },
+    "per_zone": [
+      {
+        "zone": "shardslanding",
+        "zoneid": 752,
+        "existing_rows": 45,
+        "reused": 21,
+        "inserted": 1,
+        "after": 46
+      },
+      {
+        "zone": "xorbb",
+        "zoneid": 753,
+        "existing_rows": 32,
+        "reused": 28,
+        "inserted": 0,
+        "after": 32
+      },
+      {
+        "zone": "kaelshard",
+        "zoneid": 754,
+        "existing_rows": 30,
+        "reused": 25,
+        "inserted": 0,
+        "after": 30
+      },
+      {
+        "zone": "eastwastesshard",
+        "zoneid": 755,
+        "existing_rows": 29,
+        "reused": 24,
+        "inserted": 0,
+        "after": 29
+      },
+      {
+        "zone": "crystalshard",
+        "zoneid": 756,
+        "existing_rows": 23,
+        "reused": 22,
+        "inserted": 3,
+        "after": 26
+      },
+      {
+        "zone": "breedinggrounds",
+        "zoneid": 757,
+        "existing_rows": 37,
+        "reused": 28,
+        "inserted": 0,
+        "after": 37
+      },
+      {
+        "zone": "eviltree",
+        "zoneid": 758,
+        "existing_rows": 32,
+        "reused": 31,
+        "inserted": 0,
+        "after": 32
+      },
+      {
+        "zone": "grelleth",
+        "zoneid": 759,
+        "existing_rows": 93,
+        "reused": 24,
+        "inserted": 0,
+        "after": 93
+      },
+      {
+        "zone": "chapterhouse",
+        "zoneid": 760,
+        "existing_rows": 103,
+        "reused": 24,
+        "inserted": 0,
+        "after": 103
+      }
+    ],
+    "coordinates": "upstream files already store DB X,Y,Z order (no Y,X,Z conversion). Reused rows keep their Collector coordinates; the 4 inserted rows use upstream coordinates verbatim.",
+    "load_order_risk": "759/760 already exceed the cap; their 24 pieces sit on the lowest-id Collector rows, the subset the unordered LIMIT 50 most likely returns (PK order). Not guaranteed by SQL; click one piece per zone after a reload."
+  },
+  "sets": [
+    {
+      "achievement_id": 2000752,
+      "name": "A Tracker's Guide to Shard's Landing (Shard's Landing)",
+      "zone": "shardslanding",
+      "pieces": 13,
+      "criteria_rows": 13,
+      "ground_sites": 13,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2000753,
+      "name": "Mementos of the Fallen (Valley of King Xorbb)",
+      "zone": "xorbb",
+      "pieces": 10,
+      "criteria_rows": 10,
+      "ground_sites": 10,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2000754,
+      "name": "101 Ways to Keep Your Chin Warm (Kael Drakkel)",
+      "zone": "kaelshard",
+      "pieces": 8,
+      "criteria_rows": 8,
+      "ground_sites": 0,
+      "acquisition": "corpse-loot (deferred)",
+      "enabled_after": false
+    },
+    {
+      "achievement_id": 2000755,
+      "name": "Glimpses of Nightmare (Zeixshi-Kar's Awakening)",
+      "zone": "eastwastesshard",
+      "pieces": 8,
+      "criteria_rows": 8,
+      "ground_sites": 0,
+      "acquisition": "corpse-loot (deferred)",
+      "enabled_after": false
+    },
+    {
+      "achievement_id": 2000756,
+      "name": "Crystal Tchotchkes (The Crystal Caverns)",
+      "zone": "crystalshard",
+      "pieces": 8,
+      "criteria_rows": 8,
+      "ground_sites": 0,
+      "acquisition": "corpse-loot (deferred)",
+      "enabled_after": false
+    },
+    {
+      "achievement_id": 2000757,
+      "name": "Life-size Fossils (The Breeding Grounds)",
+      "zone": "breedinggrounds",
+      "pieces": 10,
+      "criteria_rows": 10,
+      "ground_sites": 10,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2000758,
+      "name": "Nature's Corrupted Candy (Evantil, the Vile Oak)",
+      "zone": "eviltree",
+      "pieces": 8,
+      "criteria_rows": 8,
+      "ground_sites": 8,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2000759,
+      "name": "Delicious Meats (Grelleth's Palace)",
+      "zone": "grelleth",
+      "pieces": 8,
+      "criteria_rows": 8,
+      "ground_sites": 0,
+      "acquisition": "corpse-loot (deferred)",
+      "enabled_after": false
+    },
+    {
+      "achievement_id": 2000760,
+      "name": "Dem Bones (Chapterhouse of the Fallen)",
+      "zone": "chapterhouse",
+      "pieces": 8,
+      "criteria_rows": 8,
+      "ground_sites": 0,
+      "acquisition": "corpse-loot (deferred)",
+      "enabled_after": false
+    },
+    {
+      "achievement_id": 2020752,
+      "name": "Signs of Madness (Shard's Landing)",
+      "zone": "shardslanding",
+      "pieces": 9,
+      "criteria_rows": 9,
+      "ground_sites": 9,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2020753,
+      "name": "Gelatinous Geometry (Valley of King Xorbb)",
+      "zone": "xorbb",
+      "pieces": 9,
+      "criteria_rows": 9,
+      "ground_sites": 0,
+      "acquisition": "corpse-loot (deferred)",
+      "enabled_after": false
+    },
+    {
+      "achievement_id": 2020754,
+      "name": "Icy Artifacts (Kael Drakkel)",
+      "zone": "kaelshard",
+      "pieces": 9,
+      "criteria_rows": 9,
+      "ground_sites": 9,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2020755,
+      "name": "It Attracts All Kinds (Zeixshi-Kar's Awakening)",
+      "zone": "eastwastesshard",
+      "pieces": 8,
+      "criteria_rows": 8,
+      "ground_sites": 8,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2020756,
+      "name": "Hairy and Scary (The Crystal Caverns)",
+      "zone": "crystalshard",
+      "pieces": 9,
+      "criteria_rows": 9,
+      "ground_sites": 9,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2020757,
+      "name": "The Smellier the Better (The Breeding Grounds)",
+      "zone": "breedinggrounds",
+      "pieces": 10,
+      "criteria_rows": 10,
+      "ground_sites": 0,
+      "acquisition": "corpse-loot (deferred)",
+      "enabled_after": false
+    },
+    {
+      "achievement_id": 2020758,
+      "name": "Icky, Sticky, and Squishy (Evantil, the Vile Oak)",
+      "zone": "eviltree",
+      "pieces": 12,
+      "criteria_rows": 12,
+      "ground_sites": 12,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2020759,
+      "name": "One Pig's Trash (Grelleth's Palace)",
+      "zone": "grelleth",
+      "pieces": 8,
+      "criteria_rows": 8,
+      "ground_sites": 8,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2020760,
+      "name": "Death isn't Easily Undone (Chapterhouse of the Fallen)",
+      "zone": "chapterhouse",
+      "pieces": 8,
+      "criteria_rows": 8,
+      "ground_sites": 8,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2040753,
+      "name": "Unrestrained Science (Valley of King Xorbb)",
+      "zone": "xorbb",
+      "pieces": 9,
+      "criteria_rows": 9,
+      "ground_sites": 9,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2040754,
+      "name": "A Faerie Fun Party (Kael Drakkel)",
+      "zone": "kaelshard",
+      "pieces": 8,
+      "criteria_rows": 8,
+      "ground_sites": 8,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2040755,
+      "name": "Gildorn: Madman or Visionary? (Zeixshi-Kar's Awakening)",
+      "zone": "eastwastesshard",
+      "pieces": 8,
+      "criteria_rows": 8,
+      "ground_sites": 8,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2040756,
+      "name": "Coldain's Last Stand (The Crystal Caverns)",
+      "zone": "crystalshard",
+      "pieces": 8,
+      "criteria_rows": 8,
+      "ground_sites": 8,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2040757,
+      "name": "Blessings of the Icewing (The Breeding Grounds)",
+      "zone": "breedinggrounds",
+      "pieces": 9,
+      "criteria_rows": 9,
+      "ground_sites": 9,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2040758,
+      "name": "Remnants of a Lost Life (Evantil, the Vile Oak)",
+      "zone": "eviltree",
+      "pieces": 8,
+      "criteria_rows": 8,
+      "ground_sites": 0,
+      "acquisition": "corpse-loot (deferred)",
+      "enabled_after": false
+    },
+    {
+      "achievement_id": 2040759,
+      "name": "Dirty Robotics (Grelleth's Palace)",
+      "zone": "grelleth",
+      "pieces": 8,
+      "criteria_rows": 8,
+      "ground_sites": 8,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2040760,
+      "name": "Unfinished Business (Chapterhouse of the Fallen)",
+      "zone": "chapterhouse",
+      "pieces": 8,
+      "criteria_rows": 8,
+      "ground_sites": 8,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2060753,
+      "name": "Minotaur Warfare (Valley of King Xorbb)",
+      "zone": "xorbb",
+      "pieces": 9,
+      "criteria_rows": 9,
+      "ground_sites": 9,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2060754,
+      "name": "Prime Predators (Kael Drakkel)",
+      "zone": "kaelshard",
+      "pieces": 8,
+      "criteria_rows": 8,
+      "ground_sites": 8,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2060755,
+      "name": "Weapons of War (Zeixshi-Kar's Awakening)",
+      "zone": "eastwastesshard",
+      "pieces": 8,
+      "criteria_rows": 8,
+      "ground_sites": 8,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2060756,
+      "name": "Gross Popsicles (The Crystal Caverns)",
+      "zone": "crystalshard",
+      "pieces": 8,
+      "criteria_rows": 8,
+      "ground_sites": 8,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2060757,
+      "name": "Corruption Catalogued (The Breeding Grounds)",
+      "zone": "breedinggrounds",
+      "pieces": 9,
+      "criteria_rows": 9,
+      "ground_sites": 9,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2060758,
+      "name": "Gnomish Gizmos (Evantil, the Vile Oak)",
+      "zone": "eviltree",
+      "pieces": 11,
+      "criteria_rows": 11,
+      "ground_sites": 11,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2060759,
+      "name": "Resilient Nature (Grelleth's Palace)",
+      "zone": "grelleth",
+      "pieces": 8,
+      "criteria_rows": 8,
+      "ground_sites": 8,
+      "acquisition": "ground",
+      "enabled_after": true
+    },
+    {
+      "achievement_id": 2060760,
+      "name": "Smite Makes Right (Chapterhouse of the Fallen)",
+      "zone": "chapterhouse",
+      "pieces": 8,
+      "criteria_rows": 8,
+      "ground_sites": 8,
+      "acquisition": "ground",
+      "enabled_after": true
+    }
+  ],
+  "metas": [
+    {
+      "achievement_id": 2080752,
+      "name": "At the Source (Shard's Landing)",
+      "criteria_rows": 4,
+      "enabled_after": false,
+      "reason": "each of the nine zone metas requires at least one loot-only set in its zone"
+    },
+    {
+      "achievement_id": 2080753,
+      "name": "Eye Won! (Valley of King Xorbb)",
+      "criteria_rows": 4,
+      "enabled_after": false,
+      "reason": "each of the nine zone metas requires at least one loot-only set in its zone"
+    },
+    {
+      "achievement_id": 2080754,
+      "name": "Chilling with the Giants (Kael Drakkel)",
+      "criteria_rows": 4,
+      "enabled_after": false,
+      "reason": "each of the nine zone metas requires at least one loot-only set in its zone"
+    },
+    {
+      "achievement_id": 2080755,
+      "name": "Heralds of War (Zeixshi-Kar's Awakening)",
+      "criteria_rows": 4,
+      "enabled_after": false,
+      "reason": "each of the nine zone metas requires at least one loot-only set in its zone"
+    },
+    {
+      "achievement_id": 2080756,
+      "name": "Down to the Last Dwarf (The Crystal Caverns)",
+      "criteria_rows": 4,
+      "enabled_after": false,
+      "reason": "each of the nine zone metas requires at least one loot-only set in its zone"
+    },
+    {
+      "achievement_id": 2080757,
+      "name": "Digging for Dragons (The Breeding Grounds)",
+      "criteria_rows": 4,
+      "enabled_after": false,
+      "reason": "each of the nine zone metas requires at least one loot-only set in its zone"
+    },
+    {
+      "achievement_id": 2080758,
+      "name": "Nature is Weird (Evantil, the Vile Oak)",
+      "criteria_rows": 4,
+      "enabled_after": false,
+      "reason": "each of the nine zone metas requires at least one loot-only set in its zone"
+    },
+    {
+      "achievement_id": 2080759,
+      "name": "This Little Piggy (Grelleth's Palace)",
+      "criteria_rows": 4,
+      "enabled_after": false,
+      "reason": "each of the nine zone metas requires at least one loot-only set in its zone"
+    },
+    {
+      "achievement_id": 2080760,
+      "name": "Death is Only the Beginning (Chapterhouse of the Fallen)",
+      "criteria_rows": 4,
+      "enabled_after": false,
+      "reason": "each of the nine zone metas requires at least one loot-only set in its zone"
+    }
+  ],
+  "achievements_enabled": {
+    "count": 26,
+    "ids": [
+      2000752,
+      2000753,
+      2000757,
+      2000758,
+      2020752,
+      2020754,
+      2020755,
+      2020756,
+      2020758,
+      2020759,
+      2020760,
+      2040753,
+      2040754,
+      2040755,
+      2040756,
+      2040757,
+      2040759,
+      2040760,
+      2060753,
+      2060754,
+      2060755,
+      2060756,
+      2060757,
+      2060758,
+      2060759,
+      2060760
+    ],
+    "still_disabled": {
+      "loot_only_sets": [
+        {
+          "id": 2000754,
+          "name": "101 Ways to Keep Your Chin Warm (Kael Drakkel)",
+          "zone": "kaelshard"
+        },
+        {
+          "id": 2000755,
+          "name": "Glimpses of Nightmare (Zeixshi-Kar's Awakening)",
+          "zone": "eastwastesshard"
+        },
+        {
+          "id": 2000756,
+          "name": "Crystal Tchotchkes (The Crystal Caverns)",
+          "zone": "crystalshard"
+        },
+        {
+          "id": 2000759,
+          "name": "Delicious Meats (Grelleth's Palace)",
+          "zone": "grelleth"
+        },
+        {
+          "id": 2000760,
+          "name": "Dem Bones (Chapterhouse of the Fallen)",
+          "zone": "chapterhouse"
+        },
+        {
+          "id": 2020753,
+          "name": "Gelatinous Geometry (Valley of King Xorbb)",
+          "zone": "xorbb"
+        },
+        {
+          "id": 2020757,
+          "name": "The Smellier the Better (The Breeding Grounds)",
+          "zone": "breedinggrounds"
+        },
+        {
+          "id": 2040758,
+          "name": "Remnants of a Lost Life (Evantil, the Vile Oak)",
+          "zone": "eviltree"
+        }
+      ],
+      "metas": [
+        2080752,
+        2080753,
+        2080754,
+        2080755,
+        2080756,
+        2080757,
+        2080758,
+        2080759,
+        2080760
+      ]
+    }
+  },
+  "gaps": [
+    {
+      "kind": "acquisition_channel_loot",
+      "ids": [
+        2000754,
+        2000755,
+        2000756,
+        2000759,
+        2000760,
+        2020753,
+        2020757,
+        2040758
+      ],
+      "criteria_inserted": true,
+      "detail": "Corpse-loot-only sets: upstream 60-MAY binds 12 loottables/lootdrops and 85 lootdrop_entries to named NPCs. EQS raises EventType::Collect only from Handle_OP_ClickObject on a ground spawn (zone/client_packet.cpp:5717-5758), so a looted piece registered from inventory awards nothing. The sets and their zone metas stay disabled until Collect-on-ItemVerify exists."
+    },
+    {
+      "kind": "zone_absent",
+      "ids": [
+        763,
+        764
+      ],
+      "detail": "Chelsith Reborn (763) does not exist here -- zoneidnumber 763 is phinterior6a3 (House Interior, expansion 17); Plane of Shadow (764) is absent. Excludes the 9 April sets (2076310,2076320,2076330,2076340,2076360,2076410,2076420,2076430,2076440) and their 3 metas."
+    },
+    {
+      "kind": "criteria_only_in_upstream_full_sql",
+      "ids": [
+        2076300,
+        2076360,
+        2076400
+      ],
+      "detail": "April-zone achievements have components here (4 each) but upstream's criteria for them live only in their full.sql seed, not in the numbered migrations; 2076360 'Dark Secrets' maps only seq 3-4 in the may files (items 81440/81441). Cannot be regenerated from a named upstream file, so untouched."
+    },
+    {
+      "kind": "entitlement_gate",
+      "ids": [
+        2090755
+      ],
+      "detail": "Stalking Fear (9 red pieces 77518-77526 plus one component_type 3 row) is bound to the Rain of Fear Collector's Edition account entitlement in upstream C++. Upstream 50-MAY reuses nine live Collector rows for it (1616,1636,1590,1436,1412,1273,1455,1487,1354); this batch keeps those rows free."
+    },
+    {
+      "kind": "meta_dependencies",
+      "ids": [
+        2090752,
+        2090753,
+        2090754
+      ],
+      "detail": "RoF meta achievements depend on the April metas and/or Stalking Fear; not enabled."
+    },
+    {
+      "kind": "pooled_ground_table_absent",
+      "ids": [
+        "ground_spawn_collectibles"
+      ],
+      "detail": "00-MAY-COLLECTIONS-GROUND-POOL-SCHEMA.sql creates ground_spawn_collectibles; EQS has no such table and no loader that reads it. Fixed-spawn adaptation used instead."
+    },
+    {
+      "kind": "ground_loader_cap",
+      "ids": [
+        759,
+        760
+      ],
+      "detail": "50 ground-spawn rows per zone is a pre-existing engine limit; 759/760 already overflow. Fixing needs C++ (raise LIMIT and GroundSpawns::spawn size, or implement the pool loader)."
+    },
+    {
+      "kind": "rewards_and_titles",
+      "ids": [],
+      "detail": "69 upstream reward bindings not imported: 64 rewards (304098553-304098616: XP 16,610,406 / 18,414,643, item rewards 133832/133835/133843/133879/133891/133893/133896/55751/55752/55753, title reward 304098390 'the Fearchaser') plus 66 reward_source_entries. The 26 enabled sets therefore pay no XP yet; v539's two sets still pay 16,610,406."
+    },
+    {
+      "kind": "loot_sets_visible_but_disabled",
+      "ids": [
+        2000754,
+        2000755,
+        2000756,
+        2000759,
+        2000760,
+        2020753,
+        2020757,
+        2040758
+      ],
+      "detail": "Criteria were still inserted for the eight loot-only sets (67 rows) so a later enable is one UPDATE, but the achievements stay disabled to avoid exposing permanently uncompletable goals."
+    }
+  ],
+  "verification": {
+    "preimage_measured": {
+      "zones version=0 expansion=19 zoneidnumber 752-760": 9,
+      "achievements (34 sets)": 34,
+      "achievements (9 metas)": 9,
+      "achievement_components type1 (34 sets)": 298,
+      "achievement_components type1 (9 metas)": 36,
+      "achievement_criteria block 304099400-304099733": 0,
+      "achievement_criteria for the 43 achievements": 0,
+      "items id IN (373)": 373,
+      "items id IN (373) itemtype=11": 373,
+      "v539 items itemtype=66": 16,
+      "reused Collector rows matching preimage": 227,
+      "inserted row ids present": 0,
+      "enabled ground sets": 0,
+      "enabled loot sets": 0,
+      "enabled metas": 0,
+      "ground rows 752 / 756": "45 / 23"
+    },
+    "post_apply_expected": {
+      "items_retyped": 373,
+      "criteria_rows": 334,
+      "collect_criteria": 298,
+      "meta_criteria": 36,
+      "ground_sites": 231,
+      "reused_sites": 227,
+      "inserted_sites": 4,
+      "sets_enabled": 26,
+      "loot_sets_enabled": 0,
+      "metas_enabled": 0
+    },
+    "queries": [
+      "SELECT COUNT(*) FROM items WHERE itemtype=66 AND id IN (<373 ids>); -- 373",
+      "SELECT COUNT(*) FROM achievement_criteria WHERE id BETWEEN 304099400 AND 304099733; -- 334",
+      "SELECT COUNT(*) FROM ground_spawns WHERE comment LIKE 'RoF2 Collections %' AND version IN (-1,0); -- 231",
+      "SELECT COUNT(*) FROM achievements WHERE id IN (<26 ids>) AND enabled=1; -- 26"
+    ]
+  },
+  "manifest_entry_proposal": {
+    "version": 546,
+    "description": "20261212_collections_full_v546",
+    "check": "SELECT 'present' FROM achievement_criteria WHERE id = 304099733 AND achievement_id = 2080760 AND event_type = 11 LIMIT 1",
+    "condition": "empty",
+    "match": "",
+    "sql_constant": "kCollectionsFullV546 (common/database/collections_migrations.inc, generated from the utils/sql twin)",
+    "content_schema_update": false
+  },
+  "receipt_draft": {
+    "path": "utils/sql/receipts/546_20261212_collections_full_v546.json",
+    "version": 546,
+    "description": "20261212_collections_full_v546",
+    "db_stamp_before": 544,
+    "source": "docs/upstream-content-port-plan.md Phase 1; nightstalker6669/EQEmu-Database @ 4ed48b87 rof2-collections + rof2-may-collections",
+    "forward_sha256": "c4775ad9008b96c24f0771b99e88f9fe46f8f2fce8be1e0709e3b30a5c51a1e4",
+    "rollback_sha256": "f2864018b54ffdad3ca40e7f84454bc7679d21c08b0bf90365b92f0151761040",
+    "changes": {
+      "items_retyped": 373,
+      "criteria_rows": 334,
+      "ground_sites": 231,
+      "collector_rows_reused": 227,
+      "ground_rows_inserted": 4,
+      "achievements_enabled": 26
+    },
+    "verification_result": "to be filled at apply time from the verification SELECT block"
+  },
+  "risks": [
+    "Ground-spawn load order in zones 759/760 is not guaranteed by SQL (unordered LIMIT 50); the 24 pieces per zone sit on the lowest Collector ids, but click one piece in each zone after a zone reload.",
+    "itemtype 66 retyping also covers pieces of the deferred loot-only and April sets; they become collectible-typed but unreachable until those batches land (same trade-off v539 made for Alaran in Chains).",
+    "Running zones cache achievements, criteria and ground spawns at boot: no effect until a zone reload/restart. No restart was performed.",
+    "The 4 inserted ground rows use upstream coordinates; in-game collision was not verified.",
+    "The batch is additive but not transactional across statements (multi-statement script, autocommit); the guard plus postcondition tables fail closed, and the rollback twin restores the exact preimage."
+  ]
+}

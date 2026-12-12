@@ -1,0 +1,1015 @@
+{
+  "schema": "phase2_void_fg_diff/v1",
+  "migration": "20261212_sod_void_fg_v548",
+  "phase": "Phase 2 - SoD Void F/G reconciled with v542 (upstream nightstalker6669/EQEmu-Database)",
+  "generated_at": "2026-12-12",
+  "plan_of_record": "Release-NMS-Server/docs/upstream-content-port-plan.md section 3 (Phase 2)",
+  "upstream": {
+    "repo": "nightstalker6669/EQEmu-Database",
+    "release_tags": [
+      "peq-rof2-2026-12-11-sod-void-f",
+      "peq-rof2-2026-12-11-sod-void-g"
+    ],
+    "catalogs": {
+      "void_f": {
+        "statements": 92,
+        "preimage_guards": 188
+      },
+      "void_g": {
+        "statements": 157,
+        "preimage_guards": 238
+      }
+    },
+    "files": {
+      "upstream:nightstalker6669/EQEmu-Database/migrations/sod-void-f/VOID-F-CATALOG.sql": "d57e197a564b25cfcc29bedb2b914313a1c6f1e2a4dcc8163c43a09e22d7d88a",
+      "upstream:nightstalker6669/EQEmu-Database/migrations/sod-void-g/VOID-G-R63-CATALOG-V2.sql": "caa0e722d98392b2496e0cb4f3733a1f07c2606e22a4d91991557f78b17c0a57",
+      "upstream:nightstalker6669/EQEmu-Database/migrations/sod-void-g/VOID-G-R63-RECEIPT-SCHEMA.sql": "6d40f850020550b9a7f746a73f19183a6b3cf1ee213e68796139ab464a549cf3"
+    }
+  },
+  "live_db": {
+    "engine": "12.3.2-MariaDB",
+    "schema_version": 9332,
+    "custom_version_stamp_on_db": 544,
+    "checked_via": "eqemu MCP run_query (read-only SELECTs only)"
+  },
+  "counts": {
+    "upstream_insert_rows": 249,
+    "present": 0,
+    "inserted": 247,
+    "updated": 0,
+    "skipped": 2,
+    "duplicate_title_collisions": 12,
+    "zone_update_statements_skipped": 4,
+    "receipt_tables_created": 2,
+    "receipt_procedures_created": 0,
+    "player_rows_touched": 0
+  },
+  "tables": {
+    "rule_values": {
+      "upstream_rows": 2,
+      "present": 0,
+      "inserted": 0,
+      "updated": 0,
+      "skipped": 2,
+      "collisions": 0,
+      "note": "SodProgression:EnableVoidFSlice/EnableVoidGSlice skipped: this binary has no SodProgression rule category."
+    },
+    "zone": {
+      "upstream_rows": 8,
+      "present": 0,
+      "inserted": 8,
+      "updated": 0,
+      "skipped": 0,
+      "collisions": 0,
+      "upstream_zone_updates": 4,
+      "updates_emitted": 0,
+      "updates_skipped_already_satisfied": 4,
+      "note": "Instance zone versions 35/36/37/38/41 for oldbloodfield, precipiceofwar, discord, discordtower. The four upstream UPDATE zone SET min_status=0 statements are already satisfied (zones public in EQS) and are not emitted."
+    },
+    "dynamic_zone_templates": {
+      "upstream_rows": 8,
+      "present": 0,
+      "inserted": 8,
+      "updated": 0,
+      "skipped": 0,
+      "collisions": 0
+    },
+    "npc_types": {
+      "upstream_rows": 74,
+      "present": 0,
+      "inserted": 74,
+      "updated": 0,
+      "skipped": 0,
+      "collisions": 0,
+      "inserted_reconstructed": 10,
+      "note": "64 upstream clone rows preserved as clone statements; 10 cache rows reconstructed from stock chest 460580 because upstream base npc 304125103 is absent here."
+    },
+    "spawngroup": {
+      "upstream_rows": 20,
+      "present": 0,
+      "inserted": 20,
+      "updated": 0,
+      "skipped": 0,
+      "collisions": 0
+    },
+    "spawnentry": {
+      "upstream_rows": 20,
+      "present": 0,
+      "inserted": 20,
+      "updated": 0,
+      "skipped": 0,
+      "collisions": 0
+    },
+    "spawn2": {
+      "upstream_rows": 20,
+      "present": 0,
+      "inserted": 20,
+      "updated": 0,
+      "skipped": 0,
+      "collisions": 0
+    },
+    "loottable": {
+      "upstream_rows": 10,
+      "present": 0,
+      "inserted": 10,
+      "updated": 0,
+      "skipped": 0,
+      "collisions": 0
+    },
+    "lootdrop": {
+      "upstream_rows": 10,
+      "present": 0,
+      "inserted": 10,
+      "updated": 0,
+      "skipped": 0,
+      "collisions": 0
+    },
+    "loottable_entries": {
+      "upstream_rows": 10,
+      "present": 0,
+      "inserted": 10,
+      "updated": 0,
+      "skipped": 0,
+      "collisions": 0
+    },
+    "lootdrop_entries": {
+      "upstream_rows": 17,
+      "present": 0,
+      "inserted": 17,
+      "updated": 0,
+      "skipped": 0,
+      "collisions": 0
+    },
+    "tasks": {
+      "upstream_rows": 12,
+      "present": 0,
+      "inserted": 12,
+      "updated": 0,
+      "skipped": 0,
+      "collisions": 12,
+      "inserted_disabled": 12,
+      "duplicate_title_collisions": 12,
+      "note": "All 12 titles already enabled as EQS 303040-303051; upstream rows inserted enabled=0 to avoid duplicate enabled quest line/double rewards."
+    },
+    "task_activities": {
+      "upstream_rows": 32,
+      "present": 0,
+      "inserted": 32,
+      "updated": 0,
+      "skipped": 0,
+      "collisions": 0,
+      "note": "Activities of the disabled mission tasks; harmless while disabled."
+    },
+    "tradeskill_recipe": {
+      "upstream_rows": 1,
+      "present": 0,
+      "inserted": 1,
+      "updated": 0,
+      "skipped": 0,
+      "collisions": 0
+    },
+    "tradeskill_recipe_entries": {
+      "upstream_rows": 5,
+      "present": 0,
+      "inserted": 5,
+      "updated": 0,
+      "skipped": 0,
+      "collisions": 0
+    }
+  },
+  "col_parity": {
+    "dynamic_zone_templates": {
+      "upstream_insert_columns": 17,
+      "live_columns": 22,
+      "missing_in_live": [],
+      "live_only_defaulted": [
+        "dz_switch_id",
+        "compass_zone_id",
+        "compass_x",
+        "compass_y",
+        "compass_z"
+      ]
+    },
+    "spawngroup": {
+      "upstream_insert_columns": 2,
+      "live_columns": 13,
+      "missing_in_live": [],
+      "live_only_defaulted": [
+        "spawn_limit",
+        "dist",
+        "max_x",
+        "min_x",
+        "max_y",
+        "min_y",
+        "delay",
+        "mindelay",
+        "despawn",
+        "despawn_timer",
+        "wp_spawns"
+      ]
+    },
+    "spawnentry": {
+      "upstream_insert_columns": 3,
+      "live_columns": 10,
+      "missing_in_live": [],
+      "live_only_defaulted": [
+        "condition_value_filter",
+        "min_time",
+        "max_time",
+        "min_expansion",
+        "max_expansion",
+        "content_flags",
+        "content_flags_disabled"
+      ]
+    },
+    "spawn2": {
+      "upstream_insert_columns": 9,
+      "live_columns": 19,
+      "missing_in_live": [],
+      "live_only_defaulted": [
+        "variance",
+        "pathgrid",
+        "path_when_zone_idle",
+        "_condition",
+        "cond_value",
+        "animation",
+        "min_expansion",
+        "max_expansion",
+        "content_flags",
+        "content_flags_disabled"
+      ]
+    },
+    "tasks": {
+      "upstream_insert_columns": 18,
+      "live_columns": 29,
+      "missing_in_live": [],
+      "live_only_defaulted": [
+        "duration_code",
+        "cash_reward",
+        "exp_reward",
+        "reward_points",
+        "reward_point_type",
+        "max_level",
+        "level_spread",
+        "faction_reward",
+        "request_timer_group",
+        "request_timer_seconds",
+        "faction_amount"
+      ]
+    },
+    "task_activities": {
+      "upstream_insert_columns": 15,
+      "live_columns": 25,
+      "missing_in_live": [],
+      "live_only_defaulted": [
+        "dz_switch_id",
+        "min_x",
+        "min_y",
+        "min_z",
+        "max_x",
+        "max_y",
+        "max_z",
+        "skill_list",
+        "spell_list",
+        "list_group"
+      ]
+    },
+    "tradeskill_recipe": {
+      "upstream_insert_columns": 9,
+      "live_columns": 16,
+      "missing_in_live": [],
+      "live_only_defaulted": [
+        "notes",
+        "must_learn",
+        "learned_by_item_id",
+        "min_expansion",
+        "max_expansion",
+        "content_flags",
+        "content_flags_disabled"
+      ]
+    },
+    "tradeskill_recipe_entries": {
+      "upstream_insert_columns": 6,
+      "live_columns": 8,
+      "missing_in_live": [],
+      "live_only_defaulted": [
+        "failcount",
+        "salvagecount"
+      ]
+    },
+    "loottable": {
+      "upstream_insert_columns": 2,
+      "live_columns": 10,
+      "missing_in_live": [],
+      "live_only_defaulted": [
+        "mincash",
+        "maxcash",
+        "avgcoin",
+        "done",
+        "min_expansion",
+        "max_expansion",
+        "content_flags",
+        "content_flags_disabled"
+      ]
+    },
+    "lootdrop": {
+      "upstream_insert_columns": 2,
+      "live_columns": 6,
+      "missing_in_live": [],
+      "live_only_defaulted": [
+        "min_expansion",
+        "max_expansion",
+        "content_flags",
+        "content_flags_disabled"
+      ]
+    },
+    "loottable_entries": {
+      "upstream_insert_columns": 6,
+      "live_columns": 6,
+      "missing_in_live": [],
+      "live_only_defaulted": []
+    },
+    "lootdrop_entries": {
+      "upstream_insert_columns": 6,
+      "live_columns": 15,
+      "missing_in_live": [],
+      "live_only_defaulted": [
+        "disabled_chance",
+        "trivial_min_level",
+        "trivial_max_level",
+        "npc_min_level",
+        "npc_max_level",
+        "min_expansion",
+        "max_expansion",
+        "content_flags",
+        "content_flags_disabled"
+      ]
+    },
+    "npc_types": {
+      "upstream_insert_columns": 131,
+      "live_columns": 133,
+      "missing_in_live": [],
+      "live_only_defaulted": [
+        "summon_timer_override",
+        "rare_creature"
+      ]
+    },
+    "zone": {
+      "upstream_insert_columns": 100,
+      "live_columns": 102,
+      "missing_in_live": [],
+      "live_only_defaulted": [
+        "npc_update_range",
+        "max_movement_update_range"
+      ]
+    }
+  },
+  "preimage": {
+    "checks_total": 47,
+    "passed": 47,
+    "failed": 0,
+    "drift": [
+      {
+        "check": "zone.thevoidf (id 401)",
+        "upstream_preimage": "min_status=80",
+        "live": "min_status=0 (public)",
+        "upstream_action": "UPDATE zone SET min_status=0",
+        "ours_action": "none - already at upstream target; update omitted"
+      },
+      {
+        "check": "zone.oldbloodfield (id 265)",
+        "upstream_preimage": "min_status=80",
+        "live": "min_status=0 (public)",
+        "upstream_action": "UPDATE zone SET min_status=0",
+        "ours_action": "none - already at upstream target; update omitted"
+      },
+      {
+        "check": "zone.olddranik (id 267)",
+        "upstream_preimage": "min_status=80",
+        "live": "min_status=0 (public)",
+        "upstream_action": "UPDATE zone SET min_status=0",
+        "ours_action": "none - already at upstream target; update omitted"
+      },
+      {
+        "check": "zone.thevoidg (id 402)",
+        "upstream_preimage": "min_status=80",
+        "live": "min_status=0 (public)",
+        "upstream_action": "UPDATE zone SET min_status=0",
+        "ours_action": "none - already at upstream target; update omitted"
+      },
+      {
+        "check": "zone.discordtower (id 70)",
+        "upstream_preimage": "min_status=80",
+        "live": "min_status=0 (public)",
+        "upstream_action": "none in F/G",
+        "ours_action": "none - EQS already grants public access"
+      },
+      {
+        "check": "zone.precipiceofwar (id 298)",
+        "upstream_preimage": "min_status=80",
+        "live": "min_status=0 (public)",
+        "upstream_action": "none in F/G",
+        "ours_action": "none - EQS already grants public access"
+      },
+      {
+        "check": "merchantlist slot 464000/68 vs 15",
+        "upstream_preimage": "slot=68 item=118630 cost=195",
+        "live": "slot=15 item=118630 cost=195",
+        "upstream_action": "none (guard only)",
+        "ours_action": "none - see merchant_reconciliation"
+      },
+      {
+        "check": "merchantlist slot 465000/19 vs 26",
+        "upstream_preimage": "slot=19 item=119452 cost=165",
+        "live": "slot=26 item=119452 cost=165",
+        "upstream_action": "none (guard only)",
+        "ours_action": "none - see merchant_reconciliation"
+      },
+      {
+        "check": "npc_types 304125103 (cache template)",
+        "upstream_preimage": "present",
+        "live": "absent",
+        "upstream_action": "none (created by earlier upstream full.sql lineage)",
+        "ours_action": "reconstructed the 10 dependent cache actors from stock chest 460580"
+      }
+    ],
+    "check_rows": [
+      {
+        "check": "schema.tables_present",
+        "expected": 19,
+        "actual": 19,
+        "pass": true
+      },
+      {
+        "check": "schema.npc_types_columns",
+        "expected": 131,
+        "actual": 131,
+        "pass": true
+      },
+      {
+        "check": "schema.zone_columns",
+        "expected": 100,
+        "actual": 100,
+        "pass": true
+      },
+      {
+        "check": "pre.zone_clone_bases",
+        "expected": 4,
+        "actual": 4,
+        "pass": true
+      },
+      {
+        "check": "pre.zone_void_public",
+        "expected": 7,
+        "actual": 7,
+        "pass": true
+      },
+      {
+        "check": "pre.zone_capstone_public",
+        "expected": 4,
+        "actual": 4,
+        "pass": true
+      },
+      {
+        "check": "pre.zone_discordtower_public",
+        "expected": 1,
+        "actual": 1,
+        "pass": true
+      },
+      {
+        "check": "pre.npc_clone_bases",
+        "expected": 22,
+        "actual": 22,
+        "pass": true
+      },
+      {
+        "check": "pre.npc_cache_base",
+        "expected": 1,
+        "actual": 1,
+        "pass": true
+      },
+      {
+        "check": "pre.items_required",
+        "expected": 39,
+        "actual": 39,
+        "pass": true
+      },
+      {
+        "check": "pre.item_118630",
+        "expected": 1,
+        "actual": 1,
+        "pass": true
+      },
+      {
+        "check": "pre.item_119452",
+        "expected": 1,
+        "actual": 1,
+        "pass": true
+      },
+      {
+        "check": "pre.item_88343",
+        "expected": 1,
+        "actual": 1,
+        "pass": true
+      },
+      {
+        "check": "pre.item_88337",
+        "expected": 1,
+        "actual": 1,
+        "pass": true
+      },
+      {
+        "check": "pre.item_37767",
+        "expected": 1,
+        "actual": 1,
+        "pass": true
+      },
+      {
+        "check": "pre.merchant_464000_twincast",
+        "expected": 1,
+        "actual": 1,
+        "pass": true
+      },
+      {
+        "check": "pre.merchant_465000_mindfreeze",
+        "expected": 1,
+        "actual": 1,
+        "pass": true
+      },
+      {
+        "check": "pre.merchant_no_early_twincast",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "pre.alternate_currency_chronobine",
+        "expected": 1,
+        "actual": 1,
+        "pass": true
+      },
+      {
+        "check": "pre.alternate_currency_crystals",
+        "expected": 2,
+        "actual": 2,
+        "pass": true
+      },
+      {
+        "check": "pre.door_tower",
+        "expected": 1,
+        "actual": 1,
+        "pass": true
+      },
+      {
+        "check": "pre.spawn2_preimages",
+        "expected": 11,
+        "actual": 11,
+        "pass": true
+      },
+      {
+        "check": "pre.canonical_titles",
+        "expected": 12,
+        "actual": 12,
+        "pass": true
+      },
+      {
+        "check": "pre.canonical_titles_enabled",
+        "expected": 12,
+        "actual": 12,
+        "pass": true
+      },
+      {
+        "check": "pre.rule_sod_absent",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "pre.receipt_tables_state",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "cov.npc_types",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "cov.zone",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "cov.dynamic_zone_templates",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "cov.spawn2",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "cov.spawngroup",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "cov.spawnentry",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "cov.tasks",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "cov.task_activities",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "cov.loottable",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "cov.lootdrop",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "cov.loottable_entries",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "cov.lootdrop_entries",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "cov.tradeskill_recipe",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "cov.tradeskill_recipe_entries",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "pre.upstream_tasks_not_enabled",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "pre.upstream_tasks_no_character_tasks",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "pre.upstream_tasks_no_task_timers",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "pre.upstream_tasks_no_reward_instances",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "pre.upstream_tasks_no_shared_tasks",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "pre.upstream_tasks_no_completions",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      },
+      {
+        "check": "pre.upstream_tasks_no_shared_completions",
+        "expected": 0,
+        "actual": 0,
+        "pass": true
+      }
+    ]
+  },
+  "postconditions": [
+    {
+      "check": "post.npc_types",
+      "expected": 74
+    },
+    {
+      "check": "post.zone",
+      "expected": 8
+    },
+    {
+      "check": "post.dynamic_zone_templates",
+      "expected": 8
+    },
+    {
+      "check": "post.spawngroup",
+      "expected": 20
+    },
+    {
+      "check": "post.spawnentry",
+      "expected": 20
+    },
+    {
+      "check": "post.spawn2",
+      "expected": 20
+    },
+    {
+      "check": "post.tasks",
+      "expected": 12
+    },
+    {
+      "check": "post.task_activities",
+      "expected": 32
+    },
+    {
+      "check": "post.tradeskill_recipe",
+      "expected": 1
+    },
+    {
+      "check": "post.tradeskill_recipe_entries",
+      "expected": 5
+    },
+    {
+      "check": "post.loottable",
+      "expected": 10
+    },
+    {
+      "check": "post.lootdrop",
+      "expected": 10
+    },
+    {
+      "check": "post.loottable_entries",
+      "expected": 10
+    },
+    {
+      "check": "post.lootdrop_entries",
+      "expected": 17
+    },
+    {
+      "check": "post.tasks_disabled",
+      "expected": 12
+    },
+    {
+      "check": "post.canonical_titles_enabled",
+      "expected": 12
+    },
+    {
+      "check": "post.receipt_tables_present",
+      "expected": 2
+    },
+    {
+      "check": "post.merchant_464000_twincast_unique",
+      "expected": 1
+    },
+    {
+      "check": "post.merchant_464000_twincast_row",
+      "expected": 1
+    },
+    {
+      "check": "post.merchant_465000_mindfreeze_unique",
+      "expected": 1
+    },
+    {
+      "check": "post.merchant_465000_mindfreeze_row",
+      "expected": 1
+    },
+    {
+      "check": "post.chronobine_reward_303046",
+      "expected": 1
+    },
+    {
+      "check": "post.rule_sod_absent",
+      "expected": 0
+    },
+    {
+      "check": "post.npc_cache_reconstructed",
+      "expected": 10
+    },
+    {
+      "check": "post.zone_void_public",
+      "expected": 7
+    }
+  ],
+  "merchant_reconciliation": {
+    "note": "Upstream F/G contain no merchantlist INSERTs. The upstream guards assert existing Chronobine offers; EQS v462 already sells both spells. Nothing is overwritten -- item+cost+merchant+currency all match, only slot differs.",
+    "rows": [
+      {
+        "merchantid": 464000,
+        "item": 118630,
+        "name": "Spell: Twincast",
+        "upstream_guard": "Void F guard 9",
+        "upstream_expect": {
+          "slot": 68,
+          "alt_currency_cost": 195,
+          "min_status": 0
+        },
+        "live": {
+          "slot": 15,
+          "alt_currency_cost": 195,
+          "min_status": 0
+        },
+        "action": "none",
+        "reason": "same merchant/item/cost/currency; slot differs only (v462 economy slot)."
+      },
+      {
+        "merchantid": 465000,
+        "item": 119452,
+        "name": "Spell: Mindfreeze",
+        "upstream_guard": "Void G guard 4",
+        "upstream_expect": {
+          "slot": 19,
+          "alt_currency_cost": 165,
+          "min_status": 0
+        },
+        "live": {
+          "slot": 26,
+          "alt_currency_cost": 165,
+          "min_status": 0
+        },
+        "action": "none",
+        "reason": "same merchant/item/cost/currency; slot differs only (v462 economy slot)."
+      },
+      {
+        "merchantid": "459000-463000",
+        "item": 118630,
+        "upstream_guard": "Void F guard 10",
+        "upstream_expect": "absent",
+        "live": "absent",
+        "action": "none"
+      },
+      {
+        "merchantid": "461000/462000/463000",
+        "item": 119452,
+        "upstream_guard": "none (no negative guard)",
+        "upstream_expect": "not asserted",
+        "live": "165 Chronobines at slots 36/49/47",
+        "action": "none",
+        "reason": "pre-existing EQS Void C/D/E Chronobine offer; upstream does not forbid it; kept so the drainage economy is unchanged."
+      }
+    ],
+    "chronobines": {
+      "alternate_currency_id": 15,
+      "item_id": 103000,
+      "note": "Chronobine currency definition present and unchanged.",
+      "canonical_reward": {
+        "tasks": "303040-303051",
+        "reward_points": 10,
+        "reward_point_type": 15
+      },
+      "upstream_reward": {
+        "task": "304126007 You Pay the Price",
+        "reward_points": 30
+      },
+      "decision": "Keep EQS 10-Chronobine canonical reward; upstream 30 lives only on the disabled duplicate row."
+    }
+  },
+  "reconstructed_content": {
+    "npc_ids": [
+      304126143,
+      304126148,
+      304126153,
+      304126158,
+      304126163,
+      304126168,
+      304126173,
+      304126178,
+      304126183,
+      304126188
+    ],
+    "upstream_base": "npc_types 304125103 a_corrupted_temple_cache (absent in EQS; only in upstream earlier full.sql lineage)",
+    "substitute_base": "npc_types 460580 Treasure_of_Breakneck (stock chest; same template v542 used for Treasure_of_Lord_Brekt 478772)",
+    "preserved_fields": [
+      "level=100",
+      "class=62",
+      "hp=1",
+      "bodytype=33",
+      "race=378",
+      "loottable_id=304126540..304126549",
+      "npc_faction_id=0",
+      "npc_spells_id=0",
+      "merchant_id=0"
+    ],
+    "approximate_fields": [
+      "texture/helmtexture/size/special_abilities inherited from 460580 instead of the unavailable upstream base"
+    ],
+    "risk": "cache actors are interaction-only (loot container); verify chest click/ loot once Tower event scripts land"
+  },
+  "decisions": [
+    "Additive only: all content uses explicit ids in the upstream-reserved 304126xxx / 92119x space; pre-existing rows are never updated or deleted.",
+    "Upstream INSERT...SELECT clone rows are preserved in clone form, guarded by NOT EXISTS, so imported actors inherit EQS base-row state for inherited columns.",
+    "The 10 sealed-cache actors are reconstructed from stock chest 460580 (upstream base 304125103 absent here).",
+    "The 12 upstream mission/raid tasks are inserted with enabled=0: their titles are the live EQS 303040-303051 chain (same 428xx rewards, live quest wiring); enabling both would double rewards and duplicate quest lines.",
+    "rule_values SodProgression rows are skipped (no SodProgression rule category in this binary).",
+    "The four upstream UPDATE zone SET min_status=0 statements are not emitted: EQS zones are already public, so the updates are already satisfied.",
+    "Merchant/economy rows are never rewritten; upstream guard semantics are already met by EQS v462 Chronobine rows with different slot numbers.",
+    "Receipt schema ships as plain tables + indexes; the stored procedure is deliberately omitted with the owed code half."
+  ],
+  "idempotency": {
+    "cleanup_block": "DELETE by exact owned ids before inserts (mirrors v540-v545 batches)",
+    "clone_rows": "INSERT ... SELECT ... WHERE NOT EXISTS(target id)",
+    "literal_rows": "INSERT ... ON DUPLICATE KEY UPDATE pk = pk",
+    "guards": "coverage checks use GREATEST(count-N,0) so a re-run passes",
+    "task_state_guards": [
+      "no enabled rows in target task ids",
+      "no character_tasks / character_task_timers / character_task_reward_instances / shared_tasks / completed_tasks / completed_shared_tasks rows for target task ids"
+    ],
+    "receipt_ddl": "CREATE TABLE IF NOT EXISTS"
+  },
+  "player_safety": {
+    "deletes": "owned-id cleanup only, before the content inserts; targets are upstream-reserved empty ids and are proven empty-or-ours by the coverage guards",
+    "updates": "none",
+    "player_rows": "none touched; task-state prechecks fail the batch if any player row references the target task ids",
+    "rollback": "deletes exactly the inserted id blocks; drops receipt tables with an explicit warning about recorded raid receipts"
+  },
+  "validation": {
+    "method": "static validation + read-only SELECT checks; the batch was NOT executed (task is READ ONLY on the live DB); EXPLAIN INSERT is blocked by the eqemu MCP keyword policy",
+    "statements_total": "see files",
+    "insert_values_statements": 161,
+    "insert_select_statements": 82,
+    "create_table_statements": 2,
+    "guard_temp_statements": 7,
+    "cleanup_delete_statements": 14,
+    "unknown_identifiers": 0,
+    "column_arity_mismatches": 0
+  },
+  "files": {
+    "forward": {
+      "path": "Release-NMS-Server/utils/sql/20261212_sod_void_fg_v548.sql",
+      "sha256": "18dac942451dc6cacf737c873dafc32566d4efb45a5ca719440547d949d9f9ea",
+      "bytes": 360691
+    },
+    "rollback": {
+      "path": "Release-NMS-Server/utils/sql/20261212_sod_void_fg_v548_rollback.sql",
+      "sha256": "ad1ca160c9389ff1908bedc82cf15dff1b6be68eef6e72c6efff9803ed8fc9c4",
+      "bytes": 4190
+    }
+  },
+  "manifest_entry_proposal": {
+    "version": 548,
+    "description": "20261212_sod_void_fg_v548",
+    "check": "SELECT 1 FROM npc_types WHERE id = 304126185 AND `name` = 'Lord_Brekt' AND `level` = 90 LIMIT 1",
+    "condition": "empty",
+    "match": "",
+    "content_schema_update": false,
+    "sql_symbol": "kSodVoidFgV548",
+    "sql_raw_delimiter": "SODVOIDFG548",
+    "twin_file": "utils/sql/20261212_sod_void_fg_v548.sql",
+    "note": "Check returns a row only after this batch applies. Condition 'empty' means the migration RUNS while the check result is empty (before apply) and is skipped once the row exists."
+  },
+  "verification_sql": [
+    "SELECT COUNT(*) AS zones FROM zone WHERE id BETWEEN 304126400 AND 304126407; -- expect 8",
+    "SELECT COUNT(*) AS dz_templates FROM dynamic_zone_templates WHERE id BETWEEN 921190 AND 921197; -- expect 8",
+    "SELECT COUNT(*) AS npcs FROM npc_types WHERE id BETWEEN 304126100 AND 304126199; -- expect 74",
+    "SELECT COUNT(*) AS spawn2_rows FROM spawn2 WHERE id BETWEEN 304126300 AND 304126399; -- expect 20",
+    "SELECT COUNT(*) AS loot_tables FROM loottable WHERE id BETWEEN 304126540 AND 304126549; -- expect 10",
+    "SELECT COUNT(*) AS recipe FROM tradeskill_recipe WHERE id = 304126720; -- expect 1",
+    "SELECT COUNT(*) AS disabled_tasks FROM tasks WHERE id BETWEEN 304126001 AND 304126030 AND enabled = 0; -- expect 12",
+    "SELECT COUNT(*) AS task_activities FROM task_activities WHERE taskid BETWEEN 304126001 AND 304126030; -- expect 32",
+    "SELECT COUNT(*) AS receipt_tables FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('sod_void_g_raid_events','sod_void_g_raid_victories'); -- expect 2",
+    "SELECT COUNT(*) AS twincast FROM merchantlist WHERE merchantid = 464000 AND item = 118630 AND alt_currency_cost = 195; -- expect 1",
+    "SELECT COUNT(*) AS mindfreeze FROM merchantlist WHERE merchantid = 465000 AND item = 119452 AND alt_currency_cost = 165; -- expect 1",
+    "SELECT COUNT(*) AS enabled_canonical FROM tasks WHERE enabled = 1 AND title IN ('Holding the Fort','Studying the Portal','Kill the Mindshear Attendants','Kill the Corporifers','Free My Mind','Find Telivar','You Pay the Price','Assist the Riftseekers','Kill the Shearspawn','Inside Information','Meeting Adjourned!','Stardouser'); -- expect 12 (canonical 303040-303051 only)",
+    "SELECT COUNT(*) AS rule_sod FROM rule_values WHERE rule_name LIKE 'SodProgression:%'; -- expect 0 (never imported)",
+    "SELECT COUNT(*) AS void_public FROM zone WHERE id BETWEEN 396 AND 402 AND version = 0 AND min_status = 0; -- expect 7, unchanged"
+  ],
+  "owed": [
+    "Discord Tower event scripting: seven ordered events (event ids 304127020-304127029) on dynamic zone templates 921196 (discord v41, Korafax) and 921197 (discordtower v41, Citadel); includes expedition creation/entry checks, event ordering, cache opening and the raid-receipt writer call. The database half (templates, NPCs, spawns, loot, receipt tables) is in this batch; the C++/quests half is in the paired EQEmu release and is NOT in this database repo.",
+    "Three normal-mode Korafax raid events (Mindshear Avatar / Venom Lord Ksathrax / Mindblight) and the Stardouser encounter (template 921195, discord v38, task 304126030). NPC/spawn/loot rows land here; encounter scripts and event completion hooks are owed.",
+    "Void F mission quest scripts (the five instanced Kuua/Korafax missions, templates 921190-921194). Their tasks 304126001-304126011 ship disabled pending the content-owner decision against the live EQS 303040-303051 chain; if enabled, scripts must assign/reward the upstream ids (or be repointed at our canonical ids).",
+    "SodProgression rule gate: upstream enables Void F/G through rule_values SodProgression:EnableVoidFSlice/EnableVoidGSlice; this binary has no such rule category, so earned-route gating stays in EQS's own NMS SoD progression (plugins/NMS_sod_utils.pl + quest scripts).",
+    "record_sod_void_g_raid_event stored procedure: intentionally not created (tables+indexes only). If the event code is ported as a DB call, a follow-up migration can add the procedure -- the migration runner (common/dbcore.cpp QueryDatabaseMulti) folds DELIMITER directives and would support it.",
+    "Tower Key entry path: stock doors 18678 (discord v0) / 147772 (discord v100) exist and loot drops Tower Key (88343); the earned-key admission checks and Tower of Discord event doors belong to the owed quest/zone scripts.",
+    "Faction-neutral Stardouser/Pallorax: all 74 imported actors carry npc_faction_id=0 (upstream literal override), so future kills cannot move live factions; verify in-game once the encounter scripts land.",
+    "In-game earned-route verification (probe): not possible from this read-only task. Needs #gm off task completions, Chronobine wallet persistence across relog, and Tower event ordering -- run after the C++/quests half lands and shared memory is rebuilt."
+  ]
+}

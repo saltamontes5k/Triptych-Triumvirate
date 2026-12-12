@@ -1,0 +1,52 @@
+{
+  "version": 548,
+  "description": "20261212_sod_void_fg_v548",
+  "applied_at": "2026-12-12T21:25:00-05:00",
+  "db_stamp_before": 544,
+  "source": "docs/upstream-content-port-plan.md Phase 2; nightstalker6669/EQEmu-Database peq-rof2-2026-12-11-sod-void-f / -g",
+  "forward_sha256": "18dac942451dc6cacf737c873dafc32566d4efb45a5ca719440547d949d9f9ea",
+  "rollback_sha256": "ad1ca160c9389ff1908bedc82cf15dff1b6be68eef6e72c6efff9803ed8fc9c4",
+  "changes": {
+    "zone": 8,
+    "dynamic_zone_templates": 8,
+    "npc_types": 74,
+    "spawngroup": 20,
+    "spawnentry": 20,
+    "spawn2": 20,
+    "loottable": 10,
+    "lootdrop": 10,
+    "loottable_entries": 10,
+    "lootdrop_entries": 17,
+    "tradeskill_recipe": 1,
+    "task": 12,
+    "task_activities": 32,
+    "receipt_tables": 2
+  },
+  "verification_query": "SELECT counts per table (see phase2_void_fg_diff.json verification SQL)",
+  "verification_result": {
+    "zones": 8,
+    "dz": 8,
+    "npc": 74,
+    "spawn2": 20,
+    "spawngroup": 20,
+    "tasks": 12,
+    "tasks_disabled": 12,
+    "activities": 32,
+    "loottables": 10,
+    "lootdrops": 10,
+    "recipe": 1,
+    "receipt_tables": 2,
+    "twincast_merchant": 1,
+    "mindfreeze_merchant": 1,
+    "sod_rules": 0
+  },
+  "qualifiers": [
+    "Additive only: all target ids were measured free; no pre-existing row was updated or deleted.",
+    "The 12 upstream mission/raid tasks duplicate existing enabled EQS titles 303040-303051; they land with enabled=0 and need a content-owner decision before flipping.",
+    "10 sealed-cache NPCs reconstructed from stock chest 460580 (upstream base 304125103 absent), flagged in the SQL and dossier.",
+    "Merchant/economy untouched: Twincast 195 and Mindfreeze 165 already sold at the expected merchants with Chronobines.",
+    "C++/quest half owed: Discord Tower event scripting, 3 normal Korafax raids + Stardouser encounter, Void F mission scripts, receipt procedure.",
+    "Applied in place while world/zones ran; takes effect on next zone/shared-memory rebuild where applicable.",
+    "No push performed."
+  ]
+}

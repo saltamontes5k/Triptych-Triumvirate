@@ -1,0 +1,90 @@
+{
+  "version": 547,
+  "description": "20261212_latent_rof2_missions_v547",
+  "state": "applied",
+  "applied_at": "2026-12-12T21:12:00-05:00",
+  "db_stamp_before": 544,
+  "db_stamp_note": "live peq measured 2026-12-12: db_version schema 9332 / custom_version 544; CUSTOM_BINARY_DATABASE_VERSION = 545 and v545 content is present via out-of-band apply (task 625055 disabled), so the observed stamp lags the gate. Re-measure db_version immediately before applying; the applying boot stamps 547.",
+  "source": "docs/upstream-content-port-plan.md Phase 4 (latent RoF2 mission packs); upstream nightstalker6669/EQEmu-Database main @ 4ed48b87 migrations/rof2-* mission packages",
+  "forward_sha256": "e664e35fed81f201d6d76f2c21c8ab4631e28e7fe595f8a09f42bc06408a49f0",
+  "rollback_sha256": "c93c292cff0892dad373dfe452fdca8ff1ebf7bdf14a668ac3c1370816f49be9",
+  "forward_bytes": 143410,
+  "rollback_bytes": 5339,
+  "changes": {
+    "tables_written": [
+      "zone",
+      "dynamic_zone_templates",
+      "npc_types",
+      "spawngroup",
+      "spawn2",
+      "spawnentry",
+      "loottable",
+      "lootdrop",
+      "loottable_entries",
+      "lootdrop_entries",
+      "tasks",
+      "task_activities",
+      "reward_sets",
+      "reward_sources",
+      "reward_options",
+      "rewards",
+      "reward_option_entries"
+    ],
+    "rows_inserted": {
+      "zone": 11,
+      "dynamic_zone_templates": 11,
+      "npc_types": 60,
+      "spawngroup": 59,
+      "spawn2": 59,
+      "spawnentry": 59,
+      "loottable": 13,
+      "lootdrop": 24,
+      "loottable_entries": 24,
+      "lootdrop_entries": 147,
+      "tasks": 30,
+      "task_activities": 158,
+      "reward_sets": 3,
+      "reward_sources": 3,
+      "reward_options": 3,
+      "rewards": 6,
+      "reward_option_entries": 6
+    },
+    "rows_total": 676,
+    "rows_excluded": {
+      "beastdomain_version_0_spawn": 3,
+      "achievement_criteria": 27,
+      "achievement_enable_updates_stripped": 5
+    },
+    "dormancy": "all inserted zone rows are versions 21/22/23; all 30 tasks and all reward rows with an enabled column are enabled=0; zero version-0 spawn rows inserted; achievements inserted/enabled: 0"
+  },
+  "verification_query": "SELECT 'present' FROM zone WHERE id = 304102371 AND version = 21 AND (SELECT `enabled` FROM tasks WHERE id = 3040488) = 0 LIMIT 1",
+  "verification_result": {
+    "zone_rows": 11,
+    "zone_version_0": 0,
+    "dynamic_zone_templates": 11,
+    "tasks": 30,
+    "tasks_enabled": 0,
+    "npc_types": 60,
+    "spawn2_version_0": 0,
+    "yioan_spawns": 0
+  },
+  "validation_performed_read_only": {
+    "preimage_guard_checks_true_against_live": "40/40",
+    "insert_statements_explain_validated": "22/22",
+    "rollback_delete_statements_explain_validated": "17/17",
+    "owned_ids_occupied_before": 0,
+    "task_title_collisions_before": 0,
+    "loot_items_found": "105/105 (99 have reqlevel > 85, max 98 - unwearable at the 85 cap)",
+    "base_public_zone_rows_present": "6/6",
+    "achievements_already_enabled_1": 0
+  },
+  "qualifiers": [
+    "Authored read-only: the live peq database was queried only (SELECT/EXPLAIN); no row was written and no server was restarted. The forward file has NOT been applied, so the in-file post-insert verification block is unexecuted.",
+    "Twin of the proposed manifest entry v547; manifest entry must be added to common/database/database_update_manifest_custom.cpp and the SQL embedded through the commit flow (not done by this session; that file is read-only for the session).",
+    "Every id was measured free live; no renumbering was needed. The plan's range validation over task ids 3040488-3040570 is superseded by id-exact checks because 15 unrelated RoF partisan tasks already occupy 3040501-3040515.",
+    "The twelve mission-chest npc_types rows resolve template chains outside the seven packages (320-MAY-HOT-ORIGINAL-MISSION-SCENES.sql:49 and 160-MAY-ROF-VETERAN-EXPERT-MASTER-HUNTER.sql:210); the named chains are documented in reference/phase4_latent_import_manifest.json.",
+    "The plan-suggested nms_latent_content registry table is not created; the audit record is this receipt plus reference/phase4_latent_import_manifest.json.",
+    "Rollback deletes exactly the 676 rows by the forward file's explicit id ledger; safe to run twice, and the forward file can be re-applied afterwards because its guard accepts absent rows.",
+    "Applied in place while world/zones ran; dormant by construction (zone versions 21-23 only, no version-0 spawns, all tasks/rewards enabled=0)."
+  ]
+}

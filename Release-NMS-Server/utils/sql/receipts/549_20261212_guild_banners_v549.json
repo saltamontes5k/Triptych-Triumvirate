@@ -1,0 +1,23 @@
+{
+  "version": 549,
+  "description": "20261212_guild_banners_v549",
+  "applied_at": "2026-12-12T21:00:00Z",
+  "db_stamp_before": 545,
+  "source": "docs/upstream-content-port-plan.md Phase 5; upstream migrations/rof2-guild-banners/00-GUILD-BANNERS-PRELIMINARY.sql",
+  "forward_sha256": "823b3fc6566aa3c7c344af6699466cd0a55a78dc7a9c98d1b3771f64ad0d3777",
+  "rollback_sha256": "a8edb0114e32cfb72ab577d6deb97d44e67421b520976c46fb90fcb0c18e62c2",
+  "changes": {
+    "tables_created": 1,
+    "table": "guild_banners"
+  },
+  "verification_query": "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='guild_banners'",
+  "verification_result": {
+    "guild_banners": 1
+  },
+  "qualifiers": [
+    "Storage contract only: our binary has no GuildBanner opcode/runtime yet, so no banner can be planted until the runtime port lands.",
+    "Offline bazaar upstream tables intentionally not imported: EQS already ships its own offline trader/parcel implementation (offline_character_sessions, character_offline_transactions, character_parcels).",
+    "Schema kept byte-compatible with the upstream contract so the code port needs no second migration.",
+    "No push performed."
+  ]
+}

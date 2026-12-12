@@ -1,0 +1,39 @@
+{
+  "version": 546,
+  "description": "20261212_collections_full_v546",
+  "applied_at": "2026-12-12T21:20:00-05:00",
+  "db_stamp_before": 544,
+  "source": "docs/upstream-content-port-plan.md Phase 1; nightstalker6669/EQEmu-Database rof2-collections + rof2-may-collections",
+  "forward_sha256": "c4775ad9008b96c24f0771b99e88f9fe46f8f2fce8be1e0709e3b30a5c51a1e4",
+  "rollback_sha256": "f2864018b54ffdad3ca40e7f84454bc7679d21c08b0bf90365b92f0151761040",
+  "changes": {
+    "items_retyped_to_collectible": 373,
+    "collectibles_total_after": 389,
+    "criteria_rows": 334,
+    "collect_criteria": 298,
+    "meta_criteria": 36,
+    "ground_sites_total": 231,
+    "reused_collector_rows": 227,
+    "new_sites": 4,
+    "sets_enabled": 26,
+    "loot_sets_enabled": 0,
+    "metas_enabled": 0
+  },
+  "verification_query": "SELECT (SELECT COUNT(*) FROM items WHERE itemtype=66), (SELECT COUNT(*) FROM achievement_criteria WHERE id BETWEEN 304099400 AND 304099733), (SELECT COUNT(*) FROM achievements WHERE id IN (<26 ids>) AND enabled=1)",
+  "verification_result": {
+    "itemtype66": 389,
+    "criteria": 334,
+    "sets_enabled": 26,
+    "ground_sites_752": 46,
+    "ground_sites_756": 26,
+    "new_sites": 4
+  },
+  "qualifiers": [
+    "8 corpse-loot-only sets get criteria but stay disabled: EQS raises Collect only on a ground-spawn click, so upstream loot would be dead loot. 9 zone metas stay disabled because each needs one of those sets.",
+    "Zones 763 (Chelsith Reborn) and 764 (Plane of Shadow) do not exist here, so the 9 April sets + 3 April metas are excluded.",
+    "Ground placements reuse the zones' inert Collector rows (227) plus 4 new rows to stay under the stock loader cap of 50 ground spawns per zone; 759/760 already overflow that cap today (flagged, not altered).",
+    "69 reward/title bindings from upstream are not imported: the 26 enabled sets pay no XP/title yet (follow-up).",
+    "Applied in place while world/zones ran; achievements, criteria and ground spawns are zone-cached and take effect on next zone boot/reload.",
+    "No push performed."
+  ]
+}

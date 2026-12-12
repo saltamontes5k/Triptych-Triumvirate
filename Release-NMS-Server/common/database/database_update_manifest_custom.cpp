@@ -6,6 +6,10 @@
 #include "collections_migrations.inc"
 #include "guild_trophy_migrations.inc"
 #include "dedupe_migrations.inc"
+#include "collections_full_migrations.inc"
+#include "latent_migrations.inc"
+#include "void_fg_migrations.inc"
+#include "guild_banners_migrations.inc"
 
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
@@ -72049,6 +72053,68 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "empty",
 		.match = "",
 		.sql = kPhase0TaskDedupeV545,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v546 (2026-12-12) -- Phase 1: RoF2 Collections across the nine playable
+	// zones. 373 pieces become itemtype 66, 334 criteria (298 Collect for 34
+	// sets + 36 AchievementComplete for metas 2080752-2080760), 231 ground
+	// sites via 227 reused Collector rows + 4 new, 26 ground-sourced sets
+	// enabled. Twin: utils/sql/20261212_collections_full_v546.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 546,
+		.description = "20261212_collections_full_v546",
+		.check = "SELECT 'present' FROM achievement_criteria WHERE id = 304099733 AND achievement_id = 2080760 AND event_type = 11 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kCollectionsFullV546,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v547 (2026-12-12) -- Phase 4: latent (dormant) import of the seven
+	// post-85 RoF2 mission packs. Zone versions 21-23 only, 676 rows; all
+	// tasks/rewards forced enabled=0; no version-0 spawn; no era/level
+	// change. Twin: utils/sql/20261212_latent_rof2_missions_v547.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 547,
+		.description = "20261212_latent_rof2_missions_v547",
+		.check = "SELECT 'present' FROM zone WHERE id = 304102371 AND version = 21 AND (SELECT enabled FROM tasks WHERE id = 3040488) = 0 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kLatentRof2MissionsV547,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v548 (2026-12-12) -- Phase 2: SoD Void F/G static content, reconciled
+	// with our v542 Brekt raid and Chronobine economy. Additive only: 8
+	// instance zones, 8 DZ templates, 74 NPCs, 20 spawn groups, 10 loot
+	// tables, 1 recipe, 12 disabled tasks, Void G receipt tables. Twin:
+	// utils/sql/20261212_sod_void_fg_v548.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 548,
+		.description = "20261212_sod_void_fg_v548",
+		.check = "SELECT 1 FROM npc_types WHERE id = 304126185 AND name = 'Lord_Brekt' AND level = 90 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kSodVoidFgV548,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v549 (2026-12-12) -- Phase 5: durable guild banners storage contract
+	// (one row per guild). Runtime opcode/placement half remains owed; the
+	// table is inert until it lands. Twin:
+	// utils/sql/20261212_guild_banners_v549.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 549,
+		.description = "20261212_guild_banners_v549",
+		.check = "SELECT 'present' FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'guild_banners' LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kGuildBannersV549,
 		.content_schema_update = false,
 	},
 };

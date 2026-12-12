@@ -67,6 +67,13 @@ the manifest max immediately before picking — the AGENTS renumbering warning i
 
 ## 2. Phase 1 — Collections completion (cheap, level-agnostic)
 
+**STATUS: applied 2026-12-12 as v546** (`utils/sql/20261212_collections_full_v546.sql`,
+receipt `utils/sql/receipts/546_*`). 373 pieces retyped (all existed; zero item-id gaps), 334
+criteria landed, 231 ground sites live via 227 reused Collector rows + 4 new, 26 of 34 sets
+enabled. Measured: 389 collectibles total, 334/334 criteria, 26/26 sets. The 8 corpse-loot-only
+sets and 9 metas stay disabled (EQS raises Collect only on a ground-spawn click). Zones 763/764
+do not exist here, so the April sets remain excluded. Owed: 69 upstream reward/title bindings.
+
 Upstream `rof2-collections` + `rof2-may-collections` = 45 sets / 389 items across 11 zones.
 EQS has 2 sets / 16 items (`itemtype=66`) via v539. The bulk of the work is **retyping rows
 that already exist**, not creating items.
@@ -94,6 +101,14 @@ that already exist**, not creating items.
 
 ## 3. Phase 2 — SoD Void F/G, reconciled with v542
 
+**STATUS: applied 2026-12-12 as v548** (`utils/sql/20261212_sod_void_fg_v548.sql`, receipt
+`utils/sql/receipts/548_*`). 247 additive rows: 8 instance zones, 8 DZ templates, 74 NPCs
+(10 cache actors reconstructed from stock chest 460580), 20 spawn groups, 10 loot tables,
+1 recipe, 12 disabled tasks, 2 Void G receipt tables. Economy untouched: Twincast 195 /
+Mindfreeze 165 already sell at the expected merchants. The 12 upstream mission titles already
+exist enabled as EQS 303040-303051, so the upstream copies land disabled pending a content
+decision. Owed: their C++/quest half (Tower events, 3 normal Korafax raids, Stardouser).
+
 EQS already ships its own SoD capstone: v542 = Lord Brekt (Korafax raid 4) + Underfoot gate,
 v462 = Chronobine vendor economy, 4 Korafax raid tasks, 1 Tower of Discord task. Upstream
 `void-f`/`void-g` adds: Kuua/Korafax passage, the Twincast purchase, Stardouser, three
@@ -116,6 +131,9 @@ normal-mode Korafax raids, and seven Tower of Discord events.
 
 ## 4. Phase 3 — PoR wiring (Deathknell / Tower / Tunare / group theater)
 
+**STATUS: in progress (v550)** — schema tables and dedupe-aware task import are being authored
+in a follow-up batch; the C++ scene/custody runtime remains owed.
+
 Task shells already exist here (Skylance 3010-3012, Saga Skins, Become the Vessel, Samples
 of Corruption, Chalice of Life, Tunare's four chain tasks). What is absent is the
 owned-scene/custody schema and the new `920300-920337` tasks.
@@ -136,6 +154,13 @@ owned-scene/custody schema and the new `920300-920337` tasks.
 ---
 
 ## 5. Phase 4 — latent RoF2 import (post-85, dormant)
+
+**STATUS: applied 2026-12-12 as v547** (`utils/sql/20261212_latent_rof2_missions_v547.sql`,
+receipt `utils/sql/receipts/547_*`). 676 rows from the seven post-85 mission packs landed
+dormant: 11 zone rows (versions 21-23 only), 11 DZ templates, 60 NPCs, 59 spawn groups,
+13 loot tables, 30 tasks (all enabled=0), 158 activities, reward rows disabled. Verified
+after apply: 0 version-0 spawns, 11/11 zone rows in 21-23, 0/30 tasks enabled, 0 Yioan spawns.
+The one base-world spawn was excluded; the flip-later checklist in §5.4 is unchanged.
 
 Import the post-85 RoF mission/raid content **now, inert**, so it is available if the level
 cap moves post-Underfoot later — **without setting RoF as the default era and without
@@ -203,6 +228,15 @@ pattern if the cap moves; none of them are enabled at 85.
 ---
 
 ## 6. Phase 5 — independent features (committed)
+
+**STATUS: guild banners storage applied 2026-12-12 as v549**
+(`utils/sql/20261212_guild_banners_v549.sql`, receipt `utils/sql/receipts/549_*`): the exact
+upstream `guild_banners` contract (one row per guild, FK to guilds). The opcode/placement
+runtime is owed — upstream ships it in nine C++ files (client_guild_banner.cpp, guild_banner_*
+store/visual/portal, catalogue + wire + oplist) which are not in the database package.
+Offline bazaar: EQS already ships its own offline trader/parcel implementation
+(offline_character_sessions, character_offline_transactions, character_parcels), which
+supersedes the upstream bazaar_offline_stalls / bazaar_offline_parcel_quotes design; no import.
 
 **Offline bazaar parcels + stall persistence.** Upstream `001_offline_parcel_checkout.sql` /
 `002_offline_trader_restart.sql` -> tables `bazaar_offline_parcel_quotes`,
