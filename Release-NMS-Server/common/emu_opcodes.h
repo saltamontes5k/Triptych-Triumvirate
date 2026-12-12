@@ -40,6 +40,7 @@ typedef enum { //EQEmu internal opcodes list
 #define N(x) x
 	#include "emu_oplist.h"
 	#include "mail_oplist.h"
+	#include "guild_banner_oplist.h"
 #undef N
 
     _maxEmuOpcode

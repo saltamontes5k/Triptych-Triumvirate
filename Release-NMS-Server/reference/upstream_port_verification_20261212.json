@@ -110,5 +110,31 @@
     "latent RoF2 reachability (by design dormant)",
     "Phase 2/3 runtime consumers (upstream C++/quests not in the database package)"
   ],
-  "latest_gate": 553
+  "latest_gate": 553,
+  "runtime_ports": [
+    {
+      "feature": "guild banners (Phase 5)",
+      "files_added": 13,
+      "files_integrated": 14,
+      "added_lines": 189,
+      "verification": "zone target: 0 error C, only LNK1104 zone.exe (live); common target green; 9 non-public blobs recovered via GitHub blob API and sha256-verified",
+      "quests": [
+        "guildhall/#Porter.lua",
+        "guildhall/Zeflmin_Werlikanin.lua",
+        "guildhall/player.lua"
+      ],
+      "opcodes": [
+        "OP_GuildBannerListRequest=0x0d92",
+        "OP_GuildBannerList=0x0001",
+        "OP_GuildBannerPlant=0x765b",
+        "OP_GuildBannerRemove=0x9e18",
+        "OP_GuildBannerStatus=0x56c9"
+      ],
+      "owed": [
+        "placed-hall housing banner portal (upstream common/housing inventory-session subsystem absent in EQS)",
+        "88737 merchant-catalog hunk",
+        "runtime acceptance after maintenance-window restart"
+      ]
+    }
+  ]
 }

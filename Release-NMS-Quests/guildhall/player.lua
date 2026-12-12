@@ -36,7 +36,6 @@ local portals = {
 	[76070] = {"The Undershore",362,-750,-1002,48},
 	[88735] = {"Arcstone, Isle of Spirits",369,1630,-279,5},
 	[88736] = {"Goru`kar Mesa",397,-85,-2050,19},
-	[88737] = {"your guild banner",1,1,1,1}, -- Not Implemented
 	[88738] = {"Katta Castrum",416,-2,-425,-19},
 	[88739] = {"The Plane of Time",219,0,110,8},
 	[88740] = {"Brell`s Rest",480,-23,-619,36}
@@ -47,7 +46,9 @@ function event_timer(e)
 	local guild_portal = ("guild_portal-"..e.self:GuildID());
 	local portal_zone_item = tonumber(eq.get_data(guild_portal)) or 0;
 
-	if portal_zone_item > 0 and portals[portal_zone_item] ~= nil then
+	if portal_zone_item == 88737 then
+		e.self:Message(MT.Tell, "Zeflmin Welikanin says, The teleport stone is currently aligned to your guild banner");
+	elseif portal_zone_item > 0 and portals[portal_zone_item] ~= nil then
 		e.self:Message(MT.Tell, "Zeflmin Welikanin says, The teleport stone is currently aligned to ".. portals[portal_zone_item][1]);
 	end
 end

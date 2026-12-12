@@ -1,4 +1,5 @@
 #include "fellowship_campfire.h"
+#include "guild_banner_visual.h"
 
 /*	EQEMu: Everquest Server Emulator
 	Copyright (C) 2001-2003 EQEMu Development Team (http://eqemulator.net)
@@ -1151,6 +1152,7 @@ Zone::~Zone() {
 	LogInfo("Zone destructor called for zone [{}]", short_name);
 
 	ClearFellowshipCampfires();
+	ClearGuildBanners();
 
 	spawn2_list.Clear();
 	if (worldserver.Connected()) {
@@ -1610,6 +1612,7 @@ uint32 Zone::CountAuth() {
 
 bool Zone::Process() {
 	ProcessFellowshipCampfires();
+	ProcessGuildBanners();
 
 	spawn_conditions.Process();
 

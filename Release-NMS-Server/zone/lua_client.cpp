@@ -15,6 +15,7 @@
 #include "expedition_request.h"
 #include "lua_client.h"
 #include "tss_ashengate.h"
+#include "guild_banner_portal.h"
 #include "achievement_state_updates.h"
 #include "lua_expedition.h"
 #include "lua_npc.h"
@@ -281,6 +282,16 @@ void Lua_Client::SetPVP(bool v) {
 void Lua_Client::SendToGuildHall() {
 	Lua_Safe_Call_Void();
 	self->SendToGuildHall();
+}
+
+bool Lua_Client::CanAlignBasicGuildBannerPortal(Lua_Mob merchant) {
+	Lua_Safe_Call_Bool();
+	return GuildBanner::CanAlignBasicPortal(*self, merchant);
+}
+
+bool Lua_Client::OfferBasicGuildBannerPortal(Lua_Mob porter) {
+	Lua_Safe_Call_Bool();
+	return GuildBanner::OfferBasicPortal(*self, porter);
 }
 
 bool Lua_Client::GetPVP() {
@@ -4843,6 +4854,8 @@ luabind::scope lua_register_client() {
 	.def("SendPEQZoneFlagInfo", (void(Lua_Client::*)(Lua_Client))&Lua_Client::SendPEQZoneFlagInfo)
 	.def("SendSound", (void(Lua_Client::*)(void))&Lua_Client::SendSound)
 	.def("SendToGuildHall", (void(Lua_Client::*)(void))&Lua_Client::SendToGuildHall)
+	.def("CanAlignBasicGuildBannerPortal", &Lua_Client::CanAlignBasicGuildBannerPortal)
+	.def("OfferBasicGuildBannerPortal", &Lua_Client::OfferBasicGuildBannerPortal)
 	.def("SendWaypointList", (void(Lua_Client::*)(void))&Lua_Client::SendWaypointList)
 	.def("SendToInstance", (void(Lua_Client::*)(std::string,std::string,uint32,float,float,float,float,std::string,uint32))&Lua_Client::SendToInstance)
 	.def("SendPayload", (void(Lua_Client::*)(int))&Lua_Client::SendPayload)

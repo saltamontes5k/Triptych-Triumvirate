@@ -29,4 +29,20 @@ bool ConsumeMaterialsUnderTransaction(Database& database, uint32_t character_id,
 }
 }
 
+namespace GuildBanner {
+
+// Exact-row material debit for a dynamic Guild Banner (kit plus dye).
+//
+// This must execute inside the caller's already-open transaction, on the same
+// connection as the banner write, so that the two-item debit and the banner
+// commit or roll back together. The zone selects the two personal inventory
+// slots; this layer re-verifies their durable identity (item, charges,
+// augments, evolving payload) under FOR UPDATE before changing either row.
+// Any failure returns false and must abort the banner transaction.
+bool ConsumeMaterialsUnderTransaction(Database& database, uint32_t banner_id,
+                                      uint32_t character_id,
+                                      const std::array<int16_t, 2>& slots);
+
+}
+
 #endif

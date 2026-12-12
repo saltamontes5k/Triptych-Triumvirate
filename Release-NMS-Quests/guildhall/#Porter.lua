@@ -33,7 +33,9 @@ function event_enter(e)
 	local guild_portal = ("guild_portal-"..e.other:GuildID());
 	local portal_zone_item = tonumber(eq.get_data(guild_portal)) or 0;
 
-	if portal_zone_item > 0 and portals[portal_zone_item] ~= nil then
+	if portal_zone_item == 88737 then
+		e.other:OfferBasicGuildBannerPortal(e.self);
+	elseif portal_zone_item > 0 and portals[portal_zone_item] ~= nil then
 		eq.popup("Teleport", "Teleport to ".. portals[portal_zone_item][1], portal_zone_item,1,0);
 	end
 end

@@ -69,7 +69,7 @@ function event_trade(e)
 		set_portal(e,88735);
 	elseif item_lib.check_turn_in(e.trade, {item1 = 88736}) then -- Items: Portal Items
 		set_portal(e,88736);
-	elseif item_lib.check_turn_in(e.trade, {item1 = 88737}) then -- Items: Portal Items
+	elseif e.other:CanAlignBasicGuildBannerPortal(e.self) and item_lib.check_turn_in(e.trade, {item1 = 88737}) then
 		set_portal(e,88737);
 	elseif item_lib.check_turn_in(e.trade, {item1 = 88738}) then -- Items: Portal Items
 		set_portal(e,88738);

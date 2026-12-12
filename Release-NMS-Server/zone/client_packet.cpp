@@ -25,6 +25,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 #include "achievement_manager.h"
 #include "nms_housing_portal.h"
 #include "nms_housing_service.h"
+#include "guild_banner_portal.h"
 
 #include <iomanip>
 #include <iostream>
@@ -371,6 +372,9 @@ void MapOpcodes()
 	ConnectedOpcodes[OP_FeignDeath] = &Client::Handle_OP_FeignDeath;
 	ConnectedOpcodes[OP_FellowshipAction] = &Client::Handle_OP_FellowshipAction;
 	ConnectedOpcodes[OP_FellowshipCampRequest] = &Client::Handle_OP_FellowshipCampRequest;
+	ConnectedOpcodes[OP_GuildBannerListRequest] = &Client::Handle_OP_GuildBannerListRequest;
+	ConnectedOpcodes[OP_GuildBannerPlant] = &Client::Handle_OP_GuildBannerPlant;
+	ConnectedOpcodes[OP_GuildBannerRemove] = &Client::Handle_OP_GuildBannerRemove;
 	ConnectedOpcodes[OP_FindPersonRequest] = &Client::Handle_OP_FindPersonRequest;
 	ConnectedOpcodes[OP_Fishing] = &Client::Handle_OP_Fishing;
 	ConnectedOpcodes[OP_FloatListThing] = &Client::Handle_OP_MovementHistoryList;
@@ -6210,6 +6214,7 @@ void Client::Handle_OP_ClientUpdate(const EQApplicationPacket *app) {
 	/* Update internal server position from what the client has sent */
 	glm::vec4 prevPosition = m_Position;
 	m_Position = glm::vec4(cx, cy, cz, new_heading);
+	GuildBanner::ProcessBasicPortalEntry(*this);
 	m_Delta = glm::vec4(ppu->delta_x, ppu->delta_y, ppu->delta_z, EQ10toFloat(ppu->delta_heading));
 	int32 prevAnimation = ppu->animation;
 	animation = ppu->animation;
@@ -13061,6 +13066,12 @@ void Client::Handle_OP_PopupResponse(const EQApplicationPacket *app)
 	// The guild-hall portal offers a destination with the stone id as its popup id; claim it before
 	// the EQEmu-defined ids below so an unrelated handler can never act on that number.
 	if (NmsHousingPortal::HandlePopup(this, popup_response)) {
+		return;
+	}
+
+	// The guild-banner stone shares the popup channel; claim it after the housing
+	// portal handler so an unrelated popup id can never act as authority.
+	if (GuildBanner::HandleBasicPopup(*this, app)) {
 		return;
 	}
 

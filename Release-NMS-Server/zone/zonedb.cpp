@@ -1,4 +1,5 @@
 #include "fellowship_campsite_bonuses.h"
+#include "guild_banner_visual.h"
 
 #include "../common/eqemu_logsys.h"
 #include "../common/extprofile.h"
@@ -2968,6 +2969,9 @@ void ZoneDatabase::SaveBuffs(Client *client)
 		if (IsFellowshipCampsiteAuraBuff(buffs[slot_id].spellid, buffs[slot_id].caster_name, sizeof(buffs[slot_id].caster_name))) {
 			continue;
 		}
+		if (IsGuildBannerAuraBuff(buffs[slot_id].spellid, buffs[slot_id].caster_name, sizeof(buffs[slot_id].caster_name))) {
+			continue;
+		}
 		if (!IsValidOrSuppressedSpell(buffs[slot_id].spellid)) {
 			continue;
 		}
@@ -2979,6 +2983,9 @@ void ZoneDatabase::SaveBuffs(Client *client)
 
 	for (int slot_id = 0; slot_id < max_buff_slots; slot_id++) {
 		if (IsFellowshipCampsiteAuraBuff(buffs[slot_id].spellid, buffs[slot_id].caster_name, sizeof(buffs[slot_id].caster_name))) {
+			continue;
+		}
+		if (IsGuildBannerAuraBuff(buffs[slot_id].spellid, buffs[slot_id].caster_name, sizeof(buffs[slot_id].caster_name))) {
 			continue;
 		}
 		if (!IsValidOrSuppressedSpell(buffs[slot_id].spellid)) {
@@ -3058,6 +3065,9 @@ void ZoneDatabase::LoadBuffs(Client *client)
 	for (const auto& e : l) {
 		// Discard a legacy saved campsite lease before caster-name normalization.
 		if (IsFellowshipCampsiteAuraBuff(e.spell_id, e.caster_name.data(), e.caster_name.size())) {
+			continue;
+		}
+		if (IsGuildBannerAuraBuff(e.spell_id, e.caster_name.data(), e.caster_name.size())) {
 			continue;
 		}
 		if (e.slot_id == 100 && e.spell_id == 5243) {

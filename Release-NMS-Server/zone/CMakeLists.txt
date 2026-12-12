@@ -21,6 +21,10 @@ SET(zone_sources
     client_achievements.cpp
     client_evolving_items.cpp
     client_fellowship.cpp
+    guild_banner_store.cpp
+    client_guild_banner.cpp
+    guild_banner_visual.cpp
+    guild_banner_portal.cpp
     client_fellowship_vitality.cpp
     client_bot.cpp
     client_mods.cpp

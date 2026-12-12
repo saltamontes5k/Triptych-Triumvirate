@@ -239,11 +239,20 @@ pattern if the cap moves; none of them are enabled at 85.
 
 ## 6. Phase 5 — independent features (committed)
 
-**STATUS: guild banners storage applied 2026-12-12 as v549**
-(`utils/sql/20261212_guild_banners_v549.sql`, receipt `utils/sql/receipts/549_*`): the exact
-upstream `guild_banners` contract (one row per guild, FK to guilds). The opcode/placement
-runtime is owed — upstream ships it in nine C++ files (client_guild_banner.cpp, guild_banner_*
-store/visual/portal, catalogue + wire + oplist) which are not in the database package.
+**STATUS: runtime ported 2026-12-12; storage landed as v549.**
+The database contract (`utils/sql/20261212_guild_banners_v549.sql`) and the runtime now both
+exist: 13 upstream guild-banner files were recovered hash-verified (9 non-public blobs via the
+GitHub blob API), adapted to EQS, and integrated with 189 additive lines across 14 files
+(opcode lists + 5 RoF2 opcodes, `Guild:BannerMinimumMembers` rule, packet handlers, Lua hooks
+`CanAlignBasicGuildBannerPortal`/`OfferBasicGuildBannerPortal`, zone process/clear hooks,
+buff-save aura skips, kit/dye material transaction). The `zone` target compiles every changed
+translation unit with 0 `error C` lines and fails only at `LNK1104 zone.exe` (live process).
+The three `guildhall` quest files were merged with the upstream hunks and synced to the
+runtime tree; `Build/bin/Release/patch_RoF2.conf` now carries the five opcodes.
+**Owed:** the placed-hall (housing) banner-portal path and the 88737 merchant-catalog hunk —
+those depend on upstream's `common/housing/` inventory-session subsystem, which EQS does not
+have (EQS ships its own NMS housing; an NMS-specific adaptation is a separate task). Runtime
+acceptance (plant/remove/portal with a real client) needs the maintenance-window restart.
 Offline bazaar: EQS already ships its own offline trader/parcel implementation
 (offline_character_sessions, character_offline_transactions, character_parcels), which
 supersedes the upstream bazaar_offline_stalls / bazaar_offline_parcel_quotes design; no import.
