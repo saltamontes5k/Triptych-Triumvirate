@@ -4743,7 +4743,12 @@ void Client::Handle_OP_Barter(const EQApplicationPacket *app)
 	}
 
 	case Barter_WelcomeMessageUpdate: {
+		if (app->size < sizeof(BuyerWelcomeMessageUpdate_Struct)) {
+			break;
+		}
+
 		auto bwmu = (BuyerWelcomeMessageUpdate_Struct *) app->pBuffer;
+		bwmu->welcome_message[sizeof(bwmu->welcome_message) - 1] = '\0';
 		SetBuyerWelcomeMessage(bwmu->welcome_message);
 		break;
 	}
@@ -18496,11 +18501,15 @@ void Client::Handle_OP_GuildTributeDonatePlat(const EQApplicationPacket *app)
 	auto favor = quantity * RuleI(Guild, TributePlatConversionRate);
 	auto guild = guild_mgr.GetGuildByGuildID(guild_id);
 	if (guild) {
+		// Take the platinum before crediting favor, so a failed debit cannot grant free favor.
+		if (quantity == 0 || !TakePlatinum(quantity, false)) {
+			return;
+		}
+
 		guild->tribute.favor += favor;
 		guild_mgr.UpdateDbGuildFavor(GuildID(), guild->tribute.favor);
 		auto member_favor = guild_mgr.UpdateDbMemberFavor(GuildID(), CharacterID(), favor);
 
-		TakePlatinum(quantity, false);
 		SendGuildTributeDonatePlatReply(in, favor);
 
 		if(PlayerEventLogs::Instance()->IsEventEnabled(PlayerEvent::GUILD_TRIBUTE_DONATE_PLAT)) {
