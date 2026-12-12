@@ -34,6 +34,10 @@ public:
 	static constexpr uint8 ACTIVE_TRANSACTION_NONE = 0;
 	static constexpr uint8 ACTIVE_TRANSACTION_PENDING = 1;
 	static constexpr uint8 ACTIVE_TRANSACTION_PROCESSING = 2;
+	// NMS: offline-capable listings rest in CounterOnly and may only be bought in person;
+	// CounterSalePending is the transient claim. Do not reuse 2 (PROCESSING) for these.
+	static constexpr uint8 ACTIVE_TRANSACTION_COUNTER_ONLY = 3;
+	static constexpr uint8 ACTIVE_TRANSACTION_COUNTER_SALE_PENDING = 4;
 
 	struct DistinctTraders_Struct {
 		uint32      trader_id;
@@ -327,6 +331,37 @@ public:
 		e.listing_date       = time(nullptr);
 
 		return UpdateOne(db, e);
+	}
+
+	// Atomically take a resting listing (Online or CounterOnly) so two buyers cannot
+	// settle the same row. Returns false when the row moved on since it was read.
+	static bool ClaimSale(Database &db, const Trader &listing, bool counter_only = false)
+	{
+		auto results = db.QueryDatabase(fmt::format(
+			"UPDATE trader SET active_transaction = {} "
+			"WHERE id = {} AND character_id = {} AND item_cost = {} AND item_charges = {} "
+			"AND active_transaction = {}",
+			counter_only ? ACTIVE_TRANSACTION_COUNTER_SALE_PENDING : ACTIVE_TRANSACTION_PENDING,
+			listing.id,
+			listing.character_id,
+			listing.item_cost,
+			listing.item_charges,
+			counter_only ? ACTIVE_TRANSACTION_COUNTER_ONLY : ACTIVE_TRANSACTION_NONE
+		));
+
+		return results.Success() && results.RowsAffected() == 1;
+	}
+
+	static void ReleaseSale(Database &db, uint64 id, bool counter_only = false)
+	{
+		db.QueryDatabase(fmt::format(
+			"UPDATE trader SET active_transaction = {}, listing_date = FROM_UNIXTIME({}) "
+			"WHERE id = {} AND active_transaction = {}",
+			counter_only ? ACTIVE_TRANSACTION_COUNTER_ONLY : ACTIVE_TRANSACTION_NONE,
+			time(nullptr),
+			id,
+			counter_only ? ACTIVE_TRANSACTION_COUNTER_SALE_PENDING : ACTIVE_TRANSACTION_PENDING
+		));
 	}
 
 	static bool StartActiveTransaction(Database &db, uint64 id, const std::string &item_unique_id)

@@ -483,6 +483,8 @@ void SetOffline(bool status) { m_offline = status; }
 // NMS: retained offline bazaar clone; world keeps a client-list entry for it.
 bool IsOfflineBazaarTrader() const { return m_offline_bazaar_trader; }
 void SetOfflineBazaarTrader(bool status) { m_offline_bazaar_trader = status; }
+// NMS: this trader session's listings are offline-capable (in-person only).
+bool IsBazaarCounterOnly() const { return m_bazaar_counter_only; }
 void ClearTraderMerchantList() { m_trader_merchant_list.clear(); }
 void AddDataToMerchantList(int16 slot_id, uint32 item_id, int32 quantity, const std::string &item_unique_id);
 int16 GetNextFreeSlotFromMerchantList();
@@ -2662,6 +2664,7 @@ private:
 	uint16 customer_id;
 	bool   m_offline{false};
 	bool   m_offline_bazaar_trader{false};
+	bool   m_bazaar_counter_only{false};
 	std::map<int16, std::tuple<uint32, int32, std::string>> m_trader_merchant_list{};  // itemid, qty, item_unique_id
 	uint32 account_creation;
 	bool first_login;

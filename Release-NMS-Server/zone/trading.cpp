@@ -844,6 +844,11 @@ void Client::TraderStartTrader(const EQApplicationPacket *app)
 	ClickTraderNew_Struct                 in;
 	const auto                            max_items = GetInv().GetLookup()->InventoryTypeSize.Bazaar;
 
+	// NMS: an offline-capable trader's listings are in-person only, so the session is
+	// fenced before any row is written (r38 Bazaar:EnableOfflineTraders).
+	m_bazaar_counter_only = ClientVersion() == EQ::versions::ClientVersion::RoF2 &&
+		GetZoneID() == Zones::BAZAAR && RuleB(Bazaar, EnableOfflineTraders);
+
 	EQ::Util::MemoryStreamReader ss(reinterpret_cast<char *>(app->pBuffer), app->size);
 	cereal::BinaryInputArchive   ar(ss);
 	{
@@ -991,6 +996,9 @@ void Client::TraderStartTrader(const EQApplicationPacket *app)
 		trader_item.item_unique_id        = item.inst->GetUniqueID();
 		trader_item.slot_id               = static_cast<uint8>(trader_items.size() + 1);
 		trader_item.listing_date          = time(nullptr);
+		trader_item.active_transaction    = m_bazaar_counter_only
+			? TraderRepository::ACTIVE_TRANSACTION_COUNTER_ONLY
+			: TraderRepository::ACTIVE_TRANSACTION_NONE;
 		if (item.inst->IsAugmented()) {
 			auto augs                 = item.inst->GetAugmentIDs();
 			trader_item.augment_one   = augs.at(0);
@@ -1160,6 +1168,7 @@ void Client::TraderStartTrader(const EQApplicationPacket *app)
 
 void Client::TraderEndTrader()
 {
+	m_bazaar_counter_only = false;
 	if (IsThereACustomer()) {
 		auto customer = entity_list.GetClientByID(GetCustomerID());
 		if (customer) {
@@ -1625,6 +1634,24 @@ void Client::BuyTraderItem(const EQApplicationPacket *app)
 		return;
 	}
 
+	// NMS: offline-capable listings rest in a counter-only state; a sale must start from
+	// the state this session expects, at the listed price.
+	const auto listing      = TraderRepository::GetItemByItemUniqueNumber(database, in->item_unique_id);
+	const bool counter_only = trader->IsBazaarCounterOnly();
+	const uint8 expected_listing_state = counter_only
+		? TraderRepository::ACTIVE_TRANSACTION_COUNTER_ONLY
+		: TraderRepository::ACTIVE_TRANSACTION_NONE;
+	if (!listing.id || listing.active_transaction != expected_listing_state ||
+		(counter_only && listing.item_cost != in->price)) {
+		LogTrading(
+			"Rejecting in-person bazaar purchase for item unique_id [{}]: listing [{}] state [{}] expected [{}]",
+			in->item_unique_id, listing.id, listing.active_transaction, expected_listing_state
+		);
+		Message(Chat::Red, "The trader's listing changed.  Please refresh the merchant window.");
+		TradeRequestFailed(app);
+		return;
+	}
+
 	auto quantity_validation = Bazaar::ValidatePurchaseQuantity(
 		in->quantity,
 		buy_inst->IsStackable(),
@@ -1704,8 +1731,15 @@ void Client::BuyTraderItem(const EQApplicationPacket *app)
 		return;
 	}
 
+	if (!TraderRepository::ClaimSale(database, listing, counter_only)) {
+		Message(Chat::Red, "The trader's listing changed.  Please refresh the merchant window.");
+		TradeRequestFailed(app);
+		return;
+	}
+
 	if (!TakeMoneyFromPP(total_cost)) {
 		MessageString(Chat::Red, INSUFFICIENT_FUNDS);
+		TraderRepository::ReleaseSale(database, listing.id, counter_only);
         TradeRequestFailed(app);
         return;
     }
@@ -1718,6 +1752,8 @@ void Client::BuyTraderItem(const EQApplicationPacket *app)
 	}
 
 	trader->AddMoneyToPP(total_cost, true);
+	// The item is out of the listing now; its claim can be released.
+	TraderRepository::ReleaseSale(database, listing.id, counter_only);
 
 	if (!PutItemInInventoryWithStacking(inst_copy.get())) {
 		AddMoneyToPP(total_cost, true);
@@ -3053,6 +3089,9 @@ static TraderRepository::Trader BuildTraderItemRow(
 	entry.item_unique_id        = item->GetUniqueID();
 	entry.slot_id               = slot_id;
 	entry.listing_date          = time(nullptr);
+	entry.active_transaction    = trader->IsBazaarCounterOnly()
+		? TraderRepository::ACTIVE_TRANSACTION_COUNTER_ONLY
+		: TraderRepository::ACTIVE_TRANSACTION_NONE;
 	entry.augment_one           = 0;
 	entry.augment_two           = 0;
 	entry.augment_three         = 0;
@@ -3190,7 +3229,10 @@ void Client::TraderUpdateItem(const EQApplicationPacket *app)
 		existing_entries.begin(),
 		existing_entries.end(),
 		[](const TraderRepository::Trader &entry) {
-			return entry.active_transaction != TraderRepository::ACTIVE_TRANSACTION_NONE;
+			// CounterOnly is a resting state an offline-capable trader may still edit;
+			// only an in-flight sale blocks the price change.
+			return entry.active_transaction != TraderRepository::ACTIVE_TRANSACTION_NONE &&
+				entry.active_transaction != TraderRepository::ACTIVE_TRANSACTION_COUNTER_ONLY;
 		}
 	);
 	if (has_active_transaction) {
@@ -3206,9 +3248,10 @@ void Client::TraderUpdateItem(const EQApplicationPacket *app)
 	}
 
 	const auto delete_filter = fmt::format(
-		"({}) AND `active_transaction` = {}",
+		"({}) AND `active_transaction` IN ({}, {})",
 		where_filter,
-		TraderRepository::ACTIVE_TRANSACTION_NONE
+		TraderRepository::ACTIVE_TRANSACTION_NONE,
+		TraderRepository::ACTIVE_TRANSACTION_COUNTER_ONLY
 	);
 
 	if (new_price == 0) {
@@ -3794,6 +3837,15 @@ void Client::BuyTraderItemFromBazaarWindow(const EQApplicationPacket *app)
 		);
 		in->method     = BazaarByParcel;
 		in->sub_action = DataOutDated;
+		TradeRequestFailed(app);
+		return;
+	}
+
+	if (trader_item.active_transaction == TraderRepository::ACTIVE_TRANSACTION_COUNTER_ONLY ||
+		trader_item.active_transaction == TraderRepository::ACTIVE_TRANSACTION_COUNTER_SALE_PENDING) {
+		Message(Chat::Yellow, "Visit this trader in the Bazaar to buy this item in person.");
+		in->method     = BazaarByParcel;
+		in->sub_action = Failed;
 		TradeRequestFailed(app);
 		return;
 	}
