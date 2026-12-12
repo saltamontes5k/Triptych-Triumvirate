@@ -1,0 +1,94 @@
+{
+  "date": "2026-12-12",
+  "scope": "upstream content port batches v545-v551",
+  "applied_versions": [
+    545,
+    546,
+    547,
+    548,
+    549,
+    550,
+    551
+  ],
+  "live_db": {
+    "engine_version": 9332,
+    "custom_version_before_boot": 544,
+    "gate_in_working_tree": 551
+  },
+  "roundtrip_tests": [
+    {
+      "version": 545,
+      "method": "rollback then forward on live peq; aggregate CRC32 checksums before/after",
+      "checks": [
+        "tasks(id,enabled)",
+        "achievement_criteria(id,target_id,event_type)"
+      ],
+      "identical": true
+    },
+    {
+      "version": 546,
+      "method": "rollback then forward; aggregate CRC32 checksums",
+      "checks": [
+        "items 373 (id,itemtype)",
+        "achievements 43 (id,enabled)",
+        "criteria block 304099400-304099733",
+        "ground_spawns zones 752-760 (id,item,comment,name,max_allowed)"
+      ],
+      "identical": true
+    },
+    {
+      "version": 547,
+      "method": "rollback then forward; aggregate CRC32 checksums",
+      "checks": [
+        "17 tables: zone(11), dz(11), npc range, spawngroup/spawnentry/spawn2, loottable/lootdrop/entries, tasks(30), activities(158), reward sets/sources/options/rewards/entries"
+      ],
+      "identical": true
+    },
+    {
+      "version": 548,
+      "method": "rollback then forward; aggregate CRC32 checksums",
+      "checks": [
+        "14 tables: zone(8), dz(8), npc(74), spawn groups(20), spawn2(20), loot tables(10), tasks(12), activities(32), recipe+entries, receipt schema untouched"
+      ],
+      "identical": true
+    },
+    {
+      "version": 549,
+      "method": "rollback then forward",
+      "checks": [
+        "guild_banners dropped then recreated; 14 columns present"
+      ],
+      "identical": true
+    },
+    {
+      "version": 550,
+      "method": "rollback then forward; aggregate CRC32 checksums",
+      "checks": [
+        "tasks(4), activities(7), reward sets/sources/options/rewards/entries(34), six por_* tables dropped and recreated empty"
+      ],
+      "identical": true
+    },
+    {
+      "version": 551,
+      "method": "rollback then forward; aggregate CRC32 checksums",
+      "checks": [
+        "rewards(24), reward_source_entries(26 total)"
+      ],
+      "identical": true
+    }
+  ],
+  "health_check": {
+    "file": "utils/sql/nms_content_health_check.sql",
+    "new_assertions": "v545-v551 section added and all values match their expected counts"
+  },
+  "build_evidence": {
+    "common_target": "green (manifest + all seven migration includes compile and link into common.lib)",
+    "world_target": "all translation units compile; link fails only with LNK1104 cannot open world.exe because the live world process is running. Rebuild + boot owed to the next maintenance window."
+  },
+  "manifest_checks": "every v546-v551 check query was verified to return a row against the applied database, so the next boot skips (does not re-run) the migrations and stamps custom_version 551",
+  "not_verified": [
+    "in-game collection completion / ground-spawn clicking (needs zone reload and shared-memory rebuild)",
+    "latent RoF2 reachability (by design dormant)",
+    "Phase 2/3 runtime consumers (upstream C++/quests not in the database package)"
+  ]
+}

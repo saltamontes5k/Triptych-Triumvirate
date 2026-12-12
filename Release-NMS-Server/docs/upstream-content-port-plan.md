@@ -280,3 +280,27 @@ anything else collides.
   version; commit fast; do not reuse a number another session has claimed.
 - **No full.sql imports.** Upstream dumps replace tables and are fresh-install-only; only the
   targeted migrations are ported, additively.
+
+
+---
+
+## 8. Verification performed (2026-12-12)
+
+- **Forward+rollback round-trips on live peq**: each batch was rolled back and re-applied,
+  with aggregate CRC32 checksums captured before and after. All seven batches came back
+  byte-identical (v545 tasks/criteria; v546 items/achievements/criteria/ground spawns;
+  v547 across 17 tables; v548 across 14 tables; v549 table recreate; v550 tasks/rewards and
+  six custody tables; v551 rewards/source entries). Record:
+  `reference/upstream_port_verification_20261212.json`.
+- **Content health check**: a v545-v551 section was added to
+  `utils/sql/nms_content_health_check.sql` and every assertion matches its expected value
+  (288 dedupe rows, 389 collectibles, 334 criteria, 26 sets, 24 XP rewards, 11 latent zone
+  rows with 0 live spawns, 8 Void zones, 74 Void NPCs, 12 disabled Void tasks, 6 PoR tables,
+  4 staged PoR tasks).
+- **Build evidence**: `common` links green with all seven migration includes. The `world`
+  target compiles every translation unit and fails only at the link step with
+  `LNK1104 cannot open world.exe` because the live world process holds it. Rebuild, boot,
+  shared-memory rebuild and zone reload remain owed to a maintenance window.
+- **Manifest re-entry**: every v546-v551 check query returns a row against the applied
+  database, so the first boot with the rebuilt binary will skip (not re-run) the migrations
+  and stamp `custom_version 551`.
