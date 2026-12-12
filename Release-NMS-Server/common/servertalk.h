@@ -611,6 +611,9 @@ struct ServerClientList_Struct {
 	// NMS: owned-class bitmask (any owned class matches). Appended so existing
 	// packed field offsets are unchanged; the consumer validates the packet size.
 	uint32	classes_bits;
+	// NMS: set while this entity is a retained offline bazaar clone, so world can
+	// keep its client-list entry and reclaim it when the owner returns.
+	bool	offline_bazaar_trader;
 };
 
 struct ServerClientListKeepAlive_Struct {

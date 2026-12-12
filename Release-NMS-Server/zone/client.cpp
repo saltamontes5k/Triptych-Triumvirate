@@ -3345,6 +3345,7 @@ void Client::UpdateWho(uint8 remove)
 	// NMS: publish the owned-class mask separately. class_ is the multiclassing
 	// Bard sentinel and is not a usable filter key; see ZoneWho / WhoHasClass.
 	s->classes_bits = GetClassesBits();
+	s->offline_bazaar_trader = m_offline_bazaar_trader;
 
 	if (m_pp.anon == 0) {
 		s->anon = 0;

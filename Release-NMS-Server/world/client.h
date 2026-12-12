@@ -18,6 +18,7 @@
 #ifndef CLIENT_H
 #define CLIENT_H
 
+#include <memory>
 #include <string>
 
 #include "../common/linked_list.h"
@@ -36,6 +37,9 @@
 class EQApplicationPacket;
 class EQStreamInterface;
 
+// NMS: zone -> world reply for a parked offline bazaar clone reclaim request.
+void WorldNotifyOfflineReclaimResponse(uint32 request_id, int8 response);
+
 constexpr uint8 MAX_CHARACTER_SETS = 64;
 constexpr uint8 TRIUNE_OF_FATE_CURRENCY_ID = 6;
 
@@ -45,6 +49,7 @@ public:
 	~Client();
 
 	bool	Process();
+	void	NotifyOfflineReclaimResponse(int8 response);
 	void	SendCharInfo(uint32 character_set = 0);
 	void	SendMaxCharCreate();
 	void	SendMembership();
@@ -145,6 +150,13 @@ private:
 	ClientListEntry* cle;
 	Timer	connect;
 	bool seen_character_select;
+
+	// NMS: parked offline bazaar clone reclaim (see HandleEnterWorldPacket / Process).
+	bool offline_reclaim_pending = false;
+	uint32 offline_reclaim_request_id = 0;
+	Timer offline_reclaim_timer;
+	std::unique_ptr<EQApplicationPacket> offline_reclaim_packet;
+	bool WaitForOfflineTraderRelease(uint32 character_id, const EQApplicationPacket *packet, uint32 request_id);
 
 	bool HandlePacket(const EQApplicationPacket *app);
 	bool HandleNameApprovalPacket(const EQApplicationPacket *app);

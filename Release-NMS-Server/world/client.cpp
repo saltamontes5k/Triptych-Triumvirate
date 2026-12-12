@@ -17,6 +17,8 @@
 */
 
 #include "../common/global_define.h"
+
+#include <map>
 #include "../common/eq_packet.h"
 #include "../common/eq_stream_intf.h"
 #include "../common/misc.h"
@@ -890,6 +892,19 @@ bool Client::HandleEnterWorldPacket(const EQApplicationPacket *app) {
 	zone_id     = e.zone_id;
 	instance_id = e.zone_instance;
 
+	// NMS: the owner of a parked offline bazaar clone must have it reclaimed first,
+	// otherwise the zone's anti-ghost path meets the clone and the account is left
+	// with a duplicate client-list entry.
+	if (!offline_reclaim_pending && cle && cle->IsOfflineBazaarTrader()) {
+		uint32 request_id = 0;
+		if (ClientList::Instance()->ReclaimOfflineBazaarTrader(account_id, charid, request_id) &&
+			WaitForOfflineTraderRelease(charid, app, request_id)) {
+			return true;
+		}
+		// No reachable zone: the clone died with it, so retire the stale marker.
+		cle->SetOfflineBazaarTrader(false);
+	}
+
 	// This can probably be moved outside and have another method return requested info (don't forget to remove the #include "../common/shareddb.h" above)
 	// (This is a literal translation of the original process..I don't see why it can't be changed to a single-target query over account iteration)
 	if (!is_player_zoning) {
@@ -1116,6 +1131,16 @@ bool Client::HandleEnterWorldPacket(const EQApplicationPacket *app) {
 bool Client::HandleDeleteCharacterPacket(const EQApplicationPacket *app) {
 
 	uint32 char_acct_id = database.GetAccountIDByChar((char*)app->pBuffer);
+	// NMS: a parked offline bazaar clone owns this character; deleting it would strand
+	// the clone and its trader rows.
+	auto *offline_trader = ClientList::Instance()->FindOfflineBazaarTrader(GetAccountID());
+	if (offline_trader) {
+		const uint32 target_id = database.GetCharacterID((const char *) app->pBuffer);
+		if (!target_id || target_id == offline_trader->CharID()) {
+			SendCharInfo(m_selected_character_set);
+			return true;
+		}
+	}
 	if (char_acct_id == GetAccountID())	{
 		LogInfo("Delete character: [{}]", (const char *)app->pBuffer);
 		database.DeleteCharacter((char *)app->pBuffer);
@@ -1427,6 +1452,70 @@ bool Client::HandlePacket(const EQApplicationPacket *app) {
 	return true;
 }
 
+namespace {
+// Correlates a zone's reclaim reply with the world client that is waiting for it.
+std::map<uint32, Client *> s_offline_reclaim_waiters;
+}
+
+void WorldNotifyOfflineReclaimResponse(uint32 request_id, int8 response)
+{
+	auto it = s_offline_reclaim_waiters.find(request_id);
+	if (it == s_offline_reclaim_waiters.end()) {
+		return;
+	}
+
+	auto *client = it->second;
+	s_offline_reclaim_waiters.erase(it);
+	client->NotifyOfflineReclaimResponse(response);
+}
+
+bool Client::WaitForOfflineTraderRelease(uint32 character_id, const EQApplicationPacket *packet, uint32 request_id)
+{
+	if (offline_reclaim_pending || !packet || !request_id) {
+		return false;
+	}
+
+	offline_reclaim_pending    = true;
+	offline_reclaim_request_id = request_id;
+	offline_reclaim_packet.reset(packet->Copy());
+	s_offline_reclaim_waiters[request_id] = this;
+	// A healthy zone answers in milliseconds; a zone that is gone can never release
+	// the clone, so the Process() poll retires the marker instead of blocking login.
+	offline_reclaim_timer.Start(5000);
+
+	LogInfo(
+		"Waiting for offline bazaar clone teardown for account [{}] character [{}] request [{}]",
+		GetAccountID(),
+		character_id,
+		request_id
+	);
+	return true;
+}
+
+void Client::NotifyOfflineReclaimResponse(int8 response)
+{
+	if (!offline_reclaim_pending) {
+		return;
+	}
+
+	offline_reclaim_pending = false;
+	offline_reclaim_timer.Disable();
+	s_offline_reclaim_waiters.erase(offline_reclaim_request_id);
+
+	LogInfo(
+		"Offline bazaar reclaim for account [{}] character [{}] returned [{}]",
+		GetAccountID(),
+		charid,
+		response
+	);
+
+	auto *packet = offline_reclaim_packet.release();
+	if (packet) {
+		HandleEnterWorldPacket(packet);
+		safe_delete(packet);
+	}
+}
+
 bool Client::Process() {
 	bool ret = true;
 	//bool sendguilds = true;
@@ -1446,6 +1535,24 @@ bool Client::Process() {
 		SendGuildList();// Send OPCode: OP_GuildsList
 		SendApproveWorld();
 		connect.Disable();
+	}
+
+	if (offline_reclaim_pending && offline_reclaim_timer.Check()) {
+		LogInfo(
+			"Offline bazaar reclaim for account [{}] character [{}] timed out; continuing",
+			GetAccountID(),
+			charid
+		);
+		offline_reclaim_pending = false;
+		s_offline_reclaim_waiters.erase(offline_reclaim_request_id);
+		if (cle) {
+			cle->SetOfflineBazaarTrader(false);
+		}
+		auto *packet = offline_reclaim_packet.release();
+		if (packet) {
+			HandleEnterWorldPacket(packet);
+			safe_delete(packet);
+		}
 	}
 
 	if (cle)

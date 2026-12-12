@@ -985,6 +985,16 @@ void ZoneServer::HandleMessage(uint16 opcode, const EQ::Net::Packet &p) {
 
 			break;
 		}
+		case ServerOP_ReclaimOfflineSessionResp: {
+			if (pack->size != sizeof(OfflineSessionReclaim_Struct)) {
+				LogInfo("Wrong size on ServerOP_ReclaimOfflineSessionResp. Got: [{}], Expected: [{}]", pack->size, sizeof(OfflineSessionReclaim_Struct));
+				break;
+			}
+
+			auto response = (OfflineSessionReclaim_Struct *) pack->pBuffer;
+			WorldNotifyOfflineReclaimResponse(response->request_id, response->response);
+			break;
+		}
 		case ServerOP_ClientList: {
 			if (pack->size != sizeof(ServerClientList_Struct)) {
 				LogInfo("Wrong size on ServerOP_ClientList. Got: [{}], Expected: [{}]", pack->size, sizeof(ServerClientList_Struct));

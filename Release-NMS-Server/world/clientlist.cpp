@@ -371,6 +371,13 @@ void ClientList::ClientUpdate(ZoneServer *zoneserver, ServerClientList_Struct *s
 		if (iterator.GetData()->GetID() == scl->wid) {
 			cle = iterator.GetData();
 			if (scl->remove == 2) {
+				// NMS: an offline bazaar clone departure may only retire the matching
+				// parked entry; a spoofed/incorrect packet must not evict another player.
+				if (scl->offline_bazaar_trader &&
+					(!cle->IsOfflineBazaarTrader() || cle->AccountID() != scl->AccountID ||
+					 cle->CharID() != scl->charid)) {
+					return;
+				}
 				cle->LeavingZone(zoneserver, CLE_Status::Offline);
 			}
 			else if (scl->remove == 1) {
@@ -383,6 +390,10 @@ void ClientList::ClientUpdate(ZoneServer *zoneserver, ServerClientList_Struct *s
 			return;
 		}
 		iterator.Advance();
+	}
+	// NMS: a flagged offline-bazaar departure never spawns a fresh entry.
+	if (scl->remove == 2 && scl->offline_bazaar_trader) {
+		return;
 	}
 	if (scl->remove == 2) {
 		cle = new ClientListEntry(GetNextCLEID(), zoneserver, scl, CLE_Status::Online);
@@ -1397,11 +1408,56 @@ void ClientList::UpdateClientGuild(uint32 char_id, uint32 guild_id) {
 	}
 }
 
+ClientListEntry* ClientList::FindOfflineBazaarTrader(uint32 account_id)
+{
+	if (!account_id) {
+		return nullptr;
+	}
+
+	LinkedListIterator<ClientListEntry *> iterator(clientlist);
+	for (iterator.Reset(); iterator.MoreElements(); iterator.Advance()) {
+		auto *entry = iterator.GetData();
+		if (entry->AccountID() == account_id && entry->IsOfflineBazaarTrader() && entry->Server()) {
+			return entry;
+		}
+	}
+
+	return nullptr;
+}
+
+bool ClientList::ReclaimOfflineBazaarTrader(uint32 account_id, uint32 character_id, uint32 &request_id)
+{
+	auto *entry = FindOfflineBazaarTrader(account_id);
+	if (!entry || !entry->Server()) {
+		request_id = 0;
+		return false;
+	}
+
+	// World runs a single loop; a plain incrementing id is enough to correlate replies.
+	static uint32 next_request_id = 1;
+	request_id = next_request_id++;
+
+	auto packet = new ServerPacket(ServerOP_ReclaimOfflineSessionReq, sizeof(OfflineSessionReclaim_Struct));
+	auto request = reinterpret_cast<OfflineSessionReclaim_Struct *>(packet->pBuffer);
+	memset(request, 0, sizeof(*request));
+	request->request_id   = request_id;
+	request->account_id   = account_id;
+	request->character_id = entry->CharID() ? entry->CharID() : character_id;
+	request->zone_id      = entry->zone();
+	request->mode         = OfflineSessionModeNone;
+	request->response     = 0;
+
+	entry->Server()->SendPacket(packet);
+	safe_delete(packet);
+	return true;
+}
+
 bool ClientList::IsAccountInGame(uint32 iLSID) {
 	LinkedListIterator<ClientListEntry*> iterator(clientlist);
 	iterator.Reset();
 	while (iterator.MoreElements()) {
-		if (iterator.GetData()->LSID() == iLSID && iterator.GetData()->Online() == CLE_Status::InZone) {
+		if (iterator.GetData()->LSID() == iLSID && iterator.GetData()->Online() == CLE_Status::InZone &&
+			!iterator.GetData()->IsOfflineBazaarTrader()) {
 			return true;
 		}
 		iterator.Advance();

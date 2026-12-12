@@ -19245,6 +19245,10 @@ void Client::Handle_OP_Offline(const EQApplicationPacket *app)
 	safe_delete(outapp);
 	offline_client->BroadcastPositionUpdate();
 
+	// NMS: the clone outlives the client stream; mark it so world keeps its entry and
+	// can reclaim it (ServerOP_ReclaimOfflineSessionReq) when the owner logs back in.
+	offline_client->SetOfflineBazaarTrader(true);
+
 	offline_client->UpdateWho(3);
 	LogTrading(
 		"Completed offline {} activation for client [{}] account [{}] character [{}]",
