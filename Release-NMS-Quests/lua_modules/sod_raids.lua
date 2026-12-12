@@ -62,6 +62,9 @@ M.ADD = {
     tunat     = 478724,
     mindgnawer= 478725,
     ooze      = 478726,
+    broodling = 478759,   -- a_malarian_broodling (Queen Malarian waves)
+    coresieger= 478761,   -- a_Rallosian_coresieger (Crystal Core waves)
+    shard     = 478762,   -- a_shard_of_the_core (Crystal Core waves)
     ratuk     = 470002,   -- reused PEQ ra`tuk bonecleaver
     ikaav     = 470005,   -- reused PEQ ikaav corrupter
 }
