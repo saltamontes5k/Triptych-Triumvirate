@@ -658,7 +658,7 @@ sub SodTaskGiver {
     my ($client, $npc_id, $text) = @_;
     my $offers = $SOD_OFFERS{$npc_id};
     return 0 unless $offers;
-    return 0 unless $text =~ /hail|ready|progress/i;
+    return 0 unless $text =~ /hail|ready|progress|request/i;
 
     if ($text =~ /progress/i) {
         SodReport($client);
