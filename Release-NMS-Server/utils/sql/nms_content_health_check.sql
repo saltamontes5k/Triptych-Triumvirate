@@ -414,3 +414,91 @@ SELECT 'v507 Abu-Kar container slots 50/75/100 (expect 9)' AS what, COUNT(*) AS 
   FROM items WHERE (id IN (11703, 40900, 40901) AND bagslots = 50)
              OR (id IN (1011703, 1040900, 1040901) AND bagslots = 75)
              OR (id IN (2011703, 2040900, 2040901) AND bagslots = 100);
+
+-- ---------------------------------------------------------------------------
+-- Upstream content port batches (2026-12-12, v545-v551)
+-- Twin batches: utils/sql/20261212_*; receipts in utils/sql/receipts/.
+-- ---------------------------------------------------------------------------
+SELECT 'v545 dedupe marker, 625055 disabled (expect 1)' AS what, COUNT(*) AS value
+  FROM tasks WHERE id = 625055 AND enabled = 0;
+SELECT 'v545 dedupe disabled rows (expect 288)' AS what, COUNT(*) AS value
+  FROM tasks WHERE enabled = 0 AND id IN (
+    4812,4813,4814,4824,4825,4826,4848,4849,4850,4855,4856,4867,
+    4868,4885,4886,4891,4892,4904,4905,4927,4928,4932,4933,4934,
+    4967,4968,4969,4971,4972,4973,4974,4975,4976,4977,4978,4979,
+    4987,4988,4990,4992,5004,5005,5006,5007,5020,5021,5022,5023,
+    5028,5029,5030,5031,5035,5036,5037,5038,5039,5040,5041,5042,
+    5043,5077,5078,5079,5097,5501,5503,5505,5510,5511,5512,5513,
+    5518,5519,5520,5521,5522,5523,5524,5525,5529,5530,5531,5535,
+    5536,5537,5541,5542,5543,5547,5548,5549,5570,5571,5572,5573,
+    5574,5575,5576,5577,5588,5589,5604,5605,5606,5607,5725,8624,
+    301001,303010,303011,303012,303200,303203,303204,303205,303209,303210,303211,303212,
+    303213,303217,303218,304100,304101,304102,304103,304104,304105,304106,304107,304108,
+    304109,304110,304111,304115,304116,304117,500002,500241,500242,500243,500244,500245,
+    500246,500247,500248,500249,500250,500251,500252,500253,500254,500255,500256,500257,
+    500258,500260,500261,500262,500263,500264,500265,500266,500267,500268,505743,505755,
+    505760,505762,505793,600041,600435,600560,600561,600602,625055,625058,920209,920210,
+    920279,920362,920363,920368,920373,920374,3003679,3003690,3039802,3039803,3039804,3039807,
+    3039808,3039812,3039814,3039908,3039909,3039910,3039911,3039912,3040007,3040101,3040102,3040103,
+    3040104,3040105,3040106,3040107,3040108,3040201,3040203,3040207,3040208,3040309,3040310,3040311,
+    3040312,3040317,3040318,3040319,3040320,3040402,3040403,3040404,3040405,3040406,3040416,3040417,
+    3040419,3040420,3040429,3040430,3040431,3040432,3040433,3040435,3040436,3040437,3040438,3040468,
+    3040501,3040503,3040504,3040506,3040507,3040508,3040510,3040511,3040512,3040513,3040515,3040601,
+    3040602,3040604,3040702,3040703,3040704,3040705,3040706,3040707,3040708,3040710,3040711,3040712,
+    3040714,3040715,3040801,3040802,3040803,3040805,3040808,3040809,3040810,3040811,3040812,3040813,
+    3040814,3040815,3040816,3041004,3041005,3041006,3041007,3041008,3041011,3041013,3041014,3041015);
+
+-- v546/v551 RoF2 collections (nine playable zones; 16 v539 pieces + 373 new).
+SELECT 'v546 collectible items (expect 389)' AS what, COUNT(*) AS value
+  FROM items WHERE itemtype = 66;
+SELECT 'v546 collection criteria (expect 334)' AS what, COUNT(*) AS value
+  FROM achievement_criteria WHERE id BETWEEN 304099400 AND 304099733;
+SELECT 'v546 collection sets enabled (expect 26)' AS what, COUNT(*) AS value
+  FROM achievements WHERE enabled = 1 AND id IN (
+    2000752,2000753,2000757,2000758,2020752,2020754,2020755,2020756,2020758,2020759,2020760,
+    2040753,2040754,2040755,2040756,2040757,2040759,2040760,2060753,2060754,2060755,2060756,
+    2060757,2060758,2060759,2060760);
+SELECT 'v546 inserted ground sites (expect 4)' AS what, COUNT(*) AS value
+  FROM ground_spawns WHERE id BETWEEN 304099750 AND 304099753;
+SELECT 'v551 collection XP rewards (expect 24)' AS what, COUNT(*) AS value
+  FROM rewards WHERE reward_id BETWEEN 304098553 AND 304098616 AND reward_type = 1;
+SELECT 'v551 automatic collection sources (expect 26)' AS what, COUNT(*) AS value
+  FROM reward_source_entries WHERE source_type = 1 AND source_id BETWEEN 2000000 AND 2100000;
+
+-- v547 latent post-85 RoF2 mission packs: zone versions 21-23 only, nothing live.
+SELECT 'v547 latent zone rows (expect 11)' AS what, COUNT(*) AS value
+  FROM zone WHERE id IN (
+    304102371,304102383,304102395,304102416,304102417,304102442,304102443,
+    304104000,304104001,304104100,304104101);
+SELECT 'v547 latent version-0 spawns (expect 0)' AS what, COUNT(*) AS value
+  FROM spawn2 WHERE version = 0 AND spawngroupID BETWEEN 304102361 AND 304104121;
+SELECT 'v547 latent tasks enabled (expect 0)' AS what, COUNT(*) AS value
+  FROM tasks WHERE id IN (
+    3040488,3040489,3040490,3040491,3040492,3040493,3040494,3040495,3040520,3040521,3040522,
+    3040523,3040524,3040525,3040526,3040527,3040528,3040529,3040530,3040531,3040532,3040533,
+    3040534,3040535,3040536,3040537,3040538,3040539,3040540,3040541) AND enabled <> 0;
+
+-- v548 SoD Void F/G static content.
+SELECT 'v548 void instance zones (expect 8)' AS what, COUNT(*) AS value
+  FROM zone WHERE id BETWEEN 304126400 AND 304126407;
+SELECT 'v548 void DZ templates (expect 8)' AS what, COUNT(*) AS value
+  FROM dynamic_zone_templates WHERE id BETWEEN 921190 AND 921197;
+SELECT 'v548 void NPCs (expect 74)' AS what, COUNT(*) AS value
+  FROM npc_types WHERE id BETWEEN 304126100 AND 304126199;
+SELECT 'v548 void tasks disabled (expect 12)' AS what, COUNT(*) AS value
+  FROM tasks WHERE id BETWEEN 304126001 AND 304126030 AND enabled = 0;
+SELECT 'v548 void receipt tables (expect 2)' AS what, COUNT(*) AS value
+  FROM information_schema.tables WHERE table_schema = DATABASE()
+   AND table_name IN ('sod_void_g_raid_events','sod_void_g_raid_victories');
+
+-- v549 guild banners storage contract (runtime owed).
+SELECT 'v549 guild_banners table (expect 1)' AS what, COUNT(*) AS value
+  FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'guild_banners';
+
+-- v550 PoR custody/scene schema (empty) and staged disabled shells.
+SELECT 'v550 PoR custody tables (expect 6)' AS what, COUNT(*) AS value
+  FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN (
+    'por_group_scene_state','por_deathknell_raid_credit','por_tunare_chalice_sources',
+    'por_tunare_exchange_receipts','por_tunare_orgaf','por_tunare_reward_chests');
+SELECT 'v550 PoR staged tasks disabled (expect 4)' AS what, COUNT(*) AS value
+  FROM tasks WHERE id IN (920335,920336,920337,920345) AND enabled = 0;
