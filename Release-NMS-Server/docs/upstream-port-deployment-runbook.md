@@ -1,18 +1,19 @@
 # Upstream content port — maintenance-window deployment runbook
 
 State as of 2026-12-12: all database content for the upstream port is **already applied** to the
-live `peq` database out of band, verified, and committed. The checked-in gate is **553** while the
+live `peq` database out of band, verified, and committed. The checked-in gate is **554** while the
 database still reports `custom_version = 544`; the next boot of a rebuilt `world.exe` walks the
-new manifest entries, sees every check already satisfied, skips the SQL, and stamps 553.
+new manifest entries, sees every check already satisfied, skips the SQL, and stamps 554.
 
 This runbook is the owed deployment step. It requires a maintenance window and the maintainer's
 go-ahead; nothing here may be run while players are online.
 
 ## What is pending
 
-- Gate 545–553 content: task dedupe (v545), collections ground + loot + rewards (v546/v551/v552),
+- Gate 545–554 content: task dedupe (v545), collections ground + loot + rewards (v546/v551/v552),
   latent RoF2 mission packs (v547), SoD Void F/G static content (v548), guild-banner storage (v549),
-  PoR custody schema (v550), latent-content audit registry (v553).
+  PoR custody schema (v550), latent-content audit registry (v553), and the latent post-85 raid /
+  mercenary-86-100 / Xorbb-partisan batch (v554).
 - Runtime: guild-banner C++ (basic hall + placed-hall NMS adaptation), two guildhall quest files
   merged and synced to the runtime quest tree, five guild-banner opcodes in
   `Build/bin/Release/patch_RoF2.conf`.
@@ -54,7 +55,7 @@ entries as `ok` and applies nothing (the checks are satisfied). It is safe to ru
 `start-servers.bat`. In the world log confirm:
 
 - lines for versions 545–553 show the entries as already up to date (no `missing`),
-- `db_version.custom_version = 553`.
+- `db_version.custom_version = 554`.
 - no migration error lines.
 
 ## 4. Rebuild shared memory
@@ -76,11 +77,11 @@ Zones are launched by `start-servers.bat` via eqlaunch. Check:
 ## 6. Post-deploy SQL verification
 
 ```sql
-SELECT version, custom_version FROM db_version;                     -- 9332, 553
+SELECT version, custom_version FROM db_version;                     -- 9332, 554
 SELECT COUNT(*) FROM items WHERE itemtype=66;                        -- 389
 SELECT COUNT(*) FROM achievement_criteria
  WHERE id BETWEEN 304099400 AND 304099733;                           -- 334
-SELECT COUNT(*) FROM nms_latent_content;                              -- 3
+SELECT COUNT(*) FROM nms_latent_content;                              -- 4
 SELECT COUNT(*) FROM loottable WHERE id BETWEEN 304098981 AND 304098988;  -- 8
 SELECT COUNT(*) FROM tasks WHERE id BETWEEN 304126001 AND 304126030 AND enabled=1; -- 0
 SELECT COUNT(*) FROM spawn2 WHERE version=0
@@ -113,6 +114,7 @@ Each batch has a committed rollback twin under `utils/sql/`; apply in reverse ve
 
 | Version | Rollback |
 |---|---|
+| 554 | delete latent raid/merc/partisan rows, drop seven receipt tables, remove registry row |
 | 553 | drop `nms_latent_content` |
 | 552 | remove loot pools/associations/donors/rewards, re-disable 17 achievements |
 | 551 | remove 24 rewards + source entries |

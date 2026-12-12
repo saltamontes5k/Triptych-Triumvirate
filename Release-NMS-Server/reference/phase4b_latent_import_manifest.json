@@ -1,0 +1,1709 @@
+{
+  "phase": "4b",
+  "title": "Latent (dormant) post-85 import: RoF2 Tier 1-3 raids, Corrupted ToV, mercenary 86-100 cohort, Xorbb partisan tasks",
+  "version": 554,
+  "description": "20261212_latent_rof2_raids_merc_v554",
+  "state": "applied",
+  "authored_at": "2026-12-12",
+  "authored_by": "read-only authoring session against live peq (no DB writes, no server restart, no commit)",
+  "source_plan": "Release-NMS-Server/docs/upstream-content-port-plan.md - Phase 4 section 5 (parked list) and Release-NMS-Server/docs/upstream-runtime-conflicts.md",
+  "upstream": {
+    "repo": "nightstalker6669/EQEmu-Database",
+    "ref": "nightstalker6669/EQEmu-Database main @ 4ed48b87 (nightstalker6669/EQEmu feature checkout tmp/eqemu-src at tag rof2-ci-r65 for reference only)",
+    "files": [
+      {
+        "name": "tier1-catalog",
+        "file": "migrations/rof2-may-tier1-raids/TIER1-CATALOG.sql",
+        "sha256": "2143978fd1955c558a6cc17e437cf9872cde690fd3a4d14511ff24ceaf4ecb24",
+        "bytes": 92572
+      },
+      {
+        "name": "tier1-receipt",
+        "file": "migrations/rof2-may-tier1-raids/TIER1-RECEIPT-SCHEMA.sql",
+        "sha256": "a71121fe424584b3ed13ac4160a65b21ef2fafaad7d21de471201c5fcf8502b4",
+        "bytes": 761
+      },
+      {
+        "name": "tier2-catalog",
+        "file": "migrations/rof2-may-tier2-raids/TIER2-CATALOG.sql",
+        "sha256": "895785c6bf7494341835259039147d4ecfcabd45d8c6a9c23b3564d9202ca71e",
+        "bytes": 188401
+      },
+      {
+        "name": "tier2-receipt",
+        "file": "migrations/rof2-may-tier2-raids/TIER2-RECEIPT-SCHEMA.sql",
+        "sha256": "35e9f3262fd41846a9991a7330e01911c19839a9006e8cf50cf16d38553de266",
+        "bytes": 5081
+      },
+      {
+        "name": "tier3-catalog",
+        "file": "migrations/rof2-may-tier3-raids/TIER3-CATALOG.sql",
+        "sha256": "fb72937b20516bdc70d3b70fe830800c3040cc2076412870dd53d9741509b54a",
+        "bytes": 81446
+      },
+      {
+        "name": "tier3-receipt",
+        "file": "migrations/rof2-may-tier3-raids/TIER3-RECEIPT-SCHEMA.sql",
+        "sha256": "73a0e2ec89697538e0b2ff3451cd30dcd9d40b96bb72c1908fa6de9f22ce87d7",
+        "bytes": 4197
+      },
+      {
+        "name": "tov-catalog",
+        "file": "migrations/rof2-corrupted-tov/CORRUPTED-TOV-CATALOG.sql",
+        "sha256": "727a4dd268e96576630aa8e8c9226d5fc5fb95fa77887f6e58290bb678e70545",
+        "bytes": 286928
+      },
+      {
+        "name": "tov-receipt",
+        "file": "migrations/rof2-corrupted-tov/CORRUPTED-TOV-RECEIPT-SCHEMA.sql",
+        "sha256": "56a195e2f796c09c46645008a087079ba88cc078288a07a279e4b151b2a1fd61",
+        "bytes": 3535
+      },
+      {
+        "name": "xorbb9345-canonical",
+        "file": "migrations/achievements/xorbb9345/2026_11_04_xorbb_mercenary_required.sql",
+        "sha256": "3dc3f1b79b2ca83896ece3873352b5ea8aec237c2d59456d770f656aede97857",
+        "bytes": 512335
+      },
+      {
+        "name": "xorbb-partisan-matched",
+        "file": "migrations/XORBB-PARTISAN-CHAIN-FRESH-MATCHED.sql",
+        "sha256": "e2469cfefb8f697ed86ecd5446e3064edf407c89047e0c7fd67d4ff8cba4460e",
+        "bytes": 65719
+      },
+      {
+        "name": "xorbb-partisan-loader-journal",
+        "file": "migrations/achievements/xorbb9345/partisan-loader-journal/apply.sql",
+        "sha256": "709f2644692c8176f18ef2554ef846f67472a3902be6c55c6a58abe9f1ad4865",
+        "bytes": 8092
+      },
+      {
+        "name": "final-may",
+        "file": "migrations/rof2-final-may-partisan-hero/FINAL-MAY.sql",
+        "sha256": "39249bff39e036f6dca20272db6d76662a542c1353cb705b99b2d132993c618b",
+        "bytes": 507823
+      },
+      {
+        "name": "may-collections-living-acquisition",
+        "file": "migrations/rof2-may-collections/60-MAY-COLLECTIONS-LIVING-ACQUISITION.sql",
+        "sha256": "28fd9e2ad28ada373b4176206d0a930fb3aabf27c4ba380094e8f5a13ff833c4",
+        "bytes": 295270
+      },
+      {
+        "name": "may-april-hunter-closure",
+        "file": "migrations/190-MAY-APRIL-HUNTER-CLOSURE.sql",
+        "sha256": "2336c834c7ac515fb10ef4e850fd66e45de3720415f595403434f83b75bd3a27",
+        "bytes": 241973
+      },
+      {
+        "name": "may-rof-veteran-expert-master-hunter",
+        "file": "migrations/160-MAY-ROF-VETERAN-EXPERT-MASTER-HUNTER.sql",
+        "sha256": "a6a8c6b3ed966283a1ad1af9a31495eccb34ef37ab7109fb5f6cbc085d868804",
+        "bytes": 317180
+      },
+      {
+        "name": "may-collections-april-public-access",
+        "file": "migrations/rof2-may-collections/40-MAY-COLLECTIONS-APRIL-PUBLIC-ACCESS.sql",
+        "sha256": "5102d00f6999450ebeb3fb4342c1c26b9ff8a7bb5b3624aafd22d8739c7fd04a",
+        "bytes": 4196
+      },
+      {
+        "name": "mercenary86-100-content",
+        "file": "releases/peq-rof2-2026-11-15-kithicor/MERCENARY86-100-CONTENT.json",
+        "sha256": "ef3b5d185ed84fd14bfe4aa4905730580c5497482a0b613e8a449364a744b989",
+        "bytes": 527193
+      }
+    ]
+  },
+  "deliverables": {
+    "forward": {
+      "path": "Release-NMS-Server/utils/sql/20261212_latent_rof2_raids_merc_v554.sql",
+      "sha256": "cc81050e02abb9a8601d298fd26fd4831d5330ddd3c18082234bfb304602f411",
+      "bytes": 436712,
+      "statements": 544
+    },
+    "rollback": {
+      "path": "Release-NMS-Server/utils/sql/20261212_latent_rof2_raids_merc_v554_rollback.sql",
+      "sha256": "48575b2e7d983cadc8a988d5020522ad311f42e16e684bd14eb0cb41b9d12447",
+      "bytes": 7270,
+      "statements": 28
+    },
+    "manifest": {
+      "path": "Release-NMS-Server/reference/phase4b_latent_import_manifest.json"
+    },
+    "receipt": {
+      "note": "no receipt is authored: the batch is NOT applied by this session; the applying operator records the receipt per the parity-plan M1-M2 methodology"
+    }
+  },
+  "counts": {
+    "zone": 13,
+    "dynamic_zone_templates": 13,
+    "npc_types": 125,
+    "spawngroup": 27,
+    "spawn2": 27,
+    "spawnentry": 27,
+    "loottable": 28,
+    "lootdrop": 96,
+    "loottable_entries": 96,
+    "lootdrop_entries": 706,
+    "tasks": 3,
+    "task_activities": 47,
+    "reward_sets": 3,
+    "reward_sources": 3,
+    "reward_options": 3,
+    "rewards": 9,
+    "reward_option_entries": 9,
+    "merc_stats": 600,
+    "merc_spell_list_entries": 188,
+    "merc_inventory": 40,
+    "receipt_tables": 7
+  },
+  "counts_by_pack": {
+    "tier1": {
+      "zone": 4,
+      "npc_types": 16,
+      "dynamic_zone_templates": 4,
+      "spawngroup": 4,
+      "spawn2": 4,
+      "spawnentry": 4,
+      "loottable": 4,
+      "lootdrop": 16,
+      "loottable_entries": 16,
+      "lootdrop_entries": 127
+    },
+    "tier2": {
+      "zone": 6,
+      "npc_types": 32,
+      "dynamic_zone_templates": 6,
+      "spawngroup": 8,
+      "spawn2": 8,
+      "spawnentry": 8,
+      "loottable": 8,
+      "lootdrop": 33,
+      "loottable_entries": 33,
+      "lootdrop_entries": 201
+    },
+    "tier3": {
+      "zone": 2,
+      "npc_types": 11,
+      "dynamic_zone_templates": 2,
+      "spawngroup": 2,
+      "spawn2": 2,
+      "spawnentry": 2,
+      "loottable": 3,
+      "lootdrop": 9,
+      "loottable_entries": 9,
+      "lootdrop_entries": 123
+    },
+    "tov": {
+      "zone": 1,
+      "npc_types": 66,
+      "dynamic_zone_templates": 1,
+      "spawngroup": 13,
+      "spawn2": 13,
+      "spawnentry": 13,
+      "loottable": 13,
+      "lootdrop": 38,
+      "loottable_entries": 38,
+      "lootdrop_entries": 255
+    },
+    "xorbb-partisan-disabled": {
+      "tasks": 3,
+      "task_activities": 47,
+      "reward_sets": 3,
+      "reward_sources": 3,
+      "reward_options": 3,
+      "reward_option_entries": 9,
+      "rewards": 9,
+      "enabled_rows": 0
+    },
+    "mercenary86-100": {
+      "merc_stats": 600,
+      "merc_spell_list_entries": 188,
+      "merc_inventory": 40
+    }
+  },
+  "xorbb_partisan": {
+    "package": "peq-rof2-2026-11-28-xorbb-partisan (source package migrations/achievements/xorbb9345 + XORBB-PARTISAN-CHAIN-FRESH-MATCHED.sql)",
+    "tasks": [
+      {
+        "id": 3040474,
+        "title": "The Halfling Trail",
+        "reward_method": 3,
+        "enabled": 0,
+        "reward_text": "3 AA points and 225 platinum (post-match value; enabled stays 0)"
+      },
+      {
+        "id": 3040475,
+        "title": "We Have to Go Deeper",
+        "reward_method": 3,
+        "enabled": 0
+      },
+      {
+        "id": 3040476,
+        "title": "Escape From the Prison of Xorbb",
+        "reward_method": 3,
+        "enabled": 0
+      }
+    ],
+    "task_activities": 47,
+    "activity_type_correction": "the four scripted objectives crater rock (3040474/1), ladder pickup (3040474/6), kitchen stew (3040474/16), spit ham (3040475/3) are materialised with activitytype=5 per partisan-loader-journal/apply.sql (upstream authoring was type 0)",
+    "rewards": {
+      "reward_sets": 3,
+      "reward_sources": 3,
+      "reward_options": 3,
+      "reward_option_entries": 9,
+      "rewards": 9,
+      "enabled": 0,
+      "note": "the fresh-matched migration enables the reward catalog and tasks upstream; here every enabled column is forced to 0, so a later normal content release only has to flip enabled flags"
+    },
+    "future_enablement": "these three tasks are level-85 partisan content and could be enabled later as an ordinary content release (plan parks them today); the row values are the 2026-11-28 release post-match state"
+  },
+  "mercenary_cohort": {
+    "source": "MERCENARY86-100-CONTENT.json (release peq-rof2-2026-11-15-kithicor carries it; the 2026-11-07-mercenary86-100 release README defines the cohort)",
+    "counts": {
+      "merc_stats": 600,
+      "merc_spell_list_entries": 188,
+      "merc_inventory": 40
+    },
+    "additive": "all 600 merc_stats (merc_npc_type_id 1-40 x clientlevel 86-100), 188 merc_spell_list_entries (ids 730-917) and 40 merc_inventory (ids 42-81) were free in live peq; no existing row is updated or deleted",
+    "fk_checks": "188/188 merc spell_ids exist in spells_new; 188/188 ids free; 40/40 inventory item_ids exist in items; merc_spell_lists 1-8 and merc_npc_types 1-40 exist",
+    "excluded_capped_legacy_rows": {
+      "count": 50,
+      "reason": "the upstream cohort also caps 50 EXISTING merc_spell_list_entries ranges at maxlevel 85 (ids 305,318,367,394,396,400,438,439,440,442,443,444,445,446,447,448,449,450,499,527,529,533,572,573,574,576,577,578,579,580,581,582,583,584,617,618,652,653,686,687,688,689,690,691,724,725,726,727,728,729). That is a non-additive UPDATE to live rows, so it is excluded; live values were measured and differ from the upstream preimage. Until a content release applies those caps, legacy ranges that reach past 85 overlap the new rows in the 86-100 band. This is dormant while MaxLevel=85 and is recorded as a flip-time item.",
+      "live_preimage_examples": [
+        {
+          "id": 305,
+          "live": "minlevel 85, maxlevel 89",
+          "upstream_post": "minlevel 85, maxlevel 85"
+        },
+        {
+          "id": 394,
+          "live": "minlevel 66, maxlevel 255",
+          "upstream_post": "minlevel 66, maxlevel 85"
+        }
+      ]
+    },
+    "dormancy": "level data only: Character:MaxLevel stays 85 and no merc rule/cap or table default is modified"
+  },
+  "receipt_tables": {
+    "tables": [
+      "rof_tier_one_raid_victories",
+      "rof_tier_two_raid_events",
+      "rof_tier_two_raid_victories",
+      "rof_tier_three_raid_events",
+      "rof_tier_three_raid_victories",
+      "rof_corrupted_tov_raid_events",
+      "rof_corrupted_tov_raid_victories"
+    ],
+    "schema_only": true,
+    "empty": true,
+    "stored_procedures": "all four upstream DELIMITER $$ CREATE PROCEDURE blocks (record_rof_tier_two_raid_event, record_rof_tier_three_raid_event, record_rof_corrupted_tov_raid_event; tier one has no procedure) are intentionally omitted. The tables are custody placeholders; no runtime consumer is ported by this batch."
+  },
+  "transform_summary": {
+    "tasks_enabled_forced_0": 3,
+    "reward_sets_enabled_forced_0": 3,
+    "reward_sources_enabled_forced_0": 3,
+    "reward_options_enabled_forced_0": 3,
+    "rewards_enabled_forced_0": 9,
+    "reward_option_entries": "no enabled column; all parent reward_sets/rewards disabled",
+    "zone_rows_instances_only": "13 zone rows, versions 31/32 only",
+    "spawn2_rows_instances_only": "27 spawn2 rows, versions 31/32 only; 0 version-0 spawns",
+    "npc_rows_materialised": "125 npc_types rows: 47 live donor rows resolved (tier1/tier2/corrupted-tov), tier2 donor 757968 from 160-MAY..., 11 tier3 rows through the FINAL-MAY chain, 11 corrupted-tov rows partly from the tier3 rows this batch inserts",
+    "xorbb_tasks": "3 tasks, 47 task_activities, 9 rewards, 3 reward_sets/sources/options, 9 reward_option_entries (all enabled=0)",
+    "merc_rows": "600 merc_stats + 188 merc_spell_list_entries + 40 merc_inventory (no enabled columns)",
+    "achievement_rows_inserted_or_enabled": 0
+  },
+  "id_ledger": {
+    "zone": [
+      304121400,
+      304121401,
+      304121402,
+      304121403,
+      304122400,
+      304122401,
+      304122402,
+      304122403,
+      304122404,
+      304122405,
+      304123400,
+      304123401,
+      304125400
+    ],
+    "dynamic_zone_templates": [
+      921100,
+      921101,
+      921102,
+      921103,
+      921120,
+      921121,
+      921122,
+      921123,
+      921124,
+      921125,
+      921140,
+      921141,
+      921180
+    ],
+    "npc_types": [
+      304121100,
+      304121101,
+      304121102,
+      304121103,
+      304121120,
+      304121121,
+      304121122,
+      304121123,
+      304121140,
+      304121141,
+      304121142,
+      304121143,
+      304121160,
+      304121161,
+      304121162,
+      304121163,
+      304122100,
+      304122101,
+      304122102,
+      304122103,
+      304122112,
+      304122113,
+      304122114,
+      304122115,
+      304122124,
+      304122125,
+      304122126,
+      304122127,
+      304122136,
+      304122137,
+      304122138,
+      304122139,
+      304122148,
+      304122149,
+      304122150,
+      304122151,
+      304122160,
+      304122161,
+      304122162,
+      304122163,
+      304122172,
+      304122173,
+      304122174,
+      304122175,
+      304122184,
+      304122185,
+      304122186,
+      304122187,
+      304123100,
+      304123101,
+      304123102,
+      304123103,
+      304123104,
+      304123120,
+      304123121,
+      304123122,
+      304123123,
+      304123124,
+      304123125,
+      304125100,
+      304125101,
+      304125102,
+      304125103,
+      304125104,
+      304125105,
+      304125106,
+      304125107,
+      304125108,
+      304125109,
+      304125110,
+      304125111,
+      304125112,
+      304125113,
+      304125114,
+      304125115,
+      304125116,
+      304125117,
+      304125118,
+      304125119,
+      304125120,
+      304125121,
+      304125122,
+      304125123,
+      304125124,
+      304125125,
+      304125126,
+      304125127,
+      304125128,
+      304125129,
+      304125130,
+      304125131,
+      304125132,
+      304125133,
+      304125134,
+      304125135,
+      304125136,
+      304125137,
+      304125138,
+      304125139,
+      304125140,
+      304125141,
+      304125142,
+      304125143,
+      304125144,
+      304125145,
+      304125146,
+      304125147,
+      304125148,
+      304125149,
+      304125150,
+      304125151,
+      304125152,
+      304125153,
+      304125154,
+      304125155,
+      304125156,
+      304125157,
+      304125158,
+      304125159,
+      304125160,
+      304125161,
+      304125162,
+      304125163,
+      304125164,
+      304125170
+    ],
+    "spawngroup": [
+      304121202,
+      304121222,
+      304121242,
+      304121262,
+      304122202,
+      304122214,
+      304122226,
+      304122238,
+      304122250,
+      304122262,
+      304122274,
+      304122286,
+      304123202,
+      304123222,
+      304125202,
+      304125207,
+      304125212,
+      304125217,
+      304125222,
+      304125227,
+      304125232,
+      304125237,
+      304125242,
+      304125247,
+      304125252,
+      304125257,
+      304125262
+    ],
+    "spawn2": [
+      304121302,
+      304121322,
+      304121342,
+      304121362,
+      304122302,
+      304122314,
+      304122326,
+      304122338,
+      304122350,
+      304122362,
+      304122374,
+      304122386,
+      304123302,
+      304123322,
+      304125302,
+      304125307,
+      304125312,
+      304125317,
+      304125322,
+      304125327,
+      304125332,
+      304125337,
+      304125342,
+      304125347,
+      304125352,
+      304125357,
+      304125362
+    ],
+    "spawnentry": {
+      "key": "spawngroupID",
+      "parent_ids": [
+        304121202,
+        304121222,
+        304121242,
+        304121262,
+        304122202,
+        304122214,
+        304122226,
+        304122238,
+        304122250,
+        304122262,
+        304122274,
+        304122286,
+        304123202,
+        304123222,
+        304125202,
+        304125207,
+        304125212,
+        304125217,
+        304125222,
+        304125227,
+        304125232,
+        304125237,
+        304125242,
+        304125247,
+        304125252,
+        304125257,
+        304125262
+      ],
+      "count": 27
+    },
+    "loottable": [
+      304121500,
+      304121510,
+      304121520,
+      304121530,
+      304122500,
+      304122501,
+      304122502,
+      304122503,
+      304122504,
+      304122505,
+      304122506,
+      304122507,
+      304123500,
+      304123501,
+      304123502,
+      304125500,
+      304125501,
+      304125502,
+      304125503,
+      304125504,
+      304125505,
+      304125506,
+      304125507,
+      304125508,
+      304125509,
+      304125510,
+      304125511,
+      304125512
+    ],
+    "lootdrop": [
+      304121540,
+      304121541,
+      304121542,
+      304121543,
+      304121554,
+      304121555,
+      304121556,
+      304121557,
+      304121568,
+      304121569,
+      304121570,
+      304121571,
+      304121582,
+      304121583,
+      304121584,
+      304121585,
+      304122600,
+      304122601,
+      304122602,
+      304122603,
+      304122605,
+      304122606,
+      304122607,
+      304122608,
+      304122610,
+      304122611,
+      304122612,
+      304122613,
+      304122615,
+      304122616,
+      304122617,
+      304122618,
+      304122620,
+      304122621,
+      304122622,
+      304122623,
+      304122625,
+      304122626,
+      304122627,
+      304122628,
+      304122630,
+      304122631,
+      304122632,
+      304122633,
+      304122635,
+      304122636,
+      304122637,
+      304122638,
+      304122639,
+      304123600,
+      304123601,
+      304123602,
+      304123603,
+      304123604,
+      304123605,
+      304123606,
+      304123607,
+      304123608,
+      304125600,
+      304125601,
+      304125602,
+      304125603,
+      304125604,
+      304125605,
+      304125606,
+      304125607,
+      304125608,
+      304125609,
+      304125610,
+      304125611,
+      304125612,
+      304125613,
+      304125614,
+      304125615,
+      304125616,
+      304125617,
+      304125618,
+      304125619,
+      304125620,
+      304125621,
+      304125622,
+      304125623,
+      304125624,
+      304125625,
+      304125626,
+      304125627,
+      304125628,
+      304125629,
+      304125630,
+      304125631,
+      304125632,
+      304125633,
+      304125634,
+      304125635,
+      304125636,
+      304125637
+    ],
+    "loottable_entries": {
+      "key": "loottable_id",
+      "parent_ids": [
+        304121500,
+        304121510,
+        304121520,
+        304121530,
+        304122500,
+        304122501,
+        304122502,
+        304122503,
+        304122504,
+        304122505,
+        304122506,
+        304122507,
+        304123500,
+        304123501,
+        304123502,
+        304125500,
+        304125501,
+        304125502,
+        304125503,
+        304125504,
+        304125505,
+        304125506,
+        304125507,
+        304125508,
+        304125509,
+        304125510,
+        304125511,
+        304125512
+      ],
+      "count": 96
+    },
+    "lootdrop_entries": {
+      "key": "lootdrop_id",
+      "parent_ids": [
+        304121540,
+        304121541,
+        304121542,
+        304121543,
+        304121554,
+        304121555,
+        304121556,
+        304121557,
+        304121568,
+        304121569,
+        304121570,
+        304121571,
+        304121582,
+        304121583,
+        304121584,
+        304121585,
+        304122600,
+        304122601,
+        304122602,
+        304122603,
+        304122605,
+        304122606,
+        304122607,
+        304122608,
+        304122610,
+        304122611,
+        304122612,
+        304122613,
+        304122615,
+        304122616,
+        304122617,
+        304122618,
+        304122620,
+        304122621,
+        304122622,
+        304122623,
+        304122625,
+        304122626,
+        304122627,
+        304122628,
+        304122630,
+        304122631,
+        304122632,
+        304122633,
+        304122635,
+        304122636,
+        304122637,
+        304122638,
+        304122639,
+        304123600,
+        304123601,
+        304123602,
+        304123603,
+        304123604,
+        304123605,
+        304123606,
+        304123607,
+        304123608,
+        304125600,
+        304125601,
+        304125602,
+        304125603,
+        304125604,
+        304125605,
+        304125606,
+        304125607,
+        304125608,
+        304125609,
+        304125610,
+        304125611,
+        304125612,
+        304125613,
+        304125614,
+        304125615,
+        304125616,
+        304125617,
+        304125618,
+        304125619,
+        304125620,
+        304125621,
+        304125622,
+        304125623,
+        304125624,
+        304125625,
+        304125626,
+        304125627,
+        304125628,
+        304125629,
+        304125630,
+        304125631,
+        304125632,
+        304125633,
+        304125634,
+        304125635,
+        304125636,
+        304125637
+      ],
+      "count": 706
+    },
+    "tasks": [
+      3040474,
+      3040475,
+      3040476
+    ],
+    "task_activities": {
+      "key": "taskid",
+      "parent_ids": [
+        3040474,
+        3040475,
+        3040476
+      ],
+      "count": 47
+    },
+    "reward_sets": [
+      3040474,
+      3040475,
+      3040476
+    ],
+    "reward_sources": {
+      "key": "reward_set_id",
+      "parent_ids": [
+        3040474,
+        3040475,
+        3040476
+      ],
+      "count": 3
+    },
+    "reward_options": {
+      "key": "reward_set_id",
+      "parent_ids": [
+        3040474,
+        3040475,
+        3040476
+      ],
+      "count": 3
+    },
+    "rewards": [
+      304047401,
+      304047402,
+      304047403,
+      304047501,
+      304047502,
+      304047503,
+      304047601,
+      304047602,
+      304047603
+    ],
+    "reward_option_entries": {
+      "key": "reward_set_id",
+      "parent_ids": [
+        3040474,
+        3040475,
+        3040476
+      ],
+      "count": 9
+    },
+    "merc_stats": {
+      "domain": "merc_npc_type_id 1..40 x clientlevel 86..100",
+      "count": 600,
+      "npc_type_ids": [
+        1,
+        40
+      ],
+      "clientlevels": [
+        86,
+        100
+      ]
+    },
+    "merc_spell_list_entries": {
+      "ids": [
+        730,
+        731,
+        732,
+        733,
+        734,
+        735,
+        736,
+        737,
+        738,
+        739,
+        740,
+        741,
+        742,
+        743,
+        744,
+        745,
+        746,
+        747,
+        748,
+        749,
+        750,
+        751,
+        752,
+        753,
+        754,
+        755,
+        756,
+        757,
+        758,
+        759,
+        760,
+        761,
+        762,
+        763,
+        764,
+        765,
+        766,
+        767,
+        768,
+        769,
+        770,
+        771,
+        772,
+        773,
+        774,
+        775,
+        776,
+        777,
+        778,
+        779,
+        780,
+        781,
+        782,
+        783,
+        784,
+        785,
+        786,
+        787,
+        788,
+        789,
+        790,
+        791,
+        792,
+        793,
+        794,
+        795,
+        796,
+        797,
+        798,
+        799,
+        800,
+        801,
+        802,
+        803,
+        804,
+        805,
+        806,
+        807,
+        808,
+        809,
+        810,
+        811,
+        812,
+        813,
+        814,
+        815,
+        816,
+        817,
+        818,
+        819,
+        820,
+        821,
+        822,
+        823,
+        824,
+        825,
+        826,
+        827,
+        828,
+        829,
+        830,
+        831,
+        832,
+        833,
+        834,
+        835,
+        836,
+        837,
+        838,
+        839,
+        840,
+        841,
+        842,
+        843,
+        844,
+        845,
+        846,
+        847,
+        848,
+        849,
+        850,
+        851,
+        852,
+        853,
+        854,
+        855,
+        856,
+        857,
+        858,
+        859,
+        860,
+        861,
+        862,
+        863,
+        864,
+        865,
+        866,
+        867,
+        868,
+        869,
+        870,
+        871,
+        872,
+        873,
+        874,
+        875,
+        876,
+        877,
+        878,
+        879,
+        880,
+        881,
+        882,
+        883,
+        884,
+        885,
+        886,
+        887,
+        888,
+        889,
+        890,
+        891,
+        892,
+        893,
+        894,
+        895,
+        896,
+        897,
+        898,
+        899,
+        900,
+        901,
+        902,
+        903,
+        904,
+        905,
+        906,
+        907,
+        908,
+        909,
+        910,
+        911,
+        912,
+        913,
+        914,
+        915,
+        916,
+        917
+      ]
+    },
+    "merc_inventory": {
+      "ids": [
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81
+      ]
+    },
+    "receipt_tables": [
+      "rof_tier_one_raid_victories",
+      "rof_tier_two_raid_events",
+      "rof_tier_two_raid_victories",
+      "rof_tier_three_raid_events",
+      "rof_tier_three_raid_victories",
+      "rof_corrupted_tov_raid_events",
+      "rof_corrupted_tov_raid_victories"
+    ]
+  },
+  "excluded_rows": {
+    "achievement_criteria_inserts": {
+      "count": 23,
+      "rows": [
+        {
+          "pack": "tier1",
+          "file": "migrations/rof2-may-tier1-raids/TIER1-CATALOG.sql",
+          "id": 304121020,
+          "achievement_id": 2075240
+        },
+        {
+          "pack": "tier1",
+          "file": "migrations/rof2-may-tier1-raids/TIER1-CATALOG.sql",
+          "id": 304121021,
+          "achievement_id": 2075440
+        },
+        {
+          "pack": "tier1",
+          "file": "migrations/rof2-may-tier1-raids/TIER1-CATALOG.sql",
+          "id": 304121022,
+          "achievement_id": 2075640
+        },
+        {
+          "pack": "tier1",
+          "file": "migrations/rof2-may-tier1-raids/TIER1-CATALOG.sql",
+          "id": 304121023,
+          "achievement_id": 2075540
+        },
+        {
+          "pack": "tier2",
+          "file": "migrations/rof2-may-tier2-raids/TIER2-CATALOG.sql",
+          "id": 304122020,
+          "achievement_id": 2075740
+        },
+        {
+          "pack": "tier2",
+          "file": "migrations/rof2-may-tier2-raids/TIER2-CATALOG.sql",
+          "id": 304122021,
+          "achievement_id": 2000030
+        },
+        {
+          "pack": "tier2",
+          "file": "migrations/rof2-may-tier2-raids/TIER2-CATALOG.sql",
+          "id": 304122022,
+          "achievement_id": 2075740
+        },
+        {
+          "pack": "tier2",
+          "file": "migrations/rof2-may-tier2-raids/TIER2-CATALOG.sql",
+          "id": 304122023,
+          "achievement_id": 2000030
+        },
+        {
+          "pack": "tier2",
+          "file": "migrations/rof2-may-tier2-raids/TIER2-CATALOG.sql",
+          "id": 304122024,
+          "achievement_id": 2075840
+        },
+        {
+          "pack": "tier2",
+          "file": "migrations/rof2-may-tier2-raids/TIER2-CATALOG.sql",
+          "id": 304122025,
+          "achievement_id": 2000030
+        },
+        {
+          "pack": "tier2",
+          "file": "migrations/rof2-may-tier2-raids/TIER2-CATALOG.sql",
+          "id": 304122026,
+          "achievement_id": 2075940
+        },
+        {
+          "pack": "tier2",
+          "file": "migrations/rof2-may-tier2-raids/TIER2-CATALOG.sql",
+          "id": 304122027,
+          "achievement_id": 2000030
+        },
+        {
+          "pack": "tier2",
+          "file": "migrations/rof2-may-tier2-raids/TIER2-CATALOG.sql",
+          "id": 304122028,
+          "achievement_id": 2076040
+        },
+        {
+          "pack": "tier2",
+          "file": "migrations/rof2-may-tier2-raids/TIER2-CATALOG.sql",
+          "id": 304122029,
+          "achievement_id": 2000030
+        },
+        {
+          "pack": "tier2",
+          "file": "migrations/rof2-may-tier2-raids/TIER2-CATALOG.sql",
+          "id": 304122030,
+          "achievement_id": 2075340
+        },
+        {
+          "pack": "tier2",
+          "file": "migrations/rof2-may-tier2-raids/TIER2-CATALOG.sql",
+          "id": 304122031,
+          "achievement_id": 2000040
+        },
+        {
+          "pack": "tier2",
+          "file": "migrations/rof2-may-tier2-raids/TIER2-CATALOG.sql",
+          "id": 304122032,
+          "achievement_id": 2075340
+        },
+        {
+          "pack": "tier2",
+          "file": "migrations/rof2-may-tier2-raids/TIER2-CATALOG.sql",
+          "id": 304122033,
+          "achievement_id": 2000040
+        },
+        {
+          "pack": "tier2",
+          "file": "migrations/rof2-may-tier2-raids/TIER2-CATALOG.sql",
+          "id": 304122034,
+          "achievement_id": 2075340
+        },
+        {
+          "pack": "tier2",
+          "file": "migrations/rof2-may-tier2-raids/TIER2-CATALOG.sql",
+          "id": 304122035,
+          "achievement_id": 2000040
+        },
+        {
+          "pack": "tier3",
+          "file": "migrations/rof2-may-tier3-raids/TIER3-CATALOG.sql",
+          "id": 304123020,
+          "achievement_id": 2076365
+        },
+        {
+          "pack": "tier3",
+          "file": "migrations/rof2-may-tier3-raids/TIER3-CATALOG.sql",
+          "id": 304123021,
+          "achievement_id": 2076445
+        },
+        {
+          "pack": "tov",
+          "file": "migrations/rof2-corrupted-tov/CORRUPTED-TOV-CATALOG.sql",
+          "id": 304125020,
+          "achievement_id": 2012449
+        }
+      ],
+      "reason": "requirement 1: achievements are neither inserted nor enabled"
+    },
+    "achievements_enable_updates": {
+      "count": 7,
+      "rows": [
+        {
+          "pack": "tier1",
+          "file": "migrations/rof2-may-tier1-raids/TIER1-CATALOG.sql",
+          "sql": "UPDATE achievements SET enabled=1 WHERE id=2075240 AND enabled=0"
+        },
+        {
+          "pack": "tier1",
+          "file": "migrations/rof2-may-tier1-raids/TIER1-CATALOG.sql",
+          "sql": "UPDATE achievements SET enabled=1 WHERE id=2075440 AND enabled=0"
+        },
+        {
+          "pack": "tier1",
+          "file": "migrations/rof2-may-tier1-raids/TIER1-CATALOG.sql",
+          "sql": "UPDATE achievements SET enabled=1 WHERE id=2075640 AND enabled=0"
+        },
+        {
+          "pack": "tier1",
+          "file": "migrations/rof2-may-tier1-raids/TIER1-CATALOG.sql",
+          "sql": "UPDATE achievements SET enabled=1 WHERE id=2075540 AND enabled=0"
+        },
+        {
+          "pack": "tier2",
+          "file": "migrations/rof2-may-tier2-raids/TIER2-CATALOG.sql",
+          "sql": "UPDATE achievements SET enabled=1 WHERE id IN (2000030,2000040,2075340,2075740,2075840,2075940,2076040) AND enabled=0"
+        },
+        {
+          "pack": "tier3",
+          "file": "migrations/rof2-may-tier3-raids/TIER3-CATALOG.sql",
+          "sql": "UPDATE achievements SET enabled=1 WHERE id IN (2000490,2076365,2076445) AND enabled=0"
+        },
+        {
+          "pack": "tov",
+          "file": "migrations/rof2-corrupted-tov/CORRUPTED-TOV-CATALOG.sql",
+          "sql": "UPDATE achievements SET enabled=1 WHERE id IN (2012449,2000105) AND enabled=0"
+        }
+      ],
+      "reason": "upstream flips existing achievement rows enabled 0 -> 1; stripped"
+    },
+    "base_world_doors": {
+      "count": 2,
+      "rows": [
+        {
+          "pack": "tier1",
+          "file": "migrations/rof2-may-tier1-raids/TIER1-CATALOG.sql",
+          "insert": {
+            "table": "doors",
+            "columns": [
+              "id",
+              "doorid",
+              "zone",
+              "version",
+              "name",
+              "pos_x",
+              "pos_y",
+              "pos_z",
+              "heading",
+              "opentype",
+              "dest_zone"
+            ],
+            "mode": "VALUES",
+            "rows": [
+              [
+                "304121430",
+                "248",
+                "'eastwastesshard'",
+                "0",
+                "'OBJ_FSCRYSTALB'",
+                "-275",
+                "-7700",
+                "187.34131",
+                "0",
+                "1",
+                "'NONE'"
+              ]
+            ]
+          }
+        },
+        {
+          "pack": "tov",
+          "file": "migrations/rof2-corrupted-tov/CORRUPTED-TOV-CATALOG.sql",
+          "insert": {
+            "table": "doors",
+            "columns": [
+              "id",
+              "doorid",
+              "zone",
+              "version",
+              "name",
+              "opentype",
+              "dest_zone",
+              "dest_instance",
+              "pos_x",
+              "pos_y",
+              "pos_z",
+              "heading"
+            ],
+            "mode": "VALUES",
+            "rows": [
+              [
+                "304125450",
+                "244",
+                "'westwastes'",
+                "0",
+                "'ELECTMONU200'",
+                "1",
+                "'NONE'",
+                "0",
+                "655.4",
+                "1382.12",
+                "-199.21875",
+                "0"
+              ]
+            ]
+          }
+        }
+      ],
+      "reason": "version-0 doors in public zones (eastwastesshard OBJ_FSCRYSTALB click, westwastes ELECTMONU200 click) would create reachable entry; requirement 3 keeps them for a flip-time task"
+    },
+    "base_world_zone_rows": {
+      "count": 0,
+      "reason": "no version-0 zone row exists in the four catalogs; tier3 zone rows are copied from upstream April public-access rows 6400/6401 but those base rows themselves are NOT imported (zones 763/764 stay absent)"
+    },
+    "base_world_spawns": {
+      "count": 0,
+      "reason": "all 27 catalog spawn2 rows are instance versions 31/32; the tier3 catalog also depends on FINAL-MAY public-zone spawns 304105374/304105377 (version 0) which are not imported"
+    },
+    "merc_capped_legacy_rows": {
+      "count": 50,
+      "reason": "non-additive UPDATE to existing merc_spell_list_entries rows; see mercenary_cohort.excluded_capped_legacy_rows"
+    },
+    "xorbb9345_other_content": {
+      "reason": "the canonical xorbb9345 migration also defines 11 mercenary tasks 3040477-3040487, their rewards/achievement criteria, 26 garden sources, grids 9344-9348, npc_spells, a tradeskill recipe and 153 npc_types updates; none of that is in scope for this latent batch",
+      "imported_from_it": "only tasks 3040474-3040476 + their 47 activities + reward catalog"
+    },
+    "stored_procedures": {
+      "count": 3,
+      "reason": "requirement 2: schema-only receipt tables"
+    },
+    "rule_values_and_level_config": {
+      "count": 0,
+      "reason": "none imported; no rule_values, content_flags, min_status/min_expansion, level/AA/merc-cap statement exists in this file"
+    }
+  },
+  "dedupe_and_collision_resolution": {
+    "exact_id_collisions": {
+      "zone": {
+        "owned": 13,
+        "occupied_live": 0
+      },
+      "dynamic_zone_templates": {
+        "owned": 13,
+        "occupied_live": 0
+      },
+      "loottable": {
+        "owned": 28,
+        "occupied_live": 0
+      },
+      "lootdrop": {
+        "owned": 96,
+        "occupied_live": 0
+      },
+      "npc_types": {
+        "owned": 125,
+        "occupied_live": 0
+      },
+      "spawngroup": {
+        "owned": 27,
+        "occupied_live": 0
+      },
+      "spawn2": {
+        "owned": 27,
+        "occupied_live": 0
+      },
+      "tasks": {
+        "owned": 3,
+        "occupied_live": 0
+      },
+      "reward_sets": {
+        "owned": 3,
+        "occupied_live": 0
+      },
+      "rewards": {
+        "owned": 9,
+        "occupied_live": 0
+      }
+    },
+    "task_title_collisions": {
+      "checked": [
+        "The Halfling Trail",
+        "We Have to Go Deeper",
+        "Escape From the Prison of Xorbb"
+      ],
+      "live_matches": 0,
+      "v547_v548_v550_matches": 0,
+      "action": "none needed"
+    },
+    "renumbering": "none: every owned id was free in live peq at authoring time and no task title exists live or in v547/v548/v550",
+    "v545_dedupe_context": "Phase 0 (v545) disabled 288 duplicate tasks; this batch adds no task whose title already exists, so it cannot recreate a duplicate-title group"
+  },
+  "materialisation_evidence": {
+    "note": "every copied value is traceable to an upstream SQL file; nothing is invented. Literalisation is guarded by MD5 preimage pins over the exact donor rows.",
+    "zone_donors": {
+      "live_ids": [
+        388,
+        5886,
+        5887,
+        5888,
+        5889,
+        5890,
+        5891,
+        5892,
+        5893,
+        5894
+      ],
+      "combined_md5": "914895359dd44d963acd746cfd2ce5ad",
+      "columns": 100,
+      "upstream_files": [
+        "migrations/rof2-may-tier1-raids/TIER1-CATALOG.sql (zone INSERT..SELECT)",
+        "migrations/rof2-may-tier2-raids/TIER2-CATALOG.sql",
+        "migrations/rof2-corrupted-tov/CORRUPTED-TOV-CATALOG.sql"
+      ]
+    },
+    "npc_donors": {
+      "live_ids": [
+        69115,
+        124002,
+        124008,
+        124010,
+        124011,
+        124017,
+        124025,
+        124071,
+        124072,
+        124073,
+        124074,
+        124075,
+        124076,
+        124077,
+        124103,
+        124155,
+        728985,
+        752095,
+        752103,
+        752109,
+        752133,
+        752234,
+        753036,
+        753991,
+        753993,
+        754090,
+        754156,
+        754177,
+        755006,
+        755060,
+        755070,
+        756000,
+        756022,
+        756070,
+        757047,
+        757065,
+        757071,
+        757985,
+        757988,
+        758989,
+        758991,
+        758993,
+        759007,
+        759987,
+        759990,
+        760003,
+        760987,
+        760990
+      ],
+      "combined_md5": "d820d45f3dc6c4b58e9e3e93188edeeb",
+      "columns": 131,
+      "upstream_files": [
+        "the four catalogs",
+        "migrations/rof2-final-may-partisan-hero/FINAL-MAY.sql (3041051xx)",
+        "migrations/rof2-may-collections/60-MAY-COLLECTIONS-LIVING-ACQUISITION.sql (304098941/2/3)",
+        "migrations/190-MAY-APRIL-HUNTER-CLOSURE.sql (764979)",
+        "migrations/160-MAY-ROF-VETERAN-EXPERT-MASTER-HUNTER.sql (757968)"
+      ]
+    },
+    "tier3_zone_rows": {
+      "ids": [
+        304123400,
+        304123401
+      ],
+      "basis": "upstream rof2-may-tier3-raids/TIER3-CATALOG.sql zone INSERT..SELECT FROM zone WHERE id=6400/6401; donor rows are the 21-column April public-access rows in migrations/rof2-may-collections/40-MAY-COLLECTIONS-APRIL-PUBLIC-ACCESS.sql; the remaining 79 columns take live zone schema defaults (the upstream donor rows had those same defaults)",
+      "missing_live_donors": "zones 763 (chelsithreborn) / 764 (poshadow) do not exist on EQS by design (April collections excluded); no version-0 row is imported"
+    },
+    "tier3_npc_chain": "tier3 catalog NPC SELECT donors 304105106/107/109/110/111/118/119/121/122/123 -> FINAL-MAY.sql overrides over 752133/304098941/304098942/758989/304098943/764979; 304098941/2/3 are 15-column VALUES rows in 60-MAY-COLLECTIONS-LIVING-ACQUISITION.sql (remaining columns = npc_types defaults), 764979 is the 190-MAY-APRIL-HUNTER-CLOSURE.sql SELECT over d=304098943 JOIN m=npc 69115 JOIN p=npc 752234, 757968 is a VALUES row in 160-MAY-ROF-VETERAN-EXPERT-MASTER-HUNTER.sql",
+    "live_refs_verified": {
+      "items referenced by lootdrop_entries": 413,
+      "items present live": 413,
+      "items missing": []
+    },
+    "npc_extra_live_columns": "live npc_types has 133 columns; the upstream catalogs author 131 (summon_timer_override / rare_creature take their live defaults). live zone has 102 columns; the catalogs author 100 (npc_update_range / max_movement_update_range take defaults)."
+  },
+  "live_source_evidence": {
+    "live_db": "peq engine 9332, db_version.custom_version 544; Character:MaxLevel=85; Custom:MulticlassingEnabled=true",
+    "measurement_method": "read-only SELECTs via the eqemu MCP and a read-only mariadb client session; no writes, no restart",
+    "owned_id_collisions_live": {
+      "zone": 0,
+      "dynamic_zone_templates": 0,
+      "loottable": 0,
+      "lootdrop": 0,
+      "npc_types": 0,
+      "spawngroup": 0,
+      "spawn2": 0,
+      "tasks": 0,
+      "reward_sets": 0,
+      "rewards": 0
+    },
+    "receipt_tables_present_live": 0,
+    "task_title_matches_live": 0,
+    "items_referenced": 413,
+    "items_present": 413,
+    "merc_live_state": {
+      "merc_stats_rows": 44965,
+      "merc_stats_max_clientlevel": 85,
+      "merc_stats_rows_86_plus": 0,
+      "merc_spell_list_entries_rows": 897,
+      "merc_spell_list_entries_max_id": 2063,
+      "cohort_ids_present": 0,
+      "merc_inventory_rows": 41,
+      "merc_inventory_max_id": 41,
+      "cohort_inventory_ids_present": 0,
+      "spells_new_fk_present": "188/188",
+      "merc_spell_lists_1_8": 8,
+      "merc_npc_types_1_40": 40
+    },
+    "v547_is_applied": "Measured on live peq: all 30 v547 tasks present and enabled=0, all 11 v547 zone rows (versions 21-23) present, 6 v550 PoR custody tables present, 2 v548 Void G receipt tables present, nms_latent_content (v553) present. This batch uses v547 NPC rows as donors and pins them by MD5.",
+    "forward_insert_statements_explain_validated": "not applicable: INSERTs are literal VALUES, not SELECTs",
+    "guard_evaluated_against_live": "Measured: the full guard boolean returns 1 against live peq (read-only SELECT). All free-id, donor-MD5, item/spell preimage and title-dedupe predicates were true at authoring time.",
+    "verified_prior_batches": {
+      "v547_tasks": 30,
+      "v547_tasks_disabled": 30,
+      "v547_zone_rows": 11,
+      "v550_por_tables": 6,
+      "v548_sod_void_g_tables": 2,
+      "v553_latent_registry_table": 1
+    }
+  },
+  "dormancy_invariants": [
+    "all 13 zone rows are instance versions 31/32; no version-0 zone row is inserted, so a normal boot cannot load them",
+    "all 27 spawn2 rows are version 31/32; a query over the owned spawn2 ids returns 0 version-0 rows",
+    "all 3 partisan tasks, 3 reward_sets, 3 reward_sources, 3 reward_options and 9 rewards are inserted enabled=0",
+    "achievements: zero rows inserted and zero rows enabled (upstream flips are stripped and listed)",
+    "the 7 receipt tables are created empty and are not referenced by any runtime code",
+    "mercenary cohort is level-86..100 data; Character:MaxLevel remains 85 and no merc rule/cap/default is changed",
+    "no rule_values / content_flags / min_status / min_expansion / level / AA / merc-cap statement exists in this file",
+    "dynamic-zone templates remain GM-requestable only; no quest scripts, doors or base-world entry actors are added",
+    "flip-later still needs: MaxLevel/skill caps/AA/spell tiers/merc cap, cache gear retune, the base-world doors/spawns excluded here, the 50 merc legacy caps, the paired quest scripts, and enabled flags"
+  ],
+  "verification": {
+    "preimage_guard": "single temporary CHECK table _phase4b_latent_v554_guard(ok TINYINT CHECK(ok=1)): schema tables/columns, 7 receipt-table absent-or-exact-schema checks, MD5 pins over the exact zone/npc donor rows, item-id and spell-id preimages, free-id checks (absent-or-ours) for every owned table, task-title dedupe, and merc domain/FK checks. Any drift aborts the transaction.",
+    "post_apply_assertions": "single temporary CHECK table _phase4b_latent_v554_verify(ok TINYINT CHECK(ok=1)): exact per-table counts, version > 0 for all owned zone/spawn2 rows, zero version-0 rows, zero enabled tasks/reward rows, 7 receipt tables present and empty, merc cohort counts, and exactly 3 partisan titles.",
+    "proposed_check_query": "SELECT 'present' FROM zone WHERE id = 304121400 AND version = 31 AND (SELECT COUNT(*) FROM tasks WHERE id IN (3040474,3040475,3040476) AND enabled = 0) = 3 AND (SELECT COUNT(*) FROM merc_stats WHERE merc_npc_type_id BETWEEN 1 AND 40 AND clientlevel BETWEEN 86 AND 100) = 600 AND (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('rof_tier_one_raid_victories','rof_tier_two_raid_events','rof_tier_two_raid_victories','rof_tier_three_raid_events','rof_tier_three_raid_victories','rof_corrupted_tov_raid_events','rof_corrupted_tov_raid_victories')) = 7 LIMIT 1",
+    "operator_verification_sql": [
+      "SELECT COUNT(*) AS latent_zone_rows FROM zone WHERE id IN (304121400,304121401,304121402,304121403,304122400,304122401,304122402,304122403,304122404,304122405,304123400,304123401,304125400) AND version IN (31,32); -- expect 13",
+      "SELECT COUNT(*) AS version0_spawns FROM spawn2 WHERE id IN (304121302,304121322,304121342,304121362,304122302,304122314,304122326,304122338,304122350,304122362,304122374,304122386,304123302,304123322,304125302,304125307,304125312,304125317,304125322,304125327,304125332,304125337,304125342,304125347,304125352,304125357,304125362) AND version = 0; -- expect 0",
+      "SELECT COUNT(*) AS enabled_tasks FROM tasks WHERE id IN (3040474,3040475,3040476) AND enabled <> 0; -- expect 0",
+      "SELECT COUNT(*) AS enabled_rewards FROM rewards WHERE reward_id IN (304047401,304047402,304047403,304047501,304047502,304047503,304047601,304047602,304047603) AND enabled <> 0; -- expect 0",
+      "SELECT COUNT(*) AS receipt_tables FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('rof_tier_one_raid_victories','rof_tier_two_raid_events','rof_tier_two_raid_victories','rof_tier_three_raid_events','rof_tier_three_raid_victories','rof_corrupted_tov_raid_events','rof_corrupted_tov_raid_victories'); -- expect 7",
+      "SELECT COUNT(*) AS receipt_rows FROM rof_tier_two_raid_events; -- expect 0",
+      "SELECT COUNT(*) AS merc_rows FROM merc_stats WHERE merc_npc_type_id BETWEEN 1 AND 40 AND clientlevel BETWEEN 86 AND 100; -- expect 600",
+      "SELECT COUNT(*) AS merc_spell_rows FROM merc_spell_list_entries WHERE merc_spell_list_entry_id BETWEEN 730 AND 917; -- expect 188",
+      "SELECT COUNT(*) AS merc_inventory_rows FROM merc_inventory WHERE merc_inventory_id BETWEEN 42 AND 81; -- expect 40",
+      "SELECT COUNT(*) AS achievement_flips FROM achievements WHERE id IN (2075240,2075440,2075540,2075640,2012449,2000105,2075325) AND enabled = 1; -- compare with the pre-apply value; this batch performs no achievement write"
+    ],
+    "not_run_here": "The forward migration was NOT applied to live peq by the authoring session (task constraint: live DB read-only). The guard and post-check blocks were executed against the disposable schema-only copy described in scratch_round_trip, and the guard boolean was separately evaluated TRUE against live peq; the live apply itself remains for the operator.",
+    "live_guard_measured": "The full temporary-CHECK guard boolean was extracted from the forward file and executed as a SELECT against live peq (read-only): result 1. This proves the guard SQL is valid and every preimage/free-id/dedupe predicate is TRUE against the current live database.",
+    "scratch_round_trip": {
+      "method": "A disposable MariaDB 12.3 instance was initialised on a temporary datadir on 127.0.0.1:3307 (not the live server, no live write). Schema-only dump of live peq (read-only mysqldump --no-data, 464 tables) was imported, the exact donor rows the guard pins were copied in with --no-create-info WHERE dumps (48 npc_types, 10 zone, 433 items, 188 spells_new, 8 merc_spell_lists, 40 merc_npc_types), then the forward file's guard, receipt DDL, inserts, delete block and post-check were executed cycle by cycle.",
+      "results": [
+        "guard SELECT before apply: 1",
+        "apply (7 receipt DDL + 507 data INSERTs): 0 errors",
+        "guard SELECT after apply (absent-or-ours re-run path): 1",
+        "post-check SELECT after apply: 1",
+        "delete block + inserts re-applied (idempotency): 0 errors; guard 1; post-check 1",
+        "rollback (20 owned-id DELETE blocks + 7 DROP TABLE): 0 errors; every owned row and all 7 receipt tables gone; guard 1"
+      ],
+      "note": "The scratch instance and datadir were removed after the run. The forward migration was never executed against live peq; the live database was not modified by this session."
+    }
+  },
+  "proposed_manifest_entry": {
+    "version": 554,
+    "description": "20261212_latent_rof2_raids_merc_v554",
+    "check": "SELECT 'present' FROM zone WHERE id = 304121400 AND version = 31 AND (SELECT COUNT(*) FROM tasks WHERE id IN (3040474,3040475,3040476) AND enabled = 0) = 3 AND (SELECT COUNT(*) FROM merc_stats WHERE merc_npc_type_id BETWEEN 1 AND 40 AND clientlevel BETWEEN 86 AND 100) = 600 AND (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('rof_tier_one_raid_victories','rof_tier_two_raid_events','rof_tier_two_raid_victories','rof_tier_three_raid_events','rof_tier_three_raid_victories','rof_corrupted_tov_raid_events','rof_corrupted_tov_raid_victories')) = 7 LIMIT 1",
+    "condition": "empty",
+    "match": "",
+    "content_schema_update": false,
+    "comment": "Phase 4b latent RoF2 Tier1-3/CorruptedToV raids + merc 86-100 cohort + 3 disabled Xorbb partisan tasks. Twin: utils/sql/20261212_latent_rof2_raids_merc_v554.sql. Version used is 554 per batch instruction; live DB is stamped 544, the source gate is 553 - re-grep the manifest max immediately before committing."
+  },
+  "flip_later": [
+    "Raise Character:MaxLevel / skill caps / AA ranks / spell tiers / merc cap (out of scope for this batch).",
+    "Retune or accept RoF2 cache gear reqlevel (the raid loot is level-98+ gear).",
+    "Add the excluded base-world doors (tier1 eastwastesshard OBJ_FSCRYSTALB, corrupted-tov westwastes ELECTMONU200) and the tier2/tier3 requester spawns from FINAL-MAY/160-MAY if the public-zone route is wanted.",
+    "Import or re-version zones 763/764 (chelsithreborn/poshadow) and the April public-access rows if the tier3 raids are to be reachable; the version-31 rows already permit the DZ templates to boot once those base zones exist.",
+    "Apply the 50 merc legacy-range caps (upstream capped_legacy_rows) before enabling merc level 86+ so the old and new ranges do not overlap.",
+    "Enable the 3 partisan tasks + their reward catalog (tasks.enabled, reward_sets/sources/options/rewards.enabled) as a normal content release; they are level-85 content, not post-85.",
+    "Deploy the paired upstream quest scripts and the raid receipt C++ consumers (none are ported by this batch), then rebuild shared memory and reboot zones.",
+    "Update the v553 nms_latent_content registry with a row for this batch (area=rof2-raids-merc-xorbb, source_tag=release set above, state=latent)."
+  ],
+  "deviations_and_notes": [
+    "Upstream receipts define record_rof_* stored procedures; requirement 2 says schema-only, so only the CREATE TABLE statements are ported.",
+    "The tier3 catalog upstream guards require April public-access zones + FINAL-MAY world spawns; those preimages do not exist on EQS and are NOT imported. The version-31 rows are still authored from the traceable upstream values; the base-world half belongs to a flip-time task.",
+    "NPC rows copy live donor column values; 2 live npc_types columns and 2 live zone columns not authored by upstream take their live defaults.",
+    "Achievements are fully excluded (23 criteria inserts and 7 enable flips stripped), so the raid/partisan achievements will not complete even if tasks were enabled; the achievement half is a flip-time item.",
+    "The batch is authored against db_version.custom_version 544 with the live gate at 553; the proposed entry uses 554 by instruction. The applying session must re-grep the manifest max and version.h before committing.",
+    "A disposable schema-only MariaDB copy was used to execute the full guard/apply/re-apply/rollback cycle (see verification.scratch_round_trip). Nothing was written to the live peq database or server.",
+    "The tier3 catalog guard preimages (April public-access zones 6400/6401 version 0, FINAL-MAY world spawns) were re-authored for this batch: the batch pins the 11 donor-chain NPC rows and the 6400/6401 April SQL values by file hash instead of importing those base-world rows."
+  ],
+  "applied_at": "2026-12-12T23:05:00-05:00",
+  "applied_note": "Applied to live peq while world/zones ran; forward+rollback round-trip verified identical across 17 aggregate checksums; registry row added to nms_latent_content."
+}

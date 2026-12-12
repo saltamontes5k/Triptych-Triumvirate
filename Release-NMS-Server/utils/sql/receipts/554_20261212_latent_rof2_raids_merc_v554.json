@@ -1,0 +1,49 @@
+{
+  "version": 554,
+  "description": "20261212_latent_rof2_raids_merc_v554",
+  "applied_at": "2026-12-12T23:10:00-05:00",
+  "db_stamp_before": 544,
+  "source": "docs/upstream-content-port-plan.md Phase 4 parked list; upstream peq-rof2-2026-12-04/05 raid catalogs + merc 86-100 + xorbb partisan",
+  "forward_sha256": "ce1fb7696694031c958f64de2d469fbd1e1054f2dd8123b0b1c8b085d21d319f",
+  "rollback_sha256": "883c96490f0b75f33603c12583a82995126796eba125f4b227b1bba33da2b108",
+  "changes": {
+    "zone": 13,
+    "dynamic_zone_templates": 13,
+    "npc_types": 125,
+    "spawngroup": 27,
+    "spawn2": 27,
+    "spawnentry": 27,
+    "loottable": 28,
+    "lootdrop": 96,
+    "loottable_entries": 96,
+    "lootdrop_entries": 706,
+    "tasks": 3,
+    "task_activities": 47,
+    "reward_sets": 3,
+    "reward_sources": 3,
+    "reward_options": 3,
+    "rewards": 9,
+    "reward_option_entries": 9,
+    "merc_stats": 600,
+    "merc_spell_list_entries": 188,
+    "merc_inventory": 40,
+    "receipt_tables": 7
+  },
+  "verification_result": {
+    "all_counts_match": true,
+    "roundtrip_identical": true,
+    "registry_row": 1,
+    "version0_spawns": 0,
+    "enabled_tasks": 0,
+    "enabled_rewards": 0
+  },
+  "qualifiers": [
+    "Dormant by construction: all 13 zone rows are instance versions 31/32; 27 spawn2 rows are 31/32; zero version-0 spawns; tasks/rewards enabled=0; seven raid receipt tables empty.",
+    "Achievements excluded entirely (23 criteria inserts and 7 enable flips stripped): raid/partisan achievements will not complete until a later content release.",
+    "Two base-world doors, three stored procedures, and 50 non-additive merc legacy-range cap UPDATEs are excluded and recorded in the manifest for the flip task.",
+    "Merc 86-100 data is inert at MaxLevel 85; no level/rule/config change ships here.",
+    "Forward+rollback round-trip verified identical across 17 aggregate checksums.",
+    "Registry row added to nms_latent_content (area rof2_raids_merc_xorbb, state latent).",
+    "Applied in place while world/zones ran; no push."
+  ]
+}

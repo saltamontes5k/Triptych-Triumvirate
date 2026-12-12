@@ -529,3 +529,24 @@ SELECT 'v553 latent registry rows (expect 3)' AS what, COUNT(*) AS value
   FROM nms_latent_content;
 SELECT 'v553 latent missions row (expect 1)' AS what, COUNT(*) AS value
   FROM nms_latent_content WHERE area = 'rof2_post85_missions' AND manifest_version = 547 AND state = 'latent';
+
+-- v554 latent post-85 raids + mercenary 86-100 + Xorbb partisan.
+SELECT 'v554 latent raid zones (expect 13)' AS what, COUNT(*) AS value
+  FROM zone WHERE id IN (304121400,304121401,304121402,304121403,304122400,304122401,304122402,
+    304122403,304122404,304122405,304123400,304123401,304125400) AND version IN (31,32);
+SELECT 'v554 latent version-0 spawns (expect 0)' AS what, COUNT(*) AS value
+  FROM spawn2 WHERE id IN (304121302,304121322,304121342,304121362,304122302,304122314,304122326,
+    304122338,304122350,304122362,304122374,304122386,304123302,304123322,304125302,304125307,
+    304125312,304125317,304125322,304125327,304125332,304125337,304125342,304125347,304125352,
+    304125357,304125362) AND version = 0;
+SELECT 'v554 latent tasks disabled (expect 3)' AS what, COUNT(*) AS value
+  FROM tasks WHERE id IN (3040474,3040475,3040476) AND enabled = 0;
+SELECT 'v554 merc 86-100 stats (expect 600)' AS what, COUNT(*) AS value
+  FROM merc_stats WHERE merc_npc_type_id BETWEEN 1 AND 40 AND clientlevel BETWEEN 86 AND 100;
+SELECT 'v554 raid receipt tables (expect 7, all empty)' AS what, COUNT(*) AS value
+  FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN (
+    'rof_tier_one_raid_victories','rof_tier_two_raid_events','rof_tier_two_raid_victories',
+    'rof_tier_three_raid_events','rof_tier_three_raid_victories','rof_corrupted_tov_raid_events',
+    'rof_corrupted_tov_raid_victories');
+SELECT 'v554 latent registry row (expect 1)' AS what, COUNT(*) AS value
+  FROM nms_latent_content WHERE area = 'rof2_raids_merc_xorbb' AND state = 'latent';

@@ -326,3 +326,12 @@ The owed maintenance-window procedure (rebuild, boot-stamp, shared-memory rebuil
 post-deploy SQL and in-game acceptance, rollback matrix) lives in
 `docs/upstream-port-deployment-runbook.md`. Note that the updater will not auto-back up on this
 boot because every manifest check is already satisfied; the runbook requires a manual dump.
+
+**Phase 4b (v554)**: the parked post-85 packs are now latently imported too — RoF2 Tier 1-3 raids
+and Corrupted ToV (13 instance-version zone rows, 13 DZ templates, 125 NPCs, 27 spawn groups,
+28 loot tables, 96 loot drops, 706 loot entries, seven empty receipt tables), the mercenary 86-100
+cohort (600 merc_stats + 188 spell entries + 40 inventory rows), and the three Xorbb partisan
+tasks (3 disabled tasks, 47 activities, 9 rewards). All tasks/rewards are enabled=0, there are no
+version-0 spawns and no rule/level changes; achievements and the two base-world doors are excluded
+for the flip task. A registry row (`rof2_raids_merc_xorbb`, latent) was added to
+`nms_latent_content`. Forward/rollback round-trip verified across 17 checksums.

@@ -14,6 +14,7 @@
 #include "collections_rewards_migrations.inc"
 #include "collection_loot_migrations.inc"
 #include "latent_registry_migrations.inc"
+#include "latent_raids_merc_migrations.inc"
 
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
@@ -72184,6 +72185,22 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "empty",
 		.match = "",
 		.sql = kLatentRegistryV553,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v554 (2026-12-12) -- Phase 4b latent import: RoF2 Tier 1-3 raids,
+	// Corrupted ToV, mercenary 86-100 data and the three Xorbb partisan tasks.
+	// Zone rows are instance versions 31/32 only; tasks/rewards enabled=0; the
+	// seven raid receipt tables are empty; merc data is inert at cap 85.
+	// Twin: utils/sql/20261212_latent_rof2_raids_merc_v554.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 554,
+		.description = "20261212_latent_rof2_raids_merc_v554",
+		.check = "SELECT 1 FROM zone WHERE id = 304121400 AND version = 31 AND (SELECT COUNT(*) FROM tasks WHERE id IN (3040474,3040475,3040476) AND enabled = 0) = 3 AND (SELECT COUNT(*) FROM merc_stats WHERE merc_npc_type_id BETWEEN 1 AND 40 AND clientlevel BETWEEN 86 AND 100) = 600 AND (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('rof_tier_one_raid_victories','rof_tier_two_raid_events','rof_tier_two_raid_victories','rof_tier_three_raid_events','rof_tier_three_raid_victories','rof_corrupted_tov_raid_events','rof_corrupted_tov_raid_victories')) = 7 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kLatentRof2RaidsMercV554,
 		.content_schema_update = false,
 	},
 };
