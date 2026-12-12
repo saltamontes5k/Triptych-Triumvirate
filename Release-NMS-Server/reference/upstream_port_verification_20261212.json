@@ -9,7 +9,8 @@
     549,
     550,
     551,
-    552
+    552,
+    553
   ],
   "live_db": {
     "engine_version": 9332,
@@ -84,6 +85,14 @@
         "11 checks: loot tables/drops/entries, npc loot associations, chapterhouse donor actors, spawn2 rewires, 17 achievements, 25 rewards, 25 source entries"
       ],
       "identical": true
+    },
+    {
+      "version": 553,
+      "method": "rollback (drop registry) then forward; row/state counts",
+      "checks": [
+        "nms_latent_content rows=3, latent=1, staged_disabled=2"
+      ],
+      "identical": true
     }
   ],
   "health_check": {
@@ -101,5 +110,5 @@
     "latent RoF2 reachability (by design dormant)",
     "Phase 2/3 runtime consumers (upstream C++/quests not in the database package)"
   ],
-  "latest_gate": 552
+  "latest_gate": 553
 }
