@@ -49,7 +49,7 @@ function event_say(e)
 	elseif e.message:findi("raid") then
 		e.self:Say("Say [guardians] or [queen] and be clear about which.")
 	elseif e.message:findi("ready") or e.message:findi("enter") then
-		prog.ready(e)
+		prog.mission_ready(e, 6202)
 	end
 end
 

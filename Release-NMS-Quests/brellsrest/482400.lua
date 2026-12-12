@@ -35,7 +35,7 @@ function event_say(e)
 		e.self:Say("Brath is the quarry's own anger, given stone. Hand me one "
 			.. "[Coin of Brell] to seal the bargain and the deep cuts open.")
 	elseif e.message:findi("ready") or e.message:findi("enter") then
-		prog.ready(e)
+		prog.mission_ready(e, 6201)
 	end
 end
 

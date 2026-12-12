@@ -39,7 +39,7 @@ function event_say(e)
 		e.self:Say("The masked ones wear bellikos faces. Hand me one [Coin of "
 			.. "Brell] to seal the bargain and I will open their hall to you.")
 	elseif e.message:findi("ready") or e.message:findi("enter") then
-		prog.ready(e)
+		prog.mission_ready(e, 6200)
 	end
 end
 

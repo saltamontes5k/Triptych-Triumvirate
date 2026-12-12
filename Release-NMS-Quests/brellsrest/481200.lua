@@ -35,7 +35,7 @@ function event_say(e)
 		e.self:Say("The corruption has a heart of spores. Hand me one [Emblem "
 			.. "of Brell] and I will mark the path to it.")
 	elseif e.message:findi("ready") or e.message:findi("enter") then
-		prog.ready(e)
+		prog.mission_ready(e, 6204)
 	end
 end
 

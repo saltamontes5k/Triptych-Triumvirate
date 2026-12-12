@@ -35,7 +35,7 @@ function event_say(e)
 		e.self:Say("Vzarn. A lost Autarchian mind, still scheming. Hand me one "
 			.. "[Emblem of Brell] and I will show you his warren.")
 	elseif e.message:findi("ready") or e.message:findi("enter") then
-		prog.ready(e)
+		prog.mission_ready(e, 6203)
 	end
 end
 

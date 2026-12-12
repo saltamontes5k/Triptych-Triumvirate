@@ -211,6 +211,24 @@ function M.request_raid(e, dz_def, min_level, gate)
     return false
 end
 
+-- Group missions carry their DZ template on the task row, but accepting a
+-- task never creates the DZ on this server. Create it on the first "ready"
+-- so the war-camp givers can actually open their mission instance.
+function M.mission_ready(e, template_id)
+    local dz = e.other:GetExpedition()
+    if not dz.valid then
+        dz = e.other:CreateExpeditionFromTemplate(template_id)
+        if dz.valid then
+            dz:AddReplayLockout(eq.seconds("72h"))
+            e.self:Say("The way is open. Tell me [ready] again to enter.")
+            return
+        end
+        e.self:Say("The way is cycling -- ask me again shortly.")
+        return
+    end
+    M.ready(e)
+end
+
 -- "ready" re-entry used by every war camp requester.
 function M.ready(e)
     local dz = e.other:GetExpedition()
