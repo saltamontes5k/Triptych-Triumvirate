@@ -5,7 +5,9 @@
 #include "../common/http/uri.h"
 #include "../common/net/console_server.h"
 #include "../common/net/servertalk_server.h"
+#include "../common/repositories/account_repository.h"
 #include "../common/repositories/character_expedition_lockouts_repository.h"
+#include "../common/repositories/offline_character_sessions_repository.h"
 #include "../common/repositories/character_task_timers_repository.h"
 #include "../common/rulesys.h"
 #include "../common/strings.h"
@@ -301,6 +303,26 @@ bool WorldBoot::DatabaseLoadRoutines(int argc, char **argv)
 	database.ClearTraderDetails();
 	database.ClearBuyerDetails();
 	LogInfo("Clearing buyer table details");
+
+	// A world restart tears down every zone, so any offline bazaar session row left in
+	// the database describes a clone that no longer exists. Clear the rows and the
+	// account.offline flags they set; otherwise the parked state can never be reclaimed
+	// and the login gate would report the owner as still in game once it is enforced.
+	{
+		auto offline_results = database.QueryDatabase("SELECT COUNT(*) FROM offline_character_sessions");
+		const uint64 orphaned_offline_sessions =
+			(offline_results.Success() && offline_results.RowCount() > 0 && offline_results.begin()[0])
+				? Strings::ToUnsignedBigInt(offline_results.begin()[0])
+				: 0;
+		if (orphaned_offline_sessions) {
+			LogInfo(
+				"Clearing [{}] orphaned offline bazaar session(s) from the previous world run",
+				orphaned_offline_sessions
+			);
+		}
+		OfflineCharacterSessionsRepository::Truncate(database);
+		AccountRepository::ClearAllOfflineStatus(database);
+	}
 
 	if (RuleB(Bots, Enabled)) {
 		LogInfo("Clearing [bot_pet_buffs] table of stale entries");
