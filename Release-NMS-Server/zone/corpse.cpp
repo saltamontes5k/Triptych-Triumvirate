@@ -1799,6 +1799,15 @@ void Corpse::LootCorpseItem(Client *c, const EQApplicationPacket *app)
 		}
 		if (IsNPCCorpse()) {
 			c->UpdateAchievementForLoot(item->ID, count);
+
+			// RoF2 Collections: a collectible looted from a corpse also satisfies its
+			// Collect criterion. Ground-spawn pickups are handled in
+			// Client::Handle_OP_ClickObject; this is the corpse-loot channel the
+			// May 2013 sets are sourced from. The queued update batches the state
+			// save with the loot transaction, same as the ground path.
+			if (c->IsCollectionPiece(item->ID)) {
+				c->UpdateAchievementForCollectItem(item->ID);
+			}
 		}
 
 		/* Remove it from Corpse */

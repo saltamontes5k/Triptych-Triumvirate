@@ -8,7 +8,8 @@
     548,
     549,
     550,
-    551
+    551,
+    552
   ],
   "live_db": {
     "engine_version": 9332,
@@ -75,6 +76,14 @@
         "rewards(24), reward_source_entries(26 total)"
       ],
       "identical": true
+    },
+    {
+      "version": 552,
+      "method": "rollback then forward; aggregate CRC32 checksums",
+      "checks": [
+        "11 checks: loot tables/drops/entries, npc loot associations, chapterhouse donor actors, spawn2 rewires, 17 achievements, 25 rewards, 25 source entries"
+      ],
+      "identical": true
     }
   ],
   "health_check": {
@@ -83,12 +92,14 @@
   },
   "build_evidence": {
     "common_target": "green (manifest + all seven migration includes compile and link into common.lib)",
-    "world_target": "all translation units compile; link fails only with LNK1104 cannot open world.exe because the live world process is running. Rebuild + boot owed to the next maintenance window."
+    "world_target": "all translation units compile; link fails only with LNK1104 cannot open world.exe because the live world process is running. Rebuild + boot owed to the next maintenance window.",
+    "zone_target": "compile of zone/corpse.cpp succeeded; link fails only with LNK1104 cannot open zone.exe because the live zone process is running"
   },
   "manifest_checks": "every v546-v551 check query was verified to return a row against the applied database, so the next boot skips (does not re-run) the migrations and stamps custom_version 551",
   "not_verified": [
     "in-game collection completion / ground-spawn clicking (needs zone reload and shared-memory rebuild)",
     "latent RoF2 reachability (by design dormant)",
     "Phase 2/3 runtime consumers (upstream C++/quests not in the database package)"
-  ]
+  ],
+  "latest_gate": 552
 }

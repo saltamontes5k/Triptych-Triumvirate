@@ -502,3 +502,24 @@ SELECT 'v550 PoR custody tables (expect 6)' AS what, COUNT(*) AS value
     'por_tunare_exchange_receipts','por_tunare_orgaf','por_tunare_reward_chests');
 SELECT 'v550 PoR staged tasks disabled (expect 4)' AS what, COUNT(*) AS value
   FROM tasks WHERE id IN (920335,920336,920337,920345) AND enabled = 0;
+
+-- v552 corpse-loot collection sources (Phase 1 follow-up).
+SELECT 'v552 collection loot tables (expect 8)' AS what, COUNT(*) AS value
+  FROM loottable WHERE id BETWEEN 304098981 AND 304098988;
+SELECT 'v552 collection lootdrop entries (expect 67)' AS what, COUNT(*) AS value
+  FROM lootdrop_entries WHERE lootdrop_id IN (
+    304099452,304099454,304099456,304099458,304099460,304099462,304099464,304099466);
+SELECT 'v552 NPCs with collection loot (expect 116)' AS what, COUNT(*) AS value
+  FROM npc_types WHERE loottable_id BETWEEN 304098981 AND 304098988;
+SELECT 'v552 chapterhouse donor NPC (expect 1)' AS what, COUNT(*) AS value
+  FROM npc_types WHERE id = 304098940 AND loottable_id = 304098988;
+SELECT 'v552 chapterhouse donor spawns (expect 6)' AS what, COUNT(*) AS value
+  FROM spawn2 WHERE (id=152501 AND spawngroupID=304098950) OR (id=152518 AND spawngroupID=304098951)
+    OR (id=152539 AND spawngroupID=304098952) OR (id=152560 AND spawngroupID=304098953)
+    OR (id=152583 AND spawngroupID=304098954) OR (id=152588 AND spawngroupID=304098955);
+SELECT 'v552 loot-only sets enabled (expect 8)' AS what, COUNT(*) AS value
+  FROM achievements WHERE enabled = 1 AND id IN (2000754,2000755,2000756,2000759,2000760,2020753,2020757,2040758);
+SELECT 'v552 zone metas enabled (expect 9)' AS what, COUNT(*) AS value
+  FROM achievements WHERE enabled = 1 AND id IN (2080752,2080753,2080754,2080755,2080756,2080757,2080758,2080759,2080760);
+SELECT 'v552 collection rewards range (expect 49)' AS what, COUNT(*) AS value
+  FROM rewards WHERE reward_id BETWEEN 304098553 AND 304098616;

@@ -72,7 +72,7 @@ receipt `utils/sql/receipts/546_*`). 373 pieces retyped (all existed; zero item-
 criteria landed, 231 ground sites live via 227 reused Collector rows + 4 new, 26 of 34 sets
 enabled. Measured: 389 collectibles total, 334/334 criteria, 26/26 sets. The 8 corpse-loot-only
 sets and 9 metas stay disabled (EQS raises Collect only on a ground-spawn click). Zones 763/764
-do not exist here, so the April sets remain excluded. Reward follow-up: v551 wires the 24 upstream automatic XP rewards for the 24 enabled sets that have one (2000752/2020752 have none upstream), so completed sets now pay experience. The remaining upstream title/item reward bindings (and the 8 loot-only sets' rewards) stay withheld until their acquisition channels exist.
+do not exist here, so the April sets remain excluded. **v552 closes the loot-only sets.** The zone now credits Collect for a collectible looted from an NPC corpse (`zone/corpse.cpp`), and v552 lands the upstream corpse sources: 8 loot tables/drops with 67 item entries, 115 NPC loot associations across zones 753-759, six Chapterhouse donor actors (clone NPC + cloned spawn groups, six stock spawn2 rows rewired), 25 automatic rewards, and the eight loot-only sets plus nine zone metas enabled. Round-trip verified. Remaining exclusions: the 9 April sets (zones 763/764 absent here) and Stalking Fear (Collector's Edition entitlement, C++). The remaining upstream title/item reward bindings (and the 8 loot-only sets' rewards) stay withheld until their acquisition channels exist.
 
 Upstream `rof2-collections` + `rof2-may-collections` = 45 sets / 389 items across 11 zones.
 EQS has 2 sets / 16 items (`itemtype=66`) via v539. The bulk of the work is **retyping rows

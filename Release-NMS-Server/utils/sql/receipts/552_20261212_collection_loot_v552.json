@@ -1,0 +1,45 @@
+{
+  "version": 552,
+  "description": "20261212_collection_loot_v552",
+  "applied_at": "2026-12-12T22:035:00-05:00",
+  "db_stamp_before": 544,
+  "source": "docs/upstream-content-port-plan.md Phase 1 follow-up; upstream rof2-may-collections 60-MAY-COLLECTIONS-LIVING-ACQUISITION.sql + 30-MAY rewards",
+  "forward_sha256": "0de61d50069dec7b782e8921c7dd2084fa14c16dd526278e0ec7576b42b6369b",
+  "rollback_sha256": "6a3ad3db706a0fc8740be7280c5c0c214739b78afcc842dd26d0ef8b3168477b",
+  "changes": {
+    "loottables": 8,
+    "lootdrops": 8,
+    "loottable_entries": 8,
+    "lootdrop_entries": 67,
+    "npc_loot_associations": 115,
+    "clone_npc": 1,
+    "clone_spawngroups": 6,
+    "clone_spawnentries": 6,
+    "spawn2_rewires": 6,
+    "rewards": 25,
+    "reward_source_entries": 25,
+    "achievements_enabled": 17
+  },
+  "verification_query": "see health check v552 section",
+  "verification_result": {
+    "loottables": 8,
+    "lootdrops": 8,
+    "loottable_entries": 8,
+    "lootdrop_entries": 67,
+    "npc_with_collection_loot": 116,
+    "clone_npc": 1,
+    "spawngroups": 6,
+    "spawnentries": 6,
+    "spawn2_rewired": 6,
+    "achievements_enabled": 17,
+    "rewards_total_range": 49
+  },
+  "qualifiers": [
+    "Companion zone change: zone/corpse.cpp now credits Collect for a collectible looted from an NPC corpse (compile-verified; link/runtime owed to the maintenance window).",
+    "Zones 753-759 keep their stock spawns; only NPCs that previously had loottable_id=0 gain the collection pool.",
+    "Chapterhouse (760) rewires six stock spawn2 rows to cloned donor spawngroups; the clone keeps the stock NPC name/stats and adds the collection loot table.",
+    "April zones 763/764 remain excluded (zones absent here). Stalking Fear entitlement set untouched.",
+    "Forward+rollback round-trip verified byte-identical across 11 aggregate checksums.",
+    "No push."
+  ]
+}
