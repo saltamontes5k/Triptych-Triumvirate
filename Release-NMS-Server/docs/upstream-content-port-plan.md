@@ -1,0 +1,238 @@
+# Upstream content port plan (nightstalker6669/EQEmu-Database)
+
+Status: **approved plan** — Phases 0, 1, 2, 3, 5 are committed; Phase 4 is a **latent
+import** (post-85 content staged dormant, no era change, no level-cap change).
+
+Measured 2026-12-12 against the live `peq` DB (`db_version.custom_version = 544`,
+`CUSTOM_BINARY_DATABASE_VERSION = 544`) and the upstream repo `main` @ `4ed48b87`
+("Add the Void G PEQ release"). Every number below is a DB count or a file:line anchor,
+not an assumption.
+
+---
+
+## 0. The frame
+
+Upstream `nightstalker6669/EQEmu-Database` documents a **level-100, single-class RoF2**
+server (42 release tags through 2026-12-11, a single linear `r40 -> r63` lineage). EQS is a
+**level-85, multiclass** server (`Character:MaxLevel = 85`, `Custom:MulticlassingEnabled =
+true`). The two consequences that shape this plan:
+
+1. The RoF2 mission tasks are `min_level 85` (reachable at cap), but their cache/raid gear
+   is `reqlevel 98` — **unwearable at 85**. Importing them is fine; shipping them requires a
+   retune or a cap raise.
+2. EQS already imported the SoD/TSS spine two or three times over, producing **339
+   duplicate task-title groups**, including **60 distinct `920xxx` tasks** that duplicate a
+   title already held under `3030xx`/`3041xx`/stock. Example: `Drake Scourge` = `303200`
+   (`oldfieldofbone`), `304100` (zones 452/453) **and** `920197` (zones 452/453) — all
+   `enabled=1`. Dedupe is therefore a prerequisite, not an afterthought.
+
+---
+
+## 1. Phase 0 — dedupe (prerequisite, EQS-only, no upstream)
+
+**STATUS: applied 2026-12-12 as v545** (`utils/sql/20261212_phase0_task_dedupe_v545.sql`,
+rollback twin, receipt `utils/sql/receipts/545_20261212_phase0_task_dedupe_v545.json`).
+283 duplicate groups analysed; **288 duplicate task rows disabled** (never deleted) and
+**111 achievement criteria (115 rows, event_type 4) repointed** at the canonical task the quest
+tree actually assigns. Live DB verified: 288/288 disabled, 115/115 criteria moved; enabled
+duplicate groups fell 283 → 32. The 32 residuals are intentional: multi-assigned LDON level
+brackets, the Blessed/Revered Impressions and Sarnak Recovery variant families, and a handful
+of stock pairs where achievements target both ids. Rollback re-enables all 288 and restores the
+115 criteria. Applied in place while world/zones ran — zones pick it up on their next reload.
+
+Pick one canonical id per quest and retire the twins. Keep the richest row as canonical
+(usually the `920xxx` import — e.g. `920191` carries 20 activities vs `303010`'s 1), and
+disable + repoint the rest.
+
+**Worklist**
+- Enumerate the 339 duplicate-title groups; the actionable set is the **60 `920xxx` titles
+  that also exist outside the 920 range**.
+- For each: choose canonical id, then
+  - `UPDATE tasks SET enabled=0` on the losers (or `DELETE` after repoint),
+  - repoint `task_activities`, `reward_sets`/`reward_sources`/`reward_options`/`rewards`,
+    `dynamic_zone_templates`, achievement criteria and quest scripts to the canonical id,
+  - remove now-orphaned spawn/zone rows only after confirming no script references them.
+- Keep the intentional level variants (`A Goblin's Escort [55]/[60]/[65]`) untouched — they
+  are not duplicates, they are tiers.
+
+**Exit criteria**
+- No enabled task duplicates the `(title, zones)` of another enabled task.
+- A `#list tasks`-style check in one affected zone (Field of Bone) shows a single offer.
+- The health check `nms_content_health_check.sql` gains a "no duplicate enabled task" assertion.
+
+**Next free custom version at the time of this plan:** `545` (gate and DB both 544). Re-grep
+the manifest max immediately before picking — the AGENTS renumbering warning is live history.
+
+---
+
+## 2. Phase 1 — Collections completion (cheap, level-agnostic)
+
+Upstream `rof2-collections` + `rof2-may-collections` = 45 sets / 389 items across 11 zones.
+EQS has 2 sets / 16 items (`itemtype=66`) via v539. The bulk of the work is **retyping rows
+that already exist**, not creating items.
+
+**Diff basis**
+- 473 item ids referenced upstream; **376 exist in our `items`**, of which **359 are still
+  `itemtype=11`** and only 16 are `itemtype=66`. The remaining ~97 ids are the only true
+  content gap.
+- Achievement shells already exist (345 rows in `2,000,000-2,100,000`, mostly `enabled=0`).
+  What is missing is criteria (`event_type=14 Collect`) + item retype + ground placements.
+
+**Work**
+- Reuse the v539 mechanism (`event_type 14`, `progress_mode 2`).
+- Retype the 359 existing rows to 66; add criteria for the remaining 43 sets; add ground
+  placements (`10-ROF2-COLLECTIONS-GROUND.sql` fixed-site model, not the pooled
+  `ground_spawn_collectibles` table unless we adopt pooled spawns).
+- Decide and record the two open questions from the parity plan: click-to-collect vs
+  loot-to-collect, and whether existing PEQ items may be retyped.
+
+**Exit criteria**
+- `SELECT COUNT(*) FROM items WHERE itemtype=66` ~= 375+ (389 minus genuinely-missing ids).
+- Each enabled set has criteria rows and a clickable/lootable source verified by probe.
+
+---
+
+## 3. Phase 2 — SoD Void F/G, reconciled with v542
+
+EQS already ships its own SoD capstone: v542 = Lord Brekt (Korafax raid 4) + Underfoot gate,
+v462 = Chronobine vendor economy, 4 Korafax raid tasks, 1 Tower of Discord task. Upstream
+`void-f`/`void-g` adds: Kuua/Korafax passage, the Twincast purchase, Stardouser, three
+normal-mode Korafax raids, and seven Tower of Discord events.
+
+**Work**
+- Import additively around v542 — new ids, **no replacement** of the v542 Brekt path.
+- Keep our Chronobine economy (v462); reconcile upstream's "165 Chronobines Mindfreeze /
+  195 Twincast" pricing with ours rather than overwriting.
+- Add the missing Tower of Discord raid events and Stardouser progression; port their quest
+  scripts (from the paired `EQEmu` release — the DB repo has none).
+- Faction-neutralize the Stardouser/Pallorax actors as upstream does, guarded, so future
+  kills don't trash factions.
+
+**Exit criteria**
+- Void F and Void G earned-routes verified end to end (probe: `#gm off`, task completion,
+  Chronobine wallet persist across relog).
+
+---
+
+## 4. Phase 3 — PoR wiring (Deathknell / Tower / Tunare / group theater)
+
+Task shells already exist here (Skylance 3010-3012, Saga Skins, Become the Vessel, Samples
+of Corruption, Chalice of Life, Tunare's four chain tasks). What is absent is the
+owned-scene/custody schema and the new `920300-920337` tasks.
+
+**Work**
+- Port `por_group_scene_state` (group theater), `por_deathknell_raid_credit` (8 raids),
+  `por_tunare_*` custody tables (4 tables), all empty and additive.
+- Add the missing task set: Ao's Chime, Saga Skin Translations, The Theater of Blood,
+  Deathknell's Tolling/Vertigo/Unwelcome Guests/Mad Choir, Tower encounters, and the Tunare
+  reward receipts.
+- Wire class spell/discipline/aura rewards through the multiclass reward resolver — verify
+  both of a character's classes receive a valid branch (Saga/Sverag/Tunare rewards).
+
+**Exit criteria**
+- Deathknell/Tower raid admission and chest loot verifiable with `#gm off` (door gating).
+- Tunare's chalice augmentation exchange grants once, achievement fires.
+
+---
+
+## 5. Phase 4 — latent RoF2 import (post-85, dormant)
+
+Import the post-85 RoF mission/raid content **now, inert**, so it is available if the level
+cap moves post-Underfoot later — **without setting RoF as the default era and without
+changing `Character:MaxLevel`**.
+
+This is safe because the upstream content is already version-gated: its zones, NPCs and
+spawns live in **zone versions 21/22/23**, which a normal boot never loads. Verified from the
+SQL: Breeding Ancients -> `breedinggrounds@21`, Zalikor -> `breedinggrounds@22`, Rivervale ->
+`xorbb@21`, Xorbb Hero -> `xorbb@22/23`, Evantil -> `eviltree@21/22`, Grelleth ->
+`grelleth@21/22`, Chapterhouse -> `chapterhouse@21/22`.
+
+### 5.1 Import contract
+
+| Import as-is (inert by construction) | Transform on import | Skip entirely |
+|---|---|---|
+| `zone` rows versions 21-23 | `tasks.enabled 1 -> 0` | the one `beastdomain@0` Evantil spawn (Yioan) |
+| `spawn2`/`spawnentry` for v21-23 | `achievements.enabled 1 -> 0` | any `zone.min_status`/`min_expansion`/content-flag change |
+| `npc_types`, loot, `npc_spells`, grids, instance doors/zone points | `reward_sets`/`reward_options`/`rewards` `1 -> 0` | any `rule_values` row (incl. the "default era" seed rule — it lives in their `full.sql`, not the migrations) |
+| `dynamic_zone_templates` 920400-920422 | `achievement_criteria.enabled 1 -> 0` | `Character:MaxLevel`, `skill_caps`, AA tables, `merc_stats`, item `reqlevel` |
+| `rof_*` receipt tables (empty) | | |
+| task definitions + activities | | |
+
+Stamp it as one batch (next free version) with a registry row in a new `nms_latent_content`
+table: `(area, source_tag, imported_at, state='latent')`, so the later flip is auditable.
+
+### 5.2 Leak list and fixes
+
+1. **Evantil base spawn** (`beastdomain@0`) — exclude or re-version to 21.
+2. **Enabled tasks** — upstream inserts `enabled=1`; flip in the generator, not by hand.
+3. **Enabled achievements** — Breeding's SQL does `UPDATE achievements SET enabled=1 WHERE
+   id=2075730`; strip that line.
+4. **Upstream guards keyed to their DB** — their preimages reference their zone ids and
+   `min_status`. Port additively with our own guards (v528-v532 pattern).
+5. **GM `#dz`** — templates remain GM-requestable; no scripts means no normal entry.
+6. **Dedupe guard** — refuse to insert a task whose `(title, zones)` already exists; log the
+   skip. Do not repeat the 60-title duplication.
+
+### 5.3 Validation (before calling it done)
+
+```sql
+SELECT COUNT(*) FROM spawn2 WHERE version = 0
+  AND zone IN ('breedinggrounds','xorbb','eviltree','grelleth','chapterhouse');
+SELECT COUNT(*) FROM zone WHERE version = 0 AND id BETWEEN 304102371 AND 304104101;
+SELECT COUNT(*) FROM tasks WHERE id BETWEEN 3040488 AND 3040570 AND enabled = 1;
+SELECT COUNT(*) FROM achievements WHERE id IN (2075725,2075730) AND enabled = 1; -- 0
+SELECT COUNT(*) FROM dynamic_zone_templates WHERE id BETWEEN 920400 AND 920422;
+```
+
+Live check: boot base zones, `#list npcs` shows no mission actors; `#dz` request does nothing.
+
+### 5.4 Flip-later checklist (only if/when going post-UF)
+
+1. Raise `Character:MaxLevel`, skill caps, AA ranks, spell tiers, merc cap.
+2. Retune cache gear (`reqlevel 98 -> 85`, or leave at 100 if going to 100).
+3. `UPDATE tasks/rewards/achievements SET enabled=1` for the latent set.
+4. Deploy paired quest scripts from the upstream `EQEmu` release.
+5. Add the base-zone requesters/entry spawns skipped in 5.1.
+6. Optionally set the era rule.
+7. Rebuild shared memory, reboot zones.
+
+**Out of scope for now (parked):** RoF Tier 1-3 raids, Corrupted ToV, merc 86-100, Hot
+Hunter/Slayer (HoT/VoA/RoF 90-100 targets), Xorbb partisan — all import under the same latent
+pattern if the cap moves; none of them are enabled at 85.
+
+---
+
+## 6. Phase 5 — independent features (committed)
+
+**Offline bazaar parcels + stall persistence.** Upstream `001_offline_parcel_checkout.sql` /
+`002_offline_trader_restart.sql` -> tables `bazaar_offline_parcel_quotes`,
+`bazaar_offline_stalls` (both absent here). Level-agnostic, code-heavy: needs the
+`Bazaar:EnableOfflineTraders` rule, parcel delivery opcodes, and the stall-recovery path.
+
+**Guild banners.** One table (`guild_banners`, absent) + handlers; complements v540 house
+trophies rather than replacing them. `content_flags` table exists for gating if desired.
+
+**Exit criteria**
+- Offline trader survives a logout and a server restart, stock intact.
+- Parcel purchase settles buyer/seller/listing/inventory in one transaction.
+
+---
+
+## 7. Sequencing and cross-cutting rules
+
+Order: **0 -> 1 -> 2 -> 3 -> 5**, with **4** as its own batch run anytime after 0 (it is inert,
+so it can land in parallel with the live phases). Recommended: run 4 immediately after 0 so
+the id space (`3040488+`, DZ `920400-921197`, zone rows `304102371+`) is claimed before
+anything else collides.
+
+- **Dedupe guard first, always:** canonical ids only; `(title, zones)` uniqueness enforced by
+  the import generator.
+- **No era change, no cap change** in any phase — Phase 4 especially must not touch
+  `rule_values`, `content_flags`, `min_expansion`, or level/merc/AA tables.
+- **Receipts:** each migration lands with a `utils/sql/receipts/<version>_<name>.json`
+  (forward/rollback SHA-256, applied_at, db_stamp, verification query + result) per the
+  parity-plan M1-M2 methodology.
+- **Gate discipline:** re-grep the manifest max and `version.h` immediately before picking a
+  version; commit fast; do not reuse a number another session has claimed.
+- **No full.sql imports.** Upstream dumps replace tables and are fresh-install-only; only the
+  targeted migrations are ported, additively.

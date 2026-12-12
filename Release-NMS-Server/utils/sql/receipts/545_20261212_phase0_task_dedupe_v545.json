@@ -1,0 +1,26 @@
+{
+  "version": 545,
+  "description": "20261212_phase0_task_dedupe_v545",
+  "applied_at": "2026-12-12T20:40:00Z",
+  "db_stamp_before": 544,
+  "source": "docs/upstream-content-port-plan.md Phase 0; nightstalker6669/EQEmu-Database diff analysis",
+  "forward_sha256": "46ce1b5f6f9e026348636f8ec81babf8e4a08a062bbac63880927572eaaa76ba",
+  "rollback_sha256": "d63b80e0aaab89421034dd6ba3a7672b1d80b325d1fb71983afabc008006490e",
+  "changes": {
+    "tasks_disabled": 288,
+    "achievement_criteria_repointed": 115,
+    "repoint_pairs": 111
+  },
+  "verification_query": "SELECT (SELECT COUNT(*) FROM tasks WHERE id IN (<disabled>) AND enabled=0) AS disabled, (SELECT COUNT(*) FROM achievement_criteria WHERE event_type=4 AND id IN (<criteria>)) AS crit",
+  "verification_result": {
+    "disabled": 288,
+    "criteria": 115
+  },
+  "qualifiers": [
+    "283 duplicate-title/zone groups analysed; 32 groups intentionally remain (multi-assigned LDON brackets, Blessed/Revered Impressions variants, Sarnak Recovery variants, and stock pairs whose achievements target both ids).",
+    "Tasks are disabled, never deleted: no foreign keys or quest references break; rollback re-enables all 288 and restores 115 criteria rows.",
+    "Quest-script reference map built from assign_task/assigntask/AssignTask/task_selector/taskset/IsTask*/UpdateTaskActivity and task-data table keys across Release-NMS-Quests + Release-NMS-Plugins.",
+    "Applied directly to live peq while world/zones were running; running zones cache task data at boot, so the change takes effect on the next zone reload/restart.",
+    "No push performed."
+  ]
+}
