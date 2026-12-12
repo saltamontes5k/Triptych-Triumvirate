@@ -14,7 +14,6 @@
 
 local prog = require("uf_progression")
 local ach = require("achievement_flags")
-local memory = require("nms_memory")
 
 -- Conqueror of Convorteum (1749104) components, in stage order 1..7.
 local CONQ_STAGE = { 1149104, 1149106, 1149107, 1149108, 1149109, 1149110, 1149111 }
@@ -130,7 +129,7 @@ function event_signal(e)
 		eq.set_timer("next", 15000)
 	else
 		eq.zone_emote(15, "All seven wards are broken. The heart of the Underfoot is yours.")
-		-- NMS progression: the Convorteum finale is the Underfoot stage objective.
-		memory.spawn(e, "UF", "the first creation")
+		-- NMS progression: the First Creation's own death handler spawns the
+		-- memory (stage PostUF, "the first creation") at the corpse.
 	end
 end

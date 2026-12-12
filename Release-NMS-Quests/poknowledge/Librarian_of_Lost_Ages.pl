@@ -4,7 +4,7 @@
 # NPC never grants, sets, or checks off any flag itself. Players who have not
 # unlocked PoP get one deny line - the guides assume you are past Luclin.
 #
-# Every claim below was verified against this tree 2026-10-31 (v2 rewrite):
+# Every claim below was verified against this tree 2026-12-11 (v542 rewrite):
 #   stage prereqs / objectives   NMS_progression_utils.pl %STAGE_PREREQUISITES :354-372
 #   zone->stage entry gates      %atlas :16-341 (enforced by global_player.pl :43/:312)
 #   stage flag grants            gate boss spawns memory NPC 26000 (global\26000.pl)
@@ -63,16 +63,17 @@
 #                                sunderock\#Captain_Zheren.pl; direwind\600200.pl;
 #                                ashenate\406150.lua (Dyn`Leth)
 #   SoF gate                     solteris\Solusek_Ro.pl + solteris\Mayong_Mistmoore.pl
-#   SoD gate                     sleeper\1520000010.pl (Keeper of the Tomb / Sleeper_
+#   SoF capstone / SoD gate      sleeper\1520000010.pl (Keeper of the Tomb / Sleeper_
 #                                Tomb_Gatekeeper: hail -> "tomb" -> expedition v1);
 #                                sleeper\#Kerafyrm.pl; crystallos\#Kerafyrm.pl + wing
-#                                bosses (Zeixshi`Kar 446212 etc.)
+#                                bosses (Zeixshi`Kar 446212 etc.) -- BOTH Kerafyrms
+#   SoD capstone / UF gate       Lord Brekt (discord\478770.lua, Korafax raid 4,
+#                                task 303069); his death memory writes UF "lord brekt"
 #   FNagafen gate                potimeb\Quarm.lua; ejection soldungb\player.pl :12-28
 #                                (v1 expeditions eject non-Quarm accounts)
-#   UF gate                      convorteum\491290.lua (seven stages, 72h per-stage
-#                                lockouts); requester script brellsrest\480260.lua
-#                                (NOTE: no spawn row in live DB at time of writing -
-#                                see chat report)
+#   UF capstone / PostUF gate    convorteum\491260.lua (seven stages, 72h per-stage
+#                                lockouts); The First Creation writes PostUF
+#                                "the first creation"; requester brellsrest\480260.lua
 #
 # Helper plugins: NMS_progression_utils.pl, NMS_general.pl.
 
@@ -141,6 +142,9 @@ my %STAGE_OBJECTIVES = (
         ['quarm', 'Quarm (Plane of Time)'],
     ],
     'UF' => [
+        ['lord brekt', 'Lord Brekt, Rider of Discord (Korafax)'],
+    ],
+    'PostUF' => [
         ['the first creation', 'The First Creation (Convorteum)'],
     ],
 );
@@ -293,7 +297,7 @@ sub EVENT_SAY {
             '<c "#FF0000">Dual grants:</c> each elemental god writes DoN and LDoN together; Tunat writes OoW and DoD together. One memory hail can complete two stages.<br>' .
             '<c "#FF0000">PoR / TSS:</c> the South Ro porter is a dead end. Take the <c "#87CEEB">Freeport Porter</c> beside Dooly in West Freeport to the Academy (zone 383), then zone point 90 to Arcstone. Run the chime chain (Spirit of Ao -> Galsin -> Oathmir -> Tak\'Yaliz -> Galsin), hail Eodue the Pure ("what curse", "what source"), bring an Inspiration from one of the six Theater of Blood keepers, say "deathknell", and kill Ayonae Ro.<br>' .
             '<c "#FF0000">TBS:</c> Zhubis the Griffon Tamer ("The Pretender") -> Nurtha Frazzlesprocket -> Captain Zheren -> Zhubis\' Infiltrators arc -> Drizzlorn -> both Reliquary wings -> Dyn\'Leth in Ashengate. Then Elnot Waymun in Katta Castrum: "guidance" / "pursue", the fourteen tasks, kill Empress Saarisz for the pendant, hand it in with the signet, say "Solteris" then "enter".<br>' .
-            '<c "#FF0000">SoD / FNag / UF:</c> two Kerafyrms (Sleeper\'s Tomb and Crystallos). For Time combine the four elemental essences in an Odylic Vial, say "researched" to Loreseeker Maelin, click the clock, then Quarm. Convorteum needs its controller alive to signal the final ward; kill The First Creation and hail the memory.<br><br>' .
+            '<c "#FF0000">SoD / FNag / UF:</c> complete Secrets of Faydwer by killing Kerafyrm in Crystallos and again in the Sleeper\'s Tomb; that opens Seeds of Destruction. End that age by killing Lord Brekt, Rider of Discord, in Korafax -- his fall opens the Underfoot. Convorteum needs its controller alive to signal the final ward; kill The First Creation and hail the memory to complete the Underfoot and open the post-Underfoot custom gate. For Time combine the four elemental essences in an Odylic Vial, say "researched" to Loreseeker Maelin, click the clock, then Quarm.<br><br>' .
             '<c "#00FF00">Full detail for any era: ask [GoD], [PoR], [TSS], [TBS], [SoF], [SoD], [Fabled Nagafen] or [Underfoot].</c>');
         return;
     }
@@ -515,8 +519,10 @@ sub EVENT_SAY {
         popup('Secrets of Faydwer',
             '<c "#FFD700">Secrets of Faydwer</c><br>' .
             '<c "#FFA500">Gate:</c> enter <c "#87CEEB">Solteris</c> (opened by Elnot Waymun\'s arc - see [TBS] arc 2) and kill both gods: <c "#FF0000">Solusek Ro</c> and <c "#FF0000">Mayong Mistmoore</c>.<br><br>' .
-            'Faydwer zones (Dragonscale Hills, Crystallos...) open with the stage.');
+            'Faydwer zones (Dragonscale Hills, Crystallos...) open with the stage.<br><br>' .
+            '<c "#FFA500">Age capstone:</c> <c "#FF0000">Kerafyrm</c> must fall in <c "#87CEEB">Crystallos</c> and again in the <c "#87CEEB">Sleeper\'s Tomb</c>. Both kills are required for Seeds of Destruction; see [SoD].');
         print_stage_status($client, 'SoF');
+        print_stage_status($client, 'SoD');
         plugin::YellowText($MEMORY_NOTE);
         return;
     }
@@ -528,9 +534,11 @@ sub EVENT_SAY {
             '<c "#FFA500">Gate - two Sleepers:</c><br>' .
             '1. <c "#FF0000">Kerafyrm</c> in the original Sleeper\'s Tomb (Velious - yes, you go back). Hail the <c "#87CEEB">Keeper of the Tomb</c> beside the tomb, say "tomb", then "ready" - the expedition holds up to 72, six hours, with a lockout between runs. Wake the warders, face the Sleeper.<br>' .
             '2. <c "#FF0000">Kerafyrm</c> in <c "#87CEEB">Crystallos</c> (Faydwer, opens at the Faydwer stage): clear the wing bosses (Zeixshi`Kar the Ancient and kin), and the Sleeper stirs at the heart of the prismatic halls.<br><br>' .
+            '<c "#FFA500">Age capstone:</c> <c "#FF0000">Lord Brekt, Rider of Discord</c>, waits in <c "#87CEEB">Korafax</c> (the fourth Korafax raid, "Edge of Destruction"). His fall completes Seeds of Destruction and opens the Underfoot; hail the memory he leaves. The Bazaar\'s Orcish Adventurer tracks both the two Kerafyrms and Brekt.<br><br>' .
             '<c "#00FF00">The SoD stage also re-opens the Plane of Time</c> - the PoK Herald of Druzzil Ro requires it (see [pop time]).<br>' .
-            'Deeper Spine content (Korafax, the Citadel, mercenary tiers) runs on its own task chains - ask around, or hail the Bazaar\'s Orcish Adventurer for the stage status.');
+            'Deeper Spine content (Korafax, the Citadel, mercenary tiers) runs on its own task chains - ask around.');
         print_stage_status($client, 'SoD');
+        print_stage_status($client, 'UF');
         plugin::YellowText($MEMORY_NOTE);
         return;
     }
@@ -550,13 +558,15 @@ sub EVENT_SAY {
     if ($text =~ /^underfoot$/i) {
         popup('Underfoot',
             '<c "#FFD700">Underfoot</c><br>' .
-            '<c "#FFA500">Gate:</c> <c "#87CEEB">Convorteum</c> (opens at the SoD stage; the herald in Brell\'s Rest requests it). Seven sequential raid stages - each opened only by clearing the last, each with its own 72-hour lockout and a treasure chest:<br>' .
+            '<c "#FFA500">Gate:</c> <c "#FF0000">Lord Brekt, Rider of Discord</c>, must fall in <c "#87CEEB">Korafax</c> (see [SoD]). Hail the memory he leaves.<br><br>' .
+            '<c "#FFA500">Convorteum:</c> the herald in <c "#87CEEB">Brell\'s Rest</c> requests it. Seven sequential raid stages - each opened only by clearing the last, each with its own 72-hour lockout and a treasure chest:<br>' .
             '1. The Gatekeeper<br>' .
             '2-5. the halls between<br>' .
             '6. The Magus Sisters (all three must fall)<br>' .
-            '<c "#FF0000">7. The First Creation</c> - the final stage, and the last gate flag the Librarian knows of.<br><br>' .
-            'Hail the memory off the First Creation to write the Underfoot stage.');
+            '<c "#FF0000">7. The First Creation</c> - the final stage. Its fall completes the Underfoot and opens the post-Underfoot custom gate.<br><br>' .
+            'Hail the memory off the First Creation to write the post-Underfoot stage.');
         print_stage_status($client, 'UF');
+        print_stage_status($client, 'PostUF');
         plugin::YellowText($MEMORY_NOTE);
         return;
     }

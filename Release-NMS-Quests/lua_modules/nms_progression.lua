@@ -59,8 +59,11 @@ local PREREQ = {
     SoD = { "kerafyrm", "kerafyrm-crystallos" },
     -- Fabled Nagafen's Lair: Quarm (Plane of Time, phase 6)
     FNagafen = { "quarm" },
-    -- Underfoot: the Convorteum finale (seven-ward raid line, Rasper miscRaidProg)
-    UF = { "the first creation" },
+    -- Underfoot: opens on the Seeds of Destruction finale (Lord Brekt, Korafax)
+    UF = { "lord brekt" },
+    -- Post-Underfoot custom gate: opens on the Convorteum finale
+    -- (seven-ward raid line, Rasper miscRaidProg)
+    PostUF = { "the first creation" },
 }
 
 local M = {}

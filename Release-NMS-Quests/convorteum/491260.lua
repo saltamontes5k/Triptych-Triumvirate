@@ -11,6 +11,7 @@
 -- 72h lockout; the controller pays the final stage flag.
 
 local prog = require("uf_progression")
+local memory = require("nms_memory")
 
 local CTRL = prog.NPC.conv_ctrl
 local REM_A = 491266
@@ -105,5 +106,8 @@ function event_death_complete(e)
 	adds = {}
 	for _, t in ipairs({ "remnants", "pulse" }) do eq.stop_timer(t) end
 	eq.zone_emote(15, "The First Creation is ended. The Underfoot has new custodians.")
+	-- NMS progression: the memory spawns on the Creation's corpse itself, so
+	-- the raid can hail it where the body fell (completes Underfoot, opens PostUF).
+	memory.spawn(e, "PostUF", "the first creation")
 	eq.signal(CTRL, 2007)
 end

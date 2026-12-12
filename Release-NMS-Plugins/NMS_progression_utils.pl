@@ -287,68 +287,72 @@ my %atlas = (
     'thevoidg'       => 'SoD',
     'toskirakk'      => 'SoD',
 
-    # Post-SoD content (House of Thule and later) gates as SoD.
+    # Underfoot (expansion 16). The era opens when Lord Brekt falls in
+    # Korafax (stage UF); the Convorteum is Underfoot content, not SoD.
+    'arthicrex'      => 'UF',
+    'brellsarena'    => 'UF',
+    'brellsrest'     => 'UF',
+    'brellstemple'   => 'UF',
+    'convorteum'     => 'UF',
+    'coolingchamber' => 'UF',
+    'dragoncrypt'    => 'UF',
+    'foundation'     => 'UF',
+    'fungalforest'   => 'UF',
+    'lichencreep'    => 'UF',
+    'pellucid'       => 'UF',
+    'shiningcity'    => 'UF',
+    'stonesnake'     => 'UF',
+    'underquarry'    => 'UF',
+
+    # Post-Underfoot content shares the PostUF gate until it is split into
+    # custom content; the First Creation opens it.
     # Deliberately NOT gated: weddingchapel/weddingchapeldark (event zones),
-    # neighborhood (player housing), and the exp-99 system/misc zones
-    # (tutorial, load, clz, arttest, ...).
-    'arthicrex'      => 'SoD',
-    'brellsarena'    => 'SoD',
-    'brellsrest'     => 'SoD',
-    'brellstemple'   => 'SoD',
-    'convorteum'     => 'SoD',
-    'coolingchamber' => 'SoD',
-    'dragoncrypt'    => 'SoD',
-    'foundation'     => 'SoD',
-    'fungalforest'   => 'SoD',
-    'lichencreep'    => 'SoD',
-    'pellucid'       => 'SoD',
-    'shiningcity'    => 'SoD',
-    'stonesnake'     => 'SoD',
-    'underquarry'    => 'SoD',
-    'alkabormare'    => 'SoD',
-    'fallen'         => 'SoD',
-    'feerrott2'      => 'SoD',
-    'housegarden'    => 'SoD',
-    'miragulmare'    => 'SoD',
-    'morellcastle'   => 'SoD',
-    'somnium'        => 'SoD',
-    'thuledream'     => 'SoD',
-    'thulehouse1'    => 'SoD',
-    'thulehouse2'    => 'SoD',
-    'thulelibrary'   => 'SoD',
-    'well'           => 'SoD',
-    'arelis'         => 'SoD',
-    'argath'         => 'SoD',
-    'beastdomain'    => 'SoD',
-    'cityofbronze'   => 'SoD',
-    'eastsepulcher'  => 'SoD',
-    'pillarsalra'    => 'SoD',
-    'resplendent'    => 'SoD',
-    'rubak'          => 'SoD',
-    'sarithcity'     => 'SoD',
-    'sepulcher'      => 'SoD',
-    'westsepulcher'  => 'SoD',
-    'windsong'       => 'SoD',
-    'breedinggrounds' => 'SoD',
-    'chapterhouse'   => 'SoD',
-    'crystalshard'   => 'SoD',
-    'eastwastesshard' => 'SoD',
-    'eviltree'       => 'SoD',
-    'grelleth'       => 'SoD',
-    'kaelshard'      => 'SoD',
-    'shardslanding'  => 'SoD',
-    'xorbb'          => 'SoD',
+    # neighborhood/house interiors (player housing), and the exp-99
+    # system/misc zones (tutorial, load, clz, arttest, ...).
+    'alkabormare'    => 'PostUF',
+    'fallen'         => 'PostUF',
+    'feerrott2'      => 'PostUF',
+    'housegarden'    => 'PostUF',
+    'miragulmare'    => 'PostUF',
+    'morellcastle'   => 'PostUF',
+    'somnium'        => 'PostUF',
+    'thuledream'     => 'PostUF',
+    'thulehouse1'    => 'PostUF',
+    'thulehouse2'    => 'PostUF',
+    'thulelibrary'   => 'PostUF',
+    'well'           => 'PostUF',
+    'arelis'         => 'PostUF',
+    'argath'         => 'PostUF',
+    'beastdomain'    => 'PostUF',
+    'cityofbronze'   => 'PostUF',
+    'eastsepulcher'  => 'PostUF',
+    'pillarsalra'    => 'PostUF',
+    'resplendent'    => 'PostUF',
+    'rubak'          => 'PostUF',
+    'sarithcity'     => 'PostUF',
+    'sepulcher'      => 'PostUF',
+    'westsepulcher'  => 'PostUF',
+    'windsong'       => 'PostUF',
+    'breedinggrounds' => 'PostUF',
+    'chapterhouse'   => 'PostUF',
+    'crystalshard'   => 'PostUF',
+    'eastwastesshard' => 'PostUF',
+    'eviltree'       => 'PostUF',
+    'grelleth'       => 'PostUF',
+    'kaelshard'      => 'PostUF',
+    'shardslanding'  => 'PostUF',
+    'xorbb'          => 'PostUF',
 );
 
 # Global hash of valid stages
-my @STAGES = qw(RoK SoV SoL PoP GoD OoW DoN LDoN DoD PoR TSS TBS SoF SoD FNagafen UF);
+my @STAGES = qw(RoK SoV SoL PoP GoD OoW DoN LDoN DoD PoR TSS TBS SoF SoD FNagafen UF PostUF);
 my %VALID_STAGES = map { $_ => 1 } @STAGES;
 
 # Stages open on NMS (multiclass) servers. Anything not listed here is time-locked
 # regardless of kill flags; unlocking a new expansion is a one-line change here.
 # Stages listed here still require their kill prerequisites (see %STAGE_PREREQUISITES)
 # to be earned per-account before the stage's zones are eligible.
-my %NMS_UNLOCKED_STAGES = map { $_ => 1 } qw(RoK SoV SoL PoP GoD OoW DoN LDoN DoD PoR TSS TBS SoF SoD FNagafen UF);
+my %NMS_UNLOCKED_STAGES = map { $_ => 1 } qw(RoK SoV SoL PoP GoD OoW DoN LDoN DoD PoR TSS TBS SoF SoD FNagafen UF PostUF);
 
 # Global hash of stage prerequisites
 my %STAGE_PREREQUISITES = (
@@ -365,9 +369,10 @@ my %STAGE_PREREQUISITES = (
     'TBS' => ['Dyn`Leth'],                # Ashengate Dyn'Leth raid
     'SoF' => ['Solusek Ro', 'Mayong Mistmoore'],   # the two gods in Solteris (TBS-era raid)
     'LDoN' => ['Xegony', 'Fennin Ro the Tyrant of Fire', 'Coirnav the Avatar of Water', 'Rathe Council', 'Agnarr the Storm Lord'],   # opens alongside DoN (same PoP elemental gods)
-    'SoD' => ['Kerafyrm', 'Kerafyrm-Crystallos'],   # the Sleeper in both Sleeper's Tomb and Crystallos
+    'SoD' => ['Kerafyrm', 'Kerafyrm-Crystallos'],   # SoF-era capstone: the Sleeper in both Sleeper's Tomb and Crystallos
     'FNagafen' => ['Quarm'],
-    'UF' => ['The First Creation'],   # Convorteum seven-ward finale (Rasper miscRaidProg)
+    'UF' => ['Lord Brekt'],           # SoD-era capstone: Lord Brekt, Rider of Discord (Korafax raid 4); his fall opens the Underfoot
+    'PostUF' => ['The First Creation'],  # UF-era capstone: Convorteum seven-ward finale (Rasper miscRaidProg); opens the post-Underfoot custom gate
     # ... and so on for each stage
 );
 
@@ -398,6 +403,7 @@ my %STAGE_DESCRIPTIONS = (
     'SoD' => "Seeds of Destruction",
     'FNagafen' => "Fabled Nagafen's Lair",
     'UF' => "Underfoot",
+    'PostUF' => "Post-Underfoot",
 );
 
 # Convert to a direct lookup hash
@@ -572,6 +578,12 @@ sub SetSubflag {
     }
     elsif ($stage eq 'SoD') {
         plugin::BlueText("The discord stirs; armies muster for a war that rages across the ashes of the moon.");
+    }
+    elsif ($stage eq 'UF') {
+        plugin::BlueText("The stone beneath Norrath shifts; the Underfoot opens, and something vast turns in its sleep.");
+    }
+    elsif ($stage eq 'PostUF') {
+        plugin::BlueText("The stone beneath Norrath falls silent; a road not yet written opens beyond the Underfoot.");
     }
 
     # Check if the objective value has changed
@@ -1192,6 +1204,8 @@ my %MEMORY_CAPSTONES = (
     'kerafyrm'                     => 'Kerafyrm the Sleeper',
     'kerafyrm-crystallos'          => 'Kerafyrm of Crystallos',
     'quarm'                        => 'Quarm',
+    'lord brekt'                   => 'Lord Brekt, Rider of Discord',
+    'the first creation'           => 'The First Creation',
 );
 
 # Resolves the guild id of the player credited with a death for first-kill
