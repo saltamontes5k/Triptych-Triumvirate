@@ -101,7 +101,7 @@
   },
   "build_evidence": {
     "common_target": "green (manifest + all seven migration includes compile and link into common.lib)",
-    "world_target": "all translation units compile; link fails only with LNK1104 cannot open world.exe because the live world process is running. Rebuild + boot owed to the next maintenance window.",
+    "world_target": "all translation units compile; link fails only with LNK1104 cannot open world.exe (live process)",
     "zone_target": "compile of zone/corpse.cpp succeeded; link fails only with LNK1104 cannot open zone.exe because the live zone process is running"
   },
   "manifest_checks": "every v546-v551 check query was verified to return a row against the applied database, so the next boot skips (does not re-run) the migrations and stamps custom_version 551",
@@ -139,5 +139,6 @@
         "verification": "zone target: 0 error C; only LNK1104 zone.exe (live process)"
       }
     }
-  ]
+  ],
+  "deployment_runbook": "docs/upstream-port-deployment-runbook.md"
 }

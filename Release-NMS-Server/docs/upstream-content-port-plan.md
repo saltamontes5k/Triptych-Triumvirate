@@ -319,3 +319,10 @@ anything else collides.
 - **Manifest re-entry**: every v546-v551 check query returns a row against the applied
   database, so the first boot with the rebuilt binary will skip (not re-run) the migrations
   and stamp `custom_version 551`.
+
+## 9. Deployment
+
+The owed maintenance-window procedure (rebuild, boot-stamp, shared-memory rebuild, zone reload,
+post-deploy SQL and in-game acceptance, rollback matrix) lives in
+`docs/upstream-port-deployment-runbook.md`. Note that the updater will not auto-back up on this
+boot because every manifest check is already satisfied; the runbook requires a manual dump.
