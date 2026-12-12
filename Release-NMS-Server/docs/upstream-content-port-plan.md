@@ -335,3 +335,9 @@ tasks (3 disabled tasks, 47 activities, 9 rewards). All tasks/rewards are enable
 version-0 spawns and no rule/level changes; achievements and the two base-world doors are excluded
 for the flip task. A registry row (`rof2_raids_merc_xorbb`, latent) was added to
 `nms_latent_content`. Forward/rollback round-trip verified across 17 checksums.
+
+## 10. Latent flip
+
+The consolidated flip procedure for every dormant batch (v547 missions, v554 raids/merc/partisan, plus
+the do-not-enable v548/v550 rows) is in `docs/upstream-latent-flip-checklist.md`: prerequisites, exact
+enable SQL, the still-owed scripts/doors/achievements, and post-flip verification.
