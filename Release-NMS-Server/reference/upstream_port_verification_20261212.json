@@ -131,10 +131,13 @@
         "OP_GuildBannerStatus=0x56c9"
       ],
       "owed": [
-        "placed-hall housing banner portal (upstream common/housing inventory-session subsystem absent in EQS)",
-        "88737 merchant-catalog hunk",
         "runtime acceptance after maintenance-window restart"
-      ]
+      ],
+      "placed_hall_adaptation": {
+        "file": "Release-NMS-Server/zone/nms_housing_portal.cpp",
+        "behavior": "88737 aligned at a placed-hall pad only with a live guild banner; banner revision pinned through the popup; travel via GuildBanner::TravelFromPortal; 76008 still excluded; merchant 345004 already stocks 88737",
+        "verification": "zone target: 0 error C; only LNK1104 zone.exe (live process)"
+      }
     }
   ]
 }

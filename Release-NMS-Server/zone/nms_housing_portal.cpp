@@ -12,6 +12,8 @@
 
 #include "nms_housing_portal.h"
 #include "nms_housing_service.h"
+#include "guild_banner_portal.h"
+#include "../common/guild_banner_catalogue.h"
 
 #include "../common/strings.h"
 
@@ -27,8 +29,9 @@ namespace NmsHousingPortal {
 namespace {
 
 // Destination stones: the ids, names and arrival points of the deployed basic guild-hall quests.
-// 88737 (the legacy guild-banner splinter) and 76008 are deliberately absent -- their original
-// branches have no destination and must never be charged for or routed to a placeholder.
+// 76008 is deliberately absent -- its original branch has no destination and must never be
+// charged for or routed to a placeholder. 88737 (the guild-banner splinter) has no static
+// destination: it is resolved when the pad is aligned and again when the popup is answered.
 constexpr Destination kDestinations[] = {
 	{10092, "The Plane of Hate",              186,  -393,   656,    3},
 	{10094, "The Plane of Sky",                71,   539,  1384, -664},
@@ -90,11 +93,15 @@ const Destination *Lookup(uint32_t stone)
 
 bool Purchasable(uint32_t stone)
 {
-	return Lookup(stone) != nullptr;
+	return stone == GuildBanner::TravelStone || Lookup(stone) != nullptr;
 }
 
 const char *Name(uint32_t stone)
 {
+	if (stone == GuildBanner::TravelStone) {
+		return "your guild banner";
+	}
+
 	const Destination *destination = Lookup(stone);
 	return destination ? destination->name : "an unknown destination";
 }
@@ -171,6 +178,13 @@ bool TryStoneHandIn(Client *c, NPC *npc)
 		return false;
 	}
 
+	// The guild-banner splinter has no fixed destination: a pad may only be aligned to it
+	// while the guild actually has a live banner the client can travel to.
+	if (stone_id == GuildBanner::TravelStone && !GuildBanner::PortalDestination(*c, c->GuildID())) {
+		Say(c, "The current guild banner cannot be teleported to.");
+		return false;
+	}
+
 	const uint32_t door_id = binding->door_id;
 	const uint64_t expires = static_cast<uint64_t>(std::time(nullptr)) + kAlignmentSeconds;
 
@@ -209,11 +223,12 @@ namespace {
 // Per-client offer state. One pad at a time: while an offer is pending the client is not offered
 // another, and the offer dies with the popup or when they walk away.
 struct Offer {
-	uint32_t door_id  = 0;
-	uint32_t stone    = 0;
-	uint64_t revision = 0;
-	uint16_t pad      = 0;
-	uint64_t expires  = 0;
+	uint32_t door_id         = 0;
+	uint32_t stone           = 0;
+	uint64_t revision        = 0;
+	uint64_t banner_revision = 0;
+	uint16_t pad             = 0;
+	uint64_t expires         = 0;
 };
 
 std::map<Client *, Offer> offers;
@@ -320,6 +335,18 @@ void ClientProcess(Client *c)
 	fresh.door_id  = pad.binding.door_id;
 	fresh.stone    = stone;
 	fresh.revision = revision;
+
+	// A banner splinter is a moving destination: pin the banner revision at offer time so a
+	// replanted banner cannot turn a stale popup into travel to a different location.
+	if (stone == GuildBanner::TravelStone) {
+		const auto banner = GuildBanner::PortalDestination(*c, c->GuildID());
+		if (!banner) {
+			offers.erase(c);
+			return;
+		}
+		fresh.banner_revision = banner->revision;
+	}
+
 	fresh.pad      = pad.spawn_id;
 	fresh.expires  = now + kConfirmationSeconds;
 	offers[c]      = fresh;
@@ -374,6 +401,22 @@ bool HandlePopup(Client *c, const void *popup_response)
 		? std::strtoull(alignment.begin()[0], nullptr, 10) : 0;
 	if (!revision || revision != pending.revision || Now() >= pending.expires) {
 		c->Message(Chat::Yellow, "That portal offer expired. Step back onto the pad.");
+		return true;
+	}
+
+	if (pending.stone == GuildBanner::TravelStone) {
+		const auto banner = GuildBanner::PortalDestination(*c, c->GuildID());
+		if (!banner || !pending.banner_revision || banner->revision != pending.banner_revision) {
+			c->Message(Chat::Red, "The current guild banner cannot be teleported to.");
+			return true;
+		}
+
+		LogInfo(
+			"[HousingPortal] [{}] travelling to the guild banner (zone [{}]) from estate [{}]",
+			c->GetName(), banner->zone_id, pending.door_id
+		);
+
+		GuildBanner::TravelFromPortal(*c, c->GuildID(), banner->revision);
 		return true;
 	}
 

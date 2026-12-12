@@ -249,10 +249,16 @@ buff-save aura skips, kit/dye material transaction). The `zone` target compiles 
 translation unit with 0 `error C` lines and fails only at `LNK1104 zone.exe` (live process).
 The three `guildhall` quest files were merged with the upstream hunks and synced to the
 runtime tree; `Build/bin/Release/patch_RoF2.conf` now carries the five opcodes.
-**Owed:** the placed-hall (housing) banner-portal path and the 88737 merchant-catalog hunk —
-those depend on upstream's `common/housing/` inventory-session subsystem, which EQS does not
-have (EQS ships its own NMS housing; an NMS-specific adaptation is a separate task). Runtime
-acceptance (plant/remove/portal with a real client) needs the maintenance-window restart.
+**Placed-hall path:** the upstream `common/housing/` inventory-session subsystem is not
+ported (EQS ships its own NMS housing), so the two upstream housing files were adapted instead:
+`zone/nms_housing_portal.cpp` now accepts the 88737 splinter at a placed-hall teleport pad
+(aligning only while the guild has a live banner the client can travel to), names it
+"your guild banner", pins the banner revision at popup time so a replanted banner cannot redirect
+a stale popup, and routes the popup to `GuildBanner::TravelFromPortal`. The placed-hall teleport
+merchant already stocks 88737 (merchant 345004 slot 19), so no catalog change was needed — the
+upstream 76008 filter has no NMS equivalent. This closes the two owed items from the first port.
+**Owed:** runtime acceptance (plant/remove/portal with a real client) after the maintenance-window
+restart.
 Offline bazaar: EQS already ships its own offline trader/parcel implementation
 (offline_character_sessions, character_offline_transactions, character_parcels), which
 supersedes the upstream bazaar_offline_stalls / bazaar_offline_parcel_quotes design; no import.
