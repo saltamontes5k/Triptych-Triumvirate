@@ -2950,6 +2950,34 @@ void Client::SendBecomeTraderToWorld(Client *trader, BazaarTraderBarterActions a
 	safe_delete(outapp);
 }
 
+void Client::SendBazaarOfflineTraders()
+{
+	if (ClientVersion() < EQ::versions::ClientVersion::RoF2 || !zone || zone->GetZoneID() != Zones::BAZAAR) {
+		return;
+	}
+
+	for (auto const &entry: entity_list.GetClientList()) {
+		auto *trader = entry.second;
+		if (!trader || trader == this || !trader->IsOfflineBazaarTrader()) {
+			continue;
+		}
+		if (trader->GetZoneID() != GetZoneID() || trader->GetInstanceID() != GetInstanceID()) {
+			continue;
+		}
+
+		auto outapp = new EQApplicationPacket(OP_BecomeTrader, sizeof(BecomeTrader_Struct));
+		auto data   = (BecomeTrader_Struct *) outapp->pBuffer;
+		data->action           = AddTraderToBazaarWindow;
+		data->entity_id        = trader->GetID();
+		data->zone_id          = trader->GetZoneID();
+		data->zone_instance_id = trader->GetInstanceID();
+		data->trader_id        = trader->CharacterID();
+		strn0cpy(data->trader_name, trader->GetCleanName(), sizeof(data->trader_name));
+		QueuePacket(outapp, true, Mob::CLIENT_CONNECTED);
+		safe_delete(outapp);
+	}
+}
+
 void Client::SendBecomeTrader(BazaarTraderBarterActions action, uint32 entity_id)
 {
 	if (entity_id <= 0) {

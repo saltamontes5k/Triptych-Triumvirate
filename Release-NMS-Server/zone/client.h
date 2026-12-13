@@ -376,6 +376,8 @@ void TraderUpdateItem(const EQApplicationPacket *app);
 	static std::string DetermineMoneyString(uint64 copper);
 
 	void SendTraderMode(BazaarTraderBarterActions status);
+	// NMS: replay the bazaar-window entries for parked offline traders on zone-in.
+	void SendBazaarOfflineTraders();
 	void TraderStartTrader(const EQApplicationPacket *app);
 //	void TraderPriceUpdate(const EQApplicationPacket *app);
 	uint8 WithCustomer(uint16 NewCustomer);
