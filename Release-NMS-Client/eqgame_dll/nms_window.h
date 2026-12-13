@@ -23,9 +23,10 @@
 #define NMSW_OP_DATA  0x140A
 #define NMSW_OP_EVENT 0x140B
 
-#define NMSW_DLL_VERSION 3   // 3: GetDeviceState key capture + dedupe
+#define NMSW_DLL_VERSION 4   // 4: loot rows may carry a source label in name2
 #define HELLO_INTERVAL_MS 5000
 #define NMSW_CAP_WINDOWS 1
+#define NMSW_CAP_LOOT_SOURCE 2   // dll reads "Passed by X" / a source label from loot name2
 
 // widget kinds (server nms_window.h WidgetKind)
 enum NMSWWidgetKind {

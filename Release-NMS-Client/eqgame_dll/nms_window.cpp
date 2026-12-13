@@ -580,7 +580,7 @@ void Manager::SendHello()
 	buf.push_back(1);
 	buf.push_back(NMSW_DLL_VERSION & 0xFF);
 	buf.push_back((NMSW_DLL_VERSION >> 8) & 0xFF);
-	BytesOut(buf, NMSW_CAP_WINDOWS);
+	BytesOut(buf, NMSW_CAP_WINDOWS | NMSW_CAP_LOOT_SOURCE);
 	SendEQMessage(NMSW_OP_EVENT, buf.data(), static_cast<DWORD>(buf.size()));
 
 	if (first && kNmsArcadeChat) {

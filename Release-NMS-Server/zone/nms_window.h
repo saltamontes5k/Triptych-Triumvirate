@@ -186,6 +186,7 @@ public:
 	// /nmsloot offer capability keys on, not whether script windows are enabled.
 	bool IsCapable() const { return m_capable; }
 	bool Capable() const { return m_capable; }
+	uint32_t Caps() const { return m_caps; }
 	uint16_t DllVersion() const { return m_dll_version; }
 	bool Send(int window_id);    // false = rate limited, changes stay queued
 	// one-shot server->client local action (u8=8, u32 id, u16 action) outside the
@@ -275,5 +276,9 @@ void NmsWindowHandlePacket(Client* c, const EQApplicationPacket* app);
 // True when this client's dll has announced itself (HELLO) - looked up without creating a
 // manager, so probing a plain client is free. /nmsloot offer capability keys on this.
 bool NmsWindowClientCapable(Client* c);
+// The client's advertised capability bits (0 when it never announced itself). Bit 2 means
+// the dll understands a per-row loot source label in NmsLootOfferEntry::name2.
+uint32_t NmsWindowClientCaps(Client* c);
+constexpr uint32_t kNmsCapLootSource = 2;
 
 } // namespace EQ::NMS

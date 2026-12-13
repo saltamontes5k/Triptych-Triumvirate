@@ -1293,6 +1293,16 @@ bool NmsWindowClientCapable(Client* c)
 	return it != map.end() && it->second && it->second->IsCapable();
 }
 
+uint32_t NmsWindowClientCaps(Client* c)
+{
+	if (!c) {
+		return 0;
+	}
+	auto& map = Registry();
+	auto it = map.find(c);
+	return (it != map.end() && it->second) ? it->second->Caps() : 0;
+}
+
 void NmsWindowOnClientDestroy(Client* c)
 {
 	// Client destructor hook: tell scripts their windows are going away

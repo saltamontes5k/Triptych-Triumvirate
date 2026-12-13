@@ -390,6 +390,12 @@ namespace {
 		strn0cpy(header->title, title.c_str(), sizeof(header->title));
 
 		auto *entries = reinterpret_cast<NmsLootOfferEntry_Struct *>(outapp->pBuffer + sizeof(NmsLootOfferHeader_Struct));
+		// Older dlls treat ANY text in name2 as "this row arrived via Pass" and answer the
+		// Pass button with action 9, so a source label here broke passing on every row.
+		// Only dlls that advertised the capability get the label; everyone still gets the
+		// passer's name on a row that really was passed.
+		const bool source_labels =
+			(EQ::NMS::NmsWindowClientCaps(c) & EQ::NMS::kNmsCapLootSource) != 0;
 		for (uint32 i = 0; i < count; ++i) {
 			entries[i].offer_id = active[i]->id;
 			entries[i].icon = active[i]->icon;
@@ -405,12 +411,15 @@ namespace {
 				display_name = fmt::format("{} (x{})", active[i]->name, active[i]->charges);
 			}
 			strn0cpy(entries[i].name, display_name.c_str(), sizeof(entries[i].name));
-			// name2 is the row's "from" cell: who passed it, else its stored source
-			// ("a moss snake", "Fishing", ...). A pre-v562 dll only expects a passer name
-			// here and still renders it; only its Pass action degrades on a non-passed row.
-			const std::string from = active[i]->passed_from.empty()
-				? active[i]->source
-				: fmt::format("Passed by {}", active[i]->passed_from);
+			std::string from;
+			if (!active[i]->passed_from.empty()) {
+				from = source_labels
+					? fmt::format("Passed by {}", active[i]->passed_from)
+					: active[i]->passed_from;
+			}
+			else if (source_labels) {
+				from = active[i]->source;
+			}
 			if (!from.empty()) {
 				strn0cpy(entries[i].name2, from.c_str(), sizeof(entries[i].name2));
 			}
