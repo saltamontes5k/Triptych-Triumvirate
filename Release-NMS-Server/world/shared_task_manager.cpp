@@ -19,8 +19,11 @@
 #include "../common/dodh_bellfast_admission.h"
 #include "../common/dodh_longshadow_admission.h"
 #include "../common/sod_task_activation.h"
+#include "../common/underfoot_progression.h"
+#include "../common/shared_task_completion.h"
 #include <algorithm>
 #include <ctime>
+#include <optional>
 
 SharedTaskManager::SharedTaskManager()
 	: m_process_timer{ static_cast<uint32_t>(RuleI(TaskSystem, SharedTasksWorldProcessRate)) }
@@ -44,7 +47,8 @@ SharedTaskManager *SharedTaskManager::SetContentDatabase(Database *db)
 void SharedTaskManager::AttemptSharedTaskCreation(
 	uint32 requested_task_id,
 	uint32 requested_character_id,
-	uint32 npc_type_id
+	uint32 npc_type_id,
+	const UnderfootProgression::RequestProof *underfoot_origin
 )
 {
 	auto task = GetSharedTaskDataByTaskId(requested_task_id);
@@ -59,6 +63,24 @@ void SharedTaskManager::AttemptSharedTaskCreation(
 	// shared task validation
 	// todo: this should be online group/raid members only (avoid queries)
 	auto request = SharedTask::GetRequestCharacters(*m_database, requested_character_id);
+	if (const auto *mission = UnderfootProgression::Find(requested_task_id);
+		mission && RuleB(Underfoot, EnableTier8Progression)) {
+		const auto *leader = ClientList::Instance()->FindCLEByCharacterID(requested_character_id);
+		const auto &templates = dynamic_zone_manager.GetTemplates();
+		const auto tpl = templates.find(mission->task);
+		if (!leader || !leader->Server() || leader->Server()->GetZoneID() != mission->zone ||
+			leader->Server()->GetInstanceID() != 0 || task.id != mission->task ||
+			task.type != TASK_TYPE_SHARED || task.dz_template_id != mission->task ||
+			!underfoot_origin || !UnderfootProgression::MatchesRequest(*underfoot_origin, *mission,
+				requested_character_id, npc_type_id) || requested_character_id != request.leader_id ||
+			request.group_type != SharedTaskRequestGroupType::Group ||
+			request.members.size() < 3 || request.members.size() > 6 ||
+			tpl == templates.end() || tpl->second.zone_id != mission->zone ||
+			tpl->second.zone_version != mission->version ||
+			!UnderfootProgression::MayRequest(*m_database, requested_character_id, *mission)) {
+			return;
+		}
+	}
 	if (!CanRequestSharedTask(task.id, request)) {
 		LogTasksDetail("Shared task validation failed");
 		return;
@@ -1668,6 +1690,66 @@ void SharedTaskManager::RecordSharedTaskCompletion(SharedTask *s)
 {
 	// shared task
 	auto& t  = s->GetDbSharedTask();
+
+	// Underfoot Tier 6/7 missions archive the native completion together with the
+	// World-side physical attendance witness the Tier 8 gate reads. The witness is
+	// rebuilt only on the first committed completion; a replay rebuilds the ordinary
+	// archive without inventing attendance.
+	if (const auto *mission = UnderfootProgression::Find(t.task_id);
+		mission && RuleB(Underfoot, EnableTier8Progression)) {
+		SharedTaskCompletion::Header header{static_cast<uint64_t>(t.id), static_cast<uint32_t>(t.task_id),
+			t.accepted_time, t.expire_time, t.completion_time};
+		std::vector<SharedTaskCompletion::Member> members;
+		for (const auto &m : s->GetMembers()) {
+			members.push_back({m.character_id, m.is_leader});
+		}
+		std::vector<SharedTaskCompletion::Activity> activities;
+		for (const auto &a : s->GetActivityState()) {
+			activities.push_back({a.activity_id, a.done_count, a.updated_time, a.completed_time});
+		}
+		auto prior = m_database->QueryDatabase(fmt::format(
+			"SELECT COUNT(*) FROM completed_shared_tasks WHERE id={} AND task_id={} "
+			"AND accepted_time <=> FROM_UNIXTIME({}) AND completion_time>0",
+			t.id, t.task_id, t.accepted_time));
+		if (!prior.Success() || prior.RowCount() != 1) {
+			LogError("Unable to verify shared task [{}] completion archive", t.id);
+			return;
+		}
+		if (SharedTaskAdmission::Number(prior.begin()[0]) == 1) {
+			// Rebuild World's ordinary archive cache without reconstructing attendance
+			// from the current location, including tasks won before this feature.
+			if (!SharedTaskCompletion::Archive(*m_database, header, members, activities)) {
+				LogError("Unable to rebuild shared task [{}] completion archive", t.id);
+			}
+			return;
+		}
+		if (s->dynamic_zone_ids.size() != 1) {
+			LogError("Unable to archive shared task [{}] without one mission dynamic zone", t.id);
+			return;
+		}
+		const auto *dz = DynamicZone::FindDynamicZoneByID(s->dynamic_zone_ids.front());
+		if (!dz || !dz->IsValid() || dz->IsExpired() || dz->GetType() != DynamicZoneType::Mission ||
+			dz->GetZoneID() != mission->zone || dz->GetZoneVersion() != mission->version ||
+			dz->GetName() != mission->title) {
+			LogError("Unable to verify shared task [{}] mission dynamic zone", t.id);
+			return;
+		}
+		SharedTaskCompletion::UnderfootAttendance attendance{dz->GetInstanceID(), {}};
+		for (const auto &member : members) {
+			const auto *client = ClientList::Instance()->FindCLEByCharacterID(member.character_id);
+			if (client && client->GetOnline() == CLE_Status::InZone && client->Server() &&
+				client->Server()->GetZoneID() == mission->zone &&
+				client->Server()->GetInstanceID() == attendance.instance_id &&
+				dz->HasMember(member.character_id)) {
+				attendance.characters.push_back(member.character_id);
+			}
+		}
+		if (!SharedTaskCompletion::Archive(*m_database, header, members, activities, &attendance)) {
+			LogError("Unable to archive shared task [{}] with Underfoot attendance", t.id);
+		}
+		return;
+	}
+
 	auto ct = CompletedSharedTasksRepository::NewEntity();
 
 	ct.id              = t.id;

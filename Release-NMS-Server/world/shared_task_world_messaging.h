@@ -8,9 +8,11 @@
 #include "../common/repositories/tasks_repository.h"
 #include "../common/tasks.h"
 
+class ZoneServer;
+
 class SharedTaskWorldMessaging {
 public:
-	static void HandleZoneMessage(ServerPacket *pack);
+	static void HandleZoneMessage(ServerPacket *pack, ZoneServer *sender);
 };
 
 

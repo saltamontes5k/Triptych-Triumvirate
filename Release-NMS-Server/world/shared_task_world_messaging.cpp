@@ -13,11 +13,39 @@
 #include "../common/repositories/shared_task_members_repository.h"
 #include "../common/repositories/task_activities_repository.h"
 #include "dynamic_zone.h"
+#include "../common/underfoot_progression.h"
+#include "../common/rulesys.h"
 
-void SharedTaskWorldMessaging::HandleZoneMessage(ServerPacket *pack)
+#include <cstring>
+
+void SharedTaskWorldMessaging::HandleZoneMessage(ServerPacket *pack, ZoneServer *sender)
 {
 	switch (pack->opcode) {
 		case ServerOP_SharedTaskRequest: {
+			// Authenticated Underfoot Tier 6/7 request: the proof trailer is native
+			// Zone state, never a client field, and World revalidates it against the
+			// mission table, the sender's zone/instance and the requesting character.
+			if (pack->size >= sizeof(ServerSharedTaskRequest_Struct)) {
+				ServerSharedTaskRequest_Struct request{};
+				std::memcpy(&request, pack->pBuffer, sizeof(request));
+				const auto *mission = UnderfootProgression::Find(request.requested_task_id);
+				if (mission && RuleB(Underfoot, EnableTier8Progression)) {
+					if (pack->size != sizeof(request) + sizeof(UnderfootProgression::RequestProof)) {
+						break;
+					}
+					UnderfootProgression::RequestProof proof{};
+					std::memcpy(&proof, pack->pBuffer + sizeof(request), sizeof(proof));
+					const auto *client = ClientList::Instance()->FindCLEByCharacterID(request.requested_character_id);
+					if (sender && client && client->GetOnline() == CLE_Status::InZone && client->Server() == sender &&
+						sender->GetZoneID() == mission->zone && sender->GetInstanceID() == 0 &&
+						UnderfootProgression::MatchesRequest(proof, *mission, request.requested_character_id,
+							request.requested_npc_entity_id)) {
+						SharedTaskManager::Instance()->AttemptSharedTaskCreation(request.requested_task_id,
+							request.requested_character_id, request.requested_npc_entity_id, &proof);
+					}
+					break;
+				}
+			}
 			auto *r = (ServerSharedTaskRequest_Struct *) pack->pBuffer;
 			LogTasksDetail(
 				"[ServerOP_SharedTaskRequest] Received request from character [{}] task_id [{}] npc_entity_id [{}]",

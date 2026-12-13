@@ -21,6 +21,7 @@
 #include "../common/events/player_event_logs.h"
 
 #include <cstdlib>
+#include <cstring>
 #include <limits>
 
 #define EBON_CRYSTAL 40902
@@ -3154,6 +3155,30 @@ void ClientTaskState::AcceptNewTask(
 			client->CharacterID(),
 			client->GetCleanName()
 		);
+
+		ServerSharedTaskRequest_Struct request{};
+		request.requested_character_id = client->CharacterID();
+		request.requested_task_id      = task_id;
+		request.requested_npc_entity_id = static_cast<uint32_t>(npc_entity_id);
+		// Underfoot Tier 6/7 missions carry a native request proof the Zone builds
+		// from its own zone, instance and giver state; World revalidates it.
+		if (RuleB(Underfoot, EnableTier8Progression) && UnderfootProgression::Find(task_id)) {
+			const auto *giver = entity_list.GetNPCByID(npc_entity_id);
+			if (npc_entity_id <= 0 || !client->CanRequestUnderfootMission(task_id, giver)) {
+				return;
+			}
+			const UnderfootProgression::RequestProof proof{
+				static_cast<uint32_t>(task_id), client->CharacterID(), request.requested_npc_entity_id,
+				giver->GetNPCTypeID(), giver->GetSpawnPointID(), zone->GetZoneID(),
+				static_cast<uint32_t>(zone->GetInstanceVersion()), zone->GetInstanceID()
+			};
+			auto pack = new ServerPacket(ServerOP_SharedTaskRequest, sizeof(request) + sizeof(proof));
+			std::memcpy(pack->pBuffer, &request, sizeof(request));
+			std::memcpy(pack->pBuffer + sizeof(request), &proof, sizeof(proof));
+			worldserver.SendPacket(pack);
+			safe_delete(pack);
+			return;
+		}
 
 		// struct
 		auto pack = new ServerPacket(ServerOP_SharedTaskRequest, sizeof(ServerSharedTaskRequest_Struct));

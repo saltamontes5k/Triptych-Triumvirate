@@ -726,6 +726,16 @@ void Client::Handle_OP_ZoneChange(const EQApplicationPacket *app) {
 
 	auto zoning_message = ZoningMessage::ZoneSuccess;
 
+	// Underfoot Tier 8 public zones require all six earned Tier 6/7 group
+	// missions. GetUnderfootTier67Mask() is Complete while the rule is off, so
+	// this is inert until Underfoot:EnableTier8Progression is enabled.
+	if (!GetGM() && zone_mode != GMSummon && zone_mode != GMHiddenSummon &&
+		target_instance_id == 0 && target_instance_version == 0 &&
+		UnderfootProgression::Tier8(target_zone_id) &&
+		GetUnderfootTier67Mask() != UnderfootProgression::Complete) {
+		zoning_message = ZoningMessage::ZoneNoExperience;
+	}
+
 	// Check Minimum Status, Minimum Level, Maximum Level, and Zone Flag
 	if (
 		!ignore_restrictions &&
@@ -1867,12 +1877,22 @@ bool Client::CanEnterZone(const std::string& zone_short_name, int16 instance_ver
 		return true;
 	}
 
+	const auto requested_version = instance_version == -1 ? zone->GetInstanceVersion() : instance_version;
 	auto z = GetZoneVersionWithFallback(
 		zone_short_name.empty() ? ZoneID(zone->GetShortName()) : ZoneID(zone_short_name),
-		instance_version == -1 ? zone->GetInstanceVersion() : instance_version
+		requested_version
 	);
 
 	if (!z) {
+		return false;
+	}
+
+	// Check public access on ordinary preflight and on arrival or relog.
+	// GetUnderfootTier67Mask() is Complete while the rule is off.
+	const bool public_zone = requested_version == 0 &&
+		(!zone_short_name.empty() || zone->GetInstanceID() == 0);
+	if (!GetGM() && public_zone && UnderfootProgression::Tier8(z->zoneidnumber) &&
+		GetUnderfootTier67Mask() != UnderfootProgression::Complete) {
 		return false;
 	}
 

@@ -9,6 +9,8 @@
 
 class DynamicZone;
 
+namespace UnderfootProgression { struct RequestProof; }
+
 namespace EQ {
 	namespace Net {
 		class DynamicPacket;
@@ -38,7 +40,8 @@ public:
 	std::vector<TaskActivitiesRepository::TaskActivities> GetSharedTaskActivityDataByTaskId(uint32 task_id);
 
 	// client attempting to create a shared task
-	void AttemptSharedTaskCreation(uint32 requested_task_id, uint32 requested_character_id, uint32 npc_type_id);
+	void AttemptSharedTaskCreation(uint32 requested_task_id, uint32 requested_character_id, uint32 npc_type_id,
+		const UnderfootProgression::RequestProof *underfoot_origin = nullptr);
 
 	// shared task activity update middleware
 	void SharedTaskActivityUpdate(
