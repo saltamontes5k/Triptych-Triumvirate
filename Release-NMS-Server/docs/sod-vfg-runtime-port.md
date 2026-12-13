@@ -34,6 +34,11 @@ off), RoF cache-open/receipt-writer paths that need headers absent from this tre
 
 ## Not yet done / activation prerequisites
 
+0. ~~Add the four `record_*_raid_event` stored procedures~~ — done: v556 creates
+   `record_sod_void_g_raid_event`, `record_rof_tier_two_raid_event`,
+   `record_rof_tier_three_raid_event` and `record_rof_corrupted_tov_raid_event` (schema only,
+   no callers while the rules are off; probes called with an invalid template fail closed with
+   SQLSTATE 45000 and write nothing).
 1. Enable all six `SodProgression:*` slices only together (Void F requires every group slice to read
    Complete; Void G needs Void F completion and `EnableVoidGSlice`). `Underfoot:EnableTier8Progression`
    only for Underfoot testing.

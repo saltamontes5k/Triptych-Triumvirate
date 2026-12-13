@@ -563,3 +563,14 @@ SELECT 'v555 hunter criteria disabled (expect 222)' AS what, COUNT(*) AS value
     (1800000,1800010,1800175,1870060,1870160,1870260,1900190,1900200,1972560,1972860,1973060,1973160,1973360,2075381,2076080,2076375,2076455,11000084)) AND enabled = 0;
 SELECT 'v555 latent registry row (expect 1)' AS what, COUNT(*) AS value
   FROM nms_latent_content WHERE area = 'hot_hunter_slayer' AND manifest_version = 555;
+
+-- v556 SoD runtime prerequisite procedures (schema only, dormant).
+SELECT 'v556 raid receipt procedures (expect 4)' AS what, COUNT(*) AS value
+  FROM information_schema.routines WHERE routine_schema = DATABASE() AND routine_type = 'PROCEDURE'
+   AND routine_name IN ('record_sod_void_g_raid_event','record_rof_tier_two_raid_event',
+                        'record_rof_tier_three_raid_event','record_rof_corrupted_tov_raid_event');
+SELECT 'v556 receipt rows written (expect 0)' AS what,
+  (SELECT COUNT(*) FROM sod_void_g_raid_events) + (SELECT COUNT(*) FROM sod_void_g_raid_victories)
+  + (SELECT COUNT(*) FROM rof_tier_two_raid_events) + (SELECT COUNT(*) FROM rof_tier_two_raid_victories)
+  + (SELECT COUNT(*) FROM rof_tier_three_raid_events) + (SELECT COUNT(*) FROM rof_tier_three_raid_victories)
+  + (SELECT COUNT(*) FROM rof_corrupted_tov_raid_events) + (SELECT COUNT(*) FROM rof_corrupted_tov_raid_victories) AS value;

@@ -12,7 +12,8 @@
     552,
     553,
     554,
-    555
+    555,
+    556
   ],
   "live_db": {
     "engine_version": 9332,
@@ -128,7 +129,7 @@
     "latent RoF2 reachability (by design dormant)",
     "Phase 2/3 runtime consumers (upstream C++/quests not in the database package)"
   ],
-  "latest_gate": 555,
+  "latest_gate": 556,
   "runtime_ports": [
     {
       "feature": "guild banners (Phase 5)",
@@ -207,5 +208,8 @@
     "in-game acceptance with client/probe (needs login permission)",
     "SoD/PoR runtime design decision (docs/upstream-runtime-conflicts.md)",
     "v555/v554 flip-time items (docs/upstream-latent-flip-checklist.md)"
-  ]
+  ],
+  "runtime_prerequisites": {
+    "v556": "four raid receipt procedures created; tables already existed; no rules/tasks enabled; guard fail-closed verified; rollback/forward round-trip count 4"
+  }
 }

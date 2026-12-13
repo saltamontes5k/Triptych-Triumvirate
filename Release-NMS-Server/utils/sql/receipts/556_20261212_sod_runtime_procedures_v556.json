@@ -1,0 +1,26 @@
+{
+  "version": 556,
+  "description": "20261212_sod_runtime_procedures_v556",
+  "applied_at": "2026-12-12T20:05:00-05:00",
+  "db_stamp_at_apply": 555,
+  "source": "docs/sod-vfg-runtime-port.md; upstream migrations/sod-void-g/VOID-G-R63-RECEIPT-SCHEMA.sql, migrations/rof2-may-tier2-raids/TIER2-RECEIPT-SCHEMA.sql, migrations/rof2-may-tier3-raids/TIER3-RECEIPT-SCHEMA.sql, migrations/rof2-corrupted-tov/CORRUPTED-TOV-RECEIPT-SCHEMA.sql",
+  "forward_sha256": "e28de320bab840099a1797182f14862dce4693e8c54ed91655f52841043427bc",
+  "rollback_sha256": "3acde1e867153c182413e5ff449be159fef2a639a604c288a71b0eb52c93ea56",
+  "changes": {
+    "procedures_created": 4,
+    "tables_created": 0,
+    "rows_written": 0
+  },
+  "verification_result": {
+    "routines_present": 4,
+    "guard_fail_closed": "CALL with an unknown template raised SQLSTATE 45000 and wrote nothing",
+    "roundtrip": "rollback dropped all four, forward re-created all four; count 4 afterwards",
+    "boot_path": "manifest check returns a row once the four routines exist; the next boot stamps 556 without running SQL"
+  },
+  "qualifiers": [
+    "Schema/runtime prerequisite only: no rules, tasks, rewards or spawns are enabled by this batch.",
+    "The four procedures are copied from upstream with their receipts tables already in place (v548/v554); they only run when the staged SoD raid Lua modules call them, which cannot happen while the SodProgression rules are off.",
+    "Deployment note: the committed migration file is manifest-shaped (no DELIMITER lines); the local apply used a temporary DELIMITER-wrapped copy. Fresh installs execute it through Database::QueryDatabaseMulti.",
+    "Still absent for activation: kithicor_mission_phases (needs the upstream EnsureKithicorPhase writer), underfoot_tier67_attendance (needs the upstream shared_task_completion witness), and the versioned upstream zone scripts."
+  ]
+}

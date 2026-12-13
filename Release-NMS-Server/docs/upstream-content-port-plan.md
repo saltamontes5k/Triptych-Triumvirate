@@ -356,3 +356,8 @@ and the raid-receipt claim path compiles and is bound. Activation is deliberatel
 the six `SodProgression:*` slices are enabled together, the v548 tasks are enabled, the raid
 `record_*` procedures are added, and the upstream versioned zone scripts are merged. See
 `docs/sod-vfg-runtime-port.md`.
+
+The runtime's database prerequisites landed as **v556**: the four raid receipt stored procedures
+the staged Void G / tier-two / tier-three / corrupted-ToV Lua modules call are created (schema only,
+no rules or tasks enabled, no caller runs while the rules are off). The remaining activation pieces
+are the six rule slices, the v548 task enables, and the upstream versioned zone scripts.
