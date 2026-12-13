@@ -1411,6 +1411,32 @@ SELECT 'v535_tutorial_evolution_tab' AS k,
   (SELECT COUNT(*) FROM `task_activities` WHERE `taskid` = 4 AND `activityid` = 0 AND `description_override` LIKE '%Evolution%') AS activity_text;
 )NMS535";
 
+// ---------------------------------------------------------------------------
+// v561 (2026-12-12) -- Tutorial quest 2 notes: the zone fleet and the memory
+// mob are "A Little Bird" now (npc_types 26000 since v509), not the water-themed
+// Heralds of the Triumvirate. Step 1 also stops telling the player that
+// activation is required to credit the step - it gates evolution progress only.
+// Text only; the behaviour is in Release-NMS-Quests/global/global_player.pl
+// (tutorial_ring_check). Twin: utils/sql/20261212_tutorial_little_bird_v561.sql.
+// ---------------------------------------------------------------------------
+static const std::string kTutorialLittleBirdV561 = R"NMS561(
+UPDATE `tasks`
+SET `description` = 'Your journey continues!<br>[1,<br />Wear your <font color=''#00FF00''>Simple Ring of the Hero</font> in any equipment slot. Then open the <font color=''#FFFF00''>Evolution</font> tab of your Inventory window and activate the ring there so that it can grow.<br />][2,<br />Keep the ring worn and active: as you gain experience it will eventually upgrade into a <font color=''#007BFF''>Simple Ring of the Hero (Enchanted)</font>.<br />][3,<br />The upgraded ring arrives inactive. Wear it and activate it in the <font color=''#FFFF00''>Evolution</font> tab again, and it will eventually upgrade into a <font color=''#FF8000''>Simple Ring of the Hero (Legendary)</font>.<br />][4,<br />The Iron Law of adventuring is that you must grow in power to succeed. Reach at least Level 51, your apex of power until you are ready to progress.<br>][5,<br />Throughout Norrath and beyond you will meet <font color=''#FFFF00''>A Little Bird</font>. These small birds keep the way open to a private pocket dimension of the memorable place they are bound to. A private dimension can be shared with up to five comrades, and it is the only place where the memories you need to progress can be found.<br />][6,<br />Challenge <font color=''#FFFF00''>Lord Nagafen</font> in his lair, found in Lavastorm. You must do so inside a private instance opened by <font color=''#FFFF00''>A Little Bird</font>. When he falls, hail the little bird that rises from his remains so that it remembers your victory.<br />][7,<br />Challenge <font color=''#FFFF00''>Lady Vox</font> in her lair, found in Everfrost. You must do so inside a private instance opened by <font color=''#FFFF00''>A Little Bird</font>. When she falls, hail the little bird that rises from her remains so that it remembers your victory.<br />]'
+WHERE `id` = 4;
+
+UPDATE `task_activities`
+SET `description_override` = 'Wear the Simple Ring of the Hero'
+WHERE `taskid` = 4 AND `activityid` = 0;
+
+UPDATE `task_activities`
+SET `description_override` = 'Speak with A Little Bird'
+WHERE `taskid` = 4 AND `activityid` = 4;
+
+SELECT 'v561_tutorial_little_bird' AS k,
+  (SELECT COUNT(*) FROM `tasks` WHERE `id` = 4 AND `description` LIKE '%A Little Bird%') AS task_text,
+  (SELECT COUNT(*) FROM `task_activities` WHERE `taskid` = 4 AND `activityid` = 4 AND `description_override` = 'Speak with A Little Bird') AS activity_text;
+)NMS561";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -72303,6 +72329,22 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "empty",
 		.match = "",
 		.sql = kUnderfootSoloV560,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v561 (2026-12-12) -- tutorial quest 2 notes now name A Little Bird (the
+	// zone fleet and the post-kill memory mob, npc_types 26000) instead of the
+	// water-themed Heralds of the Triumvirate, and the ring step no longer ties
+	// credit to the Evolution-tab activation.
+	// Twin: utils/sql/20261212_tutorial_little_bird_v561.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 561,
+		.description = "20261212_tutorial_little_bird_v561",
+		.check = "SELECT 1 FROM tasks WHERE id = 4 AND description LIKE '%A Little Bird%' LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kTutorialLittleBirdV561,
 		.content_schema_update = false,
 	},
 };
