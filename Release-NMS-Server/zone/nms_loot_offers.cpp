@@ -515,11 +515,18 @@ namespace {
 		safe_delete(outapp);
 	}
 
-	// Claiming an offer discovers its item, as taking it off a corpse does (Corpse::LootCorpseItem)
+	// Claiming an offer discovers its item and credits RoF2 Collections, exactly as taking it
+	// off a corpse does (Corpse::LootCorpseItem). The offer path is the only way a player
+	// receives loot-table items on this server (Custom:LootSystem=1 strips NPC corpses into
+	// personal offers), so without the collection call the corpse-loot Collect criteria would
+	// never fire for players -- only the ground-spawn click path would.
 	void DiscoverOfferItem(Client *c, uint32 item_id)
 	{
 		if (RuleB(Character, EnableDiscoveredItems) && c && !c->GetGM() && !c->IsDiscovered(item_id)) {
 			c->DiscoverItem(item_id);
+		}
+		if (c && c->IsCollectionPiece(item_id)) {
+			c->UpdateAchievementForCollectItem(item_id);
 		}
 	}
 

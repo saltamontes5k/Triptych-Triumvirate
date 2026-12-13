@@ -361,3 +361,11 @@ The runtime's database prerequisites landed as **v556**: the four raid receipt s
 the staged Void G / tier-two / tier-three / corrupted-ToV Lua modules call are created (schema only,
 no rules or tasks enabled, no caller runs while the rules are off). The remaining activation pieces
 are the six rule slices, the v548 task enables, and the upstream versioned zone scripts.
+
+**Phase 1 follow-up (2026-12-12)**: live `Custom:LootSystem=1` routes every NPC corpse's
+loot-table items through the NMS personal-loot offers, so the v552 corpse-loot Collect path was
+unreachable for players — only the ground-spawn click channel credited collections. The offer
+claim/delivery helper in `zone/nms_loot_offers.cpp` now credits `IsCollectionPiece` /
+`UpdateAchievementForCollectItem` exactly as `Corpse::LootCorpseItem` does, covering Keep,
+Loot All, expired-offer delivery, straight-to-bags modes, bank, vault and craft-hoard delivery.
+Compiled clean; relink and deployment are owed until the next maintenance window.
