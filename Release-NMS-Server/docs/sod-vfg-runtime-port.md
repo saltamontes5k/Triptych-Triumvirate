@@ -110,3 +110,21 @@ Every entry point the port added was checked against the live database and the l
   rows and lookups are unaffected (`rule_values` has no numeric rule id).
 
 No further dormant-path live regressions were found in the audit.
+
+
+## Activated slices (2026-12-12, v557)
+
+The maintainer directed enabling what this tree can support of Void F/G. v557 flips only the
+reviewed rules:
+
+- `SodProgression:EnableKithicorSlice` = true — the original Kithicor content is already shipped
+  live. Its upstream 920191-920196 requester scripts are not present in this tree, so the slice
+  arms task gates, the earned Void-return door routing and the progression reads without touching
+  the custom EQS Kithicor mission scenes (`lua_modules/sod_missions.lua`, task 3041xx).
+- `SodProgression:EnableVoidFSlice` / `EnableVoidGSlice` = true — armed, but still closed:
+  Void F requires every group slice to read Complete, and Void G additionally needs Void F
+  credit. This is intentional; the remaining group slices stay off until their requesters and
+  phase machines are ported.
+
+Left off: `EnableOceangreenSlice`, `EnableFieldOfScaleSlice`, `EnableRatheSlice` (their
+requester/phase content is not ported). Rollback is the v557 twin (sets all three back to false).

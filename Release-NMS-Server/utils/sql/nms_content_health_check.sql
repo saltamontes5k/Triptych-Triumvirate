@@ -584,3 +584,11 @@ SELECT 'v550 PoR custody rows (expect 0)' AS what,
   + (SELECT COUNT(*) FROM por_tunare_exchange_receipts)
   + (SELECT COUNT(*) FROM por_tunare_orgaf)
   + (SELECT COUNT(*) FROM por_tunare_reward_chests) AS value;
+
+-- v557 enabled SoD slices (Kithicor + Void F/G; the other group slices stay off).
+SELECT 'v557 enabled SoD slices (expect 3)' AS what, COUNT(*) AS value
+  FROM rule_values WHERE ruleset_id = 1 AND rule_value = 'true' AND rule_name IN
+    ('SodProgression:EnableKithicorSlice','SodProgression:EnableVoidFSlice','SodProgression:EnableVoidGSlice');
+SELECT 'v557 group slices still off (expect 3)' AS what, COUNT(*) AS value
+  FROM rule_values WHERE ruleset_id = 1 AND rule_value = 'false' AND rule_name IN
+    ('SodProgression:EnableOceangreenSlice','SodProgression:EnableFieldOfScaleSlice','SodProgression:EnableRatheSlice');

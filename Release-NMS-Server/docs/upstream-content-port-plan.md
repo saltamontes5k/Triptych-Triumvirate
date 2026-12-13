@@ -376,3 +376,9 @@ primary/unique keys and the `por_group_scene_positive`/`por_group_scene_domain` 
 all match; every table is still empty (schema staging only), the four shell tasks remain
 `enabled=0`, and their 7 activities / 34 reward options are inert. Runtime consumers stay owed
 and do-not-enable.
+
+**v557 slice activation (2026-12-12)**: per maintainer direction, the Kithicor slice plus the
+Void F/G slices are enabled (`rule_values` true); Oceangreen/Field of Scale/Rathe remain off
+because their requesters and phase machines are not ported. Void F/G stay closed until all four
+group slices read complete. Kithicor's custom EQS missions are unaffected; the upstream Kithicor
+requesters are absent from this tree.

@@ -13,7 +13,8 @@
     553,
     554,
     555,
-    556
+    556,
+    557
   ],
   "live_db": {
     "engine_version": 9332,
@@ -129,7 +130,7 @@
     "latent RoF2 reachability (by design dormant)",
     "Phase 2/3 runtime consumers (upstream C++/quests not in the database package)"
   ],
-  "latest_gate": 556,
+  "latest_gate": 557,
   "runtime_ports": [
     {
       "feature": "guild banners (Phase 5)",
@@ -220,6 +221,18 @@
       "runtime_artifacts": "zone.exe has banner Lua bindings and OP_GuildBannerPlant; runtime patch_RoF2.conf 28,910 bytes with five banner opcodes; Guild:BannerMinimumMembers rule row seeded",
       "quest_parity": "guildhall/#Porter.lua, Zeflmin_Werlikanin.lua, player.lua staging == runtime",
       "latent_dormancy": "0 latent tasks enabled, 0 version-0 latent spawns, registry rows present"
+    },
+    "second_window": {
+      "called": "2026-12-12 ~20:11 America/New_York, maintainer go-ahead",
+      "build": "rebuild_server.bat exit 0; world.exe 20:11:10, zone.exe 20:12:17",
+      "boot": "all services + 35 zones; world log 0 error lines; db_version.custom_version stamped 557",
+      "slice_activation": "v557 enabled SodProgression:EnableKithicorSlice, EnableVoidFSlice, EnableVoidGSlice; Oceangreen/FieldOfScale/Rathe stay false",
+      "probes": {
+        "a_little_bird": "ALL PASS (spawn emote + hail)",
+        "collections_offer_credit": "generated a Gelatinous Arbelos offer, expired it, re-logged: delivered to inventory and credited achievement 2020753 component 2026753 (count 1, completed) - the NMS offer collection fix works live; test rows cleaned",
+        "task_system": "task list loads and #task show works; task-selector offer smoke was inconclusive because the chosen givers are level-gated"
+      },
+      "health_check": "all v545-v557 assertions pass"
     }
   },
   "followups": [

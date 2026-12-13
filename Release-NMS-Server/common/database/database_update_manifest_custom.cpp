@@ -17,6 +17,7 @@
 #include "latent_raids_merc_migrations.inc"
 #include "latent_hot_hunter_migrations.inc"
 #include "sod_runtime_procedures.inc"
+#include "sod_slice_activation.inc"
 
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
@@ -72236,6 +72237,21 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "empty",
 		.match = "",
 		.sql = kSodRuntimeProceduresV556,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v557 (2026-12-12) -- enable the reviewed SoD slices this tree supports:
+	// Kithicor plus the two Void F/G slices. Oceangreen, Field of Scale and
+	// Rathe stay off until their requesters/phase machines are ported.
+	// Twin: utils/sql/20261212_sod_slice_activation_v557.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 557,
+		.description = "20261212_sod_slice_activation_v557",
+		.check = "SELECT 1 FROM rule_values WHERE ruleset_id = 1 AND rule_name IN ('SodProgression:EnableKithicorSlice','SodProgression:EnableVoidFSlice','SodProgression:EnableVoidGSlice') AND rule_value = 'true' GROUP BY ruleset_id HAVING COUNT(*) = 3 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kSodSliceActivationV557,
 		.content_schema_update = false,
 	},
 };

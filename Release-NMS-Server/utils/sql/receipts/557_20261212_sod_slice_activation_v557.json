@@ -1,0 +1,32 @@
+{
+  "version": 557,
+  "description": "20261212_sod_slice_activation_v557",
+  "applied_at": "2026-12-12T20:12:00-05:00",
+  "db_stamp_at_apply": 555,
+  "source": "maintainer direction 2026-12-12: enable what we can of Void F/G, e.g. the already-shipped Kithicor content",
+  "forward_sha256": "ff6542b2e69c999b9a367f09c132bf3abe03020d2725daccbb0b01bc5742d9fa",
+  "rollback_sha256": "65fdb0132f50e41ab63be4a579efa83977ddb9be211d82a4d5e55195b393341a",
+  "changes": {
+    "rule_rows_updated": 3,
+    "slices_enabled": [
+      "SodProgression:EnableKithicorSlice",
+      "SodProgression:EnableVoidFSlice",
+      "SodProgression:EnableVoidGSlice"
+    ],
+    "slices_left_off": [
+      "EnableOceangreenSlice",
+      "EnableFieldOfScaleSlice",
+      "EnableRatheSlice"
+    ]
+  },
+  "verification_result": {
+    "rules_true": 3,
+    "dormant_by_design": "Void F/G gates remain closed until all four group slices read complete; Kithicor has no upstream requester scripts in this tree, so the slice arms routing/gates without changing the custom 304xxx mission scenes"
+  },
+  "qualifiers": [
+    "Rule-only change; no tasks, rewards, spawns or zone rows are enabled by this batch.",
+    "Kithicor was chosen because its original content is already shipped live; its upstream 920191-920196 requesters are not present in this tree, so the custom EQS Kithicor mission scenes (sod_missions.lua, 3041xx) are unaffected.",
+    "Oceangreen, Field of Scale and Rathe stay false: their requester/phase content is not ported yet.",
+    "Void F/G cannot open until every group slice is complete, so enabling their slices only arms the gates for later."
+  ]
+}

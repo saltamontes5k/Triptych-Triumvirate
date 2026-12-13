@@ -1,9 +1,9 @@
 # Upstream content port — maintenance-window deployment runbook
 
 State as of 2026-12-12: all database content for the upstream port is **already applied** to the
-live `peq` database out of band, verified, and committed. The checked-in gate is **556** while the
+live `peq` database out of band, verified, and committed. The checked-in gate is **557** while the
 database still reports `custom_version = 544`; the next boot of a rebuilt `world.exe` walks the
-new manifest entries, sees every check already satisfied, skips the SQL, and stamps 556.
+new manifest entries, sees every check already satisfied, skips the SQL, and stamps 557.
 
 This runbook is the owed deployment step. It requires a maintenance window and the maintainer's
 go-ahead; nothing here may be run while players are online.
@@ -55,7 +55,7 @@ entries as `ok` and applies nothing (the checks are satisfied). It is safe to ru
 `start-servers.bat`. In the world log confirm:
 
 - lines for versions 545–553 show the entries as already up to date (no `missing`),
-- `db_version.custom_version = 556`.
+- `db_version.custom_version = 557`.
 - no migration error lines.
 
 ## 4. Rebuild shared memory
@@ -77,7 +77,7 @@ Zones are launched by `start-servers.bat` via eqlaunch. Check:
 ## 6. Post-deploy SQL verification
 
 ```sql
-SELECT version, custom_version FROM db_version;                     -- 9332, 556
+SELECT version, custom_version FROM db_version;                     -- 9332, 557
 SELECT COUNT(*) FROM items WHERE itemtype=66;                        -- 389
 SELECT COUNT(*) FROM achievement_criteria
  WHERE id BETWEEN 304099400 AND 304099733;                           -- 334
@@ -187,3 +187,17 @@ v555 House-of-Thule flip-time items listed in the flip checklist.
 Remaining acceptance (needs a client/probe and the maintainer's login permission): collection
 ground-click and corpse-loot credit, banner plant/portal/remove with a real guild, and a quest-hook
 smoke test. The SoD/PoR runtime decision remains the only design-level blocker.
+
+
+## 12. Second maintenance window (2026-12-12, v557)
+
+With the maintainer's go-ahead: stop, rebuild (world 20:11:10, zone 20:12:17), boot. The boot
+stamped **557** and loaded the v557 slice activation. Verified live:
+
+- world log clean (0 error lines), 35 zones up, health check all v545-v557 assertions pass.
+- Probe: A Little Bird ALL PASS; an expired NMS offer (Gelatinous Arbelos) delivered into the
+  tester's inventory and credited achievement 2020753 component 2026753 - the collections
+  offer-credit fix works live; probe items/progress cleaned afterwards.
+- SodProgression slices now true: EnableKithicorSlice, EnableVoidFSlice, EnableVoidGSlice.
+  Oceangreen/FieldOfScale/Rathe remain false; Void F/G stay closed until all group slices
+  complete, by design.
