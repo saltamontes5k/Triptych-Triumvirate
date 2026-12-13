@@ -1,6 +1,6 @@
 # Underfoot Tier 6/7 port (upstream 2026-12-12 release)
 
-Status: **database content applied (v559), quest files staged/runtime-synced, server code being ported**. The
+Status: **deployed 2026-12-12** (v559 database content, 63 quest files, runtime port; boot stamped 559). The
 upstream commits are server `0778b30d3f6c745067c48d09383e3bf31e3f4777` (source tree) and database
 `d56de9ce6ec8abee57941c3af8004b7e43af8937` (release `peq-rof2-2026-12-12-underfoot-t67`).
 
@@ -31,11 +31,18 @@ Underbelly), plus the prerequisite task packs.
 with existing scripts): the six giver scripts, the versioned zone scripts, and the
 `rof2_underfoot_tier67*` / `rof2_arthicrex_*` Lua modules.
 
-## Server code still owed
+## Deployment (2026-12-12)
 
-The pinned native source set includes the runtime for the release and is being ported:
-`common/shared_task_completion.h` (the attendance witness), the World request-proof and
-attendance rebuild in `world/shared_task_manager.*` / `shared_task_world_messaging.*`, the
-zone-side proof construction and Tier 8 public-zone checks in `zone/task_client_state.cpp` and
-`zone/zoning.cpp`, plus the pinned `underfoot_progression.h`/ruletypes parity. Compile status
-and the remaining deployment bounce are tracked below when the port lands.
+Bounce executed: stop, rebuild (world 21:47:04, zone 21:47:07), boot. DB stamped **559**, 35 zones up,
+world log 0 error lines, `Underfoot:EnableTier8Progression = true` loaded, attendance table empty.
+
+Live smoke results:
+- Mission giver in Brell's Rest (`#Algera_Chindlebolt`) answers with the new expedition dialogue
+  (`investigate` to request, `ready` to enter); an unqualified character is correctly told to
+  finish the preceding assignments first.
+- Tier 8 access check works: a non-GM `#zone fungalforest` (481) is refused (no zone change);
+  a GM can enter.
+- Attendance rows stay empty until a real 3-6 player mission completes.
+
+Still owed: a multi-player mission completion to confirm one `underfoot_tier67_attendance` row per
+member and a rising mask. The fork archive has no retry hook for a failed Underfoot archive.

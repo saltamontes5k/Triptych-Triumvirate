@@ -223,7 +223,7 @@ carried inventory. Upstream `SodProgression` slices stay armed; the live EQS SoD
 task chain.
 
 
-## 14. Underfoot Tier 6/7 (2026-12-12, v559, bounce owed)
+## 14. Underfoot Tier 6/7 (2026-12-12, v559, deployed)
 
 Matched upstream server commit `0778b30d` and database commit `d56de9ce`. The database content,
 the attendance schema and 63 paired quest files are applied/staged live; the runtime port compiles
@@ -236,3 +236,9 @@ old binaries and no mission attendance is written. After the bounce:
 3. Confirm an unmasked non-GM is refused entry to the Tier 8 public zones (481/484/487/490).
 4. Legacy quirk: a mission completed before the bounce archives without attendance and must be
    repeated; the fork has no retry hook for a failed Underfoot archive.
+
+
+**Executed 2026-12-12 21:47**: stopped, rebuilt (world 21:47:04, zone 21:47:07), booted; DB stamped 559,
+35 zones, world log clean, rule true loaded. Smoke: new mission giver dialogue in Brell's Rest works
+(and correctly gates on prerequisites), non-GM entry to fungalforest (481) is refused while a GM can
+enter. Attendance remains empty until a real multi-player mission completes.

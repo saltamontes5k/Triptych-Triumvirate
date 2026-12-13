@@ -259,7 +259,9 @@
     "database": "v559 applied: attendance schema, base Sporali rows from release full.sql, 24 tasks/136 activities, 6 DZ, 6 zones, 26 spawn groups/spawns/entries, 55 NPCs, loot, rule true, door/spawn repairs; round-trip verified",
     "quests": "63 paired quest files installed in staging and runtime (no collisions)",
     "code": "ported from pinned server tree commit 0778b30d: shared_task_completion attendance witness, World request proof/archive branch, zone proof construction, Tier 8 public-zone checks; common green, world/zone 0 error C + only LNK1104",
-    "deployment": "owed: one maintenance bounce to relink world/zone and load the rule; missions completed before the bounce will not count toward Tier 8",
-    "post_deploy_smoke": "3-6 player mission request at the pinned giver, complete inside the mission DZ, verify one attendance row per member and a rising mask; verify an unmasked non-GM is blocked from zones 481/484/487/490"
+    "deployment": "deployed 2026-12-12 21:47; DB stamped 559; 35 zones; world log clean; rule true",
+    "post_deploy_smoke": "3-6 player mission request at the pinned giver, complete inside the mission DZ, verify one attendance row per member and a rising mask; verify an unmasked non-GM is blocked from zones 481/484/487/490",
+    "smoke_result": "giver dialogue live and prerequisite-gated; non-GM Tier 8 entry refused; GM entry allowed; attendance 0 rows pending a multi-player completion",
+    "owed": "3-6 player mission completion to verify attendance rows and mask progression"
   }
 }
