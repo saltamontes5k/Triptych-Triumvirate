@@ -57,6 +57,9 @@ public:
 	// NMS: retained offline bazaar clones are parked in world until the owner returns.
 	ClientListEntry* FindOfflineBazaarTrader(uint32 account_id);
 	bool ReclaimOfflineBazaarTrader(uint32 account_id, uint32 character_id, uint32 &request_id);
+	// NMS: reclaim request targeting the zone the database session row names.
+	bool SendOfflineTraderReclaim(ZoneServer *zone_server, uint32 account_id, uint32 character_id,
+		uint8 mode, uint32 entity_id, uint32 &request_id);
 	ClientListEntry* FindCLEByCharacterID(uint32 iCharID);
 	void	GetCLEIP(uint32 in_ip);
 	void	DisconnectByIP(uint32 in_ip);

@@ -1425,6 +1425,39 @@ ClientListEntry* ClientList::FindOfflineBazaarTrader(uint32 account_id)
 	return nullptr;
 }
 
+bool ClientList::SendOfflineTraderReclaim(
+	ZoneServer *zone_server,
+	uint32      account_id,
+	uint32      character_id,
+	uint8       mode,
+	uint32      entity_id,
+	uint32     &request_id
+)
+{
+	request_id = 0;
+	if (!zone_server || !account_id || !character_id) {
+		return false;
+	}
+
+	// World runs a single loop; an incrementing id is enough to correlate replies.
+	static uint32 next_request_id = 1;
+	request_id = next_request_id++;
+
+	auto packet = new ServerPacket(ServerOP_ReclaimOfflineSessionReq, sizeof(OfflineSessionReclaim_Struct));
+	auto request = reinterpret_cast<OfflineSessionReclaim_Struct *>(packet->pBuffer);
+	memset(request, 0, sizeof(*request));
+	request->request_id   = request_id;
+	request->account_id   = account_id;
+	request->character_id = character_id;
+	request->entity_id    = entity_id;
+	request->mode         = mode;
+	request->response     = 0;
+
+	zone_server->SendPacket(packet);
+	safe_delete(packet);
+	return true;
+}
+
 bool ClientList::ReclaimOfflineBazaarTrader(uint32 account_id, uint32 character_id, uint32 &request_id)
 {
 	auto *entry = FindOfflineBazaarTrader(account_id);

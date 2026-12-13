@@ -3077,7 +3077,9 @@ void EntityList::UpdateWho(bool iSendFullUpdate)
 
 	auto it = client_list.begin();
 	while (it != client_list.end()) {
-		if (it->second->InZone()) {
+		// A parked offline bazaar clone has no stream and never reaches InZone(), but its
+		// world client-list entry must keep receiving keepalives or world purges it.
+		if (it->second->InZone() || it->second->IsOfflineBazaarTrader()) {
 			if (iSendFullUpdate) {
 				it->second->UpdateWho();
 			} else {

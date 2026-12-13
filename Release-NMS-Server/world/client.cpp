@@ -58,6 +58,7 @@
 #include "../common/content/world_content_service.h"
 #include "../common/repositories/character_data_repository.h"
 #include "../common/repositories/account_character_sets_repository.h"
+#include "../common/repositories/offline_character_sessions_repository.h"
 #include "../common/repositories/account_character_set_limits_repository.h"
 #include "../common/repositories/data_buckets_repository.h"
 #include "../common/repositories/account_alt_currency_repository.h"
@@ -892,19 +893,73 @@ bool Client::HandleEnterWorldPacket(const EQApplicationPacket *app) {
 	zone_id     = e.zone_id;
 	instance_id = e.zone_instance;
 
-	// NMS: the owner of a parked offline bazaar clone must have it reclaimed first,
-	// otherwise the zone's anti-ghost path meets the clone and the account is left
-	// with a duplicate client-list entry. The parked clone has its own client-list
-	// entry, distinct from this connection's, so look it up by account.
-	auto *parked_offline_trader = ClientList::Instance()->FindOfflineBazaarTrader(account_id);
-	if (!offline_reclaim_pending && parked_offline_trader) {
+	// NMS: a returning owner must have the parked offline bazaar clone reclaimed before
+	// the zone boots them, or the zone anti-ghost path meets the clone and the account is
+	// left half-parked. The session row is the durable record; the world client-list entry
+	// for a parked clone can be purged by keepalive staleness, so drive the request from
+	// the row and the zone/instance it names.
+	auto offline_session = OfflineCharacterSessionsRepository::GetByAccountId(database, account_id);
+	if (!offline_reclaim_pending && offline_session.id && offline_session.character_id == charid) {
+		auto *zone_server = offline_session.instance_id
+			? ZSList::Instance()->FindByInstanceID(offline_session.instance_id)
+			: ZSList::Instance()->FindByZoneID(offline_session.zone_id);
+
+		uint8 reclaim_mode = OfflineSessionModeNone;
+		if (offline_session.mode == "trader") {
+			reclaim_mode = OfflineSessionModeTrader;
+		}
+		else if (offline_session.mode == "buyer") {
+			reclaim_mode = OfflineSessionModeBuyer;
+		}
+
 		uint32 request_id = 0;
-		if (ClientList::Instance()->ReclaimOfflineBazaarTrader(account_id, charid, request_id) &&
+		if (ClientList::Instance()->SendOfflineTraderReclaim(
+				zone_server,
+				offline_session.account_id,
+				offline_session.character_id,
+				reclaim_mode,
+				offline_session.entity_id,
+				request_id
+			) &&
 			WaitForOfflineTraderRelease(charid, app, request_id)) {
+			LogInfo(
+				"Offline bazaar clone reclaim requested for account [{}] character [{}] zone [{}] instance [{}] entity [{}] request [{}]",
+				offline_session.account_id,
+				offline_session.character_id,
+				offline_session.zone_id,
+				offline_session.instance_id,
+				offline_session.entity_id,
+				request_id
+			);
 			return true;
 		}
-		// No reachable zone: the clone died with it, so retire the stale marker.
-		parked_offline_trader->SetOfflineBazaarTrader(false);
+
+		// No reachable zone owns the row: the clone died with it, so clear the orphaned
+		// session and offline flag instead of leaving the login half-parked.
+		LogWarning(
+			"Offline bazaar clone for account [{}] character [{}] names zone [{}] instance [{}] with no reachable zone server; clearing the orphaned session",
+			offline_session.account_id,
+			offline_session.character_id,
+			offline_session.zone_id,
+			offline_session.instance_id
+		);
+		OfflineCharacterSessionsRepository::DeleteByAccountId(database, offline_session.account_id);
+		AccountRepository::SetOfflineStatus(database, offline_session.account_id, false);
+		if (auto *entry = ClientList::Instance()->FindOfflineBazaarTrader(account_id)) {
+			entry->SetOfflineBazaarTrader(false);
+		}
+	}
+	else if (!offline_reclaim_pending) {
+		// Fallback for a parked clone without a session row: the client-list entry.
+		auto *parked_offline_trader = ClientList::Instance()->FindOfflineBazaarTrader(account_id);
+		if (parked_offline_trader) {
+			uint32 request_id = 0;
+			if (ClientList::Instance()->ReclaimOfflineBazaarTrader(account_id, charid, request_id) &&
+				WaitForOfflineTraderRelease(charid, app, request_id)) {
+				return true;
+			}
+			parked_offline_trader->SetOfflineBazaarTrader(false);
+		}
 	}
 
 	// This can probably be moved outside and have another method return requested info (don't forget to remove the #include "../common/shareddb.h" above)
@@ -1511,9 +1566,29 @@ void Client::NotifyOfflineReclaimResponse(int8 response)
 		response
 	);
 
+	if (response == OfflineSessionReclaimStale || response == OfflineSessionReclaimInvalid) {
+		// No clone backs the session row any more; clear it and the offline flag so the
+		// next login does not retry a phantom forever.
+		LogWarning(
+			"Offline bazaar reclaim for account [{}] character [{}] found no backing clone [{}]; clearing the orphaned session row",
+			GetAccountID(),
+			charid,
+			response
+		);
+		OfflineCharacterSessionsRepository::DeleteByAccountId(database, GetAccountID());
+		AccountRepository::SetOfflineStatus(database, GetAccountID(), false);
+	}
+	else if (response == OfflineSessionReclaimFailed || response == OfflineSessionReclaimBusy) {
+		LogWarning(
+			"Offline bazaar reclaim for account [{}] character [{}] was refused [{}]; retaining the clone and session row",
+			GetAccountID(),
+			charid,
+			response
+		);
+	}
+
 	if (response != OfflineSessionReclaimSuccess) {
-		// The zone holds no matching clone (stale/invalid/busy reply). Retire the marker
-		// so the resumed enter-world pass does not ask again.
+		// Retire the marker so the resumed enter-world pass does not ask again.
 		if (auto *entry = ClientList::Instance()->FindOfflineBazaarTrader(GetAccountID())) {
 			entry->SetOfflineBazaarTrader(false);
 		}
