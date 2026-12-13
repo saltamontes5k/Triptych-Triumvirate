@@ -180,6 +180,19 @@
         "missing non-Void slice tables"
       ],
       "probe_collections": "ground items not delivered to probe stream; corpse loot routed through NMS personal-loot offers, not verifiable by probe"
+    },
+    {
+      "feature": "dormant-path live regression audit",
+      "findings": [
+        "task gates: group slices preserve the live v528-v532 task flow while disabled; Void F/G remain fail-closed",
+        "doors Void-return redirect inert while its two rules are off",
+        "world shared-task gates route through the scoped predicate",
+        "Underfoot gates inside RuleB(Underfoot, EnableTier8Progression)",
+        "only non-implementation caller of a new Client method is the rule-gated doors path",
+        "collections credit added to the NMS offer delivery helper; ground/direct-corpse unchanged",
+        "new rule categories do not affect stored rule names/values"
+      ],
+      "state": "audit complete; awaiting one maintenance bounce to deploy the two code fixes and stamp v556"
     }
   ],
   "deployment_runbook": "docs/upstream-port-deployment-runbook.md",

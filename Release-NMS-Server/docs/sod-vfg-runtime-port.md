@@ -88,3 +88,25 @@ new gate: the four group slices only gate while their own rule is on, so a disab
 the legacy live task flow untouched; Void F and Void G/Stardouser remain fail-closed because that
 content is dormant here. `MayStartOrJoinTask` returns the legacy answer when the matching group
 slice is off, and every selector/acceptance call site uses the predicate.
+
+
+## Dormant-regression audit (2026-12-12)
+
+Every entry point the port added was checked against the live database and the live call graph:
+
+- `RequiresActivationGate` / `MayStartOrJoinTask`: group slices (Oceangreen, Kithicor, Field of
+  Scale, Rathe) preserve the legacy task flow while disabled; only Void F and Void G/Stardouser
+  fail closed. All five task-selector/acceptance call sites use the predicate.
+- `zone/doors.cpp`: the Void-return door redirect only runs inside
+  `RuleB(EnableOceangreenSlice) || RuleB(EnableKithicorSlice)`, both false — inert.
+- `world/shared_task_manager.cpp`: creation, request and membership calls route through
+  `MayStartOrJoinTask`; the extra Void raid rejection matches only dormant task ids.
+- `task_client_state.cpp` Underfoot gates are inside `RuleB(Underfoot, EnableTier8Progression)`.
+- The only non-implementation caller of any new Client method is the rule-gated doors path; all
+  other refs are definitions, Lua bindings, or the gate predicates above.
+- `Custom:LootSystem=1` offer claims now credit collections; ground-spawn and direct-corpse paths
+  are unchanged, and bank/vault/craft delivery credit through the same helper.
+- New rule categories were inserted before `Custom`; rule values are stored by name, so existing
+  rows and lookups are unaffected (`rule_values` has no numeric rule id).
+
+No further dormant-path live regressions were found in the audit.
