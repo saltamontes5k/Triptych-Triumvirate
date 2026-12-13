@@ -73,7 +73,8 @@ void SharedTaskManager::AttemptSharedTaskCreation(
 			task.type != TASK_TYPE_SHARED || task.dz_template_id != mission->task ||
 			!underfoot_origin || !UnderfootProgression::MatchesRequest(*underfoot_origin, *mission,
 				requested_character_id, npc_type_id) || requested_character_id != request.leader_id ||
-			request.group_type != SharedTaskRequestGroupType::Group ||
+			(request.group_type != SharedTaskRequestGroupType::Group &&
+			 request.group_type != SharedTaskRequestGroupType::Solo) ||
 			// EQS low-population fork: the six Underfoot missions may be requested solo
 			// (the stock 3-6 group gate is relaxed to 1-6; content/DB min_players follows).
 			request.members.size() < 1 || request.members.size() > 6 ||
@@ -1474,7 +1475,10 @@ bool SharedTaskManager::CanRequestSharedTask(uint32_t task_id, const SharedTaskR
 	bool is_gm     = (requester && requester->GetGM());
 
 	// check if party member count is below the minimum
-	if (!is_gm && task.min_players > 0 && request.members.size() < task.min_players) {
+	// EQS low-population fork: the Underfoot Tier 6/7 missions are solo-requestable even
+	// if a stale world task cache still carries the stock 3-player minimum.
+	if (!is_gm && task.min_players > 0 && request.members.size() < task.min_players &&
+		!UnderfootProgression::Find(task_id)) {
 		ClientList::Instance()->SendCharacterMessageID(request.leader_id, Chat::Red, TaskStr::MIN_PLAYERS);
 		return false;
 	}

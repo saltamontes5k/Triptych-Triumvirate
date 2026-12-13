@@ -262,6 +262,11 @@
     "deployment": "deployed 2026-12-12 21:47; DB stamped 559; 35 zones; world log clean; rule true",
     "post_deploy_smoke": "3-6 player mission request at the pinned giver, complete inside the mission DZ, verify one attendance row per member and a rising mask; verify an unmasked non-GM is blocked from zones 481/484/487/490",
     "smoke_result": "giver dialogue live and prerequisite-gated; non-GM Tier 8 entry refused; GM entry allowed; attendance 0 rows pending a multi-player completion",
-    "owed": "3-6 player mission completion to verify attendance rows and mask progression"
+    "owed": "3-6 player mission completion to verify attendance rows and mask progression",
+    "solo_missions": {
+      "version": "v560",
+      "changes": "mission tasks and instance templates min_players=1; prerequisite task 920139 1-6; world gate accepts Solo/Group 1-6; shared-task minimum-player check skips Underfoot missions",
+      "live_test": "non-GM solo character requested Tasnise Underbelly from its giver, shared task + mission dynamic zone created (solo leader/member), and the same character entered the instance; test rows cleaned"
+    }
   }
 }

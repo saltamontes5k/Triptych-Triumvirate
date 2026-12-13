@@ -51,7 +51,16 @@ member and a rising mask. The fork archive has no retry hook for a failed Underf
 ## Solo-requestable missions (2026-12-12, v560)
 
 Per the maintainer's low-population requirement, the six Underfoot Tier 6/7 missions are
-requestable by a single player: the mission task rows and mission instance templates now use
-min_players 1 (max 6), the one 3-player prerequisite task (920139, A Desperate Deed) is 1-6, and
-the World-side Underfoot request gate accepts 1-6 members instead of the stock 3-6. The world
-binary must be rebuilt for the gate change; the database rows are applied.
+requestable by a single player.
+
+- v560: mission task rows and mission instance templates use min_players 1 (max 6); the one
+  3-player prerequisite task 920139 (A Desperate Deed) is 1-6.
+- world/shared_task_manager.cpp: the Underfoot request gate accepts Solo/Group with 1-6 members
+  (stock required Group 3-6), and the shared-task minimum-player check does not re-block the
+  Underfoot missions.
+
+Verified live after the bounce: a **non-GM** level-100 character requested *Tasnise Underbelly*
+from Rodrick Cleanheart in Cooling Chamber with no group; the world created shared task 45 with
+that character as the sole leader/member and a mission dynamic zone (483/version 1/instance 32),
+and the same non-GM character entered the instance with "willing". GM path also worked. Test
+rows were removed afterwards.
