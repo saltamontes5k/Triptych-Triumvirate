@@ -19,7 +19,7 @@ sub EVENT_SAY {
     }
     elsif ($text =~ /^\s*rules\s*$/i) {
         quest::whisper("5 reels, 4 rows, 1,024 ways, no paylines. CROW pays from two. "
-            . "3/4/5 eggs = 8/15/25 free games at x2/x3/x5. 2+ feathers = The Molt. "
+            . "3/4/5 eggs = 8/15/20 free games at x2/x3/x5. 2+ feathers = The Molt. "
             . "6+ coins = Shiny Hoard. 20 coins = the Murder Pot. One hour in 24 is the limit.");
     }
     elsif ($text =~ /^\s*time\s*$/i) {

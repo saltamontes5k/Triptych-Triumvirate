@@ -162,13 +162,16 @@ sub stake {
 	my ($self, $n) = @_;
 	return 1 if !$n || $n <= 0;
 	return 0 unless $self->{you} && $self->plat() >= $n;
-	return $self->{you}->TakeMoneyFromPP($n * 1000) ? 1 : 0;
+	# Client::TakeMoneyFromPP defaults update_client to false in this tree, so a
+	# bare call moves the purse server-side but never sends OP_MoneyUpdate: the
+	# inventory window kept showing the old coin count. Ask for the packet.
+	return $self->{you}->TakeMoneyFromPP($n * 1000, 1) ? 1 : 0;
 }
 
 sub payout {
 	my ($self, $n) = @_;
 	return unless $n && $n > 0 && $self->{you};
-	$self->{you}->AddMoneyToPP(0, 0, 0, int($n));
+	$self->{you}->AddMoneyToPP(0, 0, 0, int($n), 1);
 }
 
 # manual conveniences -------------------------------------------------------

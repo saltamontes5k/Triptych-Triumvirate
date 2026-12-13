@@ -1,9 +1,10 @@
-# Crow Classic Reels -- 5x4, 1,024-way Buffalo parody for Crow's Pub & Casino.
+# Crow Classic Reels -- 5x4, 1,024-way Buffalo parody for Crow pub and casino.
 # Loaded by plugin::arcade_load("crow_reels"). Uses the NMS arcade window engine.
 package plugin;
 
 use strict;
 use warnings;
+use Time::HiRes ();
 
 my @BETS = (20);   # single 20-plat pull: fixed 50k max + 10k pot only hold 95% at one bet
 my %PAY = (
@@ -35,32 +36,62 @@ my %SIZE = (
 	A => 24, K => 24, Q => 24, J => 24, T => 22, N => 22,
 	S => 13, O => 9, F => 8,
 );
+
+# Scatter (EGG) count per reel. Two on the odd reels, one on the wild
+# reels, lands the free-game round about once in 100 paid spins.
+my @EGG_COUNT = (2, 1, 2, 1, 2);
 my @STRIPS;
-my $POT_SEED_CP = 1_000_000;     # 1,000 plat
-my $POT_CAP_CP  = 10_000_000;    # 10,000 plat
-my $PLAY_LIMIT  = 3_600;
-my $PLAY_WINDOW = 86_400;
-my $PLAY_BUCKET = 300;
-my $MAX_WIN     = 50_000;
-my $HOARD_SCALE = 0.63;  # coin values and tiers scaled by the RTP sweep
+
+my $POT_SEED_CP  = 1_000_000;     # 1,000 plat
+my $POT_CAP_CP   = 10_000_000;    # 10,000 plat
+my $PLAY_LIMIT   = 3_600;
+my $PLAY_WINDOW  = 86_400;
+my $PLAY_BUCKET  = 300;
+my $PLAY_FLUSH   = 25;            # persist the play clock every 25 s
+my $MAX_WIN      = 50_000;
+
+my $HOARD_SCALE  = 0.20;          # coin face value at a 20 plat bet
+my $COIN_CHANCE  = 0.085;         # per empty cell, per hoard respin
+my %HOARD_TIER   = (mini => 4, minor => 15, major => 45);   # x bet
+my $EVAL_DIV     = 596;
+
+my $SPIN_STEP_MS  = 42;
+my $REEL_STOP_MS  = 720;
+my $REEL_GAP_MS   = 190;
+my $FREE_STOP_MS  = 380;
+my $FREE_GAP_MS   = 110;
+my $MOLT_STEP_MS  = 45;
+my $MOLT_HOLD_MS  = 420;
+my $HOARD_STEP_MS = 420;
+
+sub _now { return Time::HiRes::time(); }
 
 sub _strip_build {
 	my ($reel) = @_;
-	my @payload;
-	if ($reel == 0 || $reel == 2) {
-		push @payload, ("M") x 4, ("G") x 4, ("E") x 4, ("B") x 4;
-		push @payload, ("A") x 5, ("K") x 5, ("Q") x 5, ("J") x 5, ("T") x 5, ("N") x 5;
-		push @payload, "S";
+	my @runs;
+	if ($reel == 1 || $reel == 3) {
+		@runs = ([0, 4, "C"], [7, 4, "W"], [14, 3, "C"], [21, 2, "W"],
+			[28, 3, "C"], [42, 2, "C"]);
 	}
-	elsif ($reel == 1 || $reel == 3) {
-		push @payload, ("M") x 4, ("G") x 4, ("E") x 4, ("B") x 4;
-		push @payload, ("A") x 4, ("K") x 4, ("Q") x 4, ("J") x 4, ("T") x 4, ("N") x 4;
-		push @payload, "S";
+	elsif ($reel == 4) {
+		@runs = ([0, 3, "C"], [7, 2, "F"], [14, 3, "C"], [21, 2, "F"], [28, 2, "C"]);
 	}
 	else {
-		push @payload, ("M") x 4, ("G") x 4, ("E") x 4, ("B") x 4;
-		push @payload, ("A") x 5, ("K") x 5, ("Q") x 5, ("J") x 5, ("T") x 5, ("N") x 5;
-		push @payload, "S";
+		@runs = ([0, 4, "C"], [14, 3, "C"], [28, 3, "C"], [42, 2, "C"]);
+	}
+
+	my $used = 0;
+	$used += $_->[1] for @runs;
+	my $free_cells = 59 - $used;
+	my $eggs = $EGG_COUNT[$reel] || 1;
+
+	my @payload = (("M") x 4, ("G") x 4, ("E") x 4, ("B") x 4, ("S") x $eggs);
+	my @low = qw(A K Q J T N);
+	my $left = $free_cells - 16 - $eggs;
+	my $per = int($left / 6);
+	my $extra = $left - $per * 6;
+	for my $i (0 .. 5) {
+		push @payload, ($low[$i]) x ($per + ($i < $extra ? 1 : 0));
 	}
 
 	my $seed = 2467 + $reel * 7919;
@@ -71,17 +102,6 @@ sub _strip_build {
 	}
 
 	my @strip = (undef) x 59;
-	my @runs;
-	if ($reel == 0 || $reel == 2) {
-		@runs = ([0, 4, "C"], [14, 3, "C"], [28, 3, "C"], [42, 2, "C"]);
-	}
-	elsif ($reel == 1 || $reel == 3) {
-		@runs = ([0, 4, "C"], [7, 4, "W"], [14, 3, "C"], [21, 2, "W"],
-			[28, 3, "C"], [42, 2, "C"]);
-	}
-	else {
-		@runs = ([0, 3, "C"], [7, 2, "F"], [14, 3, "C"], [21, 2, "F"], [28, 2, "C"]);
-	}
 	for my $run (@runs) {
 		my ($start, $len, $code) = @$run;
 		for my $i ($start .. $start + $len - 1) {
@@ -187,7 +207,7 @@ sub _eval {
 			}
 		}
 		my $m = $used_wild ? $mult : 1;
-		my $win = int($credits * $ways * $bet * $m / 600);
+		my $win = int($credits * $ways * $bet * $m / $EVAL_DIV);
 		$win = 1 if $credits > 0 && $win < 1;   # every paying hit reads as a win
 		$win = $MAX_WIN if $win > $MAX_WIN;
 		$total += $win;
@@ -211,16 +231,24 @@ sub _eggs {
 
 sub _coins {
 	my ($grid) = @_;
-	my (%coins, $n);
+	my %coins;
+	my $n = 0;
 	for my $r (0 .. 4) {
 		for my $row (0 .. 3) {
-			next if rand() >= 0.07;
+			next if rand() >= $COIN_CHANCE;
 			my @vals = (1, 1, 1, 2, 2, 3, 3, 4, 6, 10);
 			$coins{"$r:$row"} = $vals[ int(rand(@vals)) ];
 			$n++;
 		}
 	}
 	return (\%coins, $n);
+}
+
+sub _egg_award {
+	my ($n) = @_;
+	return (20, 5) if $n >= 5;
+	return (15, 3) if $n == 4;
+	return (8, 2);
 }
 
 sub crow_pot_key { my ($zone) = @_; return "crow_reels_pot_$zone"; }
@@ -256,7 +284,7 @@ sub crow_play_key { my ($acct) = @_; return "crow_reels_play_$acct"; }
 sub crow_play_sum {
 	my ($acct) = @_;
 	my $raw = quest::get_data(crow_play_key($acct)) || "";
-	my $now = time();
+	my $now = int(_now());
 	my ($sum, @keep) = (0);
 	for my $e (split /;/, $raw) {
 		my ($t, $s) = split /:/, $e;
@@ -275,29 +303,11 @@ sub crow_play_remaining {
 	return $left > 0 ? int($left / 60) : 0;
 }
 
-sub crow_death_touch {
+sub _crow_play_flush {
 	my ($g) = @_;
-	return if $g->{dead};
-	my $c = $g->{you} or return;
-	return if $c->GetGM();
-	$g->{dead} = 1;
-	$c->NMSWindowClose($g->{win_id}) if $g->{win_id};
-	$c->Message(15, "The crow's shadow falls over you. The machine kicks you for 999,999 points of damage.");
-	quest::shout("[Crow's Casino] The crow collects: " . $c->GetName() . " played the reels too long.");
-	# Self-damage only: this is the account's own client, never DamageArea, a group,
-	# a pet, or a nearby player. The self source also zeroes the death XP loss.
-	$c->Damage($c, 999_999, 0, 0, 0, 0);
-}
-
-sub crow_play_tick {
-	my ($g) = @_;
-	return if $g->{dead};
-	return unless $g->{you} && $g->{play_last};
-	my $now = time();
-	my $secs = int($now - $g->{play_last});
-	return if $secs <= 0;
-	$g->{play_last} = $now;
+	return unless $g->{you} && ($g->{play_acc} || 0) > 0;
 	my $acct = $g->{you}->AccountID();
+	my $now = int(_now());
 	my $bucket = int($now / $PLAY_BUCKET) * $PLAY_BUCKET;
 	my %b;
 	for my $e (split /;/, quest::get_data(crow_play_key($acct)) || "") {
@@ -305,11 +315,45 @@ sub crow_play_tick {
 		next unless defined $t && defined $s && $t >= $now - $PLAY_WINDOW;
 		$b{$t} += $s;
 	}
-	$b{$bucket} += $secs;
+	$b{$bucket} += $g->{play_acc};
 	quest::set_data(crow_play_key($acct), join(";", map { "$_:$b{$_}" } sort { $a <=> $b } keys %b));
-	my $sum = crow_play_sum($acct);
-	$g->{play_sum} = $sum;
-	if ($sum >= $PLAY_LIMIT) { crow_death_touch($g); return; }
+	$g->{play_acc} = 0;
+}
+
+sub crow_death_touch {
+	my ($g) = @_;
+	return if $g->{dead};
+	my $c = $g->{you} or return;
+	return if $c->GetGM();
+	$g->{dead} = 1;
+	$c->NMSWindowClose($g->{win_id}) if $g->{win_id};
+	$c->Message(15, "The crow shadow falls over you. The machine kicks you for 999,999 points of damage.");
+	quest::shout("[Crows Casino] The crow collects: " . $c->GetName() . " played the reels too long.");
+	# Self-damage only: this is the account own client, never DamageArea, a group,
+	# a pet, or a nearby player. The self source also zeroes the death XP loss.
+	$c->Damage($c, 999_999, 0, 0, 0, 0);
+}
+
+sub crow_play_tick {
+	my ($g, $final) = @_;
+	return if $g->{dead};
+	return unless $g->{you};
+	my $now = _now();
+	my $secs = int($now - ($g->{play_last} || $now));
+	$g->{play_last} = $now;
+	if ($secs <= 0) {
+		_crow_play_flush($g) if $final;
+		return;
+	}
+	$g->{play_live} = ($g->{play_live} || 0) + $secs;
+	$g->{play_acc} = ($g->{play_acc} || 0) + $secs;
+	_crow_play_flush($g) if $final || ($g->{play_acc} || 0) >= $PLAY_FLUSH;
+	my $sum = $g->{play_live} || 0;
+	if ($sum >= $PLAY_LIMIT) {
+		_crow_play_flush($g);
+		crow_death_touch($g);
+		return;
+	}
 	if ($sum >= 3_300 && !$g->{warn55}) { $g->{warn55} = 1; $g->{you}->Message(15, "Five minutes."); }
 	elsif ($sum >= 2_700 && !$g->{warn45}) { $g->{warn45} = 1; $g->{you}->Message(15, "Fifteen minutes."); }
 }
@@ -318,12 +362,12 @@ sub _caw {
 	my ($g, $ways) = @_;
 	return unless $ways && $ways >= 2;
 	my $text = $ways >= 50 ? "CAW!! CAW!!" : "CAW!";
-	$g->{caw_until} = time() + 1.6;
+	$g->{caw_until} = _now() + 1.6;
 	$g->{caw_text} = $text;
 	return if $ways < 10;
 	my $last = quest::get_data("crow_reels_caw_2") || 0;
-	return if $last && time() - $last < 3;
-	quest::set_data("crow_reels_caw_2", time());
+	return if $last && _now() - $last < 3;
+	quest::set_data("crow_reels_caw_2", int(_now()));
 	quest::shout($text);
 }
 
@@ -334,98 +378,11 @@ sub _set_msg {
 
 sub _crow_set_bet {
 	my ($g, $bet) = @_;
-	return unless $g->{phase} eq "idle";
+	return unless ($g->{phase} || "") eq "idle";
 	$bet = $BETS[0];
 	$g->{bet} = $bet;
 	$g->save("bet", $bet);
 	_set_msg($g, "Bet " . plugin::arcade_commas($bet) . " platinum.");
-	$g->refresh();
-}
-
-sub _crow_spin {
-	my ($g) = @_;
-	return unless $g->{phase} eq "idle";
-	my $bet = $g->{bet} || 20;
-	if ($g->plat() < $bet) {
-		_set_msg($g, "You need " . plugin::arcade_commas($bet) . " platinum.");
-		$g->refresh();
-		return;
-	}
-	if (!$g->stake($bet)) {
-		_set_msg($g, "Not enough platinum.");
-		$g->refresh();
-		return;
-	}
-	my $zone = $g->{zone_id} || 2;
-	my $pot = crow_pot_add($zone, int($bet * 1000 * 0.05));
-	$g->{pot_cp} = $pot;
-
-	my @pos = map { int(rand(59)) } (0 .. 4);
-	my $grid = _grid(\@pos);
-	$g->{pos} = \@pos;
-	$g->{grid} = $grid;
-	my ($feathers, $molten) = _molt($grid);
-	$g->{molt} = $molten;
-
-	my ($win, $hits, $top) = _eval($grid, $bet, 1);
-	$g->{win_cells} = {};
-	if ($top) {
-		for my $cell (@{ $top->{cells} }) {
-			$g->{win_cells}{ $cell->[0] . ":" . $cell->[1] } = 1;
-		}
-	}
-	my $crow_ways = 0;
-	for my $h (@$hits) {
-		$crow_ways = $h->{ways} if $h->{sym} eq "C" && $h->{ways} > $crow_ways;
-	}
-	my $eggs = _eggs($grid);
-	my ($coins, $coin_count) = _coins($grid);
-
-	if ($coin_count >= 6) {
-		$g->payout($win) if $win > 0;
-		_hoard($g, $bet, $coins);
-		$g->{msg} = "SHINY HOARD! " . $coin_count . " coins lock.";
-		_caw($g, $crow_ways);
-		$g->refresh();
-		return;
-	}
-
-	if ($eggs >= 3) {
-		$g->payout($win) if $win > 0;
-		my ($spins, $mult) = $eggs >= 5 ? (25, 5) : ($eggs == 4 ? (15, 3) : (8, 2));
-		$g->{free_left} += $spins;
-		$g->{free_mult} = $mult if $mult > ($g->{free_mult} || 1);
-		$g->{free_win} = 0;
-		_g_save_free($g);
-		$g->{phase} = "free";
-		$g->{msg} = "GOLDEN EGG! $spins free games at x$mult.";
-		_caw($g, $crow_ways);
-		$g->refresh();
-		$g->after(900, sub { _free_tick($g) });
-		return;
-	}
-
-	if ($win > 0) {
-		$g->payout($win);
-		$g->{msg} = $top
-			? $GLYPH{ $top->{sym} } . " " . $top->{run} . " x " . $top->{ways} . " WAYS = "
-				. plugin::arcade_commas($win) . " platinum"
-			: "WIN " . plugin::arcade_commas($win) . " platinum";
-	}
-	else {
-		$g->{msg} = "No ways. -" . plugin::arcade_commas($bet) . " platinum.";
-	}
-	$g->{last_win} = $win;
-	$g->{spins} = ($g->{spins} || 0) + 1;
-	$g->save("spins", $g->{spins});
-	$g->save("biggest", $win) if $win > ($g->saved("biggest", 0) || 0);
-	_caw($g, $crow_ways);
-	$g->{phase} = "spinning";
-	$g->refresh();
-	$g->after(350, sub {
-		$g->{phase} = "idle" if $g->{phase} eq "spinning";
-		$g->refresh();
-	});
 }
 
 sub _g_save_free {
@@ -436,117 +393,508 @@ sub _g_save_free {
 	$g->save("free_win",  $g->{free_win}  || 0);
 }
 
-sub _free_tick {
+sub _crow_start_spin {
+	my ($g, $free) = @_;
+	my $now = _now();
+	my ($stop, $gap) = $free ? ($FREE_STOP_MS, $FREE_GAP_MS) : ($REEL_STOP_MS, $REEL_GAP_MS);
+	$g->{free_spin}  = $free ? 1 : 0;
+	$g->{phase}      = "spin";
+	$g->{spin_t0}    = $now;
+	$g->{spin_base}  = [ map { int(rand(59)) } (0 .. 4) ];
+	$g->{final_pos}  = [ map { int(rand(59)) } (0 .. 4) ];
+	$g->{pos}        = [ @{ $g->{spin_base} } ];
+	$g->{locked}     = [ (0) x 5 ];
+	$g->{flash}      = [ (0) x 5 ];
+	$g->{stop_t}     = [ map { ($stop + $_ * $gap) / 1000 } (0 .. 4) ];
+	$g->{win_cells}  = {};
+	$g->{win_show}   = undef;
+	$g->{molt_cells} = undef;
+	$g->{hoard_board} = undef;
+	$g->{grid}       = _grid($g->{pos});
+	if ($free) {
+		$g->{msg} = "FREE GAMES -- " . $g->{free_left} . " left at x" . ($g->{free_mult} || 1);
+	}
+}
+
+sub _crow_spin {
 	my ($g) = @_;
-	return unless $g->{you} && $g->{win_id} && $g->{you}->NMSWindowIsOpen($g->{win_id});
-	return if $g->{dead};
-	if (($g->{free_left} || 0) <= 0) {
-		_g_save_free($g);
-		$g->{phase} = "idle";
-		$g->{msg} = "FREE GAMES COMPLETE. " . plugin::arcade_commas($g->{free_win} || 0) . " platinum.";
-		$g->refresh();
+	return unless ($g->{phase} || "") eq "idle";
+	my $bet = $g->{bet} || 20;
+	if ($g->plat() < $bet) {
+		_set_msg($g, "You need " . plugin::arcade_commas($bet) . " platinum.");
 		return;
 	}
-	$g->{free_left}--;
-	my @pos = map { int(rand(59)) } (0 .. 4);
-	my $grid = _grid(\@pos);
-	$g->{pos} = \@pos;
+	if (!$g->stake($bet)) {
+		_set_msg($g, "Not enough platinum.");
+		return;
+	}
+	my $zone = $g->{zone_id} || 2;
+	$g->{pot_cp} = crow_pot_add($zone, int($bet * 1000 * 0.05));
+	$g->{msg} = "Spinning...";
+	$g->{win_show} = undef;
+	$g->{hoard_board} = undef;
+	_crow_start_spin($g, 0);
+}
+
+sub _crow_settle {
+	my ($g) = @_;
+	my $now = _now();
+	$g->{pos} = [ @{ $g->{final_pos} } ];
+	my $grid = _grid($g->{final_pos});
 	$g->{grid} = $grid;
-	_molt($grid);
-	my ($win, $hits, $top) = _eval($grid, $g->{bet} || 20, $g->{free_mult} || 1);
-	my $crow_ways = 0;
-	for my $h (@$hits) { $crow_ways = $h->{ways} if $h->{sym} eq "C" && $h->{ways} > $crow_ways; }
+	my @before = map { [ @{ $grid->[$_] } ] } (0 .. 4);
+	my ($feathers, $molten) = _molt($grid);
+	my @cells;
+	for my $r (0 .. 4) {
+		for my $row (0 .. 3) {
+			push @cells, [ $r, $row ] if $before[$r][$row] ne $grid->[$r][$row];
+		}
+	}
+	if (@cells) {
+		$g->{grid} = \@before;
+		$g->{molt_cells} = \@cells;
+		$g->{molt_i} = 0;
+		$g->{molt_t0} = $now;
+		$g->{molt_hold} = $now + (scalar(@cells) * $MOLT_STEP_MS + $MOLT_HOLD_MS) / 1000;
+		$g->{phase} = "molt";
+		$g->{banner} = "THE MOLT";
+		$g->{banner_t0} = $now;
+		$g->{feathers} = $feathers;
+		$g->{msg} = "THE MOLT -- " . scalar(@cells) . " crows land.";
+		return;
+	}
+	$g->{grid} = $grid;
+	_crow_resolve($g);
+}
+
+sub _crow_resolve {
+	my ($g) = @_;
+	my $now = _now();
+	my $grid = $g->{grid};
+	my $bet = $g->{bet} || 20;
+	my $free = $g->{free_spin} ? 1 : 0;
+	my $mult = $free ? ($g->{free_mult} || 1) : 1;
+	my ($win, $hits, $top) = _eval($grid, $bet, $mult);
+	my $eggs = _eggs($grid);
+	my ($coins, $coin_count) = _coins($grid);
 	$g->{win_cells} = {};
 	if ($top) {
 		for my $cell (@{ $top->{cells} }) {
 			$g->{win_cells}{ $cell->[0] . ":" . $cell->[1] } = 1;
 		}
 	}
+	my $crow_ways = 0;
+	for my $h (@$hits) { $crow_ways = $h->{ways} if $h->{sym} eq "C" && $h->{ways} > $crow_ways; }
 	if ($win > 0) {
 		$g->payout($win);
-		$g->{free_win} = ($g->{free_win} || 0) + $win;
-		$g->{msg} = "FREE " . $g->{free_left} . " LEFT  +" . plugin::arcade_commas($win) . " platinum";
+		$g->{win_show} = { amount => $win, t0 => $now } if $win >= 5 * $bet;
 	}
-	else {
-		$g->{msg} = "FREE " . $g->{free_left} . " LEFT  no ways";
-	}
-	my $eggs = _eggs($grid);
-	if ($eggs >= 3) {
-		my ($spins, $mult) = $eggs >= 5 ? (25, 5) : ($eggs == 4 ? (15, 3) : (8, 2));
-		$g->{free_left} += $spins;
-		$g->{free_mult} = $mult if $mult > ($g->{free_mult} || 1);
-		$g->{msg} .= "  RETRIGGER +$spins";
-	}
-	_g_save_free($g);
+	$g->{last_win} = $win;
 	_caw($g, $crow_ways);
-	$g->refresh();
-	$g->after(1000, sub { _free_tick($g) });
+
+	if ($free) {
+		$g->{free_win} = ($g->{free_win} || 0) + $win;
+		$g->{free_left} = ($g->{free_left} || 0) - 1;
+		$g->{free_left} = 0 if $g->{free_left} < 0;
+		my $msg = "FREE " . $g->{free_left} . " LEFT";
+		$msg .= $win > 0 ? "  +" . plugin::arcade_commas($win) . " plat" : "  no ways";
+		if ($eggs >= 3) {
+			my ($spins, $nm) = _egg_award($eggs);
+			$g->{free_left} += $spins;
+			$g->{free_mult} = $nm if $nm > ($g->{free_mult} || 1);
+			$g->{banner} = "RETRIGGER +$spins";
+			$g->{banner_t0} = $now;
+			$msg .= "  RETRIGGER +$spins";
+		}
+		$g->{msg} = $msg;
+		_g_save_free($g);
+		if (($g->{free_left} || 0) <= 0) {
+			$g->{free_spin} = 0;
+			$g->{phase} = "result";
+			$g->{result_until} = $now + 2.4;
+			$g->{msg} = "FREE GAMES COMPLETE.  +" . plugin::arcade_commas($g->{free_win} || 0) . " platinum.";
+			$g->{banner} = "FREE GAMES COMPLETE";
+			$g->{banner_t0} = $now;
+		}
+		else {
+			$g->{phase} = "free_wait";
+			$g->{wait_until} = $now + 0.55;
+		}
+		return;
+	}
+
+	$g->{spins} = ($g->{spins} || 0) + 1;
+	$g->save("spins", $g->{spins});
+	$g->save("biggest", $win) if $win > ($g->saved("biggest", 0) || 0);
+
+	if ($coin_count >= 6) {
+		_hoard($g, $bet, $coins);
+		return;
+	}
+	if ($eggs >= 3) {
+		my ($spins, $nm) = _egg_award($eggs);
+		$g->{free_left} = $spins;
+		$g->{free_mult} = $nm;
+		$g->{free_win} = 0;
+		$g->{phase} = "free_wait";
+		$g->{wait_until} = $now + 1.0;
+		$g->{banner} = "$spins FREE GAMES x$nm";
+		$g->{banner_t0} = $now;
+		_g_save_free($g);
+		$g->{msg} = "GOLDEN EGG! $spins free games at x$nm.";
+		return;
+	}
+
+	$g->{msg} = $win > 0 && $top
+		? $GLYPH{ $top->{sym} } . " " . $top->{run} . " x " . $top->{ways} . " WAYS = "
+			. plugin::arcade_commas($win) . " platinum"
+		: ($win > 0 ? "WIN " . plugin::arcade_commas($win) . " platinum"
+			: "No ways. -" . plugin::arcade_commas($bet) . " platinum.");
+	$g->{phase} = "result";
+	$g->{result_until} = $now + 1.2;
+}
+
+sub _coin_pay {
+	my ($v, $bet) = @_;
+	return int($v * $bet * $HOARD_SCALE);
 }
 
 sub _hoard {
 	my ($g, $bet, $coins) = @_;
-	my @board;
+	my $now = _now();
+	my $board = [ (undef) x 20 ];
 	my $n = 0;
 	for my $k (keys %$coins) {
 		my ($r, $row) = split /:/, $k;
-		$board[$r * 4 + $row] = int($coins->{$k} * $bet * $HOARD_SCALE);
+		$board->[ $r * 4 + $row ] = _coin_pay($coins->{$k}, $bet);
 		$n++;
 	}
+	my @frames = ( [ @$board ] );
 	my $respins = 3;
-	while ($respins > 0 && $n < 20) {
-		my $new = 0;
+	my $guard = 0;
+	while ($respins > 0 && $n < 20 && $guard++ < 40) {
+		my $before = $n;
 		for my $i (0 .. 19) {
-			next if defined $board[$i];
-			next if rand() >= 0.07;
+			next if defined $board->[$i];
+			next if rand() >= $COIN_CHANCE;
 			my @vals = (1, 1, 1, 2, 2, 3, 3, 4, 6, 10);
-			$board[$i] = int($vals[ int(rand(@vals)) ] * $bet * $HOARD_SCALE);
-			$new++;
+			$board->[$i] = _coin_pay($vals[ int(rand(@vals)) ], $bet);
 			$n++;
 		}
-		if ($new > 0) { $respins = 3; }
+		push @frames, [ @$board ];
+		if ($n > $before) { $respins = 3; }
 		else { $respins--; }
 	}
-	my $pot = crow_pot_get($g->{zone_id} || 2);
-	if ($pot >= $POT_CAP_CP && $n >= 12 && $n < 20) {
-		for my $i (0 .. 19) {
-			next if defined $board[$i];
-			$board[$i] = int(2 * $bet * $HOARD_SCALE);
-			$n++;
-		}
-	}
-	my $sum = 0;
-	for my $v (@board) { $sum += $v if defined $v; }
+
 	my $tier = 0;
-	my $tier_name = "";
-	if ($n >= 20) { $tier = 0; $tier_name = "GRAND"; }
-	elsif ($n >= 18) { $tier = int(500 * $bet * $HOARD_SCALE); $tier_name = "MAJOR"; }
-	elsif ($n >= 15) { $tier = int(100 * $bet * $HOARD_SCALE); $tier_name = "MINOR"; }
-	elsif ($n >= 12) { $tier = int(25 * $bet * $HOARD_SCALE); $tier_name = "MINI"; }
+	my $name = "";
+	if ($n >= 20) { $name = "MURDER POT"; }
+	elsif ($n >= 18) { $tier = int($HOARD_TIER{major} * $bet); $name = "MAJOR"; }
+	elsif ($n >= 15) { $tier = int($HOARD_TIER{minor} * $bet); $name = "MINOR"; }
+	elsif ($n >= 12) { $tier = int($HOARD_TIER{mini} * $bet); $name = "MINI"; }
+
+	my $sum = 0;
+	$sum += $_ for grep { defined } @$board;
 	my $grand = 0;
-	if ($n >= 20) {
-		$grand = int(crow_pot_take($g->{zone_id} || 2) / 1000);
-		$tier_name = "MURDER POT";
-	}
+	if ($n >= 20) { $grand = int(crow_pot_take($g->{zone_id} || 2) / 1000); }
 	my $total = $sum + $tier + $grand;
 	$total = $MAX_WIN if $total > $MAX_WIN;
-	$g->payout($total) if $total > 0;
-	$g->{hoard} = \@board;
+
+	$g->{hoard_frames} = \@frames;
+	$g->{hoard_i} = 0;
+	$g->{hoard_next} = $now + 0.5;
+	$g->{hoard_board} = $board;
 	$g->{hoard_total} = $total;
-	$g->{hoard_name} = $tier_name;
-	my $tier_txt = $tier_name ? " $tier_name" : "";
-	$g->{hoard_msg} = "SHINY HOARD: $n coins$tier_txt +" . plugin::arcade_commas($total);
+	$g->{hoard_name} = $name;
+	$g->{hoard_grand} = $grand;
+	$g->{hoard_paid} = 0;
+	$g->{hoard_msg} = "SHINY HOARD: $n coins" . ($name ? "  $name" : "") . "  +" . plugin::arcade_commas($total);
 	$g->{phase} = "hoard";
-	$g->{pot_cp} = crow_pot_get($g->{zone_id} || 2);
 	$g->{msg} = $g->{hoard_msg};
+	$g->{pot_cp} = crow_pot_get($g->{zone_id} || 2);
 	if ($grand > 0) {
-		quest::shout("[Crow's Casino] MURDER! " . $g->{you}->GetName() . " took the Murder Pot -- "
+		quest::shout("[Crows Casino] MURDER! " . $g->{you}->GetName() . " took the Murder Pot -- "
 			. plugin::arcade_commas($grand) . " platinum!");
 	}
-	$g->refresh();
-	$g->after(1800, sub {
-		$g->{phase} = "idle" if $g->{phase} eq "hoard";
-		$g->refresh();
-	});
+}
+
+sub _crow_hoard_finish {
+	my ($g) = @_;
+	my $now = _now();
+	unless ($g->{hoard_paid}) {
+		$g->payout($g->{hoard_total}) if ($g->{hoard_total} || 0) > 0;
+		if (($g->{hoard_total} || 0) > 0) {
+			$g->{win_show} = { amount => $g->{hoard_total}, t0 => $now };
+		}
+		$g->{hoard_paid} = 1;
+	}
+	$g->{banner} = $g->{hoard_name} ? "SHINY HOARD $g->{hoard_name}" : "SHINY HOARD";
+	$g->{banner_t0} = $now;
+	$g->{phase} = "result";
+	$g->{result_until} = $now + 2.8;
+	$g->{msg} = $g->{hoard_msg};
+}
+
+sub _crow_hoard_skip {
+	my ($g) = @_;
+	return unless ($g->{phase} || "") eq "hoard";
+	$g->{hoard_i} = $#{ $g->{hoard_frames} || [] };
+	_crow_hoard_finish($g);
+}
+
+sub _crow_flush {
+	my ($g) = @_;
+	my $ph = $g->{phase} || "";
+	if ($ph eq "spin") {
+		$g->{pos} = [ @{ $g->{final_pos} || [] } ];
+		$g->{locked} = [ (1) x 5 ];
+		_crow_settle($g);
+	}
+	if ((($g->{phase} || "") eq "molt") || (($g->{phase} || "") eq "spin")) {
+		for my $c (@{ $g->{molt_cells} || [] }) { $g->{grid}[$c->[0]][$c->[1]] = "C"; }
+		$g->{molt_i} = scalar @{ $g->{molt_cells} || [] };
+		_crow_resolve($g) if ($g->{phase} || "") eq "molt";
+	}
+	if (($g->{phase} || "") eq "hoard") { _crow_hoard_finish($g); }
+}
+
+sub _crow_advance {
+	my ($g) = @_;
+	my $ph = $g->{phase} || "";
+	my $now = _now();
+
+	if ($ph eq "spin") {
+		my $t = $now - ($g->{spin_t0} || $now);
+		my $step = int($t * 1000 / $SPIN_STEP_MS);
+		my $all = 1;
+		for my $r (0 .. 4) {
+			if ($t >= $g->{stop_t}[$r]) {
+				if (!$g->{locked}[$r]) {
+					$g->{locked}[$r] = 1;
+					$g->{pos}[$r] = $g->{final_pos}[$r];
+					$g->{flash}[$r] = $now;
+				}
+			}
+			else {
+				$all = 0;
+				$g->{pos}[$r] = ($g->{spin_base}[$r] + $step) % 59;
+			}
+		}
+		$g->{grid} = _grid($g->{pos});
+		_crow_settle($g) if $all;
+		return;
+	}
+
+	if ($ph eq "molt") {
+		my $cells = $g->{molt_cells} || [];
+		my $due = int(($now - ($g->{molt_t0} || $now)) * 1000 / $MOLT_STEP_MS) + 1;
+		$due = scalar @$cells if $due > scalar @$cells;
+		while (($g->{molt_i} || 0) < $due) {
+			my $c = $cells->[ $g->{molt_i}++ ];
+			$g->{grid}[$c->[0]][$c->[1]] = "C";
+		}
+		if (($g->{molt_i} || 0) >= scalar @$cells && $now >= ($g->{molt_hold} || 0)) {
+			_crow_resolve($g);
+		}
+		return;
+	}
+
+	if ($ph eq "free_wait") {
+		_crow_start_spin($g, 1) if $now >= ($g->{wait_until} || 0);
+		return;
+	}
+
+	if ($ph eq "hoard") {
+		if ($now >= ($g->{hoard_next} || 0)) {
+			if (($g->{hoard_i} || 0) < $#{ $g->{hoard_frames} || [] }) {
+				$g->{hoard_i}++;
+				$g->{hoard_next} = $now + $HOARD_STEP_MS / 1000;
+			}
+			else {
+				_crow_hoard_finish($g);
+			}
+		}
+		return;
+	}
+
+	if ($ph eq "result") {
+		$g->{phase} = "idle" if $now >= ($g->{result_until} || 0);
+		return;
+	}
+}
+
+sub _crow_flock {
+	my ($c, $t, $n) = @_;
+	$n ||= 8;
+	for my $i (0 .. $n - 1) {
+		my $x = int(($t * 260 + $i * 131) % 980) - 60;
+		my $y = 60 + (($i * 37) % 30);
+		$c->text($x, $y, "CROW", { size => 10 + ($i % 3) * 2, color => 0xFFB0A080 });
+	}
+}
+
+sub _crow_draw {
+	my ($g, $c) = @_;
+	_crow_advance($g);
+	my $now = _now();
+	my $pot = int(($g->{pot_cp} || 0) / 1000);
+	$c->text(24, 10, "CROW CLASSIC REELS", { size => 20, color => "gold" });
+	$c->text(796, 12, "MURDER POT  " . plugin::arcade_commas($pot) . " plat",
+		{ size => 12, align => 2, color => "gold" });
+
+	my $ph = $g->{phase} || "";
+	if ($g->{free_spin} && ($ph eq "free_wait" || $ph eq "spin" || $ph eq "molt")) {
+		$c->text(410, 14, "FREE GAMES  " . ($g->{free_left} || 0) . "  x" . ($g->{free_mult} || 1),
+			{ size => 12, align => 1, color => "white" });
+	}
+
+	if ($g->{show_rules}) {
+		_crow_rules($g, $c);
+	}
+	elsif (($ph eq "hoard" || $ph eq "result") && $g->{hoard_board}) {
+		_crow_hoard_draw($g, $c);
+	}
+	else {
+		_crow_grid_draw($g, $c);
+	}
+
+	# paytable
+	$c->panel(488, 96, 308, 248, { fill => 0xFF14170F, border_px => 1 });
+	$c->text(642, 102, "1,024 WAYS  -  NO PAYLINES", { size => 10, align => 1, color => "gold" });
+	my @rows = (
+		[ "CROW 2+", "10 / 50 / 100 / 300" ],
+		[ "MINO 3+", "8 / 20 / 80" ],
+		[ "GNOLL 3+", "6 / 15 / 60" ],
+		[ "ELEM 3+", "5 / 12 / 50" ],
+		[ "BEET 3+", "4 / 10 / 40" ],
+		[ "A/K/Q", "3 / 2 / 2" ],
+		[ "J/10/9", "1 / 1 / 1" ],
+	);
+	my $ry = 124;
+	for my $row (@rows) {
+		$c->text(500, $ry, $row->[0], { size => 9, color => "white" });
+		$c->text(784, $ry, $row->[1], { size => 9, align => 2, color => "gold" });
+		$ry += 22;
+	}
+	$c->text(500, 286, "3/4/5 EGGS = 8/15/20 FREE", { size => 8, color => "white" });
+	$c->text(500, 300, "2+ FEATHERS = THE MOLT", { size => 8, color => "white" });
+	$c->text(500, 314, "6+ COINS = SHINY HOARD", { size => 8, color => "white" });
+	$c->text(500, 328, "20 COINS = MURDER POT", { size => 8, color => "gold" });
+
+	# bet chips
+	my $bx = 40;
+	for my $v (@BETS) {
+		my $sel = (($g->{bet} || 20) == $v);
+		$c->ring($bx, 374, 14, $sel ? "gold" : ($v >= 250 ? "gold" : ($v >= 50 ? "green" : "red")),
+			$sel ? 3 : 2);
+		$c->rect($bx - 8, 366, 16, 16, { fill => 0xFFF0EAD8, round => 8 });
+		$c->text($bx, 366, $v, { size => 9, align => 1, color => 0xFF14120C });
+		$c->clickable($bx - 20, 358, 40, 34, sub { my ($gg) = @_; _crow_set_bet($gg, $v); });
+		$bx += 56;
+	}
+	$c->text(410, 368, "Bet " . plugin::arcade_commas($g->{bet} || 20) . " plat",
+		{ size => 11, align => 1, color => "white" });
+
+	# responsible play bar
+	my $sum = $g->{play_live} || 0;
+	my $frac = $sum / $PLAY_LIMIT;
+	$frac = 1 if $frac > 1;
+	$c->panel(488, 354, 308, 16, { fill => 0xFF10141E, border_px => 1 });
+	$c->rect(490, 356, int(304 * $frac), 12, { fill => $frac >= 0.9 ? 0xFFC02020 : 0xFF30A050 });
+	my $s = int($sum);
+	my $mm = int($s / 60);
+	my $ss = $s % 60;
+	$c->text(642, 356, sprintf("RESPONSIBLE PLAY %02d:%02d / 60:00", $mm, $ss),
+		{ size => 9, align => 1, color => "white" });
+
+	$c->text(24, 410, $g->{msg} || "", { size => 11, color => "white" });
+	$c->text(24, 432, "Session " . ($g->{spins} || 0) . " spins   Best "
+		. plugin::arcade_commas($g->saved("biggest", 0) || 0) . " plat",
+		{ size => 9, color => "gray" });
+
+	my $big = ($g->{win_show} && $g->{win_show}{amount} >= 20 * ($g->{bet} || 20)
+		&& $now - $g->{win_show}{t0} < 1.8);
+	_crow_flock($c, $now, 8) if $ph eq "molt" || $big;
+
+	my $b = "";
+	if ($g->{win_show} && $now - $g->{win_show}{t0} < 1.2) {
+		$b = "WIN " . plugin::arcade_commas($g->{win_show}{amount});
+	}
+	elsif (($g->{caw_until} || 0) > $now) {
+		$b = $g->{caw_text} || "CAW!";
+	}
+	elsif ($g->{banner} && $now - ($g->{banner_t0} || 0) < 2.4) {
+		$b = $g->{banner};
+	}
+	if (length $b) {
+		$c->banner($b, "gold", { size => 30, pulse => 1, y => 60 });
+	}
+}
+
+sub _crow_grid_draw {
+	my ($g, $c) = @_;
+	my $grid = $g->{grid} || [];
+	my $now = _now();
+	for my $r (0 .. 4) {
+		my $flash = ($g->{flash} && $g->{flash}[$r]) || 0;
+		my $fresh = ($flash && $now - $flash < 0.18) ? 1 : 0;
+		my $dy = $fresh ? int(7 * (1 - ($now - $flash) / 0.18)) : 0;
+		for my $row (0 .. 3) {
+			my $x = 24 + $r * 88;
+			my $y = 96 + $row * 62 + $dy;
+			my $s = $grid->[$r][$row] || "";
+			my $hit = $g->{win_cells}{"$r:$row"} ? 1 : 0;
+			$c->panel($x, $y, 84, 58, { fill => 0xFF1A140C, border_px => $hit ? 2 : ($fresh ? 2 : 1) });
+			next unless $s;
+			my $label = $GLYPH{$s} || $s;
+			$c->text($x + 42, $y + 14, $label,
+				{ size => ($SIZE{$s} || 12), align => 1, color => ($COLOR{$s} || 0xFFFFFFFF) });
+		}
+	}
+}
+
+sub _crow_hoard_draw {
+	my ($g, $c) = @_;
+	my $frames = $g->{hoard_frames} || [];
+	my $board = $frames->[ $g->{hoard_i} || 0 ] || $g->{hoard_board} || [];
+	my $now = _now();
+	for my $i (0 .. 19) {
+		my $r = int($i / 4);
+		my $row = $i % 4;
+		my $x = 24 + $r * 88;
+		my $y = 96 + $row * 62;
+		$c->panel($x, $y, 84, 58, { fill => 0xFF1A140C, border_px => 1 });
+		if (defined $board->[$i]) {
+			$c->text($x + 42, $y + 12, "COIN", { size => 9, align => 1, color => "gold" });
+			$c->text($x + 42, $y + 28, plugin::arcade_commas($board->[$i]),
+				{ size => 12, align => 1, color => "white" });
+		}
+	}
+	my $msg = $g->{hoard_msg} || "SHINY HOARD";
+	$msg .= "  RESPIN " . ($g->{hoard_i} || 0) if ($g->{phase} || "") eq "hoard";
+	$c->text(244, 356, $msg, { size => 11, align => 1, color => "gold" });
+}
+
+sub _crow_rules {
+	my ($g, $c) = @_;
+	$c->panel(24, 96, 440, 248, { fill => 0xFF10141E, border_px => 1 });
+	my @lines = (
+		"CROW CLASSIC REELS",
+		"5 reels x 4 rows, 1,024 ways. No paylines.",
+		"CROW pays from two of a kind.",
+		"PLANAR CROW is wild on reels 2 and 4.",
+		"3/4/5 GOLDEN EGG = 8/15/20 free games.",
+		"Free games: wild wins x2 / x3 / x5.",
+		"2+ FEATHERS on reel 5 = THE MOLT.",
+		"6+ COINS = SHINY HOARD, 3 respins, reset to 3.",
+		"20 COINS = THE MURDER POT.",
+		"One hour in 24 is the limit. The crow collects.",
+	);
+	my $y = 106;
+	for my $line (@lines) {
+		$c->text(36, $y, $line, { size => $y == 106 ? 14 : 10, color => $y == 106 ? "gold" : "white" });
+		$y += 22;
+	}
 }
 
 sub arcade_game_crow_reels {
@@ -574,22 +922,23 @@ sub arcade_game_crow_reels {
 			quest::set_data($lock, "1", "600");
 			$g->{zone_id}   = 2;
 			$g->{pot_cp}    = crow_pot_get(2);
-			$g->{pot_t}     = time();
-			$g->{bet}       = $g->saved("bet", 20) || 20;
+			$g->{pot_t}     = _now();
 			$g->{bet}       = 20;
 			$g->{phase}     = "idle";
-			$g->{play_last} = time();
 			$g->{play_sum}  = crow_play_sum($acct);
+			$g->{play_live} = $g->{play_sum};
+			$g->{play_acc}  = 0;
+			$g->{play_last} = _now();
 			$g->{free_left} = $g->saved("free_left", 0) || 0;
 			$g->{free_mult} = $g->saved("free_mult", 1) || 1;
 			$g->{free_win}  = $g->saved("free_win", 0) || 0;
 			$g->{grid}      = _grid([ map { int(rand(59)) } (0 .. 4) ]);
 			$g->{msg}       = "Click chips, then SPIN. CROW pays from two. 1,024 ways.";
-			$g->every(30_000, sub { crow_play_tick($g); });
+			$g->every(1000, sub { crow_play_tick($g); });
 			if ($g->{free_left} > 0) {
-				$g->{phase} = "free";
+				$g->{phase} = "free_wait";
+				$g->{wait_until} = _now() + 1.2;
 				$g->{msg} = "RESUME FREE GAMES: " . $g->{free_left} . " left at x" . $g->{free_mult};
-				$g->after(1200, sub { _free_tick($g) });
 			}
 			$g->refresh();
 		},
@@ -601,25 +950,30 @@ sub arcade_game_crow_reels {
 
 		buttons => [
 			[ "SPIN", sub { my ($g) = @_; _crow_spin($g); },
-				enabled => sub { my ($g) = @_; $g->{phase} eq "idle" && $g->plat() >= ($g->{bet} || 20); },
+				enabled => sub { my ($g) = @_; ($g->{phase} || "") eq "idle" && $g->plat() >= ($g->{bet} || 20); },
 				color => "gold" ],
-			[ "RULES", sub { my ($g) = @_; $g->{show_rules} = !$g->{show_rules}; $g->refresh(); },
+			[ "RULES", sub { my ($g) = @_; $g->{show_rules} = !$g->{show_rules}; },
 				color => "gold" ],
 			[ "QUIT", sub { my ($g) = @_; $g->quit(); }, color => "gold" ],
 		],
 
 		keys => {
-			space => sub { my ($g) = @_; _crow_spin($g); },
+			space => sub {
+				my ($g) = @_;
+				if (($g->{phase} || "") eq "hoard") { _crow_hoard_skip($g); return; }
+				_crow_spin($g);
+			},
 			s     => sub { my ($g) = @_; _crow_spin($g); },
 			S     => sub { my ($g) = @_; _crow_spin($g); },
-			r     => sub { my ($g) = @_; $g->{show_rules} = !$g->{show_rules}; $g->refresh(); },
-			R     => sub { my ($g) = @_; $g->{show_rules} = !$g->{show_rules}; $g->refresh(); },
+			r     => sub { my ($g) = @_; $g->{show_rules} = !$g->{show_rules}; },
+			R     => sub { my ($g) = @_; $g->{show_rules} = !$g->{show_rules}; },
 			F     => sub {
 				my ($g) = @_;
 				return unless $g->{you} && $g->{you}->GetGM();
+				my $now = _now();
 				$g->{free_left} = 8; $g->{free_mult} = 2; $g->{free_win} = 0;
-				$g->{phase} = "free"; $g->{msg} = "GM FREE GAMES"; $g->refresh();
-				_free_tick($g);
+				$g->{phase} = "free_wait"; $g->{wait_until} = $now;
+				$g->{msg} = "GM FREE GAMES";
 			},
 			H     => sub {
 				my ($g) = @_;
@@ -631,141 +985,13 @@ sub arcade_game_crow_reels {
 
 		on_close => sub {
 			my ($g) = @_;
+			_crow_flush($g);
 			$g->save("bet", $g->{bet});
 			_g_save_free($g);
-			crow_play_tick($g);
+			crow_play_tick($g, 1);
 			quest::delete_data("crow_reels_lock_" . $g->{you}->CharacterID()) if $g->{you};
 		},
 	};
 }
 
-sub _crow_draw {
-	my ($g, $c) = @_;
-	my $pot = int(($g->{pot_cp} || 0) / 1000);
-	$c->text(24, 10, "CROW CLASSIC REELS", { size => 20, color => "gold" });
-	$c->text(796, 12, "MURDER POT  " . plugin::arcade_commas($pot) . " plat",
-		{ size => 12, align => 2, color => "gold" });
-
-	if ($g->{show_rules}) {
-		_crow_rules($g, $c);
-	}
-	elsif (($g->{phase} || "") eq "hoard" && $g->{hoard}) {
-		_crow_hoard_draw($g, $c);
-	}
-	else {
-		_crow_grid_draw($g, $c);
-	}
-
-	# paytable
-	$c->panel(488, 96, 308, 248, { fill => 0xFF14170F, border_px => 1 });
-	$c->text(642, 102, "1,024 WAYS  -  NO PAYLINES", { size => 10, align => 1, color => "gold" });
-	my @rows = (
-		[ "CROW 2+", "10 / 50 / 100 / 300" ],
-		[ "MINO 3+", "8 / 20 / 80" ],
-		[ "GNOLL 3+", "6 / 15 / 60" ],
-		[ "ELEM 3+", "5 / 12 / 50" ],
-		[ "BEET 3+", "4 / 10 / 40" ],
-		[ "A/K/Q", "3 / 2 / 2" ],
-		[ "J/10/9", "1 / 1 / 1" ],
-	);
-	my $ry = 124;
-	for my $row (@rows) {
-		$c->text(500, $ry, $row->[0], { size => 9, color => "white" });
-		$c->text(784, $ry, $row->[1], { size => 9, align => 2, color => "gold" });
-		$ry += 22;
-	}
-	$c->text(500, 286, "3/4/5 EGGS = 8/15/25 FREE", { size => 8, color => "white" });
-	$c->text(500, 300, "2+ FEATHERS = THE MOLT", { size => 8, color => "white" });
-	$c->text(500, 314, "6+ COINS = SHINY HOARD", { size => 8, color => "white" });
-	$c->text(500, 328, "20 COINS = MURDER POT", { size => 8, color => "gold" });
-
-	# bet chips
-	my $bx = 40;
-	for my $v (@BETS) {
-		my $sel = (($g->{bet} || 20) == $v);
-		$c->ring($bx, 374, 14, $sel ? "gold" : ($v >= 250 ? "gold" : ($v >= 50 ? "green" : "red")),
-			$sel ? 3 : 2);
-		$c->rect($bx - 8, 366, 16, 16, { fill => 0xFFF0EAD8, round => 8 });
-		$c->text($bx, 366, $v, { size => 9, align => 1, color => 0xFF14120C });
-		$c->clickable($bx - 20, 358, 40, 34, sub { my ($gg) = @_; _crow_set_bet($gg, $v); });
-		$bx += 56;
-	}
-	$c->text(410, 368, "Bet " . plugin::arcade_commas($g->{bet} || 20) . " plat",
-		{ size => 11, align => 1, color => "white" });
-
-	# responsible play bar
-	my $sum = $g->{play_sum} || 0;
-	my $frac = $sum / $PLAY_LIMIT;
-	$frac = 1 if $frac > 1;
-	$c->panel(488, 354, 308, 16, { fill => 0xFF10141E, border_px => 1 });
-	$c->rect(490, 356, int(304 * $frac), 12, { fill => $frac >= 0.9 ? 0xFFC02020 : 0xFF30A050 });
-	$c->text(642, 356, "RESPONSIBLE PLAY " . int($sum / 60) . "/60 MIN",
-		{ size => 9, align => 1, color => "white" });
-
-	$c->text(24, 410, $g->{msg} || "", { size => 11, color => "white" });
-	$c->text(24, 432, "Session " . ($g->{spins} || 0) . " spins   Best "
-		. plugin::arcade_commas($g->saved("biggest", 0) || 0) . " plat",
-		{ size => 9, color => "gray" });
-
-	if (($g->{caw_until} || 0) > time()) {
-		$c->banner($g->{caw_text} || "CAW!", "gold", { size => 34, pulse => 1, y => 62 });
-	}
-}
-
-sub _crow_grid_draw {
-	my ($g, $c) = @_;
-	my $grid = $g->{grid} || [];
-	for my $r (0 .. 4) {
-		for my $row (0 .. 3) {
-			my $x = 24 + $r * 88;
-			my $y = 96 + $row * 62;
-			my $s = $grid->[$r][$row] || "";
-			my $hit = $g->{win_cells}{"$r:$row"} ? 1 : 0;
-			$c->panel($x, $y, 84, 58, { fill => 0xFF1A140C, border_px => $hit ? 2 : 1 });
-			next unless $s;
-			my $label = $GLYPH{$s} || $s;
-			$c->text($x + 42, $y + 14, $label,
-				{ size => ($SIZE{$s} || 12), align => 1, color => ($COLOR{$s} || 0xFFFFFFFF) });
-		}
-	}
-}
-
-sub _crow_hoard_draw {
-	my ($g, $c) = @_;
-	my $board = $g->{hoard} || [];
-	for my $i (0 .. 19) {
-		my $r = int($i / 4);
-		my $row = $i % 4;
-		my $x = 24 + $r * 88;
-		my $y = 96 + $row * 62;
-		$c->panel($x, $y, 84, 58, { fill => 0xFF1A140C, border_px => 1 });
-		if (defined $board->[$i]) {
-			$c->text($x + 42, $y + 12, "COIN", { size => 9, align => 1, color => "gold" });
-			$c->text($x + 42, $y + 28, plugin::arcade_commas($board->[$i]),
-				{ size => 12, align => 1, color => "white" });
-		}
-	}
-	$c->text(244, 356, $g->{hoard_msg} || "SHINY HOARD", { size => 11, align => 1, color => "gold" });
-}
-
-sub _crow_rules {
-	my ($g, $c) = @_;
-	$c->panel(24, 96, 440, 248, { fill => 0xFF10141E, border_px => 1 });
-	my @lines = (
-		"CROW CLASSIC REELS",
-		"5 reels x 4 rows, 1,024 ways. No paylines.",
-		"CROW pays from two of a kind.",
-		"PLANAR CROW is wild on reels 2 and 4.",
-		"3/4/5 GOLDEN EGG = 8/15/25 free games.",
-		"Free games: wild wins x2 / x3 / x5.",
-		"2+ FEATHERS on reel 5 = THE MOLT.",
-		"6+ COINS = SHINY HOARD, 3 respins, reset to 3.",
-		"20 COINS = THE MURDER POT.",
-		"One hour in 24 is the limit. The crow collects.",
-	);
-	my $y = 106;
-	for my $line (@lines) {
-		$c->text(36, $y, $line, { size => $y == 106 ? 14 : 10, color => $y == 106 ? "gold" : "white" });
-		$y += 22;
-	}
-}
+1;
