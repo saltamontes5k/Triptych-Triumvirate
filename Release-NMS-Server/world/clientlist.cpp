@@ -364,6 +364,18 @@ void ClientList::CLCheckStale() {
 
 void ClientList::ClientUpdate(ZoneServer *zoneserver, ServerClientList_Struct *scl)
 {
+	if (scl && scl->offline_bazaar_trader) {
+		LogInfo(
+			"[OfflineTrader] client-list update remove [{}] wid [{}] account [{}] char [{}] zone [{}] instance [{}]",
+			scl->remove,
+			scl->wid,
+			scl->AccountID,
+			scl->charid,
+			scl->zone,
+			scl->instance_id
+		);
+	}
+
 	LinkedListIterator<ClientListEntry *> iterator(clientlist);
 	ClientListEntry                       *cle;
 	iterator.Reset();

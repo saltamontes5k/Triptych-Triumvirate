@@ -2785,6 +2785,19 @@ bool EntityList::RemoveMob(uint16 delete_id)
 			entity_list.RemoveNPC(delete_id);
 		}
 		else if (client_list.count(delete_id)) {
+			if (it->second->IsClient()) {
+				auto *removed_client = it->second->CastToClient();
+				if (removed_client->IsOfflineBazaarTrader()) {
+					LogInfo(
+						"[OfflineTrader] removing parked clone character [{}] account [{}] entity [{}] zone [{}] instance [{}]",
+						removed_client->CharacterID(),
+						removed_client->AccountID(),
+						delete_id,
+						removed_client->GetZoneID(),
+						removed_client->GetInstanceID()
+					);
+				}
+			}
 			entity_list.RemoveClient(delete_id);
 		}
 		safe_delete(it->second);

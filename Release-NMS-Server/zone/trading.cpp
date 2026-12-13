@@ -1168,6 +1168,15 @@ void Client::TraderStartTrader(const EQApplicationPacket *app)
 
 void Client::TraderEndTrader()
 {
+	if (IsOfflineBazaarTrader()) {
+		LogInfo(
+			"[OfflineTrader] ending trader mode on parked clone character [{}] entity [{}] zone [{}] instance [{}]",
+			CharacterID(),
+			GetID(),
+			GetZoneID(),
+			GetInstanceID()
+		);
+	}
 	m_bazaar_counter_only = false;
 	if (IsThereACustomer()) {
 		auto customer = entity_list.GetClientByID(GetCustomerID());
@@ -1532,7 +1541,18 @@ void Client::FindAndNukeTraderItem(std::string &item_unique_id, int16 quantity, 
 
 			TraderRepository::DeleteMany(database, delete_queue);
 			if (count == 0) {
-				TraderEndTrader();
+				if (IsOfflineBazaarTrader()) {
+					// The owner is offline; an empty shop stays parked so the login reclaim
+					// still has a clone to hand back to and clients keep the body.
+					LogInfo(
+						"[OfflineTrader] parked clone character [{}] entity [{}] sold its last listing; leaving it in trader mode",
+						CharacterID(),
+						GetID()
+					);
+				}
+				else {
+					TraderEndTrader();
+				}
 			}
 
 			return;
@@ -1834,6 +1854,22 @@ void Client::BuyTraderItem(const EQApplicationPacket *app)
 		list->erase(slot_id);
 
 		TraderRepository::DeleteWhere(database, fmt::format("`item_unique_id` = '{}'", item_unique_id));
+	}
+
+	if (trader->IsOffline()) {
+		auto remaining = TraderRepository::GetWhere(
+			database,
+			fmt::format("`character_id` = {} LIMIT 5", trader->CharacterID())
+		);
+		LogInfo(
+			"[OfflineTrader] sale from parked clone character [{}] entity [{}]: item [{}] qty [{}] cost [{}] remaining_listings [{}]",
+			trader->CharacterID(),
+			trader->GetID(),
+			buy_inst ? buy_inst->GetID() : 0,
+			quantity,
+			total_cost,
+			remaining.size()
+		);
 	}
 
 	if (buy_inst && PlayerEventLogs::Instance()->IsEventEnabled(PlayerEvent::TRADER_PURCHASE)) {
