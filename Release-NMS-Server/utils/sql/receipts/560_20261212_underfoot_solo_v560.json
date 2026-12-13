@@ -1,0 +1,21 @@
+{
+  "version": 560,
+  "description": "20261212_underfoot_solo_v560",
+  "applied_at": "2026-12-12T22:20:00-05:00",
+  "db_stamp_at_apply": 559,
+  "source": "maintainer request for a low-population server: the six Underfoot T6/7 missions must be requestable solo",
+  "forward_sha256": "f5eaab77a0f042b6bdb8c5c474a742d6a213c425fa679abc6901ffa1691fbb56",
+  "rollback_sha256": "c7d5a241f3bbc96e5f096ef7e3bb440579cb14f46ab908783e2b2782cc99d5e4",
+  "changes": {
+    "tasks_min_players": 7,
+    "dynamic_zone_templates_min_players": 6
+  },
+  "verification_result": {
+    "tasks_min_1": 7,
+    "templates_min_1": 6
+  },
+  "qualifiers": [
+    "World-side Underfoot request gate relaxed from 3-6 to 1-6 members in the same change; it needs the rebuilt world binary.",
+    "All other shared tasks keep their own task min_players values."
+  ]
+}

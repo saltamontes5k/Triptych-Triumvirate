@@ -46,3 +46,12 @@ Live smoke results:
 
 Still owed: a multi-player mission completion to confirm one `underfoot_tier67_attendance` row per
 member and a rising mask. The fork archive has no retry hook for a failed Underfoot archive.
+
+
+## Solo-requestable missions (2026-12-12, v560)
+
+Per the maintainer's low-population requirement, the six Underfoot Tier 6/7 missions are
+requestable by a single player: the mission task rows and mission instance templates now use
+min_players 1 (max 6), the one 3-player prerequisite task (920139, A Desperate Deed) is 1-6, and
+the World-side Underfoot request gate accepts 1-6 members instead of the stock 3-6. The world
+binary must be rebuilt for the gate change; the database rows are applied.

@@ -20,6 +20,7 @@
 #include "sod_slice_activation.inc"
 #include "sod_kithicor_chain.inc"
 #include "underfoot_tier67.inc"
+#include "underfoot_solo.inc"
 
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
@@ -72287,6 +72288,21 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "empty",
 		.match = "",
 		.sql = kUnderfootTier67V559,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v560 (2026-12-12) -- EQS low-population fork: the six Underfoot Tier 6/7
+	// missions (and the one 3-player prerequisite task) may be requested by a
+	// solo player; task and mission-instance ranges become 1-6.
+	// Twin: utils/sql/20261212_underfoot_solo_v560.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 560,
+		.description = "20261212_underfoot_solo_v560",
+		.check = "SELECT 1 FROM tasks WHERE id IN (920136,920140,920148,920153,920157,920165) AND min_players = 1 GROUP BY min_players HAVING COUNT(*) = 6 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kUnderfootSoloV560,
 		.content_schema_update = false,
 	},
 };

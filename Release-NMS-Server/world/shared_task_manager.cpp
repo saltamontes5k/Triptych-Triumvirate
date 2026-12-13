@@ -74,7 +74,9 @@ void SharedTaskManager::AttemptSharedTaskCreation(
 			!underfoot_origin || !UnderfootProgression::MatchesRequest(*underfoot_origin, *mission,
 				requested_character_id, npc_type_id) || requested_character_id != request.leader_id ||
 			request.group_type != SharedTaskRequestGroupType::Group ||
-			request.members.size() < 3 || request.members.size() > 6 ||
+			// EQS low-population fork: the six Underfoot missions may be requested solo
+			// (the stock 3-6 group gate is relaxed to 1-6; content/DB min_players follows).
+			request.members.size() < 1 || request.members.size() > 6 ||
 			tpl == templates.end() || tpl->second.zone_id != mission->zone ||
 			tpl->second.zone_version != mission->version ||
 			!UnderfootProgression::MayRequest(*m_database, requested_character_id, *mission)) {

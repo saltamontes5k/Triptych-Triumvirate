@@ -617,3 +617,9 @@ SELECT 'v559 EnableTier8Progression true (expect 1)' AS what, COUNT(*) AS value
   FROM rule_values WHERE ruleset_id = 1 AND rule_name='Underfoot:EnableTier8Progression' AND rule_value='true';
 SELECT 'v559 Fungal return gun opentype 57 (expect 1)' AS what, COUNT(*) AS value
   FROM doors WHERE id=35662 AND opentype=57;
+
+-- v560 solo-requestable Underfoot Tier 6/7 missions.
+SELECT 'v560 Underfoot missions solo-requestable (expect 6)' AS what, COUNT(*) AS value
+  FROM tasks WHERE id IN (920136,920140,920148,920153,920157,920165) AND min_players=1 AND max_players=6;
+SELECT 'v560 Underfoot mission instances solo-requestable (expect 6)' AS what, COUNT(*) AS value
+  FROM dynamic_zone_templates WHERE id IN (920136,920140,920148,920153,920157,920165) AND min_players=1 AND max_players=6;
