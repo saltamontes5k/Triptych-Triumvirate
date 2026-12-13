@@ -24,6 +24,7 @@
 
 #include "entity.h"
 #include "forage.h"
+#include "nms_loot_offers.h"
 #include "npc.h"
 #include "quest_parser_collection.h"
 #include "string_ids.h"
@@ -370,16 +371,16 @@ void Client::GoFish(bool guarantee, bool use_bait)
 				}
 				else
 				{
-					PushItemOnCursor(*inst);
-					SendItemPacket(EQ::invslot::slotCursor, inst, ItemPacketLimbo);
+					// Custom:LootSystem 1-5 with a loot-window client: the catch becomes a
+					// pending /nmsloot offer instead of landing on the cursor. Task credit,
+					// discovery, the player-event log and the quest event still run below.
+					if (!NmsLootOfferGrantGain(this, food_id, 1, "Fishing")) {
+						PushItemOnCursor(*inst);
+						SendItemPacket(EQ::invslot::slotCursor, inst, ItemPacketLimbo);
+					}
 					if (RuleB(TaskSystem, EnableTaskSystem))
 						UpdateTasksForItem(TaskActivityType::Fish, food_id);
 
-					safe_delete(inst);
-					inst = m_inv.GetItem(EQ::invslot::slotCursor);
-				}
-
-				if (inst) {
 					if (PlayerEventLogs::Instance()->IsEventEnabled(PlayerEvent::FISH_SUCCESS)) {
 						auto e = PlayerEvent::FishSuccessEvent{
 							.item_id      = inst->GetItem()->ID,
@@ -400,6 +401,7 @@ void Client::GoFish(bool guarantee, bool use_bait)
 						std::vector<std::any> args = {inst};
 						parse->EventPlayer(EVENT_FISH_SUCCESS, this, "", inst->GetID(), &args);
 					}
+					safe_delete(inst);
 				}
 			}
 		}
@@ -509,17 +511,17 @@ void Client::ForageItem(bool guarantee) {
 				MessageString(Chat::White, DUP_LORE);
 				safe_delete(inst);
 			} else {
-				PushItemOnCursor(*inst);
-				SendItemPacket(EQ::invslot::slotCursor, inst, ItemPacketLimbo);
+				// Custom:LootSystem 1-5 with a loot-window client: the forage becomes a
+				// pending /nmsloot offer instead of landing on the cursor. Task credit,
+				// discovery, the player-event log and the quest event still run below.
+				if (!NmsLootOfferGrantGain(this, foragedfood, 1, "Forage")) {
+					PushItemOnCursor(*inst);
+					SendItemPacket(EQ::invslot::slotCursor, inst, ItemPacketLimbo);
+				}
 				if(RuleB(TaskSystem, EnableTaskSystem)) {
 					UpdateTasksForItem(TaskActivityType::Forage, foragedfood);
 				}
 
-				safe_delete(inst);
-				inst = m_inv.GetItem(EQ::invslot::slotCursor);
-			}
-
-			if (inst) {
 				if (PlayerEventLogs::Instance()->IsEventEnabled(PlayerEvent::FORAGE_SUCCESS)) {
 					auto e = PlayerEvent::ForageSuccessEvent{
 						.item_id      = inst->GetItem()->ID,
@@ -540,6 +542,7 @@ void Client::ForageItem(bool guarantee) {
 					std::vector<std::any> args = { inst };
 					parse->EventPlayer(EVENT_FORAGE_SUCCESS, this, "", inst->GetID(), &args);
 				}
+				safe_delete(inst);
 			}
 		}
 

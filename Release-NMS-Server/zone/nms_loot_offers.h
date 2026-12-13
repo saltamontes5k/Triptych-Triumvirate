@@ -49,6 +49,10 @@ struct NmsLootOffer {
 	uint32      aug[6] = {0, 0, 0, 0, 0, 0};
 	bool        passed = false;
 	std::string passed_from;
+	// Where the offer came from: the corpse's clean name for kill loot, or a skill label
+	// ("Fishing", "Forage", "Disarm") for a gain routed through the window. Stored at
+	// creation so the label survives the corpse (v562).
+	std::string source;
 	int         expire_remaining = 0;
 };
 
@@ -56,6 +60,15 @@ struct NmsLootOffer {
 // 5 personal replay rolls (spawn-time tape; corpse keeps quest loot and coin; raids exempt).
 int NmsLootSystemMode();
 bool NmsLootOfferTablesReady();
+
+// True when this client can render offers at all: our dinput8 window announced itself
+// (OP_NMSWindowEvent HELLO) or the Hailstone add-on sent its Personal Loot Hello.
+bool NmsLootOfferCapable(Client *c);
+
+// A fishing/forage/disarm gain. True when the item became a pending offer; false means the
+// caller must deliver it natively. Off unless Custom:LootSystem is 1-5, the skill is listed
+// in Custom:LootSystemSkillGains, the client is offer-capable and the offer table exists.
+bool NmsLootOfferGrantGain(Client *c, uint32 item_id, int16 charges, const char *source);
 
 void NmsLootOfferOnCorpseOpen(Client *c, Corpse *corpse);
 void NmsLootOfferOnCorpseCreated(Corpse *corpse, Client *credit, NPC *source);

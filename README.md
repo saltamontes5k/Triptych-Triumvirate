@@ -51,11 +51,14 @@ is emptied of dropped items (quest items stay). Coin is split automatically.
 **2 — Roll-off:** Each dropped item is rolled 1-100 among eligible players. The winner is
 offered the item through their loot window. Coin is split automatically.
 
-**3 — Random:** Each dropped item goes to a random eligible player, straight to their bags.
-Coin is split automatically.
+**3 — Random:** Each dropped item goes to a random eligible player. That player sees it as a
+/nmsloot offer when their client has the loot window (Keep / Sell / Bank / Vault / Craft /
+Destroy / Pass all work); without the window it goes straight to their bags. Coin is split
+automatically.
 
 **4 — One looter:** All loot goes to one person (raid/party leader by default, with a
-fallback chain), straight to their bags. Coin is split automatically.
+fallback chain). With the loot window that person gets every item as an offer, so they can
+Pass pieces down; without it the items go straight to their bags. Coin is split automatically.
 
 **5 — Personal replay rolls:** Every group member gets their **own independent roll**
 of the monster's loot table, as if each of you had killed it — delivered to your /nmsloot
@@ -63,8 +66,15 @@ window. The corpse keeps only quest items and the coin (loot the coin normally).
 use classic looting. This is the best mode for seeing rares in groups, since nobody competes
 for the same physical drop.
 
-In the window modes (1, 2, 5), unclaimed offers expire after a few minutes, and stackable
-drops that folded together show their total count in the item name (e.g. "Bone Chips (x12)").
+In the window modes (1-5), unclaimed offers expire after a few minutes (then they are delivered
+to your bags), and stackable drops that folded together show their total count in the item name
+(e.g. "Bone Chips (x12)").
+
+While any window mode is on, **fishing, forage and disarm gains** also arrive in the /nmsloot
+window instead of on your cursor. `Custom:LootSystemSkillGains` lists which skills do this
+(default `fishing,forage,disarm`; empty turns it off). Task credit, discovery, quest events
+and skill-ups are unaffected, and a client without the loot window always gets the old cursor
+behaviour.
 
 
 
@@ -418,7 +428,6 @@ Honest state of the world, so you know what you are getting into:
 - curio traps in veeshan/poair (don't click the loot) has not been heavily tested
 - npcs in baz too close to walls
 - 8 robeless races robes aren't always the right color
-- loot rules 2-4 don't go through nmsloot
 
 ---
 

@@ -1437,6 +1437,21 @@ SELECT 'v561_tutorial_little_bird' AS k,
   (SELECT COUNT(*) FROM `task_activities` WHERE `taskid` = 4 AND `activityid` = 4 AND `description_override` = 'Speak with A Little Bird') AS activity_text;
 )NMS561";
 
+// v562 (2026-12-13) -- /nmsloot offers remember their source: the corpse's clean name
+// for kill loot (so the label survives the corpse), or "Fishing"/"Forage"/"Disarm" for a
+// skill gain that Custom:LootSystemSkillGains routed through the window. Twin:
+// utils/sql/20261213_nms_loot_source_v562.sql.
+// ---------------------------------------------------------------------------
+static const std::string kNmsLootSourceV562 = R"NMS562(
+ALTER TABLE `character_nms_loot_offers`
+  ADD COLUMN IF NOT EXISTS `source` VARCHAR(64) NOT NULL DEFAULT '' AFTER `passed_from`;
+
+SELECT 'v562_nms_loot_source' AS k,
+  (SELECT COUNT(*) FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'character_nms_loot_offers'
+      AND column_name = 'source') AS source_column;
+)NMS562";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -72347,5 +72362,20 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.sql = kTutorialLittleBirdV561,
 		.content_schema_update = false,
 	},
+	// ------------------------------------------------------------------
+	// v562 (2026-12-13) -- /nmsloot offers carry their source. Kill loot stores the
+	// corpse's clean name at creation (the label survives the corpse) and a
+	// fishing/forage/disarm gain that routes through the window stores its skill
+	// label, so the shared pending list can say where a row came from.
+	// Twin: utils/sql/20261213_nms_loot_source_v562.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 562,
+		.description = "20261213_nms_loot_source_v562",
+		.check = "SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'character_nms_loot_offers' AND column_name = 'source' LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kNmsLootSourceV562,
+		.content_schema_update = false,
+	},
 };
-

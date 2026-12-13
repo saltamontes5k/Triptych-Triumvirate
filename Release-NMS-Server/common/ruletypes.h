@@ -1340,8 +1340,10 @@ RULE_STRING(Custom, TomeHoardTiers,						"Greater,Exalted,Ascendant", "Tome tier
 //       here only.
 //   2 = instant 1-100 roll per item: every eligible player rolls once, one line per item, the
 //       winner gets a normal offer (Keep/Sell/Tribute/Bank/Vault/Pass still work).
-//   3 = random recipient per item, delivered straight to bags.
-//   4 = the party/raid leader takes every item, delivered straight to bags.
+//   3 = random recipient per item: a normal offer when the recipient's client has the loot
+//       window (Keep/Sell/Tribute/Bank/Vault/Craft/Pass all work), straight to bags otherwise.
+//   4 = the party/raid leader takes every item: offers when the leader's client has the
+//       window (so they can Pass items down), straight to bags otherwise.
 // Modes 1-4 strip the corpse's loot-table items (quest-added items stay, lootdrop_id 0) and
 // split the corpse coin. Modes 2/3 roll or assign inside the raid loot-policy set
 // (RaidLootType: LeaderOnly, LeaderAndGroupLeadersOnly, LeaderSelected, EntireRaid) plus the
@@ -1349,7 +1351,14 @@ RULE_STRING(Custom, TomeHoardTiers,						"Greater,Exalted,Ascendant", "Tome tier
 // LeaderSelected looter, then the group leader, then the credited player. Items a recipient
 // cannot hold (bags and cursor full, LORE conflict) go to the next candidate and finally back
 // on the corpse as a quest-style item. Supersedes Custom:NmsLootOffers.
-RULE_INT(Custom, 	LootSystem,							0, "Loot distribution: 0=off (native corpse looting), 1=/nmsloot personal offers, 2=instant 1-100 roll per item with the winner offered it, 3=random recipient per item, 4=party/raid leader takes every item, 5=personal replay rolls: each group member independently replays the loot tape captured at the NPC's spawn (raids exempt; all-or-nothing staging). Modes 1-5 strip the corpse's loot-table items (quest items stay) and split the coin except mode 5, which keeps coin native on the corpse; 2/3 draw from the raid loot-policy set plus the credited killer; 4 is leader, then a selected looter, then the group leader, then the credited player. 1, 2 and 5 need the character_nms_loot_offers table (v375). Supersedes Custom:NmsLootOffers.")
+RULE_INT(Custom, 	LootSystem,							0, "Loot distribution: 0=off (native corpse looting), 1=/nmsloot personal offers, 2=instant 1-100 roll per item with the winner offered it, 3=random recipient per item (offered when the recipient's client has the loot window; bags otherwise), 4=party/raid leader takes every item (offered likewise; bags otherwise), 5=personal replay rolls: each group member independently replays the loot tape captured at the NPC's spawn (raids exempt; all-or-nothing staging). Modes 1-5 strip the corpse's loot-table items (quest items stay) and split the coin except mode 5, which keeps coin native on the corpse; 2/3 draw from the raid loot-policy set plus the credited killer; 4 is leader, then a selected looter, then the group leader, then the credited player. 1, 2 and 5 need the character_nms_loot_offers table (v375). Supersedes Custom:NmsLootOffers.")
+
+// Skill gains that route through the loot window while Custom:LootSystem is 1-5. Each gain
+// keeps its task credit, discovery, player-event log and quest event; only the delivery
+// changes: the item becomes a normal /nmsloot offer (Keep/Sell/Tribute/Bank/Vault/Craft/
+// Pass) instead of landing on the cursor. A client that cannot render offers, or a mode
+// outside 1-5, always takes the native path.
+RULE_STRING(Custom, 	LootSystemSkillGains,				"fishing,forage,disarm", "Comma-separated skill gains delivered through the /nmsloot window while Custom:LootSystem is 1-5: fishing, forage, disarm. Empty = off (native cursor delivery). Clients without the loot window always keep the native path.")
 
 // Pre-LootSystem switch. The loot code no longer reads it; kept declared so existing rule rows
 // (and anything out of tree that still writes it) keep loading. Migration v415 copies its live

@@ -40,6 +40,7 @@
 
 #include "client.h"
 #include "entity.h"
+#include "nms_loot_offers.h"
 #include "npc.h"
 #include "string_ids.h"
 #include "spawn2.h"
@@ -1997,7 +1998,14 @@ void NPC::Disarm(Client* client, int chance) {
 					// Remove item from loot table
 					RemoveItem(weapon->ID);
 					CalcBonuses();
-					client->PushItemOnCursor(*inst, true);
+					if (inst) {
+						// Custom:LootSystem 1-5 with a loot-window client: the disarmed weapon
+						// becomes a pending /nmsloot offer. Native cursor delivery otherwise.
+						if (!NmsLootOfferGrantGain(client, weapon->ID, charges, "Disarm")) {
+							client->PushItemOnCursor(*inst, true);
+						}
+						safe_delete(inst);
+					}
 
 					/*
 					if (inst) {

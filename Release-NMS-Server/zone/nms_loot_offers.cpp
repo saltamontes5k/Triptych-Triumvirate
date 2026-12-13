@@ -12,6 +12,7 @@
 #include "nms_craft_hoard.h"
 #include "nms_loot_offers.h"
 #include "nms_vault.h"
+#include "nms_window.h"
 
 #include "../common/eq_constants.h"
 #include "../common/emu_constants.h"
@@ -91,7 +92,7 @@ namespace {
 			"SELECT column_name, data_type, column_type FROM information_schema.columns "
 			"WHERE table_schema = DATABASE() "
 			"AND table_name = 'character_nms_loot_offers' "
-			"AND column_name IN ('corpse_serial', 'instance_id', 'passed', 'passed_from')"
+			"AND column_name IN ('corpse_serial', 'instance_id', 'passed', 'passed_from', 'source')"
 		);
 		if (!columns.Success()) {
 			tables_checked = false;
@@ -99,13 +100,14 @@ namespace {
 			return false;
 		}
 		tables_ready = false;
-		if (columns.RowCount() < 4) {
+		if (columns.RowCount() < 5) {
 			return tables_ready;
 		}
 		bool have_serial = false;
 		bool have_instance = false;
 		bool have_passed = false;
 		bool have_passed_from = false;
+		bool have_source = false;
 		for (auto row = columns.begin(); row != columns.end(); ++row) {
 			const std::string name = Strings::ToLower(row[0] ? row[0] : "");
 			const std::string type = Strings::ToLower(row[1] ? row[1] : "");
@@ -122,8 +124,11 @@ namespace {
 			else if (name == "passed_from") {
 				have_passed_from = true;
 			}
+			else if (name == "source") {
+				have_source = true;
+			}
 		}
-		tables_ready = have_serial && have_instance && have_passed && have_passed_from;
+		tables_ready = have_serial && have_instance && have_passed && have_passed_from && have_source;
 		return tables_ready;
 	}
 
@@ -215,8 +220,8 @@ namespace {
 		auto results = database.QueryDatabase(fmt::format(
 			"INSERT INTO character_nms_loot_offers "
 			"(character_id, zone_id, instance_id, corpse_id, corpse_serial, item_id, icon, charges, bonus, name, "
-			"aug1, aug2, aug3, aug4, aug5, aug6, passed, passed_from, expires_at) "
-			"VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, '{}', {}, {}, {}, {}, {}, {}, {}, '{}', "
+			"aug1, aug2, aug3, aug4, aug5, aug6, passed, passed_from, source, expires_at) "
+			"VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, '{}', {}, {}, {}, {}, {}, {}, {}, '{}', '{}', "
 			"DATE_ADD(NOW(), INTERVAL {} SECOND))",
 			offer.character_id,
 			offer.zone_id ? offer.zone_id : zone->GetZoneID(),
@@ -236,6 +241,7 @@ namespace {
 			offer.aug[5],
 			offer.passed ? 1 : 0,
 			Strings::Escape(offer.passed_from),
+			Strings::Escape(offer.source),
 			expire_seconds
 		));
 		if (!results.Success()) {
@@ -269,6 +275,7 @@ namespace {
 		offer.passed = Strings::ToInt(row[17]) != 0;
 		offer.passed_from = row[18] ? row[18] : "";
 		offer.expire_remaining = Strings::ToInt(row[19]);
+		offer.source = row[20] ? row[20] : "";
 		return offer;
 	}
 
@@ -276,7 +283,7 @@ namespace {
 	{
 		return "id, character_id, zone_id, instance_id, corpse_id, corpse_serial, item_id, icon, charges, bonus, name, "
 			"aug1, aug2, aug3, aug4, aug5, aug6, passed, passed_from, "
-			"GREATEST(0, UNIX_TIMESTAMP(expires_at) - UNIX_TIMESTAMP(NOW()))";
+			"GREATEST(0, UNIX_TIMESTAMP(expires_at) - UNIX_TIMESTAMP(NOW())), source";
 	}
 
 	bool LoadOfferById(uint32 character_id, uint32 offer_id, NmsLootOffer &out)
@@ -334,7 +341,7 @@ namespace {
 		return out;
 	}
 
-	void SendOffers(Client *c, const std::vector<NmsLootOffer> &offers, uint32 corpse_id)
+	void SendOffers(Client *c, const std::vector<NmsLootOffer> &offers, const std::string &title_hint)
 	{
 		if (!c) {
 			return;
@@ -372,11 +379,15 @@ namespace {
 		memset(outapp->pBuffer, 0, size);
 		auto *header = reinterpret_cast<NmsLootOfferHeader_Struct *>(outapp->pBuffer);
 		header->count = count;
-		header->corpse_id = corpse_id;
 		header->expire_seconds = static_cast<uint32>(expire);
-		if (auto *corpse = entity_list.GetCorpseByID(static_cast<uint16>(corpse_id))) {
-			strn0cpy(header->title, corpse->GetName(), sizeof(header->title));
+		header->corpse_id = active.front()->corpse_id;
+		// The window titles the shared pending list with where the newest send came from.
+		// Rows that arrived via Pass still carry the passer's name in name2.
+		std::string title = title_hint;
+		if (title.empty()) {
+			title = active.front()->source;
 		}
+		strn0cpy(header->title, title.c_str(), sizeof(header->title));
 
 		auto *entries = reinterpret_cast<NmsLootOfferEntry_Struct *>(outapp->pBuffer + sizeof(NmsLootOfferHeader_Struct));
 		for (uint32 i = 0; i < count; ++i) {
@@ -401,6 +412,17 @@ namespace {
 
 		c->QueuePacket(outapp);
 		safe_delete(outapp);
+	}
+
+	// Every send carries the whole pending list: both windows replace their list with each
+	// packet, so sending a subset (this corpse's rows, one re-offered item) hid the rest of
+	// the player's offers until the next refresh. title_hint only names the newest source.
+	void SendAllOffers(Client *c, const std::string &title_hint)
+	{
+		if (!c || !zone) {
+			return;
+		}
+		SendOffers(c, LoadOffers(c->CharacterID(), zone->GetZoneID(), 0, 0), title_hint);
 	}
 
 	EQ::ItemInstance *MakeLootItem(const NmsLootOffer &offer)
@@ -475,10 +497,15 @@ namespace {
 			rows[i].no_drop = item && item->NoDrop == 0 ? 1 : 0;
 			rows[i].augmented = OfferHasAugments(offer) ? 1 : 0;
 			strn0cpy(rows[i].item_name, offer.name.c_str(), sizeof(rows[i].item_name));
-			// The window's "from" column: who passed it, else the corpse it came from while that corpse is still here
+			// The window's "from" column: who passed it, else the stored source (corpse name
+			// at creation, or "Fishing"/"Forage"/"Disarm"). Old rows predating v562 fall back
+			// to the live corpse entity.
 			std::string from;
 			if (!offer.passed_from.empty()) {
 				from = fmt::format("passed by {}", offer.passed_from);
+			}
+			else if (!offer.source.empty()) {
+				from = offer.source;
 			}
 			else if (auto *corpse = entity_list.GetCorpseByID(static_cast<uint16>(offer.corpse_id))) {
 				if (corpse->GetNmsLootSerial() == offer.corpse_serial) {
@@ -497,10 +524,10 @@ namespace {
 		auto outapp = new EQApplicationPacket(OP_PersonalLootSettings, sizeof(PersonalLootSettings_Struct));
 		memset(outapp->pBuffer, 0, outapp->size);
 		auto *s = reinterpret_cast<PersonalLootSettings_Struct *>(outapp->pBuffer);
-		// The Hailstone window's "offers on" flag follows the mode: modes 1 and 5 have an
-		// offer list to show.
+		// The Hailstone window's "offers on" flag follows the mode: every mode that can
+		// create offers has a list to show (1-5; 3/4 offer to a capable recipient).
 		const int mode = NmsLootSystemMode();
-		s->flags = (mode == 1 || mode == 5) ? 1 : 0;
+		s->flags = (mode >= 1 && mode <= 5) ? 1 : 0;
 		s->timeout_seconds = static_cast<uint32>(std::max(0, RuleI(Custom, NmsLootOfferExpireSeconds)));
 		c->QueuePacket(outapp);
 		safe_delete(outapp);
@@ -586,16 +613,35 @@ namespace {
 		}
 
 		ExpireOffers(c);
-		// Corpse entity ids are recycled from EntityList::free_ids, so the same corpse_id
-		// names many different corpses over a zone's life. An offer is a personal roll that
-		// deliberately outlives the corpse it came from, so the old "delete every row for
-		// this corpse_id with a different serial" cleanup destroyed unclaimed loot the player
-		// had never seen. Load every serial under this corpse_id instead: stale rows are shown
-		// alongside the fresh ones in the same window, and expires_at still reclaims them.
-		auto existing = LoadOffers(c->CharacterID(), zone->GetZoneID(), corpse->GetID(), 0);
-		if (!existing.empty()) {
-			SendOffers(c, existing, corpse->GetID());
+		// Send the whole pending list, not just this corpse's rows. Both windows replace
+		// their list with each packet, and an offer deliberately outlives the corpse it came
+		// from, so a corpse-scoped send hid every other offer until the next refresh.
+		SendAllOffers(c, corpse->GetCleanName());
+	}
+
+	// Saves one offer, first growing an identical unclaimed stackable row this character
+	// already has here (the window then shows one row with the total count).
+	bool SaveOrMergeOffer(NmsLootOffer &offer, int expire_seconds)
+	{
+		const auto *data = database.GetItem(offer.item_id);
+		if (!data) {
+			return false;
 		}
+		if (data->Stackable && data->StackSize > 1 && !OfferHasAugments(offer)) {
+			auto merged = database.QueryDatabase(fmt::format(
+				"UPDATE character_nms_loot_offers SET charges = charges + {0}, "
+				"expires_at = DATE_ADD(NOW(), INTERVAL {1} SECOND) "
+				"WHERE character_id = {2} AND zone_id = {3} AND instance_id = {4} AND item_id = {5} AND passed = 0 "
+				"AND expires_at >= NOW() AND aug1 = 0 AND aug2 = 0 AND aug3 = 0 AND aug4 = 0 AND aug5 = 0 AND aug6 = 0 "
+				"AND charges + {0} <= {6} ORDER BY id LIMIT 1",
+				std::max<int16>(offer.charges, 1), expire_seconds, offer.character_id, offer.zone_id,
+				offer.instance_id, offer.item_id, data->StackSize
+			));
+			if (merged.Success() && merged.RowsAffected() > 0) {
+				return true;
+			}
+		}
+		return SaveOffer(offer, expire_seconds);
 	}
 
 	void CreateOffersFromItems(Client *c, Corpse *corpse, const LootItems &items)
@@ -605,6 +651,7 @@ namespace {
 		}
 
 		const int expire_seconds = RuleI(Custom, NmsLootOfferExpireSeconds);
+		const std::string source = corpse->GetCleanName();
 		std::vector<NmsLootOffer> created;
 		for (auto *item : items) {
 			if (!item || !item->item_id) {
@@ -632,33 +679,16 @@ namespace {
 			offer.aug[3] = item->aug_4;
 			offer.aug[4] = item->aug_5;
 			offer.aug[5] = item->aug_6;
+			offer.source = source;
 
-			// A stackable item this character already has unclaimed here grows that row instead of adding one
-			const bool no_augs = !item->aug_1 && !item->aug_2 && !item->aug_3 && !item->aug_4 && !item->aug_5 && !item->aug_6;
-			if (data->Stackable && data->StackSize > 1 && no_augs) {
-				auto merged = database.QueryDatabase(fmt::format(
-					"UPDATE character_nms_loot_offers SET charges = charges + {0}, "
-					"expires_at = DATE_ADD(NOW(), INTERVAL {1} SECOND) "
-					"WHERE character_id = {2} AND zone_id = {3} AND instance_id = {4} AND item_id = {5} AND passed = 0 "
-					"AND expires_at >= NOW() AND aug1 = 0 AND aug2 = 0 AND aug3 = 0 AND aug4 = 0 AND aug5 = 0 AND aug6 = 0 "
-					"AND charges + {0} <= {6} ORDER BY id LIMIT 1",
-					std::max<int16>(offer.charges, 1), expire_seconds, offer.character_id, offer.zone_id,
-					offer.instance_id, offer.item_id, data->StackSize
-				));
-				if (merged.Success() && merged.RowsAffected() > 0) {
-					created.push_back(offer);
-					continue;
-				}
-			}
-
-			if (SaveOffer(offer, expire_seconds)) {
+			if (SaveOrMergeOffer(offer, expire_seconds)) {
 				created.push_back(offer);
 			}
 		}
 
 		// The add-on replaces its Pending list with each packet, so always send every unclaimed offer
 		if (!created.empty()) {
-			SendOffers(c, LoadOffers(c->CharacterID(), zone->GetZoneID(), 0, 0), corpse->GetID());
+			SendAllOffers(c, source);
 		}
 	}
 
@@ -796,6 +826,76 @@ int NmsLootSystemMode()
 bool NmsLootOfferTablesReady()
 {
 	return EnsureTables();
+}
+
+namespace {
+	// Custom:LootSystemSkillGains is a comma list ("fishing,forage,disarm"); empty is off.
+	bool SkillGainListed(const char *source)
+	{
+		if (!source || !*source) {
+			return false;
+		}
+		const std::string list = RuleS(Custom, LootSystemSkillGains);
+		const std::string want = Strings::ToLower(source);
+		size_t pos = 0;
+		while (pos <= list.size()) {
+			const size_t comma = list.find(',', pos);
+			std::string part = list.substr(pos, comma == std::string::npos ? std::string::npos : comma - pos);
+			const size_t first = part.find_first_not_of(" \t");
+			const size_t last = part.find_last_not_of(" \t");
+			part = first == std::string::npos ? std::string() : part.substr(first, last - first + 1);
+			if (Strings::ToLower(part) == want) {
+				return true;
+			}
+			if (comma == std::string::npos) {
+				break;
+			}
+			pos = comma + 1;
+		}
+		return false;
+	}
+}
+
+bool NmsLootOfferCapable(Client *c)
+{
+	// Our dinput8 window says HELLO once per zone (and every 5s as a heartbeat); the Hailstone
+	// add-on identifies itself with its Personal Loot Hello (action 20).
+	return c && (c->GetNmsPersonalLootWindow() || EQ::NMS::NmsWindowClientCapable(c));
+}
+
+bool NmsLootOfferGrantGain(Client *c, uint32 item_id, int16 charges, const char *source)
+{
+	if (!c || !zone || !item_id || !source || !*source) {
+		return false;
+	}
+	// "Active" means a window mode. Mode 0 is native corpse looting and must not touch the
+	// cursor path at all.
+	const int mode = NmsLootSystemMode();
+	if (mode < 1 || mode > 5) {
+		return false;
+	}
+	if (!SkillGainListed(source) || !NmsLootOfferCapable(c) || !EnsureTables()) {
+		return false;
+	}
+	const auto *data = database.GetItem(item_id);
+	if (!data) {
+		return false;
+	}
+
+	NmsLootOffer offer;
+	offer.character_id = c->CharacterID();
+	offer.zone_id = zone->GetZoneID();
+	offer.instance_id = zone->GetInstanceID();
+	offer.item_id = item_id;
+	offer.icon = data->Icon;
+	offer.charges = charges;
+	offer.name = data->Name;
+	offer.source = source;
+	if (!SaveOrMergeOffer(offer, RuleI(Custom, NmsLootOfferExpireSeconds))) {
+		return false;
+	}
+	SendAllOffers(c, source);
+	return true;
 }
 
 void NmsLootOfferOnCorpseOpen(Client *c, Corpse *corpse)
@@ -1064,9 +1164,53 @@ namespace {
 		return left > 0 ? BagApply::Partial : BagApply::Full;
 	}
 
-	// Hands the item to the first candidate that can take it. Returns the charges still
-	// undelivered (0 = fully delivered); delivered_to names the last recipient that took any.
-	int16 DeliverItem(const std::vector<Client *> &candidates, const LootItem *item, std::string &delivered_to)
+	// True when the item became a pending offer instead of going to bags. Modes 3/4 hand the
+	// item to a recipient whose client can render offers; an offer the player never decides
+	// expires into their bags (ExpireOffers), so nothing is stranded. Items whose identity
+	// cannot ride the offer row (attuned, ornamented, custom data) stay on the bags path.
+	bool OfferItemTo(Client *c, const LootItem *item, int16 qty, const std::string &source)
+	{
+		if (!c || !item || !item->item_id || qty <= 0) {
+			return false;
+		}
+		if (!NmsLootOfferCapable(c) || !EnsureTables() || !zone) {
+			return false;
+		}
+		if (item->attuned || !item->custom_data.empty() || item->ornamenticon ||
+			item->ornamentidfile || item->ornament_hero_model) {
+			return false;
+		}
+		const auto *data = database.GetItem(item->item_id);
+		if (!data || c->CheckLoreConflict(data)) {
+			return false;
+		}
+
+		NmsLootOffer offer;
+		offer.character_id = c->CharacterID();
+		offer.zone_id = zone->GetZoneID();
+		offer.instance_id = zone->GetInstanceID();
+		offer.item_id = item->item_id;
+		offer.icon = data->Icon;
+		offer.charges = qty;
+		offer.name = data->Name;
+		offer.source = source;
+		offer.aug[0] = item->aug_1;
+		offer.aug[1] = item->aug_2;
+		offer.aug[2] = item->aug_3;
+		offer.aug[3] = item->aug_4;
+		offer.aug[4] = item->aug_5;
+		offer.aug[5] = item->aug_6;
+		if (!SaveOrMergeOffer(offer, RuleI(Custom, NmsLootOfferExpireSeconds))) {
+			return false;
+		}
+		SendAllOffers(c, source);
+		return true;
+	}
+
+	// Hands the item to the first candidate that can take it. A candidate whose client can
+	// render offers gets a window offer; everyone else gets it straight to bags. Returns the
+	// charges still undelivered (0 = fully delivered); delivered_to names the last recipient.
+	int16 DeliverItem(const std::vector<Client *> &candidates, const LootItem *item, const std::string &source, std::string &delivered_to)
 	{
 		int16 left = item->charges > 0 ? static_cast<int16>(item->charges) : 1;
 		for (auto *c : candidates) {
@@ -1074,6 +1218,11 @@ namespace {
 				break;
 			}
 			if (!c) {
+				continue;
+			}
+			if (OfferItemTo(c, item, left, source)) {
+				delivered_to = c->GetName();
+				left = 0;
 				continue;
 			}
 			if (ApplyItemToBags(c, item, left) == BagApply::None) {
@@ -1114,6 +1263,7 @@ namespace {
 			return;
 		}
 
+		const std::string source = corpse->GetCleanName();
 		std::map<Client *, LootItems> won;
 		for (auto *item : items) {
 			if (!item || !item->item_id) {
@@ -1171,8 +1321,33 @@ namespace {
 
 		// One CreateOffersFromItems call per winner: each call re-reads the whole pending list and
 		// re-sends the window, so a per-item call would be 30 round trips for a 30-item corpse.
+		// A winner whose client cannot render offers gets the same items straight to bags, with
+		// the rest of the policy as the fallback chain.
 		for (auto &entry : won) {
-			CreateOffersFromItems(entry.first, corpse, entry.second);
+			if (NmsLootOfferCapable(entry.first) && EnsureTables()) {
+				CreateOffersFromItems(entry.first, corpse, entry.second);
+				continue;
+			}
+			std::vector<Client *> order;
+			auto add = [&](Client *c) {
+				if (c && std::find(order.begin(), order.end(), c) == order.end()) {
+					order.push_back(c);
+				}
+			};
+			add(entry.first);
+			for (auto *c : policy) {
+				add(c);
+			}
+			for (auto *item : entry.second) {
+				std::string delivered_to;
+				const int16 left = DeliverItem(order, item, source, delivered_to);
+				if (left > 0) {
+					const auto *data = database.GetItem(item->item_id);
+					const std::string name = data ? data->Name : fmt::format("item {}", item->item_id);
+					ReturnItemToCorpse(corpse, item, left);
+					BroadcastTo(policy, fmt::format("[NMS] {} stayed on the corpse - no one could hold it.", name));
+				}
+			}
 		}
 	}
 
@@ -1184,6 +1359,7 @@ namespace {
 			return;
 		}
 
+		const std::string source = corpse->GetCleanName();
 		for (auto *item : items) {
 			if (!item || !item->item_id) {
 				continue;
@@ -1198,7 +1374,7 @@ namespace {
 			}
 
 			std::string delivered_to;
-			const int16 left = DeliverItem(order, item, delivered_to);
+			const int16 left = DeliverItem(order, item, source, delivered_to);
 			if (!delivered_to.empty()) {
 				BroadcastTo(policy, fmt::format("[NMS] {} went to {}.", name, delivered_to));
 			}
@@ -1213,6 +1389,7 @@ namespace {
 	// then the credited player, then the rest of the policy set.
 	void DistributeToOneLooter(Corpse *corpse, Client *credit, const std::vector<Client *> &policy, const LootItems &items)
 	{
+		const std::string source = corpse->GetCleanName();
 		std::vector<Client *> order;
 		auto add = [&](Client *c) {
 			if (c && std::find(order.begin(), order.end(), c) == order.end()) {
@@ -1236,7 +1413,7 @@ namespace {
 			const std::string name = data ? data->Name : fmt::format("item {}", item->item_id);
 
 			std::string delivered_to;
-			const int16 left = DeliverItem(order, item, delivered_to);
+			const int16 left = DeliverItem(order, item, source, delivered_to);
 			if (!delivered_to.empty()) {
 				BroadcastTo(order, fmt::format("[NMS] {} went to {}.", name, delivered_to));
 			}
@@ -1488,7 +1665,7 @@ void NmsLootOfferRestoreOnZoneIn(Client *c)
 	}
 
 	// One packet: the add-on replaces its Pending list with each one it gets
-	SendOffers(c, offers, offers.front().corpse_id);
+	SendOffers(c, offers, offers.front().source);
 	c->Message(
 		Chat::White,
 		"[NMS] %u unclaimed loot items recovered from your last visit to this zone.",
@@ -1512,10 +1689,7 @@ void NmsLootOfferPoll(Client *c)
 		SendPersonalLootList(c, 0);
 		return;
 	}
-	auto offers = LoadOffers(c->CharacterID(), zone->GetZoneID(), 0, 0);
-	if (!offers.empty()) {
-		SendOffers(c, offers, offers.front().corpse_id);
-	}
+	SendAllOffers(c, "");
 }
 
 void NmsLootOfferSweepExpired()
@@ -1547,8 +1721,7 @@ static bool DecideOffer(Client *c, NmsLootOffer match, NmsLootAction action, con
 	match.id = 0;
 	match.passed = false;
 	if (SaveOffer(match, match.expire_remaining)) {
-		std::vector<NmsLootOffer> one{match};
-		SendOffers(c, one, match.corpse_id);
+		SendAllOffers(c, match.source);
 	}
 	return false;
 }
@@ -1571,10 +1744,7 @@ void NmsLootOfferHandleDecision(Client *c, const EQApplicationPacket *app)
 	if (in->action == static_cast<uint32>(NmsLootAction::Refresh)) {
 		// /nmsloot: resend this character's pending offers; no offer id and no decision.
 		ExpireOffers(c);
-		auto offers = LoadOffers(c->CharacterID(), zone->GetZoneID(), 0, 0);
-		if (!offers.empty()) {
-			SendOffers(c, offers, offers.front().corpse_id);
-		}
+		SendAllOffers(c, "");
 		return;
 	}
 	if (!in->offer_id) {
@@ -1606,6 +1776,12 @@ void NmsLootOfferHandleDecision(Client *c, const EQApplicationPacket *app)
 		&& action != NmsLootAction::Craft) {
 		c->Message(Chat::Red, "[NMS] Unknown loot action.");
 		return;
+	}
+	// Return-to-passer (module action 9) arrives with no target name: the client cannot tell a
+	// passed row from the wire alone once source labels ride name2. Resolve it to the player
+	// who passed the offer.
+	if (action == NmsLootAction::Pass && pass_to[0] == '\0' && !match.passed_from.empty()) {
+		strn0cpy(pass_to, match.passed_from.c_str(), sizeof(pass_to));
 	}
 	if (action == NmsLootAction::Pass && pass_to[0] == '\0') {
 		c->Message(Chat::Red, "[NMS] Choose a player to pass that item to.");
@@ -1769,8 +1945,7 @@ bool NmsLootOfferApply(Client *c, const NmsLootOffer &offer, NmsLootAction actio
 					leftover.id = 0;
 					leftover.charges = left;
 					if (SaveOffer(leftover, RemainingExpireSeconds(offer))) {
-						std::vector<NmsLootOffer> one{leftover};
-						SendOffers(c, one, leftover.corpse_id);
+						SendAllOffers(c, leftover.source);
 					}
 				}
 				DiscoverOfferItem(c, offer.item_id);
@@ -1937,8 +2112,7 @@ bool NmsLootOfferApply(Client *c, const NmsLootOffer &offer, NmsLootAction actio
 			return false;
 		}
 
-		std::vector<NmsLootOffer> one{dest};
-		SendOffers(other, one, dest.corpse_id);
+		SendAllOffers(other, dest.source);
 		other->Message(Chat::White, "[NMS] %s passed %s to you.", c->GetName(), item_name.c_str());
 		return true;
 	}
