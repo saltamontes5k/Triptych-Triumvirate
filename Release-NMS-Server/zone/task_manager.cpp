@@ -768,7 +768,7 @@ void TaskManager::TaskSetSelector(Client* client, Mob* mob, int task_set_id, boo
 		// verify level, we're not currently on it, repeatable status, if it's a (shared) task
 		// we aren't currently on another, and if it's enabled if not all_enabled
 		if (SupportsTaskRewardMethod(client, task_data) &&
-			(!SodProgression::IsSodRequest(task) ||
+			(!SodProgression::RequiresActivationGate(task) ||
 				(mob && mob->IsNPC() && client->CanRequestSodTask(task, mob->GetNPCTypeID()))) &&
 			(all_enabled || client_task_state->IsTaskEnabled(task)) && ValidateLevel(task, player_level) &&
 			!client_task_state->IsTaskActive(task) && client_task_state->HasSlotForTask(task_data) &&
@@ -804,7 +804,7 @@ void TaskManager::TaskQuestSetSelector(Client* client, Mob* mob, const std::vect
 
 	std::vector<int> requested_tasks;
 	for (const auto task : tasks) {
-		if (!SodProgression::IsSodRequest(task) ||
+		if (!SodProgression::RequiresActivationGate(task) ||
 			(mob && mob->IsNPC() && client->CanRequestSodTask(task, mob->GetNPCTypeID()))) {
 			requested_tasks.push_back(task);
 		}
@@ -913,7 +913,7 @@ void TaskManager::SharedTaskSelector(Client* client, Mob* mob, const std::vector
 			if (
 				SupportsTaskRewardMethod(client, task_data) &&
 				CanOfferSharedTask(tasks[i], request) &&
-				(!SodProgression::IsSodRequest(tasks[i]) ||
+				(!SodProgression::RequiresActivationGate(tasks[i]) ||
 					(mob && mob->IsNPC() && client->CanRequestSodTask(tasks[i], mob->GetNPCTypeID())))
 			)
 			{

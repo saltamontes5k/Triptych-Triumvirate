@@ -3081,7 +3081,7 @@ void ClientTaskState::AcceptNewTask(
 	// Recheck the original requester's durable prerequisites before any shared
 	// request is sent to World. World-confirmed participant delivery
 	// deliberately does not inherit requester-only requirements.
-	if (SodProgression::IsSodRequest(task_id) &&
+	if (SodProgression::RequiresActivationGate(task_id) &&
 		!(client->m_requesting_shared_task && task->type == TaskType::Shared)) {
 		auto *giver = entity_list.GetNPCByID(npc_entity_id);
 		if (!giver || !client->CanRequestSodTask(task_id, giver->GetNPCTypeID())) {
@@ -3719,7 +3719,7 @@ bool ClientTaskState::CanAcceptNewTask(Client* client, int task_id, int npc_enti
 		return false;
 	}
 
-	if (SodProgression::IsSodRequest(task_id) &&
+	if (SodProgression::RequiresActivationGate(task_id) &&
 		(!giver->IsNPC() || !client->CanRequestSodTask(task_id, giver->GetNPCTypeID()))) return false;
 
 	if (RuleB(Underfoot, EnableTier8Progression) && UnderfootProgression::Find(task_id) &&

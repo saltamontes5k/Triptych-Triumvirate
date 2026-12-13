@@ -76,3 +76,15 @@ Live probe after the port: `#npctypespawn 26000` in nexus spawned the memory mob
   probe does not drive; 25 donor kills produced no standard loot-window items and no achievement
   rows. This is a harness limitation, not a content failure; verify in the real client.
 - **Banner plant/portal**: not probed (needs 12 guild members).
+
+
+## Gate scoping for the live v528-v532 SoD content (2026-12-12)
+
+The upstream task gates fail closed when a slice rule is off. That is correct for the upstream
+database (the content is absent until enabled) but wrong for this tree, which already ships the
+original Oceangreen, Kithicor, Field of Scale and Rathe group tasks enabled (v528->v532). A
+`SodProgression::RequiresActivationGate` predicate now decides whether a task is subject to the
+new gate: the four group slices only gate while their own rule is on, so a disabled slice leaves
+the legacy live task flow untouched; Void F and Void G/Stardouser remain fail-closed because that
+content is dormant here. `MayStartOrJoinTask` returns the legacy answer when the matching group
+slice is off, and every selector/acceptance call site uses the predicate.
