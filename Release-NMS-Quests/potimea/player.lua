@@ -196,7 +196,11 @@ function event_click_door(e)
         local created = false
 
         if not expedition.valid then
-            if e.self:HasExpeditionLockout("The Prison of the Forsaken", "Plane of Time") then
+            -- AddReplayLockout() below writes the DzLockout::ReplayTimer
+            -- event, which is the literal string "Replay Timer". Checking
+            -- "Plane of Time" here never matched, so the themed message was
+            -- dead and the denial came from expedition creation instead.
+            if e.self:HasExpeditionLockout("The Prison of the Forsaken", "Replay Timer") then
                 e.self:Message(MT.Red, "The dial is cold beneath your hand. You are still bound to a recent journey through Time.")
                 return
             end
