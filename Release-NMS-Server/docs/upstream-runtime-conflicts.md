@@ -61,3 +61,13 @@ Decide the SoD progression direction before any C++ is merged: (a) adopt upstrea
 SodProgression evidence model and retire/rework v542's script gates, or (b) keep v542 and
 port only adapted quest scripts. Until that decision, the remaining runtime work on
 Phases 2–3 is blocked on design, not on missing source.
+
+
+## Resolution (2026-12-12)
+
+The maintainer approved bringing in the upstream runtime **where it can be brought in**. The full
+SoD progression runtime is now ported and deployed with all `SodProgression:*` / `Underfoot:*`
+rules off (compiled defaults), so nothing about the current live progression changes. See
+`docs/sod-vfg-runtime-port.md` for the ported surface, the omitted pieces, and the exact activation
+prerequisites (enable the six slices together, enable the v548 tasks, add the `record_*` procedures,
+and add the upstream versioned zone scripts). A Little Bird was verified live after the port.

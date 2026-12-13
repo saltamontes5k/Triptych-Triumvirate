@@ -1213,6 +1213,19 @@ RULE_BOOL(EvolvingItems, TabExcludeInventoryItems, true, "Hide bag/bank items fr
 RULE_REAL(EvolvingItems, EnergyRateFloorTier2, 0.25, "Smallest percentage of an evolving item's bar a white con awards once the item is at chain stage 2 or higher. Replaces the orb curve's Custom:PowerSourceItemTier2RateFloor (0.075) for native evolving items only, so the two systems tune apart. At 0.075 a stage-2 item gained exactly 1/10 of the same family's stage-1 item, which is invisible in the tab's integer percentage.")
 RULE_CATEGORY_END()
 
+RULE_CATEGORY(Underfoot)
+RULE_BOOL(Underfoot, EnableTier8Progression, false, "Restore Underfoot Tier 8 access from six earned group mission victories")
+RULE_CATEGORY_END()
+
+RULE_CATEGORY(SodProgression)
+RULE_BOOL(SodProgression, EnableKithicorSlice, false, "Enable reviewed original Kithicor group progression, two-stage Safe Passage, earned Void routing and J3. Leave off until matched content is installed.")
+RULE_BOOL(SodProgression, EnableFieldOfScaleSlice, false, "Enable matched Field of Scale requester/group missions, earned Void routing and J4. Leave off until complete matched content is installed.")
+RULE_BOOL(SodProgression, EnableRatheSlice, false, "Enable the accepted Rathe group tasks and earned Void E/J5 admission slice")
+RULE_BOOL(SodProgression, EnableVoidFSlice, false, "Enable earned Kuua and Korafax group progression to Void F")
+RULE_BOOL(SodProgression, EnableVoidGSlice, false, "Enable earned Korafax and Discord Tower raid progression to Void G")
+RULE_BOOL(SodProgression, EnableOceangreenSlice, false, "Enable reviewed original Oceangreen completion, request and Void A/B routing. Does not lower zone status restrictions. Leave off until the entire content slice is reviewed and installed.")
+RULE_CATEGORY_END()
+
 RULE_CATEGORY(Custom)
 // Multiclassing Engine
 RULE_BOOL(Custom, 	ServerAuthStats, 						true, "Enable this rule in order to send explicit client updates. Requires client dll.")

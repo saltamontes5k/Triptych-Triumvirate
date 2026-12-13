@@ -1694,6 +1694,41 @@ bool Lua_Client::IsTaskActivityActive(int task, int activity) {
 	return self->IsTaskActivityActive(task, activity);
 }
 
+int Lua_Client::GetSodTaskCompletionState(int task_id) {
+	Lua_Safe_Call_Int();
+	return task_id > 0 ? self->GetSodTaskCompletionState(static_cast<uint32>(task_id)) : -1;
+}
+
+bool Lua_Client::CanAttendSodVoidGRaid(uint32 template_id) {
+	Lua_Safe_Call_Bool();
+	return self->CanAttendSodVoidGRaid(template_id);
+}
+
+bool Lua_Client::CanRequestSodVoidGRaid(uint32 template_id) {
+	Lua_Safe_Call_Bool();
+	return self->CanRequestSodVoidGRaid(template_id);
+}
+
+int Lua_Client::GetSodVoidZone() {
+	Lua_Safe_Call_Int();
+	return static_cast<int>(self->GetSodVoidZone());
+}
+
+int Lua_Client::GetSodGroupThemeState(int theme) {
+	Lua_Safe_Call_Int();
+	return theme >= 0 ? self->GetSodGroupThemeState(static_cast<uint32>(theme)) : -1;
+}
+
+int Lua_Client::GetSodJourneymanTierState(int tier) {
+	Lua_Safe_Call_Int();
+	return tier > 0 ? self->GetSodJourneymanTierState(static_cast<uint32>(tier)) : -1;
+}
+
+int Lua_Client::GetUnderfootTier67Mask() {
+	Lua_Safe_Call_Int();
+	return self->GetUnderfootTier67Mask();
+}
+
 bool Lua_Client::HasCompletedAchievement(uint32 achievement_id)
 {
 	Lua_Safe_Call_Bool();
@@ -2079,6 +2114,30 @@ void Lua_Client::SetAlternateCurrencyValue(uint32 currency, uint32 amount) {
 uint32 Lua_Client::GetAlternateCurrencyValue(uint32 currency) {
 	Lua_Safe_Call_Int();
 	return self->GetAlternateCurrencyValue(currency);
+}
+
+bool Lua_Client::ClaimRofTierOneRaidVictory(uint32 template_id)
+{
+	Lua_Safe_Call_Bool();
+	return self->ClaimRofTierOneRaidVictory(template_id);
+}
+
+bool Lua_Client::ClaimRofTierTwoRaidVictory(uint32 event_id)
+{
+	Lua_Safe_Call_Bool();
+	return self->ClaimRofTierTwoRaidVictory(event_id);
+}
+
+bool Lua_Client::ClaimRofTierThreeRaidVictory(uint32 event_id)
+{
+	Lua_Safe_Call_Bool();
+	return self->ClaimRofTierThreeRaidVictory(event_id);
+}
+
+bool Lua_Client::ClaimCorruptedTovRaidVictory(uint32 event_id)
+{
+	Lua_Safe_Call_Bool();
+	return self->ClaimCorruptedTovRaidVictory(event_id);
 }
 
 void Lua_Client::SendWebLink(const char *site) {
@@ -4512,6 +4571,10 @@ luabind::scope lua_register_client() {
 	.def("GetAggroCount", (uint32(Lua_Client::*)(void))&Lua_Client::GetAggroCount)
 	.def("GetAllMoney", (uint64(Lua_Client::*)(void))&Lua_Client::GetAllMoney)
 	.def("GetAlternateCurrencyValue", (uint32(Lua_Client::*)(uint32))&Lua_Client::GetAlternateCurrencyValue)
+	.def("ClaimRofTierOneRaidVictory", &Lua_Client::ClaimRofTierOneRaidVictory)
+	.def("ClaimRofTierTwoRaidVictory", &Lua_Client::ClaimRofTierTwoRaidVictory)
+	.def("ClaimRofTierThreeRaidVictory", &Lua_Client::ClaimRofTierThreeRaidVictory)
+	.def("ClaimCorruptedTovRaidVictory", &Lua_Client::ClaimCorruptedTovRaidVictory)
 	.def("GetAnon", (int(Lua_Client::*)(void))&Lua_Client::GetAnon)
 	.def("GetAugmentIDAt", (int(Lua_Client::*)(int,int))&Lua_Client::GetAugmentIDAt)
 	.def("GetAugmentIDsBySlotID", (luabind::object(Lua_Client::*)(lua_State* L,int16))&Lua_Client::GetAugmentIDsBySlotID)
@@ -4702,6 +4765,13 @@ luabind::scope lua_register_client() {
 	.def("IsStanding", (bool(Lua_Client::*)(void))&Lua_Client::IsStanding)
 	.def("IsTaskActive", (bool(Lua_Client::*)(int))&Lua_Client::IsTaskActive)
 	.def("IsTaskActivityActive", (bool(Lua_Client::*)(int,int))&Lua_Client::IsTaskActivityActive)
+	.def("GetSodTaskCompletionState", &Lua_Client::GetSodTaskCompletionState)
+	.def("GetSodVoidZone", &Lua_Client::GetSodVoidZone)
+	.def("CanAttendSodVoidGRaid", &Lua_Client::CanAttendSodVoidGRaid)
+	.def("CanRequestSodVoidGRaid", &Lua_Client::CanRequestSodVoidGRaid)
+	.def("GetSodGroupThemeState", &Lua_Client::GetSodGroupThemeState)
+	.def("GetSodJourneymanTierState", &Lua_Client::GetSodJourneymanTierState)
+	.def("GetUnderfootTier67Mask", &Lua_Client::GetUnderfootTier67Mask)
 	.def("IsTaskCompleted", (bool(Lua_Client::*)(int))&Lua_Client::IsTaskCompleted)
 	.def("KeyRingAdd", (bool(Lua_Client::*)(uint32))&Lua_Client::KeyRingAdd)
 	.def("KeyRingCheck", (bool(Lua_Client::*)(uint32))&Lua_Client::KeyRingCheck)

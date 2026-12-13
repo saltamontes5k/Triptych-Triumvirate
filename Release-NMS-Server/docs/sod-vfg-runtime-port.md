@@ -1,0 +1,73 @@
+# SoD progression runtime port (upstream, 2026-12-12)
+
+Status: **ported and deployed with every rule off** (rules defaults are false). The server boots and
+runs; A Little Bird was verified live after the port. Nothing in the live game changes until the
+activation steps below are completed.
+
+## What was ported
+
+From upstream `nightstalker6669/EQEmu` tag `rof2-ci-r65-a1-4734ca6f70b7`:
+
+- Headers: `common/sod_progression.h`, `common/sod_void_f.h`, `common/sod_void_g.h`,
+  `common/sod_task_activation.h`, `common/kithicor_mission.h`, `common/underfoot_progression.h`,
+  `zone/sod_progression.h`, `zone/rof_tier_one_raid.h`.
+- Rules: new `Underfoot` and `SodProgression` categories, all defaults false
+  (`EnableOceangreenSlice`, `EnableKithicorSlice`, `EnableFieldOfScaleSlice`, `EnableRatheSlice`,
+  `EnableVoidFSlice`, `EnableVoidGSlice`, `Underfoot:EnableTier8Progression`).
+- Client runtime: `GetSodTaskCompletionState`, `ReadSodProgression`, `GetSodVoidZone`,
+  `GetSodGroupThemeState`, `GetSodJourneymanTierState`, `CanAttendSodVoidGRaid`,
+  `CanRequestSodVoidGRaid`, `CanEnterSodProgressionZone`, `CanRequestSodTask`,
+  `GetUnderfootTier67Mask`, `CanRequestUnderfootMission`, plus the Lua bindings.
+- Raid receipts: `ClaimRofTierOne/Two/ThreeRaidVictory`, `ClaimCorruptedTovRaidVictory` and the
+  atomic currency-claim helper, using this tree's strict transactions and the account/character
+  alternate-currency split (`Custom:EnableAccountAltCurrency`).
+- Gates: doors default-Void return, task request/admission (zone and world), shared-task creation /
+  membership, and task selectors — all fail closed while the matching rule is off.
+- Quest modules (new files only, staged and synced to the runtime tree):
+  `rof2_sod_void_f(_data).lua`, `rof2_sod_void_g(_data).lua`, the `rof_tier_one/two_raid*` and
+  `rof_corrupted_tov_*` module set.
+
+Omitted: zoning zone-change access gates (would block public Zone 465 / Discord v38 even with rules
+off), RoF cache-open/receipt-writer paths that need headers absent from this tree
+(`sod_reward_quote.h`, `sod_admission.h`, `sod_solo_loot.h`), and Kithicor two-phase DZ journaling
+(target `DynamicZone` API lacks `SendCreationToZones`; `kithicor_mission_phases` table absent).
+
+## Not yet done / activation prerequisites
+
+1. Enable all six `SodProgression:*` slices only together (Void F requires every group slice to read
+   Complete; Void G needs Void F completion and `EnableVoidGSlice`). `Underfoot:EnableTier8Progression`
+   only for Underfoot testing.
+2. Enable tasks `304126001-304126011` and `304126030` (v548 imported them disabled) and apply the
+   `record_sod_void_g_raid_event` / `record_rof_tier_two_raid_event` /
+   `record_rof_tier_three_raid_event` / `record_rof_corrupted_tov_raid_event` stored procedures —
+   without them the raid Lua modules cannot write receipts and claims see nothing.
+3. Add the upstream versioned zone scripts (discord `v0/v35/v36/v37/v38/v41`, discordtower `v41`,
+   oldbloodfield, olddranik, oldkithicor, oldfieldofbone, oldcommons) — list and conflicts in
+   `docs/upstream-runtime-conflicts.md`.
+4. Add the missing tables for the non-Void slices if they are ever enabled:
+   `kithicor_mission_phases`, `underfoot_tier67_attendance`, `sod_task_scene_runs/actions/ward_uses`,
+   `character_task_reward_instances`.
+
+## A Little Bird (required to keep working)
+
+The memory-hail NPC 26000 and its scripts are untouched:
+
+| File | SHA-256 |
+|---|---|
+| `bazaar/26000.pl` | `C64908A498A627F7D6698815EAC534A4E989B7010CD61314F533A3DFC1660166` |
+| `global/26000.pl` | `C64908A498A627F7D6698815EAC534A4E989B7010CD61314F533A3DFC1660166` |
+| `global/A_Little_Bird.pl` | `73DD497092B49022B708911FDE54B6BB604451F907C6CD22A8024069E8080461` |
+| `plugins/NMS_progression_utils.pl` | `97DB42A0A94C151799E5088AAD7617CD17EF5B25B4BC6BAC2651FC905956B27B` |
+
+Live probe after the port: `#npctypespawn 26000` in nexus spawned the memory mob, its
+`MemorySpawn` emote fired, and hailing it produced no quest errors (probe ALL PASS).
+
+## Probe acceptance results (2026-12-12)
+
+- **A Little Bird**: PASS (spawn + script emote + hail, no errors).
+- **Collections ground/corpse path**: not fully verifiable with the current probe — Shard's
+  Landing ground items never reach the probe's client stream (0 known ground items), and corpse
+  loot is routed through the NMS personal-loot offer window (`nms_loot_offers.cpp`), which the
+  probe does not drive; 25 donor kills produced no standard loot-window items and no achievement
+  rows. This is a harness limitation, not a content failure; verify in the real client.
+- **Banner plant/portal**: not probed (needs 12 guild members).

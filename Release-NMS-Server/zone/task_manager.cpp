@@ -7,6 +7,7 @@
 #include "../common/repositories/tasks_repository.h"
 #include "../common/repositories/tasksets_repository.h"
 #include "client.h"
+#include "sod_progression.h"
 #include "dynamic_zone.h"
 #include "string_ids.h"
 #include "task_manager.h"
@@ -767,6 +768,8 @@ void TaskManager::TaskSetSelector(Client* client, Mob* mob, int task_set_id, boo
 		// verify level, we're not currently on it, repeatable status, if it's a (shared) task
 		// we aren't currently on another, and if it's enabled if not all_enabled
 		if (SupportsTaskRewardMethod(client, task_data) &&
+			(!SodProgression::IsSodRequest(task) ||
+				(mob && mob->IsNPC() && client->CanRequestSodTask(task, mob->GetNPCTypeID()))) &&
 			(all_enabled || client_task_state->IsTaskEnabled(task)) && ValidateLevel(task, player_level) &&
 			!client_task_state->IsTaskActive(task) && client_task_state->HasSlotForTask(task_data) &&
 			// this slot checking is a bit silly, but we allow mixing of task types ...
@@ -799,17 +802,28 @@ void TaskManager::TaskQuestSetSelector(Client* client, Mob* mob, const std::vect
 		return;
 	}
 
+	std::vector<int> requested_tasks;
+	for (const auto task : tasks) {
+		if (!SodProgression::IsSodRequest(task) ||
+			(mob && mob->IsNPC() && client->CanRequestSodTask(task, mob->GetNPCTypeID()))) {
+			requested_tasks.push_back(task);
+		}
+	}
+	if (requested_tasks.empty()) {
+		return;
+	}
+
 	// live prevents mixing selection types (also uses diff opcodes for solo vs shared tasks)
 	// to keep shared task validation live-like (and simple), any shared task will
 	// forward this to shared task validation and non-shared tasks will be dropped
-	for (int i = 0; i < tasks.size(); ++i) {
-		auto task = tasks[i];
+	for (int i = 0; i < requested_tasks.size(); ++i) {
+		auto task = requested_tasks[i];
 		const auto task_data = GetTaskData(task);
 		if (
 			SupportsTaskRewardMethod(client, task_data) &&
 			task_data->type == TaskType::Shared
 		) {
-			SharedTaskSelector(client, mob, tasks, ignore_cooldown);
+			SharedTaskSelector(client, mob, requested_tasks, ignore_cooldown);
 			return;
 		}
 	}
@@ -819,8 +833,8 @@ void TaskManager::TaskQuestSetSelector(Client* client, Mob* mob, const std::vect
 		return;
 	}
 
-	for (int i = 0; i < tasks.size() && task_list.size() < MAXCHOOSERENTRIES; ++i) {
-		auto task = tasks[i];
+	for (int i = 0; i < requested_tasks.size() && task_list.size() < MAXCHOOSERENTRIES; ++i) {
+		auto task = requested_tasks[i];
 		const auto task_data = GetTaskData(task);
 		// verify level, we're not currently on it, repeatable status, if it's a (shared) task
 		// we aren't currently on another, and if it's enabled if not all_enabled
@@ -898,7 +912,9 @@ void TaskManager::SharedTaskSelector(Client* client, Mob* mob, const std::vector
 			const auto task_data = GetTaskData(tasks[i]);
 			if (
 				SupportsTaskRewardMethod(client, task_data) &&
-				CanOfferSharedTask(tasks[i], request)
+				CanOfferSharedTask(tasks[i], request) &&
+				(!SodProgression::IsSodRequest(tasks[i]) ||
+					(mob && mob->IsNPC() && client->CanRequestSodTask(tasks[i], mob->GetNPCTypeID())))
 			)
 			{
 				task_list.push_back(tasks[i]);

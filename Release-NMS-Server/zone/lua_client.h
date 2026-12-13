@@ -387,6 +387,15 @@ public:
 	bool IsTaskCompleted(int task_id);
 	bool IsTaskActive(int task);
 	bool IsTaskActivityActive(int task, int activity);
+
+	// SoD progression and raid receipt bindings (upstream lua_client parity).
+	int GetSodTaskCompletionState(int task_id);
+	int GetSodVoidZone();
+	bool CanAttendSodVoidGRaid(uint32 template_id);
+	bool CanRequestSodVoidGRaid(uint32 template_id);
+	int GetSodGroupThemeState(int theme);
+	int GetSodJourneymanTierState(int tier);
+	int GetUnderfootTier67Mask();
 	bool HasCompletedAchievement(uint32 achievement_id);
 	int GetAchievementStatus(uint32 achievement_id);
 	int64 GetAchievementProgress(
@@ -466,6 +475,11 @@ public:
 	void AddAlternateCurrencyValue(uint32 currency, int amount);
 	void SetAlternateCurrencyValue(uint32 currency, uint32 amount);
 	uint32 GetAlternateCurrencyValue(uint32 currency);
+
+	bool ClaimRofTierOneRaidVictory(uint32 template_id);
+	bool ClaimRofTierTwoRaidVictory(uint32 event_id);
+	bool ClaimRofTierThreeRaidVictory(uint32 event_id);
+	bool ClaimCorruptedTovRaidVictory(uint32 event_id);
 	void SendWebLink(const char *site);
 	bool HasSpellScribed(int spell_id);
 	void ClearAccountFlag(const std::string& flag);

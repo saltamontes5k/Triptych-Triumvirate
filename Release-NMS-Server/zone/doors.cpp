@@ -31,6 +31,7 @@
 #include "worldserver.h"
 #include "zonedb.h"
 #include "../common/evolving_items.h"
+#include "../common/sod_progression.h"
 #include "../common/repositories/criteria/content_filter_criteria.h"
 
 #include <string.h>
@@ -545,6 +546,17 @@ void Doors::HandleClick(Client *sender, uint8 trigger)
 
 	// teleport door
 	if (EQ::ValueWithin(m_open_type, 57, 58) && HasDestinationZone()) {
+		uint32 destination_zone = ZoneID(m_destination_zone_name);
+		// Resolve only this actual configured default portal, after the normal
+		// door checks. Generic MovePC/GM/bind/explicit A calls remain untouched.
+		if ((RuleB(SodProgression, EnableOceangreenSlice) || RuleB(SodProgression, EnableKithicorSlice)) && !sender->GetGM() &&
+			destination_zone == 459 && m_destination_instance_id == 0 &&
+			SodProgression::IsDefaultVoidReturnDoor(zone->GetZoneID(), GetDoorDBID())) {
+			destination_zone = sender->GetSodVoidZone();
+			if (!destination_zone) {
+				return;
+			}
+		}
 		bool has_key_required = (required_key_item && required_key_item == player_key);
 
 		if (sender->GetGM() && !has_key_required) {
@@ -582,7 +594,7 @@ void Doors::HandleClick(Client *sender, uint8 trigger)
 			}
 			else {
 				sender->MovePC(
-					ZoneID(m_destination_zone_name),
+					destination_zone,
 					static_cast<uint32>(m_destination_instance_id),
 					m_destination.x,
 					m_destination.y,
@@ -605,7 +617,7 @@ void Doors::HandleClick(Client *sender, uint8 trigger)
 			}
 			else {
 				sender->MovePC(
-					ZoneID(m_destination_zone_name),
+					destination_zone,
 					static_cast<uint32>(m_destination_instance_id),
 					m_destination.x,
 					m_destination.y,

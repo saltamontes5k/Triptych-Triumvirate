@@ -156,6 +156,29 @@
         "behavior": "88737 aligned at a placed-hall pad only with a live guild banner; banner revision pinned through the popup; travel via GuildBanner::TravelFromPortal; 76008 still excluded; merchant 345004 already stocks 88737",
         "verification": "zone target: 0 error C; only LNK1104 zone.exe (live process)"
       }
+    },
+    {
+      "feature": "SoD progression runtime (upstream rof2-ci-r65-a1-4734ca6f70b7)",
+      "rules": [
+        "Underfoot:EnableTier8Progression",
+        "SodProgression:EnableOceangreenSlice",
+        "SodProgression:EnableKithicorSlice",
+        "SodProgression:EnableFieldOfScaleSlice",
+        "SodProgression:EnableRatheSlice",
+        "SodProgression:EnableVoidFSlice",
+        "SodProgression:EnableVoidGSlice"
+      ],
+      "state": "ported, deployed, every rule off (compiled defaults false)",
+      "compile": "common links green; world/zone compile with 0 error C, only LNK1104 while live processes held the exes; rebuilt and relinked in the maintenance window",
+      "a_little_bird": "scripts byte-identical; live probe: npctypespawn 26000 in nexus emitted the memory-spawn emote and hailed with no errors (ALL PASS)",
+      "deferred": [
+        "enable six slices together",
+        "enable tasks 304126001-304126011/304126030",
+        "add record_* receipt procedures",
+        "merge upstream versioned zone scripts",
+        "missing non-Void slice tables"
+      ],
+      "probe_collections": "ground items not delivered to probe stream; corpse loot routed through NMS personal-loot offers, not verifiable by probe"
     }
   ],
   "deployment_runbook": "docs/upstream-port-deployment-runbook.md",

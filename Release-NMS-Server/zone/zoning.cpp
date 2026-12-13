@@ -29,11 +29,354 @@
 #include "worldserver.h"
 #include "zone.h"
 
+#include "../common/underfoot_progression.h"
+
+#include "sod_progression.h"
+
 #include "bot.h"
 
 extern QueryServ* QServ;
 extern WorldServer worldserver;
 extern Zone* zone;
+
+// Emerald SoD progression runtime, ported from upstream zone/zoning.cpp.
+// Everything here reads this tree's own database/content connections; the
+// upstream inventory-session and shared-task admission wrappers are not used.
+// The raid-receipt claim methods live in client.cpp (ClaimRofRaidCurrency).
+int Client::GetSodTaskCompletionState(uint32 task_id)
+{
+	const auto tasks = SodProgression::ReadCommittedTasks(database, content_db, CharacterID(), {task_id});
+ const auto it = tasks.completion.find(task_id);
+ if(SodProgression::IsFieldOfScaleTask(task_id)) {
+  const auto title=tasks.titles.find(task_id);
+  bool matched=false;
+  for(const auto& t:SodProgression::FieldOfScaleTasks)if(t.id==task_id)matched=title!=tasks.titles.end() && title->second==t.title;
+  if(!matched)return -1;
+ }
+ return tasks.available && it != tasks.completion.end() ? static_cast<int>(it->second) : -1;
+}
+
+SodProgression::Evidence Client::ReadSodProgression()
+{
+	return SodProgression::ReadEnabledGroupSlices(database, content_db, CharacterID());
+}
+
+int Client::GetUnderfootTier67Mask()
+{
+	if (!RuleB(Underfoot, EnableTier8Progression)) {
+		return UnderfootProgression::Complete;
+	}
+	const auto mask = UnderfootProgression::Mask(database, CharacterID());
+	return mask ? static_cast<int>(*mask) : -1;
+}
+
+bool Client::CanRequestUnderfootMission(uint32 task_id, const NPC *giver)
+{
+	const auto *mission = UnderfootProgression::Find(task_id);
+	return mission && giver && zone && zone->GetZoneID() == mission->zone &&
+		zone->GetInstanceID() == 0 && zone->GetInstanceVersion() == 0 &&
+		giver->GetNPCTypeID() == mission->giver && giver->GetSpawnPointID() == mission->spawn &&
+		UnderfootProgression::MayRequest(database, CharacterID(), *mission);
+}
+
+uint32 Client::GetSodVoidZone()
+{
+	const auto evidence = ReadSodProgression();
+	return evidence.available ? SodProgression::VoidZone(SodProgression::ProvenVoidStage(evidence)) : 0;
+}
+
+int Client::GetSodGroupThemeState(uint32 theme)
+{
+	const auto evidence = ReadSodProgression();
+	return evidence.available && theme < evidence.group.size() ? static_cast<int>(evidence.group[theme]) : -1;
+}
+
+int Client::GetSodJourneymanTierState(uint32 tier)
+{
+	return static_cast<int>(SodProgression::JourneymanTier(ReadSodProgression(), tier));
+}
+
+bool Client::CanAttendSodVoidGRaid(uint32 template_id)
+{
+	using namespace SodProgression;
+	if (!RuleB(SodProgression, EnableVoidGSlice) || !IsVoidGRaidTemplate(template_id)) return false;
+	if (template_id == TowerRaidTemplate) {
+		return KeyRingCheck(TowerKey) ||
+			GetInv().HasItem(TowerKey, 1, invWhereWorn | invWherePersonal | invWhereCursor) != INVALID_INDEX;
+	}
+	const auto evidence = ReadSodProgression();
+	return evidence.available && Korafax(evidence) == Credit::Complete;
+}
+
+bool Client::CanRequestSodVoidGRaid(uint32 template_id)
+{
+	using namespace SodProgression;
+	if (!zone || zone->GetZoneID() != DiscordZone || zone->GetInstanceVersion() != 0 ||
+		zone->GetInstanceID() || !CanAttendSodVoidGRaid(template_id)) return false;
+	if (template_id == KorafaxRaidTemplate) {
+		// The request chain is separate from the Kuua achievements and Void F.
+		const std::vector<uint32> required{304126003,304126004,304126005,304126006,
+			304126007,304126009,304126010,304126011,StardouserTask};
+		const auto history = ReadCommittedTasks(database, content_db, CharacterID(), required);
+		if (!history.available) return false;
+		for (const auto id : required) {
+			if (history.completion.at(id) != Credit::Complete) return false;
+		}
+		return true;
+	}
+	auto wins = database.QueryDatabase(fmt::format(
+		"SELECT COUNT(DISTINCT v.event_id) FROM sod_void_g_raid_victories v "
+		"JOIN sod_void_g_raid_events e USING (dz_uuid,template_id,event_id,instance_id) "
+		"WHERE v.character_id={} AND v.template_id={} AND v.event_id IN ({},{},{})", CharacterID(),
+		KorafaxRaidTemplate, KorafaxRaidEvents[0], KorafaxRaidEvents[1], KorafaxRaidEvents[2]));
+	return wins.Success() && wins.RowCount() == 1 &&
+		SharedTaskAdmission::Number(wins.begin()[0]) == KorafaxRaidEvents.size();
+}
+
+bool Client::CanEnterSodProgressionZone(uint32 destination, int version, uint32 instance, bool preflight)
+{
+	if (!SodProgression::IsSodZone(destination)) return true;
+	if (!SodProgression::AnyGroupSliceEnabled()) return false;
+	if (SodProgression::IsVoidGRaidZone(destination, version)) {
+		using namespace SodProgression;
+		const auto template_id = destination == DiscordZone ? KorafaxRaidTemplate : TowerRaidTemplate;
+		if ((!instance && !preflight) || !CanAttendSodVoidGRaid(template_id)) return false;
+		const auto* name = destination == DiscordZone ? KorafaxRaidName : TowerRaidName;
+		auto binding = content_db.QueryDatabase(fmt::format(
+			"SELECT COUNT(*) FROM dynamic_zone_templates "
+			"WHERE id={} AND zone_id={} AND zone_version={} AND BINARY name='{}'",
+			template_id, destination, version, name));
+		if (!binding.Success() || binding.RowCount() != 1 ||
+			SharedTaskAdmission::Number(binding.begin()[0]) != 1) return false;
+		auto row = database.QueryDatabase(fmt::format(
+			"SELECT COUNT(*) FROM dynamic_zones d JOIN instance_list i ON i.id=d.instance_id "
+			"JOIN dynamic_zone_members m ON m.dynamic_zone_id=d.id "
+			"WHERE d.type=1 AND d.uuid<>'' AND BINARY d.name='{}' AND i.zone={} AND i.version={} AND m.character_id={} "
+			"AND (i.never_expires=1 OR i.expire_at>UNIX_TIMESTAMP()) {}",
+			name, destination, version, CharacterID(), instance ? fmt::format("AND i.id={}",instance) : ""));
+		return row.Success() && row.RowCount() == 1 && SharedTaskAdmission::Number(row.begin()[0]) == 1;
+	}
+	if (instance || version>0) {
+		const auto occurrence=GetSharedTaskId();
+		return occurrence>0 && SodProgression::MissionEntry(database, content_db, CharacterID(),
+			static_cast<uint64_t>(occurrence), destination, version, instance, preflight);
+	}
+	if (version<0) return false;
+	if (destination==468) return RuleB(SodProgression, EnableOceangreenSlice) &&
+		SodProgression::BlackburrowAccess(database, content_db, CharacterID(), IsTaskActive(920181));
+	const auto evidence = ReadSodProgression();
+	if (!evidence.available) return false;
+	if (SodProgression::IsVoidZone(destination)) {
+		return destination <= SodProgression::VoidZone(SodProgression::ProvenVoidStage(evidence));
+	}
+	if (RuleB(SodProgression, EnableVoidFSlice) && SodProgression::IsVoidFPublicZone(destination)) {
+		return SodProgression::All(evidence.group) == SodProgression::Credit::Complete;
+	}
+ if (RuleB(SodProgression, EnableRatheSlice)) {
+  if (destination >= 475 && destination <= 477) return true;
+  // This batch binds the all-GROUP path only. Mixed group/raid evidence is
+  // sufficient for Void E, never for Korafax admission. No F/G credit here.
+  if (destination == 470) return SodProgression::All(evidence.group) == SodProgression::Credit::Complete;
+ }
+	if (RuleB(SodProgression,EnableFieldOfScaleSlice) && destination>=452 && destination<=455) return true;
+	if (RuleB(SodProgression, EnableKithicorSlice) && (destination==456 || destination==457)) return true;
+	return RuleB(SodProgression, EnableOceangreenSlice) &&
+		SodProgression::AllowsOceangreenSliceBase(evidence, destination);
+}
+
+bool Client::CanRequestSodTask(uint32 task_id, uint32 npc_type_id)
+{
+	using SodProgression::Credit;
+	if (task_id == SodProgression::StardouserTask) {
+		if (!zone || zone->GetZoneID() != SodProgression::DiscordZone || zone->GetInstanceID() ||
+			zone->GetInstanceVersion() != 0 || npc_type_id != 304126100 ||
+			!SodProgression::MayStartOrJoinTask(content_db, task_id)) return false;
+		const auto evidence = ReadSodProgression();
+		return evidence.available && SodProgression::Korafax(evidence) == Credit::Complete &&
+			GetSodTaskCompletionState(304126011) == static_cast<int>(Credit::Complete);
+	}
+	if (const auto* binding = SodProgression::FindVoidFTask(task_id)) {
+		if (!zone || zone->GetZoneID() != binding->source_zone || zone->GetInstanceID() ||
+			zone->GetInstanceVersion() != 0 || npc_type_id != binding->requester ||
+			!SodProgression::MayStartOrJoinTask(content_db, task_id)) return false;
+		const auto evidence = ReadSodProgression();
+		if (!evidence.available || SodProgression::All(evidence.group) != Credit::Complete) return false;
+		if (binding->source_zone != 470) {
+			return GetModCharacterFactionLevel(1209) >= RuleI(Faction, IndifferentlyFactionMinimum);
+		}
+		std::vector<uint32_t> prerequisites;
+		for (const auto& task : SodProgression::VoidFTasks) {
+			if (SodProgression::IsVoidFPrerequisite(task.id, task_id)) prerequisites.push_back(task.id);
+		}
+		if (prerequisites.empty()) return true;
+		const auto history = SodProgression::ReadCommittedTasks(database, content_db, CharacterID(), prerequisites);
+		if (!history.available) return false;
+		for (const auto id : prerequisites) {
+			if (history.completion.at(id) != Credit::Complete) return false;
+		}
+		return true;
+	}
+ if (SodProgression::IsRatheTask(task_id)) {
+  if (!RuleB(SodProgression, EnableRatheSlice) || !zone || zone->GetZoneID() != 476 ||
+      zone->GetInstanceID() || zone->GetInstanceVersion() ||
+      !SodProgression::MayStartOrJoinTask(content_db, task_id)) return false;
+  uint32 giver = 0;
+  std::vector<uint32> prerequisites;
+  switch (task_id) {
+  case 920216: giver = 476122; break;
+  case 920217: giver = 476115; break;
+  case 920218: giver = 476115; prerequisites = {920217}; break;
+  case 920219: giver = 476115; prerequisites = {920218}; break;
+  // Direct Jan2009 requester report permits these after Find Your Allies.
+  // Coordinator accepted this contemporaneous interpretation for this batch.
+  case 920220: case 920221: giver = 476110; prerequisites = {920217}; break;
+  case 920222: giver = 476110; prerequisites = {920220,920221}; break;
+  default: return false;
+  }
+  if (npc_type_id != giver || !entity_list.GetNPCByNPCTypeID(giver)) return false;
+  if (prerequisites.empty()) return true;
+  const auto history = SodProgression::ReadCommittedTasks(database, content_db, CharacterID(), prerequisites);
+  if (!history.available) return false;
+  for (const auto id : prerequisites) {
+   const auto title = history.titles.find(id), title_end = history.titles.end();
+   const auto credit = history.completion.find(id);
+   if (credit == history.completion.end() || credit->second != Credit::Complete || title == title_end) return false;
+   bool matched = false;
+   for (const auto& task : SodProgression::RatheTasks) if (task.id == id) matched = title->second == task.title;
+   if (!matched) return false;
+  }
+  return true;
+ }
+ if(SodProgression::IsFieldOfScaleTask(task_id)) {
+  if(!RuleB(SodProgression,EnableFieldOfScaleSlice) || !zone || zone->GetZoneID()!=452 || zone->GetInstanceID()!=0 || zone->GetInstanceVersion()!=0 || !SodProgression::MayStartOrJoinTask(content_db,task_id))return false;
+  bool giver_ok=false;std::vector<uint32_t> prerequisites;
+  switch(task_id) {
+  case 920197: giver_ok=(npc_type_id==452108); prerequisites={};break;
+  case 920198: giver_ok=(npc_type_id==452108); prerequisites={};break;
+  case 920199: giver_ok=(npc_type_id==452150); prerequisites={};break;
+  case 920200: giver_ok=(npc_type_id==452079 || npc_type_id==452108 || npc_type_id==452121 || npc_type_id==452133 || npc_type_id==452147 || npc_type_id==452150); prerequisites={};break;
+  case 920201: giver_ok=(npc_type_id==452079 || npc_type_id==452108 || npc_type_id==452121 || npc_type_id==452133 || npc_type_id==452147 || npc_type_id==452150); prerequisites={};break;
+  case 920202: giver_ok=(npc_type_id==452079 || npc_type_id==452108 || npc_type_id==452121 || npc_type_id==452133 || npc_type_id==452147 || npc_type_id==452150); prerequisites={};break;
+  case 920203: giver_ok=(npc_type_id==452079 || npc_type_id==452108 || npc_type_id==452121 || npc_type_id==452133 || npc_type_id==452147 || npc_type_id==452150); prerequisites={};break;
+  case 920204: giver_ok=(npc_type_id==452079); prerequisites={};break;
+  case 920205: giver_ok=(npc_type_id==452150); prerequisites={};break;
+  case 920206: giver_ok=(npc_type_id==452150); prerequisites={};break;
+  case 920207: giver_ok=(npc_type_id==452150); prerequisites={};break;
+  case 920208: giver_ok=(npc_type_id==452150); prerequisites={};break;
+  case 920209: giver_ok=(npc_type_id==452147); prerequisites={};break;
+  case 920210: giver_ok=(npc_type_id==452147); prerequisites={920209};break;
+  case 920211: giver_ok=(npc_type_id==452147); prerequisites={920209,920210};break;
+  case 920212: giver_ok=(npc_type_id==452147); prerequisites={920209,920210,920211};break;
+  case 920213: giver_ok=(npc_type_id==452147); prerequisites={920209,920210,920211,920212};break;
+  case 920214: giver_ok=(npc_type_id==452147); prerequisites={920209,920210,920211,920212,920213};break;
+  case 920215: giver_ok=(npc_type_id==452147); prerequisites={920209,920210,920211,920212,920213,920214};break;
+  default:return false;
+  }
+  if(!giver_ok || !entity_list.GetNPCByNPCTypeID(npc_type_id))return false;
+  if((task_id==920205 || task_id==920206 || task_id==920207 || task_id==920208) && !IsTaskActive(920199))return false;
+  if(task_id>=920209 && task_id<=920215) {
+   std::vector<uint32_t> ids;
+   for(const auto& t:SodProgression::FieldOfScaleTasks)ids.push_back(t.id);
+   const auto h=SodProgression::ReadCommittedTasks(database,content_db,CharacterID(),ids);
+   if(!h.available)return false;
+   for(const auto& t:SodProgression::FieldOfScaleTasks) {
+    const auto title=h.titles.find(t.id);const auto credit=h.completion.find(t.id);
+    if(title==h.titles.end() || title->second!=t.title || credit==h.completion.end())return false;
+   }
+   std::array<Credit,8> completed{};unsigned index=0;
+   for(const auto& t:SodProgression::FieldOfScaleAudienceTasks)completed[index++]=h.completion.at(t.id);
+   if(!SodProgression::FieldOfScaleAudienceReady(completed))return false;
+   for(const auto id:prerequisites)if(h.completion.at(id)!=Credit::Complete)return false;
+   if(task_id>=920211) {
+    bool all_group=true;
+    for(const auto& t:SodProgression::FieldOfScaleGroupTasks)
+     if(h.completion.at(t.id)!=Credit::Complete)all_group=false;
+    if(h.completion.at(task_id)==Credit::Complete && !all_group)return false;
+   }
+   return true;
+  }
+  if(prerequisites.empty())return true;
+  const auto h=SodProgression::ReadCommittedTasks(database,content_db,CharacterID(),prerequisites);
+  if(!h.available)return false;
+  for(const auto id:prerequisites) {
+   const auto credit=h.completion.find(id),dummy=h.completion.end();
+   if(credit==dummy || credit->second!=Credit::Complete)return false;
+   const auto title=h.titles.find(id);
+   bool matched=false;
+   for(const auto& t:SodProgression::FieldOfScaleTasks)if(t.id==id)matched=title!=h.titles.end() && title->second==t.title;
+   if(!matched)return false;
+  }
+  return true;
+ }
+	if (SodProgression::IsKithicorTask(task_id)) {
+		if (!RuleB(SodProgression, EnableKithicorSlice) || !zone || zone->GetZoneID()!=456 ||
+			zone->GetInstanceID()!=0 || zone->GetInstanceVersion()!=0 ||
+			!SodProgression::MayStartOrJoinTask(content_db, task_id)) return false;
+		uint32 giver = 0;
+		std::vector<uint32_t> prerequisites;
+		switch (task_id) {
+		case 920191: giver=456178; break;
+		case 920192: giver=456174; prerequisites={920194,920195}; break;
+		case 920193: giver=456171; prerequisites={920194,920195}; break;
+		case 920194: giver=456172; break;
+		case 920195: giver=456171; prerequisites={920194}; break;
+		case 920196: giver=456175; break;
+		default: return false;
+		}
+		if (npc_type_id!=giver) return false;
+		auto* npc=entity_list.GetNPCByNPCTypeID(giver);
+		if (!npc) return false;
+		// Native faction includes EQUIPPED item modifiers. Vengeance's Kindly
+		// threshold has period corroboration; no inventory-possession shortcut.
+		const auto faction=GetFactionLevel(CharacterID(),giver,GetFactionRace(),GetClass(),GetDeity(),npc->GetPrimaryFaction(),npc);
+		if (faction > (task_id==920195 ? FACTION_KINDLY : FACTION_AMIABLY)) return false;
+		if (prerequisites.empty()) return true;
+		const auto history=SodProgression::ReadCommittedTasks(database,content_db,CharacterID(),prerequisites);
+		if (!history.available) return false;
+		for (const auto prerequisite:prerequisites) {
+			const auto it=history.completion.find(prerequisite);
+			if (it==history.completion.end() || it->second!=Credit::Complete) return false;
+		}
+		return true;
+	}
+	if (!SodProgression::IsOceangreenRequest(task_id)) return true;
+	if (!RuleB(SodProgression, EnableOceangreenSlice) || !zone) return false;
+	if (!SodProgression::MayStartOrJoinTask(content_db, task_id)) return false;
+	uint32 giver = 0;
+	uint32 giver_zone = 466;
+	std::vector<uint32_t> prerequisites;
+	switch (task_id) {
+	case 920175: giver = 466141; prerequisites = {920175,920176}; break;
+	case 920176: giver = 466141; prerequisites = {920175}; break;
+	case 920177: giver = 466035; prerequisites = {920175,920176}; break;
+	case 920178: giver = 466035; prerequisites = {920177}; break;
+	case 920179: giver = 466035; prerequisites = {920178}; break;
+	case 920180: giver = 466160; prerequisites = {920183}; break;
+	case 920181: giver = 466154; break;
+	case 920182: giver = 466157; break;
+	case 920183: giver = 466160; prerequisites = {920181,920190,920182}; break;
+	case 920184: giver = 467066; giver_zone = 467; break;
+	case 920185: giver = 467066; giver_zone = 467; prerequisites = {920184}; break;
+	case 920186: giver = 467066; giver_zone = 467; prerequisites = {920185}; break;
+	case 920187: giver = 467069; giver_zone = 467; prerequisites = {920184,920185,920186}; break;
+	case 920190: giver = 466155; break;
+	default: return false; // requester/raid contracts not yet bound by this packet
+	}
+	if (npc_type_id != giver || zone->GetZoneID() != giver_zone) return false;
+	if (prerequisites.empty()) return true;
+	const auto tasks = SodProgression::ReadCommittedTasks(database, content_db, CharacterID(), prerequisites);
+	if (!tasks.available) return false;
+	if (task_id == 920175) {
+		// Both Sergeant tasks become repeatable after the second is complete.
+		return tasks.completion.at(920175) == Credit::Incomplete ||
+			(tasks.completion.at(920175) == Credit::Complete && tasks.completion.at(920176) == Credit::Complete);
+	}
+	for (const auto prerequisite : prerequisites) {
+		const auto it = tasks.completion.find(prerequisite);
+		if (it == tasks.completion.end() || it->second != Credit::Complete) return false;
+	}
+	return true;
+}
 
 #include "../common/repositories/character_peqzone_flags_repository.h"
 #include "../common/repositories/zone_flags_repository.h"

@@ -18,6 +18,7 @@
 #include "../common/repositories/shared_task_dynamic_zones_repository.h"
 #include "../common/dodh_bellfast_admission.h"
 #include "../common/dodh_longshadow_admission.h"
+#include "../common/sod_task_activation.h"
 #include <algorithm>
 #include <ctime>
 
@@ -60,6 +61,11 @@ void SharedTaskManager::AttemptSharedTaskCreation(
 	auto request = SharedTask::GetRequestCharacters(*m_database, requested_character_id);
 	if (!CanRequestSharedTask(task.id, request)) {
 		LogTasksDetail("Shared task validation failed");
+		return;
+	}
+	// SoD progression activation for the new shared run. Fails closed while
+	// the matching SodProgression rule is off.
+	if (!SodProgression::MayStartOrJoinTask(*m_content_database, task.id, true)) {
 		return;
 	}
 
@@ -1376,6 +1382,15 @@ bool SharedTaskManager::CanRequestSharedTask(uint32_t task_id, const SharedTaskR
 	if (task.id == 0) {
 		return false;
 	}
+	// SoD activation applies to every NEW shared admission. Fails closed while
+	// the matching SodProgression rule is off.
+	if (!SodProgression::MayStartOrJoinTask(*m_content_database, task_id, true)) {
+		return false;
+	}
+	if (SodProgression::FindVoidFTask(task_id) &&
+		request.group_type == SharedTaskRequestGroupType::Raid) {
+		return false;
+	}
 
 	// Authored Depths of Darkhollow earned prerequisites. These gates only
 	// deny: a missing task, faction row, completion archive or unreadable
@@ -1500,6 +1515,12 @@ bool SharedTaskManager::CanRequestSharedTask(uint32_t task_id, const SharedTaskR
 
 bool SharedTaskManager::CanAddPlayer(SharedTask *s, uint32_t character_id, std::string player_name, bool accepted)
 {
+	// SoD activation applies to every NEW membership add; earned completions and
+	// existing members are never re-validated here. Fails closed while the
+	// matching SodProgression rule is off.
+	if (!SodProgression::MayStartOrJoinTask(*m_content_database, s->GetTaskData().id, true)) {
+		return false;
+	}
 	if (s->GetTaskData().id == VergalidMission::End) {
 		if (s->dynamic_zone_ids.size() != 1) return false;
 		auto* dz = DynamicZone::FindDynamicZoneByID(s->dynamic_zone_ids.front());

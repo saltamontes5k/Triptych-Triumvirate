@@ -91,6 +91,8 @@ extern volatile bool RunLoops;
 #include "../common/zone_store.h"
 #include "../common/skill_caps.h"
 #include "client.h"
+#include "../common/shared_task_admission.h"
+#include "rof_tier_one_raid.h"
 #include "nms_vault.h"
 #include "nms_craft_hoard.h"
 #include "nms_window.h"
@@ -9403,6 +9405,120 @@ void Client::ProcessAlternateCurrencyQueue() {
 
 		alternate_currency_queued_operations.pop();
 	}
+}
+
+// RoF raid victory receipts. The receipt row is the authority: it is written by
+// the raid script when the event is won and paid here exactly once. The wallet
+// is whichever alternate-currency table this fork loaded the client's map from
+// (Custom:EnableAccountAltCurrency chooses account vs character scope).
+bool Client::ClaimRofTierOneRaidVictory(uint32 template_id)
+{
+	if (template_id < 921100 || template_id > 921103) {
+		return false;
+	}
+	return ClaimRofRaidCurrency(27, "rof_tier_one_raid_victories", "template_id", template_id);
+}
+
+bool Client::ClaimRofTierTwoRaidVictory(uint32 event_id)
+{
+	if (!RofTierOneRaid::FindHigherTierEvent(event_id, 2)) {
+		return false;
+	}
+	return ClaimRofRaidCurrency(28, "rof_tier_two_raid_victories", "event_id", event_id);
+}
+
+bool Client::ClaimRofTierThreeRaidVictory(uint32 event_id)
+{
+	const auto *raid = RofTierOneRaid::FindHigherTierEvent(event_id, 3);
+	return raid && ClaimRofRaidCurrency(29, raid->VictoryTable(), "event_id", event_id);
+}
+
+bool Client::ClaimCorruptedTovRaidVictory(uint32 event_id)
+{
+	if (event_id != 304125013) {
+		return false;
+	}
+	return ClaimRofRaidCurrency(28, "rof_corrupted_tov_raid_victories", "event_id", event_id);
+}
+
+bool Client::ClaimRofRaidCurrency(uint32 currency_id, const char *table, const char *selector, uint32 id)
+{
+	constexpr uint32 reward = 10;
+	if (!alternate_currency_loaded || !zone ||
+		!zone->DoesAlternateCurrencyExist(currency_id) || m_rof_raid_claim_rejected ||
+		!database.TransactionBeginStrict().Success()) {
+		return false;
+	}
+
+	const auto rollback = []() {
+		database.TransactionRollbackStrict();
+		return false;
+	};
+
+	const bool account_wallet  = RuleB(Custom, EnableAccountAltCurrency);
+	const auto wallet_table    = account_wallet ? "account_alt_currency" : "character_alt_currency";
+	const auto wallet_owner    = account_wallet ? "account_id" : "char_id";
+	const auto wallet_owner_id = account_wallet ? AccountID() : CharacterID();
+
+	auto receipts = database.QueryDatabase(fmt::format(
+		"SELECT granted_at FROM {} WHERE character_id={} AND {}={} FOR UPDATE",
+		table, CharacterID(), selector, id));
+	if (!receipts.Success() || !receipts.RowCount()) {
+		return rollback();
+	}
+
+	uint64 pending = 0;
+	for (auto row = receipts.begin(); row != receipts.end(); ++row) {
+		const auto granted_at = SharedTaskAdmission::Number(row[0]);
+		if (!granted_at) {
+			return rollback();
+		}
+		pending += *granted_at == 0;
+	}
+	if (!pending) {
+		database.TransactionRollbackStrict();
+		return true;
+	}
+	if (!database.QueryDatabase(fmt::format(
+		"INSERT INTO {0} ({1},currency_id,amount) VALUES ({2},{3},0) "
+		"ON DUPLICATE KEY UPDATE {1}={1}", wallet_table, wallet_owner, wallet_owner_id, currency_id)).Success()) {
+		return rollback();
+	}
+
+	auto wallet = database.QueryDatabase(fmt::format(
+		"SELECT amount FROM {} WHERE {}={} AND currency_id={} FOR UPDATE",
+		wallet_table, wallet_owner, wallet_owner_id, currency_id));
+	if (!wallet.Success() || wallet.RowCount() != 1) {
+		return rollback();
+	}
+	const auto balance = SharedTaskAdmission::Number(wallet.begin()[0]);
+	const auto amount  = pending * reward;
+	if (!balance || *balance != GetAlternateCurrencyValue(currency_id) || *balance + amount > INT32_MAX) {
+		return rollback();
+	}
+	const auto next = static_cast<uint32>(*balance + amount);
+	const auto paid = database.QueryDatabase(fmt::format(
+		"UPDATE {} SET amount={} WHERE {}={} AND currency_id={} AND amount={}",
+		wallet_table, next, wallet_owner, wallet_owner_id, currency_id, *balance));
+	const auto marked = database.QueryDatabase(fmt::format(
+		"UPDATE {} SET granted_at=UNIX_TIMESTAMP() WHERE character_id={} AND {}={} AND granted_at=0",
+		table, CharacterID(), selector, id));
+	if (!paid.Success() || paid.RowsAffected() != 1 || !marked.Success() || marked.RowsAffected() != pending) {
+		return rollback();
+	}
+	if (!database.TransactionCommitStrict().Success()) {
+		// If the commit acknowledgement was lost, reconnect before touching this
+		// wallet again so the in-memory balance cannot double-credit the receipt.
+		m_rof_raid_claim_rejected = true;
+		return rollback();
+	}
+
+	alternate_currency[currency_id] = next;
+	SendAlternateCurrencyValue(currency_id);
+	if (parse->PlayerHasQuestSub(EVENT_ALT_CURRENCY_GAIN)) {
+		parse->EventPlayer(EVENT_ALT_CURRENCY_GAIN, this, fmt::format("{} {} {}", currency_id, amount, next), 0);
+	}
+	return true;
 }
 
 void Client::OpenLFGuildWindow()

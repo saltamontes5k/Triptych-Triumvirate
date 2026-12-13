@@ -13,6 +13,8 @@
 #include "../common/shared_tasks.h"
 #include "../common/dodh_bellfast_admission.h"
 #include "../common/dodh_longshadow_admission.h"
+#include "sod_progression.h"
+#include "../common/underfoot_progression.h"
 #include "worldserver.h"
 #include "dynamic_zone.h"
 #include "string_ids.h"
@@ -3069,6 +3071,29 @@ void ClientTaskState::AcceptNewTask(
 		return;
 	}
 
+	// SoD progression activation applies to every NEW request or admission,
+	// never to an earned completion or existing membership reload. Fails closed
+	// while the matching SodProgression rule is off.
+	if (!SodProgression::MayStartOrJoinTask(content_db, task_id)) {
+		return;
+	}
+
+	// Recheck the original requester's durable prerequisites before any shared
+	// request is sent to World. World-confirmed participant delivery
+	// deliberately does not inherit requester-only requirements.
+	if (SodProgression::IsSodRequest(task_id) &&
+		!(client->m_requesting_shared_task && task->type == TaskType::Shared)) {
+		auto *giver = entity_list.GetNPCByID(npc_entity_id);
+		if (!giver || !client->CanRequestSodTask(task_id, giver->GetNPCTypeID())) {
+			return;
+		}
+	}
+	if (RuleB(Underfoot, EnableTier8Progression) && UnderfootProgression::Find(task_id) &&
+		!client->m_requesting_shared_task &&
+		!client->CanRequestUnderfootMission(task_id, entity_list.GetNPCByID(npc_entity_id))) {
+		return;
+	}
+
 	if (
 		task->reward_method == METHODSELECT &&
 		task->type == TaskType::Shared &&
@@ -3684,18 +3709,27 @@ bool ClientTaskState::CanAcceptNewTask(Client* client, int task_id, int npc_enti
 		return false;
 	}
 
-	NPC* npc = entity_list.GetID(it->npc_entity_id)->CastToNPC();
-	if (!npc) // client window disappears in this case
+	// Client::TaskSelector legitimately issues self-sourced item/loot offers.
+	// Resolve the entity before inspecting its type: a despawned NPC must not
+	// be dereferenced, and a Client must never be downcast to NPC.
+	Mob* giver = entity_list.GetMob(it->npc_entity_id);
+	if (!giver || (!giver->IsNPC() && giver != client))
 	{
-		LogTasks("Client [{}] accepted task [{}] from missing npc", client->GetName(), task_id);
+		LogTasks("Client [{}] accepted task [{}] from missing or invalid giver", client->GetName(), task_id);
 		return false;
 	}
 
-	auto dist = npc->CalculateDistance(client->GetX(), client->GetY(), client->GetZ());
+	if (SodProgression::IsSodRequest(task_id) &&
+		(!giver->IsNPC() || !client->CanRequestSodTask(task_id, giver->GetNPCTypeID()))) return false;
+
+	if (RuleB(Underfoot, EnableTier8Progression) && UnderfootProgression::Find(task_id) &&
+		(!giver->IsNPC() || !client->CanRequestUnderfootMission(task_id, giver->CastToNPC()))) return false;
+
+	auto dist = giver->CalculateDistance(client->GetX(), client->GetY(), client->GetZ());
 	if (dist > MAX_TASK_SELECT_DISTANCE)
 	{
 		LogTasks("Client [{}] accepted task [{}] from npc [{}] out of range [{}]",
-			client->GetName(), task_id, npc->GetCleanName(), dist);
+			client->GetName(), task_id, giver->GetCleanName(), dist);
 		return false;
 	}
 

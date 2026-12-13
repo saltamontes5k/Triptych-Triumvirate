@@ -71,6 +71,7 @@ namespace EQ
 #include "../common/eq_packet.h"
 #include "../common/linked_list.h"
 #include "../common/extprofile.h"
+#include "../common/sod_progression.h"
 #include "../common/races.h"
 #include "../common/seperator.h"
 #include "../common/inventory_profile.h"
@@ -1933,6 +1934,20 @@ public:
 	inline bool IsTaskEnabled(int task_id) {
 		return task_state != nullptr && task_state->IsTaskEnabled(task_id);
 	}
+
+	// SoD progression runtime (common/sod_progression.h, zone/sod_progression.h).
+	// Every entry point fails closed while its SodProgression rule is off.
+	int GetSodTaskCompletionState(uint32 task_id);
+	SodProgression::Evidence ReadSodProgression();
+	uint32 GetSodVoidZone();
+	int GetSodGroupThemeState(uint32 theme);
+	int GetSodJourneymanTierState(uint32 tier);
+	bool CanAttendSodVoidGRaid(uint32 template_id);
+	bool CanRequestSodVoidGRaid(uint32 template_id);
+	bool CanEnterSodProgressionZone(uint32 destination, int version, uint32 instance, bool preflight);
+	bool CanRequestSodTask(uint32 task_id, uint32 npc_type_id);
+	int GetUnderfootTier67Mask();
+	bool CanRequestUnderfootMission(uint32 task_id, const NPC *giver);
 	inline void ProcessTaskProximities(float x, float y, float z)
 	{
 		if (task_state) {
@@ -2250,6 +2265,15 @@ public:
 	void SendAlternateCurrencyValue(uint32 currency_id, bool send_if_null = true);
 	uint32 GetAlternateCurrencyValue(uint32 currency_id) const;
 	void ProcessAlternateCurrencyQueue();
+
+	// RoF raid victory receipts (zone/rof_tier_one_raid.h). The receipt tables
+	// already exist empty; each call validates the receipt and credits the
+	// alternate currency once inside a single database transaction.
+	bool ClaimRofTierOneRaidVictory(uint32 template_id);
+	bool ClaimRofTierTwoRaidVictory(uint32 event_id);
+	bool ClaimRofTierThreeRaidVictory(uint32 event_id);
+	bool ClaimCorruptedTovRaidVictory(uint32 event_id);
+	bool ClaimRofRaidCurrency(uint32 currency_id, const char *table, const char *selector, uint32 id);
 	void OpenLFGuildWindow();
 	void HandleLFGuildResponse(ServerPacket *pack);
 	void SendLFGuildStatus();
@@ -2971,6 +2995,10 @@ private:
 	bool alternate_currency_loaded;
 	std::map<uint32, uint32> alternate_currency;
 	std::queue<std::pair<uint32, int32>> alternate_currency_queued_operations;
+
+	// Set after a raid-receipt claim loses its commit acknowledgement: the wallet
+	// may already be persisted, so refuse further receipt claims until reconnect.
+	bool m_rof_raid_claim_rejected = false;
 
 	//Connecting debug code.
 	enum { //connecting states, used for debugging only

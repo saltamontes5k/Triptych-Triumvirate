@@ -349,3 +349,10 @@ rewards are now latently imported too — 10 instance-version zone rows (v20), 1
 activation rows (549 hunter actors, 336 loot tables, 473 spawnentry updates, 356 criteria retargets,
 travel/zone-unlock updates) and the Banestrike AA work are recorded as flip-time items in
 `reference/phase4c_hot_hunter_manifest.json` and the flip checklist.
+
+**Phase 2/3 runtime (2026-12-12)**: upstream's SoD progression runtime has been ported into this
+tree and deployed with every rule off; the upstream Void F/G quest modules are staged and synced,
+and the raid-receipt claim path compiles and is bound. Activation is deliberately deferred until
+the six `SodProgression:*` slices are enabled together, the v548 tasks are enabled, the raid
+`record_*` procedures are added, and the upstream versioned zone scripts are merged. See
+`docs/sod-vfg-runtime-port.md`.
