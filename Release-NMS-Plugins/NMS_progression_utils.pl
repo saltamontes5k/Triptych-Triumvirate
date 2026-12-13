@@ -1332,13 +1332,29 @@ sub MemoryHail {
         }
     }
 
-    plugin::SetSubflag($client, $flag_stage, $flag_name);
+    # SetSubflag only speaks when the stored value changes, so a player who
+    # already carries this memory gets no reaction from the bird at all --
+    # exactly what a working first-hail and a broken NPC both look like.
+    # Remember whether it was already known and answer the hail either way.
+    my $already_known = plugin::GetSubflag($client, $flag_stage, $flag_name) ? 1 : 0;
+
+    my $written = plugin::SetSubflag($client, $flag_stage, $flag_name);
 
     # Optional second flag pair (e.g. Tunat`Muram opens both OoW and DoD on one hail)
     my $flag_stage_2 = $npc->GetEntityVariable("Stage-Name-2");
     my $flag_name_2  = $npc->GetEntityVariable("Flag-Name-2");
     if (defined $flag_stage_2 && defined $flag_name_2 && $flag_stage_2 ne '' && $flag_name_2 ne '') {
         plugin::SetSubflag($client, $flag_stage_2, $flag_name_2);
+    }
+
+    if ($written) {
+        my $who = $client->GetCleanName();
+        my $display = $MEMORY_CAPSTONES{lc($flag_name)} || $flag_name;
+        if ($already_known) {
+            quest::say("A little bird already carries the memory of $display for you, $who.");
+        } else {
+            quest::say("A little bird has tucked the memory of $display beneath its wing, $who. It is yours to keep.");
+        }
     }
 
     if (lc($flag_name) eq 'lord nagafen' && $client->IsTaskActivityActive(4, 5)) {
