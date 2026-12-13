@@ -42,7 +42,9 @@ bool Zone::SpawnWaypointNPC()
 #define WAYPOINT_NPC_ID 26999
 
 	auto waypoint = WaypointGetSpawn(short_name);
-	auto present = entity_list.GetNPCByID(26999);
+	// entity IDs are the 1..1500 pool from EntityList, so GetNPCByID(26999) can never
+	// find this NPC; look it up by npc type instead or every reload stacks a copy.
+	auto present = entity_list.GetNPCByNPCTypeID(WAYPOINT_NPC_ID);
 
 	if (!waypoint)
 	{

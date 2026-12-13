@@ -574,12 +574,14 @@ bool ZoneDatabase::PopulateZoneSpawnList(uint32 zoneid, LinkedList<Spawn2*> &spa
 
 	NPC::SpawnZoneController();
 
+	// Spawn the Magic Map waypoint before the zone-state resume path returns. A zone
+	// that saved state used to skip this call, so its #TPTriggerN never came back.
+	zone->SpawnWaypointNPC();
+
 	if (RuleB(Zone, StateSavingOnShutdown) && zone->LoadZoneState(spawn_times, disabled_spawns)) {
 		LogZoneState("Loaded zone state for zone [{}] instance_id [{}]", zone_name, zone->GetInstanceID());
 		return true;
 	}
-
-	zone->SpawnWaypointNPC();
 
 	// normal spawn2 loading
 	for (auto &s: spawns) {
