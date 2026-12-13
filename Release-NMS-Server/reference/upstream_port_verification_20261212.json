@@ -14,7 +14,8 @@
     554,
     555,
     556,
-    557
+    557,
+    558
   ],
   "live_db": {
     "engine_version": 9332,
@@ -130,7 +131,7 @@
     "latent RoF2 reachability (by design dormant)",
     "Phase 2/3 runtime consumers (upstream C++/quests not in the database package)"
   ],
-  "latest_gate": 557,
+  "latest_gate": 558,
   "runtime_ports": [
     {
       "feature": "guild banners (Phase 5)",
@@ -233,6 +234,16 @@
         "task_system": "task list loads and #task show works; task-selector offer smoke was inconclusive because the chosen givers are level-gated"
       },
       "health_check": "all v545-v557 assertions pass"
+    },
+    "sod_fg_activation": {
+      "version": 558,
+      "change": "restored the EQS custom Kithicor group tasks 303010-303012 (the ones the quest tree and chain flags use), disabled the unused upstream twins 920191-920193, repointed TaskComplete criteria and Kithicor task sets",
+      "live_verification": {
+        "giver_chain": "Lanys/Barvian/Firiona assigned and completed 303010/303011/303012; the SoD progression flag kithicor-group was written",
+        "non_gm_access": "thevoidf (464), thevoidg (465), discord (470) transitions allowed; discordtower (471) allowed with a carried Tower Key",
+        "health_check": "all v545-v558 assertions pass"
+      },
+      "note": "SQL-only change; no bounce was needed. Already-running zones require #task reloadall (done via probe) or the next boot."
     }
   },
   "followups": [

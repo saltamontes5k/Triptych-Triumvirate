@@ -382,3 +382,10 @@ Void F/G slices are enabled (`rule_values` true); Oceangreen/Field of Scale/Rath
 because their requesters and phase machines are not ported. Void F/G stay closed until all four
 group slices read complete. Kithicor's custom EQS missions are unaffected; the upstream Kithicor
 requesters are absent from this tree.
+
+**Phase 0 correction (2026-12-12, v558)**: the dedupe chose the upstream 920191-920193
+twins as canonical for the Kithicor group tasks, but the EQS quest tree
+(`NMS_sod_utils.pl` SOD_OFFERS/chain flags) assigns `303010-303012`. That left the
+Kithicor theme uncompletable and Void F/G unreachable. v558 restores `303010-303012` as the
+canonical rows, disables the unused twins, and points the TaskComplete criteria and Kithicor
+task sets at the canonical ids. No other dedupe decision changes.

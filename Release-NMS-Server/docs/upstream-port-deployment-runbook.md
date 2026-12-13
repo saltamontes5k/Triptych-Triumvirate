@@ -1,9 +1,9 @@
 # Upstream content port — maintenance-window deployment runbook
 
 State as of 2026-12-12: all database content for the upstream port is **already applied** to the
-live `peq` database out of band, verified, and committed. The checked-in gate is **557** while the
+live `peq` database out of band, verified, and committed. The checked-in gate is **558** while the
 database still reports `custom_version = 544`; the next boot of a rebuilt `world.exe` walks the
-new manifest entries, sees every check already satisfied, skips the SQL, and stamps 557.
+new manifest entries, sees every check already satisfied, skips the SQL, and stamps 558.
 
 This runbook is the owed deployment step. It requires a maintenance window and the maintainer's
 go-ahead; nothing here may be run while players are online.
@@ -55,7 +55,7 @@ entries as `ok` and applies nothing (the checks are satisfied). It is safe to ru
 `start-servers.bat`. In the world log confirm:
 
 - lines for versions 545–553 show the entries as already up to date (no `missing`),
-- `db_version.custom_version = 557`.
+- `db_version.custom_version = 558`.
 - no migration error lines.
 
 ## 4. Rebuild shared memory
@@ -77,7 +77,7 @@ Zones are launched by `start-servers.bat` via eqlaunch. Check:
 ## 6. Post-deploy SQL verification
 
 ```sql
-SELECT version, custom_version FROM db_version;                     -- 9332, 557
+SELECT version, custom_version FROM db_version;                     -- 9332, 558
 SELECT COUNT(*) FROM items WHERE itemtype=66;                        -- 389
 SELECT COUNT(*) FROM achievement_criteria
  WHERE id BETWEEN 304099400 AND 304099733;                           -- 334
@@ -201,3 +201,23 @@ stamped **557** and loaded the v557 slice activation. Verified live:
 - SodProgression slices now true: EnableKithicorSlice, EnableVoidFSlice, EnableVoidGSlice.
   Oceangreen/FieldOfScale/Rathe remain false; Void F/G stay closed until all group slices
   complete, by design.
+
+
+## 13. Void F/G opening (2026-12-12, v558, no bounce)
+
+The last blocker to Void F/G was a Phase 0 dedupe mistake, not missing runtime: v545 disabled the
+EQS custom Kithicor group tasks `303010-303012` in favour of the unused upstream `920191-920193`
+twins, but the quest tree and SoD chain flags use the custom ids. v558 restored the custom tasks,
+retired the twins, and repointed the TaskComplete criteria and Kithicor task sets.
+
+Applied and verified live without a restart:
+- `#task reloadall` in the running zones loaded the restored tasks (new zones load them at boot).
+- Probe giver chain: Lanys, Commander Barvian and Firiona offered and assigned 303010/303011/303012;
+  completing them wrote the SoD `kithicor-group` progression flag.
+- With the complete earned chain flags, non-GM zone transitions to thevoidf (464), thevoidg (465),
+  discord (470) and -- carrying a Tower Key -- discordtower (471) all succeeded.
+- Health check: all v545-v558 assertions pass.
+
+Note: the keyring copy of the Tower Key does not satisfy `SodCitadelAccess`; the key must be in the
+carried inventory. Upstream `SodProgression` slices stay armed; the live EQS SoD path is the custom
+task chain.

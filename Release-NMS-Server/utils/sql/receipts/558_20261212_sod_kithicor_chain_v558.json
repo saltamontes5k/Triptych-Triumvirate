@@ -1,0 +1,30 @@
+{
+  "version": 558,
+  "description": "20261212_sod_kithicor_chain_v558",
+  "applied_at": "2026-12-12T20:58:00-05:00",
+  "db_stamp_at_apply": 557,
+  "source": "NMS_sod_utils.pl (SOD_TASK_FLAG/SOD_CHAIN_TASKS kithicor-group) and the v545 dedupe worklist",
+  "forward_sha256": "f184b60d8b287a8cc9392f4d1d380b65091842a1c9efba442e0c9be131166d23",
+  "rollback_sha256": "67ea55f1a137ddcc4318526b02aff4ad57dd517ee193f8e940ed7e14b3a0b1ba",
+  "changes": {
+    "tasks_enabled": 3,
+    "tasks_disabled": 3,
+    "criteria_repointed": 3,
+    "taskset_rows": 3
+  },
+  "verification_result": {
+    "custom_tasks_enabled": 3,
+    "upstream_twins_disabled": 3,
+    "criteria_targets": "303010/303011/303012",
+    "live_giver_chain": "after #task reloadall in oldkithicor, Lanys/Barvian/Firiona offered and assigned 303010/303011/303012; #task complete on each fired the SoD progression flag (bucket gained kithicor-group)",
+    "non_gm_gates": "with the full earned chain flags, non-GM zone transitions to thevoidf (464), thevoidg (465) and discord (470) succeeded; discordtower (471) succeeded once a Tower Key was carried in the inventory (the keyring copy alone does not count for SodCitadelAccess)",
+    "health_check": "all v545-v558 assertions pass",
+    "zones_need_reload": "already-running zones need #task reloadall (or the next boot) to load the restored tasks; new zones load them at boot"
+  },
+  "qualifiers": [
+    "Phase 0 dedupe had made the unused upstream 920 twins canonical for Kithicor while the quest tree assigns the 303010-303012 rows; that left the Kithicor theme uncompletable and Void F/G unreachable.",
+    "This batch restores the custom rows as canonical and retires the 920 twins; achievement TaskComplete criteria and Kithicor task sets follow the canonical ids.",
+    "No other task, reward, zone or rule changes.",
+    "Applied while the server ran; live zones need a task reload (#task reloadall / #task reload sets) or the next boot."
+  ]
+}

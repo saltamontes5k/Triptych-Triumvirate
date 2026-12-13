@@ -421,7 +421,7 @@ SELECT 'v507 Abu-Kar container slots 50/75/100 (expect 9)' AS what, COUNT(*) AS 
 -- ---------------------------------------------------------------------------
 SELECT 'v545 dedupe marker, 625055 disabled (expect 1)' AS what, COUNT(*) AS value
   FROM tasks WHERE id = 625055 AND enabled = 0;
-SELECT 'v545 dedupe disabled rows (expect 288)' AS what, COUNT(*) AS value
+SELECT 'v545 dedupe disabled rows (expect 285; v558 restored 303010-303012)' AS what, COUNT(*) AS value
   FROM tasks WHERE enabled = 0 AND id IN (
     4812,4813,4814,4824,4825,4826,4848,4849,4850,4855,4856,4867,
     4868,4885,4886,4891,4892,4904,4905,4927,4928,4932,4933,4934,
@@ -432,7 +432,7 @@ SELECT 'v545 dedupe disabled rows (expect 288)' AS what, COUNT(*) AS value
     5518,5519,5520,5521,5522,5523,5524,5525,5529,5530,5531,5535,
     5536,5537,5541,5542,5543,5547,5548,5549,5570,5571,5572,5573,
     5574,5575,5576,5577,5588,5589,5604,5605,5606,5607,5725,8624,
-    301001,303010,303011,303012,303200,303203,303204,303205,303209,303210,303211,303212,
+    301001,303200,303203,303204,303205,303209,303210,303211,303212,
     303213,303217,303218,304100,304101,304102,304103,304104,304105,304106,304107,304108,
     304109,304110,304111,304115,304116,304117,500002,500241,500242,500243,500244,500245,
     500246,500247,500248,500249,500250,500251,500252,500253,500254,500255,500256,500257,
@@ -460,9 +460,9 @@ SELECT 'v546 collection sets enabled (expect 26)' AS what, COUNT(*) AS value
     2060757,2060758,2060759,2060760);
 SELECT 'v546 inserted ground sites (expect 4)' AS what, COUNT(*) AS value
   FROM ground_spawns WHERE id BETWEEN 304099750 AND 304099753;
-SELECT 'v551 collection XP rewards (expect 24)' AS what, COUNT(*) AS value
+SELECT 'v551+v552 collection XP rewards (expect 41)' AS what, COUNT(*) AS value
   FROM rewards WHERE reward_id BETWEEN 304098553 AND 304098616 AND reward_type = 1;
-SELECT 'v551 automatic collection sources (expect 26)' AS what, COUNT(*) AS value
+SELECT 'v551+v552 automatic collection sources (expect 51)' AS what, COUNT(*) AS value
   FROM reward_source_entries WHERE source_type = 1 AND source_id BETWEEN 2000000 AND 2100000;
 
 -- v547 latent post-85 RoF2 mission packs: zone versions 21-23 only, nothing live.
@@ -525,7 +525,7 @@ SELECT 'v552 collection rewards range (expect 49)' AS what, COUNT(*) AS value
   FROM rewards WHERE reward_id BETWEEN 304098553 AND 304098616;
 
 -- v553 latent-content registry (Phase 4 follow-up).
-SELECT 'v553 latent registry rows (expect 3)' AS what, COUNT(*) AS value
+SELECT 'v553 latent registry rows (expect 5)' AS what, COUNT(*) AS value
   FROM nms_latent_content;
 SELECT 'v553 latent missions row (expect 1)' AS what, COUNT(*) AS value
   FROM nms_latent_content WHERE area = 'rof2_post85_missions' AND manifest_version = 547 AND state = 'latent';
@@ -592,3 +592,14 @@ SELECT 'v557 enabled SoD slices (expect 3)' AS what, COUNT(*) AS value
 SELECT 'v557 group slices still off (expect 3)' AS what, COUNT(*) AS value
   FROM rule_values WHERE ruleset_id = 1 AND rule_value = 'false' AND rule_name IN
     ('SodProgression:EnableOceangreenSlice','SodProgression:EnableFieldOfScaleSlice','SodProgression:EnableRatheSlice');
+
+-- v558 restored the EQS Kithicor group chain (the V/F last blocker) and retired the
+-- unused upstream twins, so the Kithicor theme can now be completed.
+SELECT 'v558 Kithicor chain custom tasks enabled (expect 3)' AS what, COUNT(*) AS value
+  FROM tasks WHERE id IN (303010,303011,303012) AND enabled = 1;
+SELECT 'v558 upstream Kithicor twins disabled (expect 3)' AS what, COUNT(*) AS value
+  FROM tasks WHERE id IN (920191,920192,920193) AND enabled = 0;
+SELECT 'v558 Kithicor criteria on canonical ids (expect 3)' AS what, COUNT(*) AS value
+  FROM achievement_criteria WHERE id IN (6327,7002552,7002553) AND target_id IN (303010,303011,303012);
+SELECT 'v558 Kithicor task sets on canonical ids (expect 3)' AS what, COUNT(*) AS value
+  FROM tasksets WHERE id IN (3,4,5) AND taskid IN (303010,303011,303012);

@@ -128,3 +128,15 @@ reviewed rules:
 
 Left off: `EnableOceangreenSlice`, `EnableFieldOfScaleSlice`, `EnableRatheSlice` (their
 requester/phase content is not ported). Rollback is the v557 twin (sets all three back to false).
+
+
+## Opening the EQS Void F/G chain (2026-12-12, v558)
+
+The EQS quest tree drives SoD progression through the custom `303xxx` task bands
+(`NMS_sod_utils.pl`), not the upstream `920xxx` imports. Phase 0 dedupe had disabled the
+custom Kithicor group tasks `303010-303012` in favour of the unused upstream twins, so the
+Kithicor theme could never be completed and Void F/G stayed closed. v558 restores those three
+tasks, retires the twins, and follows the canonical ids in the criteria and task sets. With
+that, the four theme chains, the Korafax chain and the Citadel raids are all obtainable through
+the existing EQS SoD content; the upstream `SodProgression` runtime remains armed but is not
+required for that path.
