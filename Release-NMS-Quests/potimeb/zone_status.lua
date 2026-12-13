@@ -20,6 +20,8 @@ local P2EARTH				= 'Earthen Overseer'
 local P2WATER				= 'War Shapen Emissary'
 local P2FIRE				= 'Gutripping War Beast'
 local P2UNDEAD				= 'Ralthos Enrok'
+-- boss variable that marks each phase 2 wing as cleared
+local p2WingBossVars = { [1] = P2UNDEAD, [2] = P2WATER, [3] = P2FIRE, [4] = P2EARTH, [5] = P2AIR }
 -- P3
 local FEROCIOUSWARBOAR			= 'A Ferocious Warboar'
 local BLACKHEART			= 'Deathbringer Blackheart'
@@ -144,7 +146,7 @@ local p3TrashByWave = {
 -- progress. event_spawn restores them before the "spawn" timer runs
 -- do_the_spawn, letting its existing phase branches re-setup correctly.
 local tracked_variables = {
-	'Phase', 'Phase 1 Started', 'Counter',
+	'Phase', 'Phase 1 Started', 'Counter', 'p2wing',
 	P1AIR, P1EARTH, P1WATER, P1FIRE, P1UNDEAD,
 	P2AIR, P2EARTH, P2WATER, P2FIRE, P2UNDEAD,
 	FEROCIOUSWARBOAR, BLACKHEART, XEROAN, KRAKSMAAL, DEADLYWARBOAR,
@@ -207,8 +209,9 @@ function do_the_spawn(e)
 		eq.get_zone():SetVariable("Current Phase", "Phase 2")
 		-- sendsignal to flavor text NPC
 		eq.signal(223227, 2) -- Emoter
-		-- spawn phase 2 controller
-		eq.unique_spawn(2231731, 0, 0, 190, 1070, 494, 0) --phase_two_controller (2231731)
+		-- resume the phase 2 wing sequence (zone_status owns it now); a
+		-- restart wiped every NPC, so replay the wings still unkilled
+		ResumePhaseTwoWaves()
 	elseif phase_variable == 2 then
 		UpdateFailTimer(75)
 		eq.get_zone():SetVariable("Current Phase", "Phase 3")
@@ -288,7 +291,7 @@ function event_signal(e)
 				eq.get_zone():SetVariable("Phase", "1")
 				eq.get_zone():SetVariable("Counter", "0")
 				UpdateFailTimer(60) -- Add 60 Minutes to fail timer
-				eq.unique_spawn(2231731, 0, 0, 190, 1070, 494, 0) --phase_two_controller (2231731)
+				StartPhaseTwoWaves()
 				eq.signal(223227, 2) -- Emoter
 			elseif phase_variable == 2 then -- Moving to Phase 3
 				SetupPhaseThree()
@@ -303,8 +306,17 @@ function event_signal(e)
 			end
 		end
 	elseif e.signal == 3 then -- signal 3 comes from the phase 2 mobs.
+		-- All five phase 2 wing bosses have to have died. The old test
+		-- ("none of the five is up") treated a wing that never spawned as
+		-- cleared, which is how a run that dropped the earth and air wings
+		-- advanced into phase 3 anyway.
+		local p2air = tonumber(eq.get_zone():GetVariable(P2AIR)) or 0
+		local p2earth = tonumber(eq.get_zone():GetVariable(P2EARTH)) or 0
+		local p2water = tonumber(eq.get_zone():GetVariable(P2WATER)) or 0
+		local p2fire = tonumber(eq.get_zone():GetVariable(P2FIRE)) or 0
+		local p2undead = tonumber(eq.get_zone():GetVariable(P2UNDEAD)) or 0
 		local bosses_are_dead = not eq.is_npc_spawned({223096, 223118, 223127, 223134, 223146})
-		if bosses_are_dead then
+		if bosses_are_dead and (p2air + p2earth + p2water + p2fire + p2undead) >= 5 then
 			eq.get_zone():SetVariable("Phase", "2");
 			ControlPhaseTwo()
 		end
@@ -403,6 +415,8 @@ function ResetVariables()
 	eq.get_zone():SetVariable("Current Phase", "Phase 0")
 	eq.get_zone():SetVariable("Counter", "0")
 	eq.get_zone():SetVariable("Phase One Started", "0")
+	eq.get_zone():SetVariable("p2wing", "0")
+	eq.stop_timer("p2wave")
 	instance_id = 0
 	total_time = 0
 end
@@ -426,6 +440,196 @@ function ControlPhaseTwo()
 			eq.signal(223227, 3) -- Emoter
 			-- add 1 hour and 15 minutes to the fail timer
 			UpdateFailTimer(75)
+		end
+	end
+end
+
+
+-- Phase 2 wing spawning. The old phase_two_controller NPC (2231731) held
+-- this as a chain of 60 second timers; Ralthos_Enrok depopped that NPC when
+-- it died, cancelling every batch still queued, so the earth and air wings
+-- never spawned. Driving the sequence from zone_status means nothing in the
+-- encounter can drop it, and p2wing is persisted so a zone restart resumes
+-- the sequence instead of replaying it.
+function StartPhaseTwoWaves()
+	local p2wing = tonumber(eq.get_zone():GetVariable("p2wing")) or 0
+	if p2wing >= 5 then
+		return
+	end
+	-- the first wing waits out the council dialogue
+	eq.set_timer("p2wave", (p2wing == 0 and 60 or 5) * 1000)
+end
+
+function ControlPhaseTwoWaves()
+	local phase_variable = tonumber(eq.get_zone():GetVariable("Phase")) or 0
+	local p2wing = tonumber(eq.get_zone():GetVariable("p2wing")) or 0
+	if phase_variable ~= 1 or p2wing >= 5 then
+		eq.stop_timer("p2wave")
+		return
+	end
+	-- walk past wings whose boss already died in an earlier attempt
+	repeat
+		p2wing = p2wing + 1
+	until p2wing > 5 or (tonumber(eq.get_zone():GetVariable(p2WingBossVars[p2wing])) or 0) == 0
+	if p2wing > 5 then
+		eq.get_zone():SetVariable("p2wing", "5")
+		eq.stop_timer("p2wave")
+		SaveState()
+		return
+	end
+	eq.get_zone():SetVariable("p2wing", tostring(p2wing))
+	SpawnPhaseTwoWing(p2wing)
+	if p2wing < 5 then
+		eq.set_timer("p2wave", 60 * 1000)
+	else
+		eq.stop_timer("p2wave")
+	end
+	SaveState()
+end
+
+-- Called when a zone boots back into phase 2. The restart removed every
+-- NPC, so rewind to the first wing whose boss is still unkilled;
+-- ControlPhaseTwoWaves skips the wings that are already cleared.
+function ResumePhaseTwoWaves()
+	local first_open = 0
+	for i = 1, 5 do
+		if (tonumber(eq.get_zone():GetVariable(p2WingBossVars[i])) or 0) == 0 then
+			first_open = i
+			break
+		end
+	end
+	if first_open == 0 then
+		-- every wing boss is already dead; finish the handoff a crash may
+		-- have interrupted
+		eq.get_zone():SetVariable("p2wing", "5")
+		eq.stop_timer("p2wave")
+		eq.get_zone():SetVariable("Phase", "2")
+		ControlPhaseTwo()
+		return
+	end
+	local saved = tonumber(eq.get_zone():GetVariable("p2wing")) or 0
+	eq.get_zone():SetVariable("p2wing", tostring(first_open - 1))
+	if saved == 0 then
+		-- nothing had spawned yet; keep the full council dialogue lead-in
+		eq.set_timer("p2wave", 60 * 1000)
+	else
+		eq.set_timer("p2wave", 5 * 1000)
+	end
+end
+
+function SpawnPhaseTwoWing(wing)
+	if wing == 1 then
+		SpawnPhaseTwoUndeadWing()
+	elseif wing == 2 then
+		SpawnPhaseTwoWaterWing()
+	elseif wing == 3 then
+		SpawnPhaseTwoFireWing()
+	elseif wing == 4 then
+		SpawnPhaseTwoEarthWing()
+	elseif wing == 5 then
+		SpawnPhaseTwoAirWing()
+	end
+end
+
+function SpawnPhaseTwoUndeadWing()
+	eq.spawn2(223138,0,0,240,1100,494,387);	--an_undead_guardian_ (223138)
+	eq.spawn2(223138,0,0,240,1115,494,387);
+	eq.spawn2(223107,3,0,110,1070,494,0);		--an_undead_guardian_ (223107)
+	eq.spawn2(223107,4,0,110,1145,494,256);
+	eq.spawn2(223107,0,0,295,1090,494,0);
+	eq.spawn2(223107,0,0,305,1090,494,0);
+	eq.spawn2(223107,0,0,295,1125,494,256);
+	eq.spawn2(223107,0,0,305,1125,494,256);	--#an_undead_guardian (223243)
+	local ralthos_bucket = tonumber(eq.get_zone():GetVariable(P2UNDEAD)) or 0
+	if ralthos_bucket == 0 then
+		eq.unique_spawn(223127,0,0,440,1110,494,387);	--Ralthos_Enrok (223127) -- boss last
+	end
+end
+
+function SpawnPhaseTwoWaterWing()
+	eq.spawn2(223136,0,0,130,830,495,387);		--A_Crustacean_Champion (223136)
+	eq.spawn2(223136,0,0,130,855,495,387);
+	eq.spawn2(223136,0,0,130,880,495,387);
+	eq.spawn2(223136,0,0,130,905,495,387);
+
+	eq.spawn2(223141,0,0,170,820,495,387);		--A_Watercrafted_Hunter (223141)
+	eq.spawn2(223141,0,0,170,860,495,387);
+	eq.spawn2(223141,0,0,170,900,495,387);
+
+	eq.spawn2(223141,0,0,230,805,495,387);		--A_Deepwater_Assassin (223141)
+	eq.spawn2(223141,0,0,230,875,495,387);
+
+	local expedition = eq.get_expedition()
+	if expedition.valid then
+		local emissary_bucket = tonumber(eq.get_zone():GetVariable(P2WATER)) or 0
+		if emissary_bucket == 0 then
+			eq.spawn2(223096,6,0,428,744,493,387);		--War_Shapen_Emissary (223096) -- boss last
+		end
+	end
+end
+
+function SpawnPhaseTwoFireWing()
+	eq.spawn2(223137,0,0,130,610,495,387);		--A_Fire_Etched_Doombringer (223137)
+	eq.spawn2(223137,0,0,130,585,495,387);
+	eq.spawn2(223137,0,0,130,560,495,387);
+	eq.spawn2(223137,0,0,130,535,495,387);
+
+	eq.spawn2(223124,0,0,170,525,495,387);		--A_Smoldering_Elemental (223124)
+	eq.spawn2(223124,0,0,170,565,495,387);
+	eq.spawn2(223124,0,0,170,605,495,387);
+
+	eq.spawn2(223143,0,0,230,570,495,387);		--A_Ferocious_War_Boar (223143)
+	eq.spawn2(223143,0,0,230,630,495,387);
+
+	local expedition = eq.get_expedition()
+	if expedition.valid then
+		local gutripping_bucket = tonumber(eq.get_zone():GetVariable(P2FIRE)) or 0
+		if gutripping_bucket == 0 then
+			eq.spawn2(223146,7,0,428,677,493,387);		--Gutripping_War_Beast (223146) -- boss last
+		end
+	end
+end
+
+function SpawnPhaseTwoEarthWing()
+	eq.spawn2(223123,0,0,170,1315,495,387);	--Champion_of_Korascian (223123)
+	eq.spawn2(223123,0,0,170,1340,495,387);
+	eq.spawn2(223123,0,0,170,1365,495,387);
+	eq.spawn2(223123,0,0,170,1390,495,387);
+
+	eq.spawn2(223110,0,0,220,1425,495,305);	--An_Unholy_Rock_Fiend (223110)
+	eq.spawn2(223110,0,0,245,1410,495,305);
+	eq.spawn2(223110,0,0,275,1390,495,305);
+
+	eq.spawn2(223102,0,0,250,1460,495,305);	--An_Elemental_Stonefist (223102)
+	eq.spawn2(223102,0,0,300,1435,495,305);
+
+	local expedition = eq.get_expedition()
+	if expedition.valid then
+		local earthen_bucket = tonumber(eq.get_zone():GetVariable(P2EARTH)) or 0
+		if earthen_bucket == 0 then
+			eq.spawn2(223134,9,0,440,1467,493,387);	--Earthen_Overseer (223134) -- boss last
+		end
+	end
+end
+
+function SpawnPhaseTwoAirWing()
+	eq.spawn2(223102,0,0,150,1605,495,387);	--An_Elemental_Stonefist (223102)
+	eq.spawn2(223102,0,0,150,1630,495,387);
+	eq.spawn2(223102,0,0,150,1655,495,387);
+	eq.spawn2(223102,0,0,150,1680,495,387);
+
+	eq.spawn2(223125,0,0,200,1595,495,387);	--An_Unholy_Rock_Fiend (223125)
+	eq.spawn2(223125,0,0,200,1635,495,387);
+	eq.spawn2(223125,0,0,200,1675,495,387);
+
+	eq.spawn2(223099,0,0,285,1575,495,445);	--Champion_of_Korascian (223099)
+	eq.spawn2(223099,0,0,250,1545,495,445);
+
+	local expedition = eq.get_expedition()
+	if expedition.valid then
+		local windshapen_bucket = tonumber(eq.get_zone():GetVariable(P2AIR)) or 0
+		if windshapen_bucket == 0 then
+			eq.spawn2(223118,8,0,442,1532,493,387);	--A_Windshapen_Warlord_of_Air (223118) -- boss last
 		end
 	end
 end
@@ -724,6 +928,8 @@ function event_timer(e)
 	if e.timer == "spawn" then
 		eq.stop_timer("spawn")
 		do_the_spawn(e)
+	elseif e.timer == "p2wave" then
+		ControlPhaseTwoWaves()
 	elseif e.timer == "p3unsticker" then
 		ControlPhaseThree()
 	elseif e.timer == "event_hb" then
@@ -772,8 +978,11 @@ function event_timer(e)
 		local player_list = eq.get_entity_list():GetClientList()
 		local count = 0
 
-		local is_any_npc_spawned = eq.is_npc_spawned({223169, 223170, 223171, 223172, 223173, 223242})
-		if is_any_npc_spawned then
+		-- 54 players while the phase 1 trials and phase 2 wings are
+		-- running, 72 from phase 3 on. This used to key off the
+		-- phase_two_controller NPC, which no longer exists.
+		local phase_variable = tonumber(eq.get_zone():GetVariable("Phase")) or 0
+		if phase_variable <= 1 then
 			player_limit = 54
 		else
 			player_limit = 72
