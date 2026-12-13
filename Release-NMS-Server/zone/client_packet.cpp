@@ -19242,6 +19242,16 @@ void Client::Handle_OP_Offline(const EQApplicationPacket *app)
 		offline_client->GetID()
 	);
 
+	// The clone owns the listings now (the rows were re-pointed to it above), so clear
+	// the retiring client's mode flags before it disconnects: ~Client() deletes every
+	// trader row and buyer state when those flags are still set.
+	if (IsBuyer()) {
+		SetBuyerID(0);
+	}
+	else {
+		SetTrader(false);
+	}
+
 	SetOffline(true);
 
 	auto outapp = new EQApplicationPacket();

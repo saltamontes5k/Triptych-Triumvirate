@@ -894,15 +894,17 @@ bool Client::HandleEnterWorldPacket(const EQApplicationPacket *app) {
 
 	// NMS: the owner of a parked offline bazaar clone must have it reclaimed first,
 	// otherwise the zone's anti-ghost path meets the clone and the account is left
-	// with a duplicate client-list entry.
-	if (!offline_reclaim_pending && cle && cle->IsOfflineBazaarTrader()) {
+	// with a duplicate client-list entry. The parked clone has its own client-list
+	// entry, distinct from this connection's, so look it up by account.
+	auto *parked_offline_trader = ClientList::Instance()->FindOfflineBazaarTrader(account_id);
+	if (!offline_reclaim_pending && parked_offline_trader) {
 		uint32 request_id = 0;
 		if (ClientList::Instance()->ReclaimOfflineBazaarTrader(account_id, charid, request_id) &&
 			WaitForOfflineTraderRelease(charid, app, request_id)) {
 			return true;
 		}
 		// No reachable zone: the clone died with it, so retire the stale marker.
-		cle->SetOfflineBazaarTrader(false);
+		parked_offline_trader->SetOfflineBazaarTrader(false);
 	}
 
 	// This can probably be moved outside and have another method return requested info (don't forget to remove the #include "../common/shareddb.h" above)
@@ -1509,6 +1511,14 @@ void Client::NotifyOfflineReclaimResponse(int8 response)
 		response
 	);
 
+	if (response != OfflineSessionReclaimSuccess) {
+		// The zone holds no matching clone (stale/invalid/busy reply). Retire the marker
+		// so the resumed enter-world pass does not ask again.
+		if (auto *entry = ClientList::Instance()->FindOfflineBazaarTrader(GetAccountID())) {
+			entry->SetOfflineBazaarTrader(false);
+		}
+	}
+
 	auto *packet = offline_reclaim_packet.release();
 	if (packet) {
 		HandleEnterWorldPacket(packet);
@@ -1545,8 +1555,8 @@ bool Client::Process() {
 		);
 		offline_reclaim_pending = false;
 		s_offline_reclaim_waiters.erase(offline_reclaim_request_id);
-		if (cle) {
-			cle->SetOfflineBazaarTrader(false);
+		if (auto *entry = ClientList::Instance()->FindOfflineBazaarTrader(GetAccountID())) {
+			entry->SetOfflineBazaarTrader(false);
 		}
 		auto *packet = offline_reclaim_packet.release();
 		if (packet) {
