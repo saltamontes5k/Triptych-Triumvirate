@@ -603,3 +603,17 @@ SELECT 'v558 Kithicor criteria on canonical ids (expect 3)' AS what, COUNT(*) AS
   FROM achievement_criteria WHERE id IN (6327,7002552,7002553) AND target_id IN (303010,303011,303012);
 SELECT 'v558 Kithicor task sets on canonical ids (expect 3)' AS what, COUNT(*) AS value
   FROM tasksets WHERE id IN (3,4,5) AND taskid IN (303010,303011,303012);
+
+-- v559 Underfoot Tier 6/7 content (upstream release peq-rof2-2026-12-12-underfoot-t67).
+SELECT 'v559 Underfoot missions enabled (expect 6)' AS what, COUNT(*) AS value
+  FROM tasks WHERE id IN (920136,920140,920148,920153,920157,920165) AND enabled = 1;
+SELECT 'v559 Underfoot mission instances (expect 6)' AS what, COUNT(*) AS value
+  FROM dynamic_zone_templates WHERE id IN (920136,920140,920148,920153,920157,920165);
+SELECT 'v559 Underfoot task activities (expect 136)' AS what, COUNT(*) AS value
+  FROM task_activities WHERE taskid IN (920132,920133,920134,920135,920136,920137,920138,920139,920140,920145,920146,920147,920148,920150,920151,920152,920153,920154,920155,920156,920157,920163,920164,920165);
+SELECT 'v559 Underfoot attendance table empty (expect 0)' AS what, COUNT(*) AS value
+  FROM underfoot_tier67_attendance;
+SELECT 'v559 EnableTier8Progression true (expect 1)' AS what, COUNT(*) AS value
+  FROM rule_values WHERE ruleset_id = 1 AND rule_name='Underfoot:EnableTier8Progression' AND rule_value='true';
+SELECT 'v559 Fungal return gun opentype 57 (expect 1)' AS what, COUNT(*) AS value
+  FROM doors WHERE id=35662 AND opentype=57;

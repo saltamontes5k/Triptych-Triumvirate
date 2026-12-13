@@ -389,3 +389,10 @@ twins as canonical for the Kithicor group tasks, but the EQS quest tree
 Kithicor theme uncompletable and Void F/G unreachable. v558 restores `303010-303012` as the
 canonical rows, disables the unused twins, and points the TaskComplete criteria and Kithicor
 task sets at the canonical ids. No other dedupe decision changes.
+
+**Underfoot Tier 6/7 (v559, 2026-12-12)**: matched the upstream database release
+`peq-rof2-2026-12-12-underfoot-t67` (server commit `0778b30d`): attendance schema, the six
+missions and their prerequisite packs, five new mission instances/zones/spawns/loot/NPCs, the
+Sporali base rows recovered from the release full.sql, `Underfoot:EnableTier8Progression` true,
+and the paired 63 quest files. Server-side runtime (attendance witness + request proof + Tier 8
+checks) is ported separately; see `docs/underfoot-tier67-port.md`.

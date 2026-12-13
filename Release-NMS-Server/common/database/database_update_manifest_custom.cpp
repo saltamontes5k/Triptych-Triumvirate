@@ -19,6 +19,7 @@
 #include "sod_runtime_procedures.inc"
 #include "sod_slice_activation.inc"
 #include "sod_kithicor_chain.inc"
+#include "underfoot_tier67.inc"
 
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
@@ -72269,6 +72270,23 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "empty",
 		.match = "",
 		.sql = kSodKithicorChainV558,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v559 (2026-12-12) -- Underfoot Tier 6/7 content matching upstream
+	// EQEmu-Database release peq-rof2-2026-12-12-underfoot-t67. Base Sporali
+	// mission rows the stock catalog expects plus the release delta: six group
+	// missions, their instances/spawns/loot/NPCs/zones, the attendance table and
+	// EnableTier8Progression=true. Twin:
+	// utils/sql/20261212_underfoot_tier67_v559.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 559,
+		.description = "20261212_underfoot_tier67_v559",
+		.check = "SELECT 1 FROM tasks WHERE id IN (920136,920140,920148,920153,920157,920165) AND enabled = 1 GROUP BY enabled HAVING COUNT(*) = 6 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kUnderfootTier67V559,
 		.content_schema_update = false,
 	},
 };

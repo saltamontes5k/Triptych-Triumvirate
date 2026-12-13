@@ -1,0 +1,40 @@
+{
+  "version": 559,
+  "description": "20261212_underfoot_tier67_v559",
+  "applied_at": "2026-12-12T21:35:00-05:00",
+  "db_stamp_at_apply": 557,
+  "source": "upstream EQEmu-Database commit d56de9ce (peq-rof2-2026-12-12-underfoot-t67) with the release full.sql for the base Sporali mission rows; paired server commit 0778b30d3f6c745067c48d09383e3bf31e3f4777",
+  "forward_sha256": "9c1cdba776d9828268b47135a8ad2241b725088326fe2665210865517087d44f",
+  "rollback_sha256": "88099357c152db079fc01d11438c3c11589cec68aa74597f1a9846dd7bc03b9d",
+  "changes": {
+    "attendance_tables": 1,
+    "tasks": 24,
+    "task_activities": 136,
+    "dynamic_zone_templates": 6,
+    "zone_rows": 6,
+    "spawngroup": 26,
+    "spawn2": 26,
+    "spawnentry": 26,
+    "npc_types": 55,
+    "loottable": 8,
+    "lootdrop": 8,
+    "loottable_entries": 8,
+    "lootdrop_entries": 16,
+    "rule_updates": 1,
+    "door_updates": 1,
+    "spawn2_repairs": 3
+  },
+  "verification_result": {
+    "roundtrip": "rollback then forward re-applied with all postconditions passing",
+    "missions_enabled": 6,
+    "attendance_empty": true,
+    "rule_true": true,
+    "door_opentype": 57
+  },
+  "qualifiers": [
+    "Two halves: base Sporali rows taken verbatim from the release full.sql, plus the release catalog delta. Upstream SIGNAL preimage guards were replaced by EQS-side availability guards because this database's stock rows differ.",
+    "Server-side runtime for the new missions (shared_task_completion attendance witness, Underfoot request proof, Tier 8 public-zone checks) is being ported separately; the DB content and rule are applied but missions cannot complete until that code is deployed.",
+    "Quest files from the paired server commit are fetched into staging and still need the runtime sync.",
+    "This database never imported stock Underfoot Tier 5 missions; only the four base rows the Sporali mission needs (920137-920140) were recovered, so the other five new missions chain only their own new prerequisite tasks."
+  ]
+}
