@@ -97,8 +97,8 @@ private:
         uint32_t    item_id;
         int32_t     charges;
         std::string name;
-        std::string passer;    // shown: who passed it, else the corpse it came from
-        bool        passed_in; // raw name2 was set: this row arrived via Pass, so Pass returns it
+        std::string passer;    // the row's "from" cell: "Passed by X", a corpse name, or a skill
+        bool        passed_in; // name2 began with "Passed by ": Pass returns it to that player
     };
 
     // A saved rule. Actions restricted to Keep (1), Bank (4) and Craft (10): all are always

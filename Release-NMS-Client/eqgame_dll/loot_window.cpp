@@ -190,8 +190,10 @@ void LootWnd::HandleOfferList(const void* buf, size_t size) {
         char passer[65];
         passer[64] = '\0';
         strncpy(passer, entries[i].name2, 64);
-        p.passed_in = passer[0] != '\0';
-        p.passer = p.passed_in ? passer : m_title;
+        // name2 is the row's source ("Passed by X", a corpse name, "Fishing"). Only the
+        // "Passed by " form means Pass should return the item instead of passing it on.
+        p.passed_in = (strncmp(passer, "Passed by ", 10) == 0);
+        p.passer = passer[0] ? passer : m_title;
         if (p.offer_id) {
             m_pending.push_back(p);
         }
@@ -383,6 +385,12 @@ void LootWnd::Populate() {
             CXStr szQty(qty);
             m_pPendingList->SetItemText(index, 2, &szQty);
 
+            // Column 0 is the "From" cell in the current skins (it used to be a zero-width
+            // icon slot). An older NMS_LootWnd.xml still has width 0 there, so the source is
+            // simply not visible - no column count changes either way.
+            CXStr szFrom(p.passer.c_str());
+            m_pPendingList->SetItemText(index, 0, &szFrom);
+
             // Column 3 is headed "Expires in" (shared countdown from the packet header; the
             // server delivers expired offers to bags, so it never just vanishes)
             char exp[32];
@@ -493,7 +501,11 @@ void LootWnd::DoPass() {
 
     if (chosen->passed_in) {
         SendDecision(chosen->offer_id, chosen->item_id, ACT_RETURN, "");
-        WriteChatf("[Loot] Returning %s to %s.", chosen->name.c_str(), chosen->passer.c_str());
+        const char* to = chosen->passer.c_str();
+        if (strncmp(to, "Passed by ", 10) == 0) {
+            to += 10;
+        }
+        WriteChatf("[Loot] Returning %s to %s.", chosen->name.c_str(), to);
     } else {
         PSPAWNINFO target = (PSPAWNINFO)pTarget;
         if (!target || !target->Name[0]) {

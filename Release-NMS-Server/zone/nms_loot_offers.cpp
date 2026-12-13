@@ -405,8 +405,14 @@ namespace {
 				display_name = fmt::format("{} (x{})", active[i]->name, active[i]->charges);
 			}
 			strn0cpy(entries[i].name, display_name.c_str(), sizeof(entries[i].name));
-			if (!active[i]->passed_from.empty()) {
-				strn0cpy(entries[i].name2, active[i]->passed_from.c_str(), sizeof(entries[i].name2));
+			// name2 is the row's "from" cell: who passed it, else its stored source
+			// ("a moss snake", "Fishing", ...). A pre-v562 dll only expects a passer name
+			// here and still renders it; only its Pass action degrades on a non-passed row.
+			const std::string from = active[i]->passed_from.empty()
+				? active[i]->source
+				: fmt::format("Passed by {}", active[i]->passed_from);
+			if (!from.empty()) {
+				strn0cpy(entries[i].name2, from.c_str(), sizeof(entries[i].name2));
 			}
 		}
 
