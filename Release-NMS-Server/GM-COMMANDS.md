@@ -269,7 +269,7 @@ End a marriage. Three consecutive runs of the same command within 60 seconds con
 Apply a personal loot offer decision exactly as a window click would: `#nmsloot_decide <offer_id> <action> [pass_to]`. Actions (module numbering): 1 Keep, 2 Sell, 3 Tribute, 4 Bank, 5 Vault, 6 Destroy, 7 Pass (needs pass_to), 9 return a passed item, 10 Craft (store in the character's Craft Hoard; refuses anything that is not a tradeskill recipe component). Offers exist in every window mode (1-5): 1 and 5 create them directly, 2 offers the roll winner, and 3/4 offer the item to the recipient whose client has the window (bags otherwise); `Custom:LootSystemSkillGains` adds fishing/forage/disarm gains. Claiming keeps working after the mode flips, so a pending offer is never stranded. The Hailstone window uses its own action numbering (Keep=1, Sell=3) and is mapped server-side.
 
 ### Loot distribution — `Custom:LootSystem` (migration v415)
-One rule picks the whole loot style; `#rules reload` in a zone switches it hot. `Custom:NmsLootOffers` is superseded and no longer read.
+One rule picks the whole loot style. Use `#rules setdb Custom:LootSystem N` to persist it: `#rules set` only changes the zone process you are in and is lost when that zone restarts, so a new zone (a raid instance included) boots from `rule_values` and can silently run the old mode. `#rules reload` re-reads the database in a running zone; existing zones keep their in-memory value until reloaded or restarted. `Custom:NmsLootOffers` is superseded and no longer read.
 
 | Mode | Behaviour |
 |---|---|

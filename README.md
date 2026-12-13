@@ -34,7 +34,7 @@ by default evolving items from bags is off but that's an option too and you can 
 - Bards and enchanters can double charm, don't die
 - Retro races, post Kunark races without a no luclin option now have one
 - Another big one; Personal Loot offer system, default 0, has 5 settings
-#rules set Custom:LootSystem 5
+#rules setdb Custom:LootSystem 5
 
 ## Loot distribution modes (`Custom:LootSystem`)
 
