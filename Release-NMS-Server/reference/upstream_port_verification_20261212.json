@@ -193,6 +193,11 @@
         "new rule categories do not affect stored rule names/values"
       ],
       "state": "audit complete; awaiting one maintenance bounce to deploy the two code fixes and stamp v556"
+    },
+    {
+      "feature": "PoR custody/scene schema parity audit",
+      "result": "six v550 tables match upstream column sets/keys/CHECK constraints; all empty; four shell tasks and 34 reward options remain disabled/inert; runtime consumers still owed",
+      "state": "audit complete"
     }
   ],
   "deployment_runbook": "docs/upstream-port-deployment-runbook.md",

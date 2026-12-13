@@ -574,3 +574,13 @@ SELECT 'v556 receipt rows written (expect 0)' AS what,
   + (SELECT COUNT(*) FROM rof_tier_two_raid_events) + (SELECT COUNT(*) FROM rof_tier_two_raid_victories)
   + (SELECT COUNT(*) FROM rof_tier_three_raid_events) + (SELECT COUNT(*) FROM rof_tier_three_raid_victories)
   + (SELECT COUNT(*) FROM rof_corrupted_tov_raid_events) + (SELECT COUNT(*) FROM rof_corrupted_tov_raid_victories) AS value;
+
+-- v550 PoR custody/scene schema parity audit: all six tables exist with the upstream
+-- column sets and constraints, and every one is still empty (schema staging only).
+SELECT 'v550 PoR custody rows (expect 0)' AS what,
+  (SELECT COUNT(*) FROM por_group_scene_state)
+  + (SELECT COUNT(*) FROM por_deathknell_raid_credit)
+  + (SELECT COUNT(*) FROM por_tunare_chalice_sources)
+  + (SELECT COUNT(*) FROM por_tunare_exchange_receipts)
+  + (SELECT COUNT(*) FROM por_tunare_orgaf)
+  + (SELECT COUNT(*) FROM por_tunare_reward_chests) AS value;

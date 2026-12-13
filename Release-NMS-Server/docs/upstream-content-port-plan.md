@@ -369,3 +369,10 @@ claim/delivery helper in `zone/nms_loot_offers.cpp` now credits `IsCollectionPie
 `UpdateAchievementForCollectItem` exactly as `Corpse::LootCorpseItem` does, covering Keep,
 Loot All, expired-offer delivery, straight-to-bags modes, bank, vault and craft-hoard delivery.
 Compiled clean; relink and deployment are owed until the next maintenance window.
+
+**Phase 3 schema parity audit (2026-12-12)**: the six v550 custody/scene tables were compared
+against the upstream `por-group-theater`, `por-deathknell` and `por-tunare` DDL. Column sets,
+primary/unique keys and the `por_group_scene_positive`/`por_group_scene_domain` CHECK constraints
+all match; every table is still empty (schema staging only), the four shell tasks remain
+`enabled=0`, and their 7 activities / 34 reward options are inert. Runtime consumers stay owed
+and do-not-enable.
