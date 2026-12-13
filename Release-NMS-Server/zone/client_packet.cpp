@@ -10809,7 +10809,10 @@ void Client::Handle_OP_ItemVerifyRequest(const EQApplicationPacket *app)
 			(spells[spell_id].target_type == ST_Ring) ||
 			(IsSilenced() && !IsDiscipline(spell_id)) ||
 			(IsAmnesiad() && IsDiscipline(spell_id)) ||
-			(IsDetrimentalSpell(spell_id) && !zone->CanDoCombat()) ||
+			// A no-combat zone refuses detrimental clicks; IsBlockedByNoCombatZone spares
+			// self-only spells, which can only reach the caster. Without the exemption the
+			// click was swallowed with no message at all (Bazaar, cancombat = 0).
+			(IsBlockedByNoCombatZone(spell_id) && !zone->CanDoCombat()) ||
 			(inst->IsScaling() && inst->GetExp() <= 0)) { // charms don't have spells when less than 0
 
 			SendSpellBarEnable(spell_id);

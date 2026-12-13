@@ -1802,6 +1802,7 @@ bool IsPercentalHealSpell(uint16 spell_id);
 bool IsGroupOnlySpell(uint16 spell_id);
 bool IsBeneficialSpell(uint16 spell_id);
 bool IsDetrimentalSpell(uint16 spell_id);
+bool IsBlockedByNoCombatZone(uint16 spell_id);
 bool IsInvisibleSpell(uint16 spell_id);
 bool IsInvulnerabilitySpell(uint16 spell_id);
 bool IsCompleteHealDurationSpell(uint16 spell_id);

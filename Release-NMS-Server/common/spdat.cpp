@@ -439,6 +439,19 @@ bool IsDetrimentalSpell(uint16 spell_id)
 	return !IsBeneficialSpell(spell_id);
 }
 
+bool IsBlockedByNoCombatZone(uint16 spell_id)
+{
+	if (!IsValidSpell(spell_id)) {
+		return false;
+	}
+
+	// A self-only spell cannot reach anyone but the caster, so a zone that refuses
+	// combat has nothing to refuse. Live flags the Legends of Norrath restores
+	// "Kiss of Erollisi Marr" (12923) and "Potion of Harvest" (12919) detrimental
+	// although their only effects refill the user's endurance and mana.
+	return IsDetrimentalSpell(spell_id) && spells[spell_id].target_type != ST_Self;
+}
+
 bool IsInvisibleSpell(uint16 spell_id)
 {
 	return (

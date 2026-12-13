@@ -340,9 +340,11 @@ bool Mob::CastSpell(uint16 spell_id, uint16 target_id, CastingSlot slot,
 	}
 
 	//Goal of Spells:UseSpellImpliedTargeting is to replicate the EQ2 feature where spells will 'pass through' invalid targets to target's target to try to find a valid target.
+	//A self-only spell has exactly one valid target (the caster, forced above) and must not
+	//pass through to whatever the caster happens to have selected.
 	if (RuleB(Spells,UseSpellImpliedTargeting) && IsOfClientBot()) {
 		Mob* spell_target = entity_list.GetMobID(target_id);
-		if (spell_target) {
+		if (spell_target && spells[spell_id].target_type != ST_Self) {
 			Mob* targets_target = spell_target->GetTarget();
 			if (targets_target) {
 				// If either this is beneficial and the target is not a player or player's pet or vis versa
@@ -884,7 +886,7 @@ bool Mob::DoCastingChecksZoneRestrictions(bool check_on_casting, int32 spell_id)
 		},
 		// Detrimental spells restriction
 		{
-			[&]() { return !bypass_casting_restrictions && IsDetrimentalSpell(spell_id) && !zone->CanDoCombat(); },
+			[&]() { return !bypass_casting_restrictions && IsBlockedByNoCombatZone(spell_id) && !zone->CanDoCombat(); },
 			[&]() {
 				if (gm_bypass_message("no combat zone restrictions")) { return true; }
 				Message(Chat::Red, "You cannot cast detrimental spells here.");
