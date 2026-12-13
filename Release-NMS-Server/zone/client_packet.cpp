@@ -19259,6 +19259,21 @@ void Client::Handle_OP_Offline(const EQApplicationPacket *app)
 
 	SetOffline(true);
 
+	// A parked shop has to be visible to buyers even if the seller logged out invisible,
+	// sneaking or hidden (GM invis, invis spells, hide). Log what was inherited so the
+	// spawn packet can be checked against it.
+	LogInfo(
+		"[OfflineTrader] clone visibility before spawn: invisible [{}] hidden [{}] sneaking [{}] improved_hidden [{}]",
+		offline_client->invisible,
+		offline_client->hidden,
+		offline_client->sneaking,
+		offline_client->improved_hidden
+	);
+	offline_client->SetInvisible(0);
+	offline_client->hidden          = false;
+	offline_client->sneaking        = false;
+	offline_client->improved_hidden = false;
+
 	auto outapp = new EQApplicationPacket();
 	CreateDespawnPacket(outapp, false);
 	entity_list.QueueClients(this, outapp, true);
@@ -19267,6 +19282,17 @@ void Client::Handle_OP_Offline(const EQApplicationPacket *app)
 
 	outapp = new EQApplicationPacket();
 	offline_client->CreateSpawnPacket(outapp);
+	{
+		auto *spawn_ns = reinterpret_cast<NewSpawn_Struct *>(outapp->pBuffer);
+		LogInfo(
+			"[OfflineTrader] clone spawn packet: spawnId [{}] npc [{}] gm [{}] invis [{}] size [{}]",
+			spawn_ns->spawn.spawnId,
+			spawn_ns->spawn.NPC,
+			spawn_ns->spawn.gm,
+			spawn_ns->spawn.invis,
+			spawn_ns->spawn.size
+		);
+	}
 	entity_list.QueueClients(this, outapp, true);
 	safe_delete(outapp);
 	offline_client->BroadcastPositionUpdate();
