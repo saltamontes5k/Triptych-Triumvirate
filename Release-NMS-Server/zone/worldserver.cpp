@@ -101,9 +101,17 @@ bool HasActiveTraderTransaction(uint32 character_id)
 		return false;
 	}
 
+	// CounterOnly is a resting state a parked offline trader keeps for its whole
+	// session; only a claimed/in-flight sale makes the trader busy. Treating the
+	// resting state as active would refuse every reclaim of a stocked offline trader.
 	const auto active_entries = TraderRepository::GetWhere(
 		database,
-		fmt::format("`character_id` = {} AND `active_transaction` <> 0 LIMIT 1", character_id)
+		fmt::format(
+			"`character_id` = {} AND `active_transaction` NOT IN ({}, {}) LIMIT 1",
+			character_id,
+			TraderRepository::ACTIVE_TRANSACTION_NONE,
+			TraderRepository::ACTIVE_TRANSACTION_COUNTER_ONLY
+		)
 	);
 
 	return !active_entries.empty();
