@@ -1369,6 +1369,10 @@ public:
 		m_pp.currentEbonCrystals = in.m_pp.currentEbonCrystals;
 		m_pp.careerEbonCrystals  = in.m_pp.careerEbonCrystals;
 		m_pp.gm                  = in.m_pp.gm;
+		// The offline bazaar clone must inherit the seller's counter-only fence, or an
+		// in-person purchase from it is judged against the wrong listing state.
+		m_bazaar_counter_only    = in.m_bazaar_counter_only;
+		m_offline_bazaar_trader  = in.m_offline_bazaar_trader;
 
 		m_inv.SetInventoryVersion(in.m_ClientVersion);
 		SetBodyType(in.GetBodyType(), false);
