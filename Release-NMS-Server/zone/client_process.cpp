@@ -67,6 +67,28 @@ bool Client::Process() {
 	bool ret = true;
 
 	if (IsOffline()) {
+		if (m_offline_spawn_rebroadcast && m_offline_spawn_rebroadcast_attempts > 0 &&
+			m_offline_spawn_rebroadcast_timer.Check()) {
+			auto *outapp = new EQApplicationPacket();
+			CreateSpawnPacket(outapp);
+			entity_list.QueueClients(nullptr, outapp);
+			safe_delete(outapp);
+			BroadcastPositionUpdate();
+
+			LogInfo(
+				"[OfflineTrader] rebroadcast clone spawn character [{}] entity [{}] attempt [{}]",
+				CharacterID(),
+				GetID(),
+				4 - m_offline_spawn_rebroadcast_attempts
+			);
+
+			if (--m_offline_spawn_rebroadcast_attempts == 0) {
+				m_offline_spawn_rebroadcast = false;
+			}
+			else {
+				m_offline_spawn_rebroadcast_timer.Start(1500);
+			}
+		}
 		return ret;
 	}
 

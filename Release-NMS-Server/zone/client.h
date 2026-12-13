@@ -2694,6 +2694,11 @@ private:
 	uint16 customer_id;
 	bool   m_offline{false};
 	bool   m_offline_bazaar_trader{false};
+	// A handoff spawn can be missed by clients already in the zone (they receive it in
+	// the same burst as the seller's despawn); re-broadcast it shortly after.
+	bool   m_offline_spawn_rebroadcast{false};
+	uint8  m_offline_spawn_rebroadcast_attempts{0};
+	Timer  m_offline_spawn_rebroadcast_timer;
 	bool   m_bazaar_counter_only{false};
 	std::map<int16, std::tuple<uint32, int32, std::string>> m_trader_merchant_list{};  // itemid, qty, item_unique_id
 	uint32 account_creation;

@@ -19297,6 +19297,13 @@ void Client::Handle_OP_Offline(const EQApplicationPacket *app)
 	safe_delete(outapp);
 	offline_client->BroadcastPositionUpdate();
 
+	// Clients already in the zone can miss the handoff spawn when it arrives in the same
+	// burst as the seller's despawn; repeat it from the clone's own process tick shortly
+	// after, while the clone sits parked.
+	offline_client->m_offline_spawn_rebroadcast          = true;
+	offline_client->m_offline_spawn_rebroadcast_attempts = 3;
+	offline_client->m_offline_spawn_rebroadcast_timer.Start(1000);
+
 	// NMS: the clone outlives the client stream; mark it so world keeps its entry and
 	// can reclaim it (ServerOP_ReclaimOfflineSessionReq) when the owner logs back in.
 	offline_client->SetOfflineBazaarTrader(true);
