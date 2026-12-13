@@ -1,9 +1,9 @@
 # Upstream content port — maintenance-window deployment runbook
 
 State as of 2026-12-12: all database content for the upstream port is **already applied** to the
-live `peq` database out of band, verified, and committed. The checked-in gate is **558** while the
+live `peq` database out of band, verified, and committed. The checked-in gate is **559** while the
 database still reports `custom_version = 544`; the next boot of a rebuilt `world.exe` walks the
-new manifest entries, sees every check already satisfied, skips the SQL, and stamps 558.
+new manifest entries, sees every check already satisfied, skips the SQL, and stamps 559.
 
 This runbook is the owed deployment step. It requires a maintenance window and the maintainer's
 go-ahead; nothing here may be run while players are online.
@@ -55,7 +55,7 @@ entries as `ok` and applies nothing (the checks are satisfied). It is safe to ru
 `start-servers.bat`. In the world log confirm:
 
 - lines for versions 545–553 show the entries as already up to date (no `missing`),
-- `db_version.custom_version = 558`.
+- `db_version.custom_version = 559`.
 - no migration error lines.
 
 ## 4. Rebuild shared memory
@@ -77,7 +77,7 @@ Zones are launched by `start-servers.bat` via eqlaunch. Check:
 ## 6. Post-deploy SQL verification
 
 ```sql
-SELECT version, custom_version FROM db_version;                     -- 9332, 558
+SELECT version, custom_version FROM db_version;                     -- 9332, 559
 SELECT COUNT(*) FROM items WHERE itemtype=66;                        -- 389
 SELECT COUNT(*) FROM achievement_criteria
  WHERE id BETWEEN 304099400 AND 304099733;                           -- 334
@@ -221,3 +221,18 @@ Applied and verified live without a restart:
 Note: the keyring copy of the Tower Key does not satisfy `SodCitadelAccess`; the key must be in the
 carried inventory. Upstream `SodProgression` slices stay armed; the live EQS SoD path is the custom
 task chain.
+
+
+## 14. Underfoot Tier 6/7 (2026-12-12, v559, bounce owed)
+
+Matched upstream server commit `0778b30d` and database commit `d56de9ce`. The database content,
+the attendance schema and 63 paired quest files are applied/staged live; the runtime port compiles
+but the new world/zone binaries need one bounce. Until that bounce, already-running zones keep the
+old binaries and no mission attendance is written. After the bounce:
+
+1. `#rules reload` or the boot loads `Underfoot:EnableTier8Progression = true`.
+2. Request one of the six missions from its giver, complete it inside the mission DZ, verify one
+   `underfoot_tier67_attendance` row per member and a rising `GetUnderfootTier67Mask()`.
+3. Confirm an unmasked non-GM is refused entry to the Tier 8 public zones (481/484/487/490).
+4. Legacy quirk: a mission completed before the bounce archives without attendance and must be
+   repeated; the fork has no retry hook for a failed Underfoot archive.
