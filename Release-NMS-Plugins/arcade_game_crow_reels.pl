@@ -6,7 +6,7 @@ use strict;
 use warnings;
 use Time::HiRes ();
 
-my @BETS = (20);   # single 20-plat pull: fixed 50k max + 10k pot only hold 95% at one bet
+my @BETS = (20, 50, 100, 250, 500);   # 20 stays the floor; 500 is 1/200 of the 100k jackpot
 my %PAY = (
 	C => [ 0, 0, 10, 50, 100, 300 ],
 	M => [ 0, 0, 0, 8, 20, 80 ],
@@ -379,7 +379,8 @@ sub _set_msg {
 sub _crow_set_bet {
 	my ($g, $bet) = @_;
 	return unless ($g->{phase} || "") eq "idle";
-	$bet = $BETS[0];
+	return unless defined $bet;
+	return unless grep { $_ == $bet } @BETS;
 	$g->{bet} = $bet;
 	$g->save("bet", $bet);
 	_set_msg($g, "Bet " . plugin::arcade_commas($bet) . " platinum.");
@@ -990,7 +991,8 @@ sub arcade_game_crow_reels {
 			$g->{zone_id}   = 2;
 			$g->{pot_cp}    = crow_pot_get(2);
 			$g->{pot_t}     = _now();
-			$g->{bet}       = 20;
+			$g->{bet}       = $g->saved("bet", 20) || 20;
+			$g->{bet}       = 20 unless grep { $_ == $g->{bet} } @BETS;
 			$g->{phase}     = "idle";
 			$g->{play_sum}  = crow_play_sum($acct);
 			$g->{play_live} = $g->{play_sum};

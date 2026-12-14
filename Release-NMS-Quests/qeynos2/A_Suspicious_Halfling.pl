@@ -3,7 +3,7 @@
 # wager (the cabinet takes bets from carried platinum through the window).
 sub EVENT_SAY {
     if ($text =~ /hail/i) {
-        quest::whisper("The cabinet hums. One spin starts at 20 platinum, taken from your purse. "
+        quest::whisper("The cabinet hums. Spins run 20 to 500 platinum, taken from your purse. "
             . quest::saylink("play", 1, "Play Crow Classic Reels") . ", "
             . quest::saylink("pot", 1, "The Murder Pot") . ", "
             . quest::saylink("rules", 1, "Rules") . " or "
