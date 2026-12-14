@@ -27,7 +27,7 @@ my %GLYPH = (
 	S => "EGG", O => "COIN", F => "FEATH",
 );
 my %COLOR = (
-	C => 0xFFFFF0C0, W => 0xFF80E0FF, M => 0xFFFF6060, G => 0xFF70E070, E => 0xFFC09060,
+	C => 0xFF8EA2B6, W => 0xFF80E0FF, M => 0xFFFF6060, G => 0xFF70E070, E => 0xFFC09060,
 	B => 0xFFFFA040, A => 0xFFFFFFFF, K => 0xFFFFFFFF, Q => 0xFFFFFFFF, J => 0xFFFFFFFF,
 	T => 0xFFFFFFFF, N => 0xFFFFFFFF, S => 0xFFFFD24A, O => 0xFFE8E8F0, F => 0xFFFFFFFF,
 );
@@ -748,14 +748,15 @@ sub _crow_draw {
 			{ size => 12, align => 1, color => "white" });
 	}
 
+	my $sprite_budget = 200;
 	if ($g->{show_rules}) {
 		_crow_rules($g, $c);
 	}
 	elsif (($ph eq "hoard" || $ph eq "result") && $g->{hoard_board}) {
-		_crow_hoard_draw($g, $c);
+		_crow_hoard_draw($g, $c, \$sprite_budget);
 	}
 	else {
-		_crow_grid_draw($g, $c);
+		_crow_grid_draw($g, $c, \$sprite_budget);
 	}
 
 	# paytable
@@ -831,8 +832,71 @@ sub _crow_draw {
 	}
 }
 
+
+# ---------------------------------------------------------------------------
+# pixel art -- the canvas has no sprite primitive, so each symbol is a tiny
+# run-length silhouette (a run of one colour costs one rect piece). The client
+# stops drawing after 290 pieces per frame, so the draw hands down a budget and
+# falls back to the text glyph when it runs out.
+# ---------------------------------------------------------------------------
+my %SPRITE = (
+	C => [ "...........", ".....#.....", "....###....", "#..#####..#", "###########", ".#########.", "...#####...", "....+..+..." ],
+	S => [ "....###....", "...#####...", "..##+####..", "..#######..", "..#######..", "...#####...", "....###....", "..........." ],
+	O => [ "...#####...", "..#######..", ".#########.", ".####+####.", ".#########.", "..#######..", "...#####...", "..........." ],
+	F => [ ".........#.", "........##.", ".......###.", "......###..", ".....##....", "....##.....", "..###......", ".##........" ],
+	W => [ ".....#.....", "....###....", "..#######..", "###########", "###########", "..#######..", "....###....", ".....#....." ],
+	M => [ "##.......##", ".##.....##.", "..#######..", ".#########.", ".##.###.##.", ".#########.", "..#######..", "..........." ],
+	G => [ "...........", "..##...##..", ".#########.", ".#########.", ".##.###.##.", ".#########.", "..#######..", "..........." ],
+	E => [ ".....#.....", "....##.....", "...####....", "..##+###...", ".#######...", "..#####....", "...###.....", "..........." ],
+	B => [ ".....#.....", "...#####...", "..#######..", ".###.###.#.", ".#########.", "..#######..", "...#####...", "..........." ],
+);
+my %SPAL = (
+	C => { "#" => 0xFF8EA2B6, "+" => 0xFF4C5B6B },
+	S => { "#" => 0xFFF0EAD8, "+" => 0xFFB8AE96 },
+	O => { "#" => 0xFFFFD24A, "+" => 0xFF8A6A10 },
+	F => { "#" => 0xFFF0F0F0, "+" => 0xFF909090 },
+	W => { "#" => 0xFF80E0FF, "+" => 0xFF205080 },
+	M => { "#" => 0xFFFF6060, "+" => 0xFF802020 },
+	G => { "#" => 0xFF70E070, "+" => 0xFF205020 },
+	E => { "#" => 0xFFD8A868, "+" => 0xFF704828 },
+	B => { "#" => 0xFFFFA040, "+" => 0xFF804020 },
+);
+
+sub _crow_sprite_rects {
+	my ($x, $y, $px, $sym) = @_;
+	my $rows = $SPRITE{$sym} or return;
+	my $pal = $SPAL{$sym} || {};
+	my @out;
+	my $w = length $rows->[0];
+	for my $ry (0 .. $#$rows) {
+		my $line = $rows->[$ry];
+		my $rx = 0;
+		while ($rx < $w) {
+			my $ch = substr($line, $rx, 1);
+			my $len = 1;
+			$len++ while $rx + $len < $w && substr($line, $rx + $len, 1) eq $ch;
+			if ($ch ne "." && $pal->{$ch}) {
+				push @out, [ $x + $rx * $px, $y + $ry * $px, $len * $px, $px, $pal->{$ch} ];
+			}
+			$rx += $len;
+		}
+	}
+	return \@out;
+}
+
+sub _crow_sprite {
+	my ($c, $x, $y, $px, $sym, $budget) = @_;
+	my $rects = _crow_sprite_rects($x, $y, $px, $sym) or return 0;
+	return 0 if @$rects > $$budget;
+	for my $r (@$rects) {
+		$c->rect($r->[0], $r->[1], $r->[2], $r->[3], { fill => $r->[4] });
+	}
+	$$budget -= scalar @$rects;
+	return 1;
+}
+
 sub _crow_grid_draw {
-	my ($g, $c) = @_;
+	my ($g, $c, $budget) = @_;
 	my $grid = $g->{grid} || [];
 	my $now = _now();
 	for my $r (0 .. 4) {
@@ -846,6 +910,9 @@ sub _crow_grid_draw {
 			my $hit = $g->{win_cells}{"$r:$row"} ? 1 : 0;
 			$c->panel($x, $y, 84, 58, { fill => 0xFF1A140C, border_px => $hit ? 2 : ($fresh ? 2 : 1) });
 			next unless $s;
+			if ($SPRITE{$s} && _crow_sprite($c, $x + 14, $y + 9, 5, $s, $budget)) {
+				next;
+			}
 			my $label = $GLYPH{$s} || $s;
 			$c->text($x + 42, $y + 14, $label,
 				{ size => ($SIZE{$s} || 12), align => 1, color => ($COLOR{$s} || 0xFFFFFFFF) });
@@ -854,7 +921,7 @@ sub _crow_grid_draw {
 }
 
 sub _crow_hoard_draw {
-	my ($g, $c) = @_;
+	my ($g, $c, $budget) = @_;
 	my $frames = $g->{hoard_frames} || [];
 	my $board = $frames->[ $g->{hoard_i} || 0 ] || $g->{hoard_board} || [];
 	my $now = _now();
@@ -865,9 +932,9 @@ sub _crow_hoard_draw {
 		my $y = 96 + $row * 62;
 		$c->panel($x, $y, 84, 58, { fill => 0xFF1A140C, border_px => 1 });
 		if (defined $board->[$i]) {
-			$c->text($x + 42, $y + 12, "COIN", { size => 9, align => 1, color => "gold" });
-			$c->text($x + 42, $y + 28, plugin::arcade_commas($board->[$i]),
-				{ size => 12, align => 1, color => "white" });
+			_crow_sprite($c, $x + 25, $y + 5, 3, "O", $budget);
+			$c->text($x + 42, $y + 33, plugin::arcade_commas($board->[$i]),
+				{ size => 11, align => 1, color => "white" });
 		}
 	}
 	my $msg = $g->{hoard_msg} || "SHINY HOARD";
