@@ -3630,6 +3630,9 @@ int64_t Client::GetStatEntryValue(StatEntry label)
 			return GetPR();
 		case statDR:
 			return GetDR();
+		case statCorrup:
+			// Same value the resist roll uses (Mob::GetResist -> GetCorrup).
+			return GetCorrup();
 		case statHPRegen:
 			return CalcHPRegen(true);
 		case statManaRegen:
@@ -5969,4 +5972,3 @@ bool Client::FindNumberOfFreeInventorySlotsWithSizeCheck(std::vector<BuyerLineTr
 	}
 	return false;
 };
-

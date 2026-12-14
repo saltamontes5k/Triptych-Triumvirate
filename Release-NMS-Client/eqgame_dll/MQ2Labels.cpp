@@ -336,6 +336,7 @@ typedef enum eStatEntry
 	eStatClassLevel14,
 	eStatClassLevel15,
 	eStatClassLevel16,
+	eStatCorrup, // mirrors the server's statCorrup, before the sentinel in both enums
 	eStatDummyValue,
 	eStatMax
 };
@@ -1717,6 +1718,22 @@ PLUGIN_API VOID InitializeMQ2Labels(VOID)
 	eqTypesMap[EQLabelTypes::SavevsPoison] = EQLabelFunction;
 	eqTypesMap[EQLabelTypes::SavevsDisease] = EQLabelFunction;
 	eqTypesMap[EQLabelTypes::SavevsCorruption] = EQLabelFunction;
+	// Inventory window COR row. The stock client has no corruption resist of its own here and
+	// draws EQType 136 as "unknown"; feed it the value the server pushes. While the server
+	// has not sent it yet, return empty so the label keeps whatever the client drew.
+	eqTypesMap[EQLabelTypes::CorruptionResist] = [](EQLabelTypes)
+		{
+			auto itr = statEntries.find(eStatCorrup);
+			if (itr == statEntries.end())
+			{
+				return std::string();
+			}
+
+			return std::to_string(static_cast<long long>(itr->second));
+		};
+	// Stats-tab COR row uses a custom eqtype (6700, IWS_CurrentCorruption) that the stock client
+	// does not know and draws as "unknown"; route it through the same corruption value.
+	eqTypesMap[(EQLabelTypes)6700] = eqTypesMap[EQLabelTypes::CorruptionResist];
 	eqTypesMap[EQLabelTypes::Class] = [](EQLabelTypes)
 		{
 			return GetStringRepresentationOfClass();
@@ -1875,5 +1892,3 @@ PLUGIN_API VOID ShutdownLabelsPlugin(VOID)
 	RemoveDetour(__GetGaugeValueFromEQ);
 	RemoveDetour(__GetLabelFromEQ);
 }
-
-

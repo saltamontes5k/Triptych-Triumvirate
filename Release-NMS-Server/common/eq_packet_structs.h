@@ -1575,6 +1575,10 @@ enum StatEntry
 	statClassLevel14,
 	statClassLevel15,
 	statClassLevel16,
+	// Corruption resist, shown in the inventory window's COR row. Inserted before
+	// statDummyValue for the same reason as the class levels above -- SendBulkStatsUpdate
+	// transmits keys 0..statMax-2, so a key after the dummy is never sent.
+	statCorrup,
 	statDummyValue,
 	statMax
 };
@@ -7147,4 +7151,3 @@ struct EvolveGetNextItem {
 #pragma pack()
 
 #endif
-
