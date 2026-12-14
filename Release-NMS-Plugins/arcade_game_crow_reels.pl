@@ -43,12 +43,12 @@ my @EGG_COUNT = (2, 1, 2, 1, 2);
 my @STRIPS;
 
 my $POT_SEED_CP  = 1_000_000;     # 1,000 plat
-my $POT_CAP_CP   = 10_000_000;    # 10,000 plat
+my $POT_CAP_CP   = 100_000_000;   # 100,000 plat
 my $PLAY_LIMIT   = 3_600;
 my $PLAY_WINDOW  = 86_400;
 my $PLAY_BUCKET  = 300;
 my $PLAY_FLUSH   = 25;            # persist the play clock every 25 s
-my $MAX_WIN      = 50_000;
+my $MAX_WIN      = 100_000;
 
 my $HOARD_SCALE  = 0.20;          # coin face value at a 20 plat bet
 my $COIN_CHANCE  = 0.085;         # per empty cell, per hoard respin
