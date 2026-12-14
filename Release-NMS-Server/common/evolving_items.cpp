@@ -121,6 +121,18 @@ void EvolvingItemsManager::DoLootChecks(const uint32 char_id, const uint16 slot_
 		return;
 	}
 
+	// Re-sync from the row. An instance that was re-socketed or moved while the
+	// player had the item toggled on keeps whatever activated byte it was born
+	// with, and ProcessEvolvingInstance then skips it for the whole session -
+	// the zone log shows a live item stuck at act [0] while its row says 1.
+	auto existing = CharacterEvolvingItemsRepository::FindOne(*m_db, inst.GetEvolveUniqueID());
+	if (existing.id) {
+		inst.SetEvolveActivated(existing.activated);
+		inst.SetEvolveCurrentAmount(existing.current_amount);
+		inst.CalculateEvolveProgression();
+		inst.SetEvolveFinalItemID(existing.final_item_id);
+	}
+
 	CharacterEvolvingItemsRepository::SetEquipped(*m_db, inst.GetEvolveUniqueID(), inst.GetEvolveEquipped());
 }
 

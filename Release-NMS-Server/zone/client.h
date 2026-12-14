@@ -2494,6 +2494,10 @@ public:
 	CharacterEvolvingItemsRepository::CharacterEvolvingItems FindLeastProgressedActiveEvolvingItem(uint64 exclude_id);
 	void SetEvolvingItemActivatedForItem(uint32 item_id, bool activated);
 	void NormalizeEvolvingItemActivation();
+	// Live instance for an item id, socketed augments included: HasItem() answers
+	// the SLOT_AUGMENT_GENERIC_RETURN sentinel for those and GetItem() cannot
+	// resolve it, so every evolve lookup that needs the instance starts here.
+	EQ::ItemInstance* FindEvolvingItemInstance(uint32 item_id);
 	void DoEvolveItemToggle(const EQApplicationPacket* app);
 	void DoEvolveItemDisplayFinalResult(const EQApplicationPacket* app);
 	bool DoEvolveCheckProgression(EQ::ItemInstance &inst);

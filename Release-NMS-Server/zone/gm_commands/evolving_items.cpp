@@ -120,6 +120,34 @@ void command_evolvingitems(Client *c, const Seperator *sep)
 				);
 			}
 
+			c->Message(Chat::Red, "Socketed Augments");
+			for (auto const &[worn_slot, worn_inst] : t->GetInv().GetWorn()) {
+				if (!worn_inst) {
+					continue;
+				}
+
+				for (uint8 s = EQ::invaug::SOCKET_BEGIN; s <= EQ::invaug::SOCKET_END; s++) {
+					EQ::ItemInstance *aug = worn_inst->GetAugment(s);
+					if (!aug || !aug->IsEvolving()) {
+						continue;
+					}
+
+					c->Message(
+						Chat::Yellow,
+						fmt::format(
+							"Evolving Items | {:0d} (socket {} of worn slot {})",
+							aug->GetID(),
+							s,
+							worn_slot
+						).c_str()
+					);
+					c->Message(Chat::Yellow, fmt::format("Unique ID | {:0d}", aug->GetEvolveUniqueID()).c_str());
+					c->Message(Chat::Yellow, fmt::format("Activated | {}", aug->GetEvolveActivated() ? "Yes" : "No").c_str());
+					c->Message(Chat::Yellow, fmt::format("Current Amount | {:0d}", aug->GetEvolveCurrentAmount()).c_str());
+					c->Message(Chat::Yellow, fmt::format("Progression (%) | {:.2f}", aug->GetEvolveProgression()).c_str());
+				}
+			}
+
 			c->Message(Chat::Red, "Personal Items");
 			for (auto const &[key, value]: t->GetInv().GetPersonal()) {
 				if (!value->IsEvolving()) {
@@ -218,7 +246,9 @@ void command_evolvingitems(Client *c, const Seperator *sep)
 			c->Message(Chat::White, "Usage: #evolve item item_id");
 		} else if (sep->IsNumber(2)) {
 			auto item_id = Strings::ToUnsignedInt(sep->arg[2]);
-			auto item    = c->GetInv().GetItem(c->GetInv().HasItem(item_id));
+			// Augments resolve through the socket walk: HasItem answers them with a
+			// sentinel that GetItem cannot turn into an instance.
+			auto item    = c->FindEvolvingItemInstance(item_id);
 			if (item) {
 				c->Message(
 					Chat::Yellow,
@@ -227,13 +257,17 @@ void command_evolvingitems(Client *c, const Seperator *sep)
 						item->GetID()
 					).c_str()
 				);
-				c->Message(
-					Chat::Yellow,
-					fmt::format(
-						"Slot | {:0d}",
-						c->GetInv().HasItem(item_id)
-					).c_str()
-				);
+				if (c->GetInv().HasItem(item_id) == EQ::invslot::SLOT_AUGMENT_GENERIC_RETURN) {
+					c->Message(Chat::Yellow, "Location | socketed augment");
+				} else {
+					c->Message(
+						Chat::Yellow,
+						fmt::format(
+							"Slot | {:0d}",
+							c->GetInv().HasItem(item_id)
+						).c_str()
+					);
+				}
 				c->Message(
 					Chat::Yellow,
 					fmt::format(

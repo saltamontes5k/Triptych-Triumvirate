@@ -13,6 +13,66 @@ extern WorldServer worldserver;
 extern QueryServ*  QServ;
 const std::string  SUB_TYPE_DELIMITER = ".";
 
+// ---------------------------------------------------------------------------
+// Live instance lookup for an evolve row's item id.
+//
+// HasItem() answers a socketed augment with the SLOT_AUGMENT_GENERIC_RETURN
+// sentinel (1001) instead of a slot, so GetItem(HasItem(id)) is null for every
+// evolving augment: the tab lists the row, the toggle persists the row, and
+// nothing in memory is ever lit. Walk worn items, carried items and the
+// contents of carried containers, checking each one's sockets.
+EQ::ItemInstance* Client::FindEvolvingItemInstance(uint32 item_id)
+{
+	auto scan_container = [item_id](EQ::ItemInstance *container) -> EQ::ItemInstance * {
+		if (!container) {
+			return nullptr;
+		}
+
+		if (container->GetID() == item_id) {
+			return container;
+		}
+
+		for (uint8 s = EQ::invaug::SOCKET_BEGIN; s <= EQ::invaug::SOCKET_END; s++) {
+			EQ::ItemInstance *aug = container->GetAugment(s);
+			if (aug && aug->GetID() == item_id) {
+				return aug;
+			}
+		}
+
+		return nullptr;
+	};
+
+	auto scan_bucket = [&](auto &bucket) -> EQ::ItemInstance * {
+		for (auto &[bucket_slot, inst] : bucket) {
+			if (!inst) {
+				continue;
+			}
+
+			if (EQ::ItemInstance *hit = scan_container(inst)) {
+				return hit;
+			}
+
+			if (!inst->IsClassBag()) {
+				continue;
+			}
+
+			for (uint8 bag_slot = EQ::invbag::SLOT_BEGIN; bag_slot <= EQ::invbag::SLOT_END; bag_slot++) {
+				if (EQ::ItemInstance *hit = scan_container(inst->GetItem(bag_slot))) {
+					return hit;
+				}
+			}
+		}
+
+		return nullptr;
+	};
+
+	if (EQ::ItemInstance *hit = scan_bucket(GetInv().GetWorn())) {
+		return hit;
+	}
+
+	return scan_bucket(GetInv().GetPersonal());
+}
+
 void Client::DoEvolveItemToggle(const EQApplicationPacket *app)
 {
 	const auto in   = reinterpret_cast<EvolveItemToggle *>(app->pBuffer);
@@ -76,27 +136,9 @@ void Client::DoEvolveItemToggle(const EQApplicationPacket *app)
 		}
 	}
 
-	// The item may be a socketed augment, which HasItem cannot find; search
-	// worn aug sockets as well before giving up (a stale row must not crash).
-	const int16 inst_slot = GetInv().HasItem(item.item_id);
-	EQ::ItemInstance *inst = (inst_slot != INVALID_INDEX) ? GetInv().GetItem(inst_slot) : nullptr;
-	if (!inst) {
-		for (auto &[worn_slot, worn_inst]: GetInv().GetWorn()) {
-			if (!worn_inst) {
-				continue;
-			}
-			for (uint8 s = EQ::invaug::SOCKET_BEGIN; s <= EQ::invaug::SOCKET_END; s++) {
-				EQ::ItemInstance *aug = worn_inst->GetAugment(s);
-				if (aug && aug->GetID() == item.item_id) {
-					inst = aug;
-					break;
-				}
-			}
-			if (inst) {
-				break;
-			}
-		}
-	}
+	// HasItem answers a socketed augment with a sentinel, not a slot, so the
+	// live instance comes from the socket-aware walk (a stale row must not crash).
+	EQ::ItemInstance *inst = FindEvolvingItemInstance(item.item_id);
 
 	if (inst) {
 		inst->SetEvolveActivated(item.activated ? true : false);
@@ -212,36 +254,14 @@ Client::FindLeastProgressedActiveEvolvingItem(uint64 exclude_id)
 
 void Client::SetEvolvingItemActivatedForItem(uint32 item_id, bool activated)
 {
-	const int16 inst_slot = GetInv().HasItem(item_id);
-	EQ::ItemInstance *inst = (inst_slot != INVALID_INDEX) ? GetInv().GetItem(inst_slot) : nullptr;
-
-	if (!inst) {
-		for (auto &[worn_slot, worn_inst]: GetInv().GetWorn()) {
-			if (!worn_inst) {
-				continue;
-			}
-
-			for (uint8 s = EQ::invaug::SOCKET_BEGIN; s <= EQ::invaug::SOCKET_END; s++) {
-				EQ::ItemInstance *aug = worn_inst->GetAugment(s);
-				if (aug && aug->GetID() == item_id) {
-					inst = aug;
-					break;
-				}
-			}
-
-			if (inst) {
-				break;
-			}
-		}
-	}
-
-	if (inst) {
+	if (EQ::ItemInstance *inst = FindEvolvingItemInstance(item_id)) {
 		inst->SetEvolveActivated(activated);
 	}
 }
 
-// Characters that predate the cap can log in with more active rows than it
-// allows; reset them all so the player chooses again from a clean slate.
+// Characters can log in with more active rows than the cap allows (duplicate
+// rows, an item re-lit after a tier-up). Shed the excess only - the player's
+// chosen items must keep running.
 void Client::NormalizeEvolvingItemActivation()
 {
 	const int cap = RuleI(EvolvingItems, MaxActiveEvolvingItems);
@@ -265,17 +285,32 @@ void Client::NormalizeEvolvingItemActivation()
 		fmt::format("`character_id` = {} AND `deleted_at` IS NULL", CharacterID())
 	);
 
-	int cleared = 0;
-	if (cap > 0 && CountActiveEvolvingItems() > cap) {
-		for (auto &row : rows) {
-			if (!row.activated) {
-				continue;
+	// Trim only the EXCESS, least-progressed first. Clearing every activated
+	// row when one was over the line punished players who had already chosen
+	// their three: one stale extra activation (a duplicate row, a maxed item
+	// re-lit) turned the whole set off at the next login, which reads to the
+	// player as every item silently stopping.
+	int trimmed = 0;
+	if (cap > 0) {
+		for (int guard = 0; guard < 64 && CountActiveEvolvingItems() > cap; ++guard) {
+			auto victim = FindLeastProgressedActiveEvolvingItem(0);
+			if (!victim.id) {
+				break;
 			}
 
-			row.activated = 0;
-			CharacterEvolvingItemsRepository::ReplaceOne(database, row);
-			SetEvolvingItemActivatedForItem(row.item_id, false);
-			++cleared;
+			victim.activated = 0;
+			CharacterEvolvingItemsRepository::ReplaceOne(database, victim);
+			SetEvolvingItemActivatedForItem(victim.item_id, false);
+			SendEvolvingPacket(EvolvingItems::Actions::UPDATE_ITEMS, victim);
+			++trimmed;
+		}
+
+		if (trimmed) {
+			// Keep the publish loop below in step with the trims.
+			rows = CharacterEvolvingItemsRepository::GetWhere(
+				database,
+				fmt::format("`character_id` = {} AND `deleted_at` IS NULL", CharacterID())
+			);
 		}
 	}
 
@@ -287,17 +322,18 @@ void Client::NormalizeEvolvingItemActivation()
 		SendEvolvingPacket(EvolvingItems::Actions::UPDATE_ITEMS, row);
 	}
 
-	if (cleared) {
+	if (trimmed) {
 		Message(
 			Chat::Yellow,
-			"Your evolving items were deactivated. Activate up to %i at a time.",
-			cap
+			"You may keep %i evolving item%s active at a time - the least-progressed extra ones were switched off.",
+			cap,
+			cap == 1 ? "" : "s"
 		);
 		LogEvolveItem(
-			"Character ID <green>[{}] logged in with [{}] active evolving items (cap [{}]) - all deactivated",
+			"Character ID <green>[{}] logged in over the evolve cap [{}] - switched off [{}] least-progressed item(s)",
 			CharacterID(),
-			cleared,
-			cap
+			cap,
+			trimmed
 		);
 	}
 }
