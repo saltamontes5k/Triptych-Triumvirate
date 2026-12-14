@@ -38,11 +38,11 @@ my %GUIDE;
 my $EPIC_DATA = <<'END_EPIC_DATA';
 @@ warrior|1.0|Jagged Blade of War
 [East Freeport] Hail Kargek Redblade at -1300,-380, say 'Favor' and receive a Wax Sealed Note.
-[Feerrott] Give the Wax Sealed Note to Oknoggin Stonesmasher at 800,1140 for a Tiny Lute.
+[Feerrott] Give the Wax Sealed Note to Oknoggin Stonesmacker at 800,1140 for a Tiny Lute.
 [East Freeport] Give the Tiny Lute to Kargek Redblade to receive Redblade's Legacy.
-[East Karana] Give Redblade's Legacy to Tenal Redblade for a Frozen War Totem.
+[East Karana] Give Redblade's Legacy to Tenal Redblade for a Totem of the Freezing War.
 [Permafrost] Kill an Ice Goblin Wizard and loot a Heart of Frost.
-[East Karana] Give Tenal the Frozen War Totem and Heart of Frost for the Totem of Fiery War.
+[East Karana] Give Tenal the Totem of the Freezing War and Heart of Frost for the Totem of Fiery War.
 [Nagafen's Lair] (RAID) Kill Nagafen for a Red Dragon Scale, or Talendor in Skyfire Mountains.
 [Emerald Jungle] (RAID) Kill Severilous for a Green Dragon Scale, or Hoshkar in Veeshan's Peak.
 [East Karana] Give Tenal the Totem of Fiery War plus both Dragon Scales for the Mark of the Sword.
@@ -111,7 +111,7 @@ my $EPIC_DATA = <<'END_EPIC_DATA';
 [Lake Rathetear] Loot the Damaged Goblin Crown from the Spirit of Flame.
 [Lake Rathetear] Give the Damaged Goblin Crown to Natasha Whitewater for an Ornate Sea Shell.
 [Timorous Deep] Give the Ornate Sea Shell to Omat Vastsea at -11565,-2235 for the Coral Statue of Tarew Marr.
-[Temple of Solusek Ro] Give the statue to a seeker at 326,38 (9 AM-8 PM); he becomes a Plasmatic Priest and attacks.
+[Temple of Solusek Ro] Give the statue to a seeker at 326,38 (9 AM-9 PM); he becomes a Plasmatic Priest and attacks.
 [Temple of Solusek Ro] Kill the Plasmatic Priest and loot the Blood Soaked Plasmatic Priest Robe.
 [Solusek's Eye] Kill Lord Gimblox at -796,-366 and loot Lord Gimblox's Signet Ring.
 [Timorous Deep] Give the robe to Omat Vastsea for an Orb of Frozen Water.
@@ -179,7 +179,7 @@ Note: the last hand-in consumes the Fiery Avenger - finish that separate quest (
 [North Kaladim] Tell Jark 'I will get your dinner'; Nella Stonebraids spawns in the temple area.
 [North Kaladim] Tell Nella 'Do you have Jark's Dinner?' and give the cold plate to Jark for a Pure Crystal.
 [Erudin] Give Reklon Gnallen the Tainted Darksteel Breastplate and Pure Crystal for the Gleaming Crested Breastplate.
-[East Freeport] Tell a peasant woman at 140,-545 'I will take it to him' for a Bucket of Water.
+[East Freeport] Tell a peasant woman at 140,-545 'take this water to him' for a Bucket of Water.
 [East Freeport] Give the Bucket of Water to Joshua at -35,-470 for a Bucket of Pure Water.
 [Erudin] Give Reklon the Tainted Darksteel Sword and Bucket of Pure Water for the Gleaming Crested Sword.
 [Felwithe] Give Elia the Pure the Tainted Darksteel Shield for the Gleaming Crested Shield.
@@ -256,7 +256,7 @@ Note: the last hand-in consumes the Fiery Avenger - finish that separate quest (
 [The Hole] Loot a Cell Key from a mimic chest in the city area and give it to Caradon in the jail.
 [The Hole] Kill Kyrenna and Caradon; loot Blood of Kyrenna and Heart of Kyrenna.
 [Toxxulia Forest] (combine) Combine the Heart in the Soulcase for the Heart of the Innocent; give the Blood to Marl for a Dark Shroud.
-[The Hole] Give the Dark Shroud to the Ghost of Ghlonor; kill the Mummy of Glohnor for the head and wrappings.
+[The Hole] Give the Dark Shroud to the Ghost of Glohnor; kill the Mummy of Glohnor for the head and wrappings.
 [Paineel] Give the Head of Glohnor to Gerot Kastane for the Head of the Valiant.
 [Toxxulia Forest] Give the Glohnor wrappings to Marl Kastane for the Will of Innoruuk.
 [City of Mist] (RAID) Give Lhranc the Corrupted Ghoulbane, Heart, Head and Will; kill him; give his token to Marl.
@@ -377,12 +377,12 @@ Note: the last hand-in consumes the Fiery Avenger - finish that separate quest (
 [Karnor's Castle] Kill Venril Sathir (RAID) for a Pulsing Green Stone; Foloal (Firiona Vie) makes a Warmly Glowing Stone.
 [Misty Thicket] Give Ella the Warmly Glowing Stone for an Elaborate Scimitar.
 [Lake Rathetear] Kill the Corrupted Shaman for Clean Lakewater; the Mammoth (Everfrost) and Hill Giant (Rathe) drop the rest.
-[North Karana] Give the three items to the withered treant; Yeka Las (South Karana) trades the Antonica spirit.
+[North Karana] Give the three items to the withered treant; Yeka Ias (South Karana) trades the Antonica spirit.
 [Kedge Keep] Kill the Corrupted Seahorse (Patriarch Room); the Corrupted Cyclops (Ocean of Tears) drops Seavine.
 [Lesser Faydark] Kill the Corrupted Brownie for a Branch; give all three to the Pained Unicorn.
 [Ak'Anon] Silox Azrix takes the Gleaming Unicorn Horn for the Cleansed Spirit of Faydwer.
 [Emerald Jungle] Kill the Corrupted Gorilla for Bark; the Corrupted Barracuda (Lake of Ill Omen) drops Pure Water.
-[Swamp of No Hope] Ulump Pujik drops a Froglok Essence; Dolgin (Timorous Deep) takes it to spawn Faydedar (RAID) for a Pod.
+[Swamp of No Hope] Ulump Pujluk drops a Froglok Essence; Dolgin (Timorous Deep) takes it to spawn Faydedar (RAID) for a Pod.
 [Overthere] Give the Pod, Bark, Water and Essence to Nekexin Virulence for the Cleansed Spirit of Kunark.
 [North Karana] Give Xanuusus the Elaborate Scimitar and the three Cleansed Spirits for the Nature Walker's Scimitar.
 @@ druid|1.5|Staff of Living Brambles
@@ -505,8 +505,8 @@ Note: the last hand-in consumes the Fiery Avenger - finish that separate quest (
 [Lower Guk] Kill the Ghoul Arch Magus for Shining Metallic Robes.
 [Ocean of Tears] Kill the Oracle of K`Arnon for a Robe of the Oracle.
 [West Karana] Give Vilnius the four robes for a Cazic Quill.
-[North Kaladim] Pickpocket Founy Jesthands for the Stained Parchment Top.
-[Neriak Third Gate] Pickpocket Tani N'Mar for the Stained Parchment Bottom.
+[North Kaladim] Pickpocket Founy Jestands for the Stained Parchment Top.
+[Neriak Third Gate] Pickpocket Tani_N`Mar for the Stained Parchment Bottom.
 [Highpass Hold] Say "Here to see Stanos" to Anson and give Stanos both parchments for a Combined Parchment.
 [Lake Rathetear] Give Eldreth the Combined Parchment, 2 Bottles of Milk and 100p for a Scribbled Parchment.
 [Plane of Hate] Loot the Book of Souls (+178,-320).
@@ -716,7 +716,7 @@ Gate: own Staff of the Serpent OR complete the 1.5 pre-quest chain.
 [Dagnor's Cauldron] Give Jinalis Andir the water staff, tears and rain for the Element of Water.
 [Plane of Sky] Loot the Crown of Elemental Mastery on island 7; The Hole: Elemental Binder; South Karana: Quillmane's Pegasus Feather Cloak.
 [Plane of Sky] Give Kihun Solstin the crown, binder and cloak for the Element of Wind.
-[Plane of Sky] Give the Master of Elements the four Elements for Spell: Summon Orb; scribe and cast it for the Orb of Mastery.
+[Plane of Sky] Give the Master of Elements the four Elements to receive the Orb of Mastery.
 @@ magician|1.5|Staff of Elemental Essence
 Gate: own Orb of Mastery OR complete Bantil's 1.5 pre-quest.
 [Plane of Knowledge] Hail Bantil Io`Tuv on the fourth floor of the library for a Tattered Note.
@@ -871,7 +871,7 @@ Gate: own Scythe of the Shadowed Soul OR complete the 1.5 pre-quest chain (Gebor
 [West Karana] Give A Small Gem, then Marr's Promise, Woe and Envy, to a wandering spirit.
 [West Karana] Ask the wandering spirit "Shield of Falsehood", then "the last path", for A Sparkling Gem.
 [Mistmoore Castle] Kill Black Dire in the trench behind the castle and loot the Black Dire Pelt.
-[Emerald Jungle] Give the Sparkling Gem and the pelt to the Spirit Sentinel at +1250, +300 for Black Fur Boots.
+[Emerald Jungle] Give the Sparkling Gem to the Spirit Sentinel at +1250, +300, then give the Black Dire Pelt for Black Fur Boots.
 [Emerald Jungle] Say "I will learn how it all began" to the Spirit Sentinel for the Ancient Journal.
 [City of Mist] Loot the five trash drops (diary pages, scroll, letter, announcement) plus the Students Log.
 [City of Mist] Combine all six in the Ancient Journal (combine); give the Completed Report to the Spirit Sentinel.
@@ -1013,7 +1013,7 @@ Gate: own Claw of the Savage Spirit OR complete the 1.5 pre-quest chain (Decorat
 [Lake of Ill Omen] Kill the Impervious Bloodbeast with the three bore axes and loot the Bloodbeast Tooth.
 [Lake of Ill Omen] Give the tooth and Medal of Blood to Keras for bandages and the Medal of Mirages.
 [Field of Bone] Give the Sealed Note for Mardic to Mardic Crimsonsteel at +2115, +3625, -145.
-[Field of Bone] Kill the Berserker's Image alone, loot the Axe of Lost Souls and say "Return".
+[Field of Bone] Kill the Berserker's Image alone and loot the Axe of Lost Souls.
 [Field of Bone] Hail Mardic for the Image Essence.
 [Lake of Ill Omen] Give the Image Essence and Medal of Mirages to Keras for the Medal of Strategy.
 [Dagnor's Cauldron] Give the Note for Treanik to Treanik Ireblade at -1585, +210, +180.
@@ -1027,9 +1027,9 @@ Gate: own Claw of the Savage Spirit OR complete the 1.5 pre-quest chain (Decorat
 [Toxxulia Forest] Kill the Reeking Skunk and loot a Scent Gland.
 [Lake of Ill Omen] Combine the liver, paw, gland and a Philter of Major Translocation in the bag (combine).
 [Lake of Ill Omen] Give the Bag of Image Essence Dust and Medal of Hunting to Keras for Medal of Mastery.
-[Warsliks Woods] Give the Lurking Hopeful at +175, +630 1000 platinum to reveal the Raving Goblinmaster.
+[Warsliks Woods] Give the Lurking Hopeful at +175, +630 the Medal of Mastery, then 1000 platinum, to spawn the Raving Goblinmaster.
 [Warsliks Woods] Say "I am a berserker and I am ready" and clear three goblin waves within a minute each.
-[Warsliks Woods] Kill the ferocious goblins, then hail and kill the Raving Goblinmaster for his tome.
+[Warsliks Woods] Kill the ferocious goblins, then say "ready" to the Raving Goblinmaster and kill him for his tome.
 [Lake of Ill Omen] Give Maniac's Garbled Tome and Medal of Mastery to Keras for the Kerasian Axe of Ire.
 @@ berserker|1.5|Raging Taelosian Alloy Axe
 Gate: own Kerasian Axe of Ire OR complete the 1.5 pre-quest chain (Lamenting Spirit and Hate's Fury net).
