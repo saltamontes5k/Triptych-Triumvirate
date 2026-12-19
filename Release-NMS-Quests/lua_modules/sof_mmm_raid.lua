@@ -29,6 +29,9 @@ M.EVENT_NAME = {
     [2003] = "Meldrath's Mansion: Doctor Brinda Sprocket",
     [2004] = "Meldrath's Mansion: Krond the Longhorn",
     [2005] = "Meldrath's Mansion: Bargangle Tinkerson",
+    -- 2007: finale lockout only (no chest registration entry -- the finale's
+    -- own script registers its chest under this same loot-event name)
+    [2007] = "Meldrath the Malignant",
 }
 
 function M.alive_clients(cx, cy, r)

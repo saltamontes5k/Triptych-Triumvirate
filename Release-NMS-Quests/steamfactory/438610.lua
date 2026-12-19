@@ -17,6 +17,8 @@ local HANGAR    = 438631
 local MENDER    = 438632
 local SHOCK     = 438633
 local CHEST     = 438650
+local EVENT_NAME = "Spindlecrank"
+local LOCKOUT    = eq.seconds("72h")
 
 local MY_X, MY_Y, MY_Z = 613.5, -1106.75, 97.125
 
@@ -53,7 +55,7 @@ local function spawn_chest(e)
 	local x, y, z = e.self:GetX(), e.self:GetY(), e.self:GetZ()
 	local chest = eq.unique_spawn(CHEST, 0, 0, x, y, z + 5, 0)
 	if chest ~= nil then
-		expedition:SetLootEventBySpawnID(chest:GetID(), "Spindlecrank")
+		expedition:SetLootEventBySpawnID(chest:GetID(), EVENT_NAME)
 	end
 end
 
@@ -158,4 +160,9 @@ function event_death_complete(e)
 	eq.stop_timer("vents")
 	eq.zone_emote(15, "Spindlecrank shudders and collapses, spilling its salvage across the foundry.")
 	spawn_chest(e)
+	local expedition = eq.get_expedition()
+	if expedition.valid and not expedition:HasLockout(EVENT_NAME) then
+		expedition:AddLockout(EVENT_NAME, LOCKOUT)
+		eq.zone_emote(15, EVENT_NAME .. " has been defeated!")
+	end
 end

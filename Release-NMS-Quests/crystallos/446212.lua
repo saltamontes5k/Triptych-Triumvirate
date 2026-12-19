@@ -9,11 +9,11 @@
 -- Emote (moisture freezing / encasing in ice) -> soon a frontal AE that
 -- mezzes, DAs, and turns victims into a golem for 1.5 min (DT if not cured).
 -- The cure is Igneous Crystalline Ember: 3 people click it on the victim.
--- On death: Treasure_of_Zeixshi_Kar (446267) + ice-wing boss chest.
+-- On death: Treasure_of_Zeixshi_Kar (446266) + ice-wing boss chest.
 --]]
 
 local R = require("sof_crystallos_raid")
-local CHEST = 446267
+local CHEST = 446266
 local EMBER = 446232 -- placeholder; actual ember handled on item/object
 local BREATH, CLAW = 7983, 7984
 

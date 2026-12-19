@@ -8,6 +8,8 @@
 -- On death: spawns the Treasure (460507) and grants the per-character
 -- sof_meldrath_defeated bucket that gates Little Bo's Rk. III stock.
 
+local mmm = require("sof_mmm_raid")
+
 local ELITE_TROOPER = 460505
 local BUZZKILL      = 460504
 local SUPPORT_UNIT  = 460570
@@ -213,4 +215,8 @@ function event_death_complete(e)
 			expedition:SetLootEventBySpawnID(chest:GetID(), "Meldrath the Malignant")
 		end
 	end
+
+	-- finale lockout through the MMM controller (key 2007); the event name
+	-- matches the treasure's loot event so the chest stays lootable.
+	mmm.signal(2007)
 end

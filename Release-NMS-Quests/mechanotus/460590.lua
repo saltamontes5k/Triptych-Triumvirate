@@ -11,6 +11,8 @@
 -- Signal map (eq.signal(460590, key) / eq.signal(460590, 2006)):
 --   2001 Breakneck     2002 Battle Room   2003 Doctor Brinda
 --   2004 Krond         2005 Bargangle     2006 Sixton Farqudot
+--   2007 Meldrath the Malignant (finale lockout only; not part of the
+--        five-event + Sixton gate)
 --   out: 5 -> #Meldrath_The_Malignant (365034) gate opens
 -- ]]
 
@@ -18,6 +20,7 @@ local mmm = require("sof_mmm_raid")
 local LOCKOUT = eq.seconds("72h")
 
 local KEYS = { 2001, 2002, 2003, 2004, 2005, 2006 }
+local FINALE_KEY = 2007
 
 function event_spawn(e)
     e.self:SetEntityVariable("ready", "0")
@@ -33,7 +36,7 @@ end
 
 function event_signal(e)
     local key = e.signal
-    local has = false
+    local has = (key == FINALE_KEY)
     for _, k in ipairs(KEYS) do
         if k == key then has = true end
     end
@@ -47,6 +50,10 @@ function event_signal(e)
     local exp = eq.get_expedition()
     if exp.valid and mmm.EVENT_NAME[key] and not exp:HasLockout(mmm.EVENT_NAME[key]) then
         exp:AddLockout(mmm.EVENT_NAME[key], LOCKOUT)
+    end
+
+    if key == FINALE_KEY then
+        return -- finale does not count toward the five-event + Sixton gate
     end
 
     local done = 0

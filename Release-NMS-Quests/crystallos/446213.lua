@@ -8,11 +8,11 @@
 --   ~12k hits, AE rampage; emoted 15k frontal/rear AEs + flux wingflap;
 --   Unstable Charge (18s cure-or-15k-AE); a large tornado at the room's
 --   center -- stay inside or get 8k dd + stun; storm entities/spawn.
--- On death: Treasure_of_Vyskudra (446268) + air-wing boss chest.
+-- On death: Treasure_of_Vyskudra (446267) + air-wing boss chest.
 --]]
 
 local R = require("sof_crystallos_raid")
-local CHEST = 446268
+local CHEST = 446267
 local HISHITAR = 446206
 local DRAKE_SMALL, TORNADO, SQUALL = 446232, 446230, 446226
 

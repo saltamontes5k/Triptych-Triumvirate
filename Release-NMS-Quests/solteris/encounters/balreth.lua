@@ -52,11 +52,14 @@ end
 
 function live_golems()
 	local list = {};
-	local el = eq.get_entity_list();
-	for _, id in ipairs({ BALRETH, GOLEM_LARGE, GOLEM_SMALL }) do
-		local npc = el:GetNPCByNPCTypeID(id);
-		if npc ~= nil then
-			table.insert(list, npc);
+	local npcs = eq.get_entity_list():GetNPCList();
+	if npcs == nil then return list end;
+	for npc in npcs.entries do
+		if npc ~= nil and npc.valid and npc:GetHPRatio() > 0 then
+			local id = npc:GetNPCTypeID();
+			if id == BALRETH or id == GOLEM_LARGE or id == GOLEM_SMALL then
+				table.insert(list, npc);
+			end
 		end
 	end
 	return list;
@@ -186,9 +189,10 @@ end
 function Golem_Death(e)
 	-- completion: any tier golem died and no true golems remain.
 	-- Covers both the full split tree and straight burn-throughs of Balreth.
-	if not eq.get_entity_list():IsMobSpawnedByNpcTypeID(BALRETH)
-	   and not eq.get_entity_list():IsMobSpawnedByNpcTypeID(GOLEM_LARGE)
-	   and not eq.get_entity_list():IsMobSpawnedByNpcTypeID(GOLEM_SMALL) then
+	-- Use HP>0 instead of IsMobSpawnedByNpcTypeID: a kill with no corpse
+	-- (GM #kill, or any unattributed death) leaves the dying mob at 0 HP in
+	-- the entity list during death_complete, which would fail that gate.
+	if #live_golems() == 0 then
 		set_tier(0);  -- reset for the next attempt in this instance
 		eq.depop_all(GOLEM_UNCTRL);
 		eq.depop_all(DERVISH);

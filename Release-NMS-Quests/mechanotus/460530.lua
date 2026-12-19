@@ -124,8 +124,11 @@ function event_timer(e)
 end
 
 function event_death_complete(e)
-    -- Brinda cannot be killed during the event (invulnerable); safety net only.
+    -- Brinda is invulnerable while the event runs (engage sets it); if a
+    -- burst still kills her before the three passwords are recovered,
+    -- complete the event instead of leaving the encounter permanently dead.
     if not done then
         eq.zone_emote(15, "Doctor Brinda Sprocket reassembles herself from spare parts. 'You can't kill progress!'")
+        finish(e)
     end
 end

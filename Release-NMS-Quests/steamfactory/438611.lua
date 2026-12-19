@@ -15,6 +15,8 @@ local CARRIER_R, CARRIER_Y, CARRIER_G = 438634, 438635, 438636
 local CARRIER_B, CARRIER_P = 438637, 438638
 local BLASTING = 438639
 local CHEST    = 438651
+local EVENT_NAME = "Mining Behemoth"
+local LOCKOUT    = eq.seconds("72h")
 
 local MY_X, MY_Y, MY_Z = -1253.625, 1475.0, 160.125
 
@@ -51,7 +53,7 @@ local function spawn_chest(e)
 	local x, y, z = e.self:GetX(), e.self:GetY(), e.self:GetZ()
 	local chest = eq.unique_spawn(CHEST, 0, 0, x, y, z + 5, 0)
 	if chest ~= nil then
-		expedition:SetLootEventBySpawnID(chest:GetID(), "Mining Behemoth")
+		expedition:SetLootEventBySpawnID(chest:GetID(), EVENT_NAME)
 	end
 end
 
@@ -159,4 +161,9 @@ function event_death_complete(e)
 	end
 	eq.zone_emote(15, "The Mining Behemoth collapses in a shower of ore and broken crystal.")
 	spawn_chest(e)
+	local expedition = eq.get_expedition()
+	if expedition.valid and not expedition:HasLockout(EVENT_NAME) then
+		expedition:AddLockout(EVENT_NAME, LOCKOUT)
+		eq.zone_emote(15, EVENT_NAME .. " has been defeated!")
+	end
 end

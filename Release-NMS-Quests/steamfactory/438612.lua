@@ -12,6 +12,8 @@
 
 local SUIT  = 438640
 local CHEST = 438652
+local EVENT_NAME = "Chief Mechanic Clankwrench"
+local LOCKOUT    = eq.seconds("72h")
 
 local MY_X, MY_Y, MY_Z = -1179.875, 1604.125, 160.125
 
@@ -49,7 +51,7 @@ local function spawn_chest(e)
 	local x, y, z = e.self:GetX(), e.self:GetY(), e.self:GetZ()
 	local chest = eq.unique_spawn(CHEST, 0, 0, x, y, z + 5, 0)
 	if chest ~= nil then
-		expedition:SetLootEventBySpawnID(chest:GetID(), "Chief Mechanic Clankwrench")
+		expedition:SetLootEventBySpawnID(chest:GetID(), EVENT_NAME)
 	end
 end
 
@@ -142,4 +144,9 @@ function event_death_complete(e)
 	end
 	eq.zone_emote(15, "Chief Mechanic Clankwrench grinds to a halt and topples from the catwalk.")
 	spawn_chest(e)
+	local expedition = eq.get_expedition()
+	if expedition.valid and not expedition:HasLockout(EVENT_NAME) then
+		expedition:AddLockout(EVENT_NAME, LOCKOUT)
+		eq.zone_emote(15, EVENT_NAME .. " has been defeated!")
+	end
 end
