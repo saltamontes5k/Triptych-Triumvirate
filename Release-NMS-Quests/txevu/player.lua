@@ -32,7 +32,7 @@ function event_click_door(e)
 			end
 		else
 			local dz = e.self:GetExpedition()
-			if dz.valid then
+			if dz.valid and dz:GetZoneName() == "tacvi" then
 				e.self:MovePCDynamicZone("tacvi") 
 			else
 				e.self:Message(MT.Red,"The gateway to the seat of the slaver is sealed off to you. Perhaps you would be able to enter if you needed to adventure there.");
@@ -40,7 +40,7 @@ function event_click_door(e)
 		end
 	elseif door_id == 25 then -- Zone in Statue
 		local dz = e.self:GetExpedition()
-		if dz.valid then
+		if dz.valid and dz:GetZoneName() == "tacvi" then
 			e.self:MovePCDynamicZone("tacvi") 
 		else
 			e.self:Message(MT.Red,"The gateway to the seat of the slaver is sealed off to you. Perhaps you would be able to enter if you needed to adventure there.");

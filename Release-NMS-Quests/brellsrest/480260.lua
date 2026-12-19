@@ -24,7 +24,7 @@ function event_say(e)
 		e.self:Say("An Audience with Brell Serilis, in Brell's Temple. Earn "
 			.. "it and the Convorteum answers to you.")
 	elseif e.message:findi("ready") or e.message:findi("enter") then
-		prog.ready(e)
+		prog.ready(e, "convorteum")
 	end
 end
 

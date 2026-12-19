@@ -91,7 +91,7 @@ function event_click_door(e)
 	-- Uqua Doors
 	if door >=35 and door <=36 then -- Uqua Doors
 		local dz = e.self:GetExpedition()
-		if dz.valid then
+		if dz.valid and dz:GetZoneName() == "uqua" then
 			e.self:MovePCDynamicZone("uqua") 
 		else
 			e.self:Message(MT.Red,"The gateway to the chantry is sealed off to you. Perhaps you would be able to enter if you needed to adventure there.");

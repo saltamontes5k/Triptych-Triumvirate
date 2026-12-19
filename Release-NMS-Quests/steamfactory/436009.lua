@@ -10,7 +10,7 @@ function event_say(e)
 			.. e.other:GetCleanName() .. "? Say [ready] and I will send you in.")
 	elseif e.message:findi("ready") then
 		local dz = e.other:GetExpedition()
-		if dz.valid then
+		if dz.valid and dz:GetZoneName() == "steamfactory" then
 			e.self:Say("For the Resistance!")
 			e.other:MovePCDynamicZone(dz:GetZoneID())
 		else

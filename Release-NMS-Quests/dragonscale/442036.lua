@@ -105,7 +105,7 @@ function event_say(e)
 		end
 	elseif e.message:findi("ready") then
 		local dz = e.other:GetExpedition()
-		if dz.valid then
+		if dz.valid and dz:GetZoneName() == "crystallos" then
 			e.self:Say("Pass through, " .. e.other:GetCleanName() .. ".")
 			e.other:MovePCDynamicZone(dz:GetZoneID())
 		else

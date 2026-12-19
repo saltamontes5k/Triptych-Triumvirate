@@ -36,7 +36,7 @@ function event_say(e)
 		end
 	elseif e.message:findi("ready") then
 		local dz = e.other:GetExpedition()
-		if dz.valid then
+		if dz.valid and dz:GetZoneName() == "shipworkshop" then
 			e.self:Say("Hold your breath.")
 			e.other:MovePCDynamicZone(dz:GetZoneID())
 		else

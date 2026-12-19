@@ -213,8 +213,18 @@ end
 
 -- Group missions carry their DZ template on the task row, but accepting a
 -- task never creates the DZ on this server. Create it on the first "ready"
--- so the war-camp givers can actually open their mission instance.
+-- so the war-camp givers can actually open their mission instance. The
+-- expected instance zone comes from the dynamic_zone_templates row.
+local MISSION_ZONE = {
+    [6200] = "foundation",
+    [6201] = "underquarry",
+    [6202] = "arthicrex",
+    [6203] = "lichencreep",
+    [6204] = "fungalforest",
+}
+
 function M.mission_ready(e, template_id)
+    local expected = MISSION_ZONE[template_id]
     local dz = e.other:GetExpedition()
     if not dz.valid then
         dz = e.other:CreateExpeditionFromTemplate(template_id)
@@ -226,15 +236,23 @@ function M.mission_ready(e, template_id)
         e.self:Say("The way is cycling -- ask me again shortly.")
         return
     end
-    M.ready(e)
+    if expected == nil or dz:GetZoneName() ~= expected then
+        e.self:Say("You already hold a claim to another expedition. Use it or let it lapse.")
+        return
+    end
+    M.ready(e, expected)
 end
 
--- "ready" re-entry used by every war camp requester.
-function M.ready(e)
+-- "ready" re-entry used by every war camp requester. `expected` is the
+-- expedition's instance zone (its CreateExpedition definition's instance.zone):
+-- without it, any unrelated valid expedition would be entered by this NPC.
+function M.ready(e, expected)
     local dz = e.other:GetExpedition()
-    if dz.valid then
+    if dz.valid and expected ~= nil and dz:GetZoneName() == expected then
         e.self:Say("Pass through, " .. e.other:GetCleanName() .. ".")
         e.other:MovePCDynamicZone(dz:GetZoneID())
+    elseif dz.valid then
+        e.self:Say("You already hold a claim to another expedition. Use it or let it lapse.")
     else
         e.self:Say("You belong to no expedition.")
     end

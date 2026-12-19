@@ -45,7 +45,7 @@ function event_say(e)
 			.. "Brell] and I will petition the temple to open its innermost "
 			.. "hall. Mind your manners in there.")
 	elseif e.message:findi("ready") or e.message:findi("enter") then
-		prog.ready(e)
+		prog.ready(e, "brellstemple")
 	end
 end
 

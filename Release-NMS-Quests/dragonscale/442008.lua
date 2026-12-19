@@ -85,9 +85,10 @@ function event_say(e)
 	elseif m:findi("task") or m:findi("work") or m:findi("offer") or m:findi("jobs") then
 		offer_tasks(e)
 	elseif m:findi("head into") or m:findi("head in") then
-		if e.other:GetExpedition().valid then
+		local dz = e.other:GetExpedition()
+		if dz.valid and dz:GetZoneName() == "guardian" then
 			e.self:Say("Back into the Guardian, " .. e.other:GetCleanName() .. ".")
-			e.other:MovePCDynamicZone(447)
+			e.other:MovePCDynamicZone(dz:GetZoneID())
 		else
 			request_guardian(e, 0, "The Mechamatic Guardian")
 		end
@@ -95,7 +96,7 @@ function event_say(e)
 		offer_missions(e)
 	elseif m:findi("ready") or m:findi("enter") or m:findi("go in") then
 		local dz = e.other:GetExpedition()
-		if dz.valid then
+		if dz.valid and dz:GetZoneName() == "guardian" then
 			e.self:Say("Mind the steamworks, " .. e.other:GetCleanName() .. ".")
 			e.other:MovePCDynamicZone(dz:GetZoneID())
 		else

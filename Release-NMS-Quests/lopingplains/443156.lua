@@ -49,7 +49,11 @@ function event_say(e)
 		end
 		local current = e.other:GetExpedition()
 		if current.valid then
-			e.other:MovePCDynamicZone(current:GetZoneID())
+			if current:GetZoneName() == "bloodmoon" then
+				e.other:MovePCDynamicZone(current:GetZoneID())
+			else
+				e.self:Say("You already hold a claim to another expedition. Use it or let it lapse.")
+			end
 			return
 		end
 		local d = DEFS[active]

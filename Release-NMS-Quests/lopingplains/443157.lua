@@ -59,7 +59,14 @@ function event_say(e)
 			return
 		end
 		local dz = c:GetExpedition()
-		if dz.valid then c:MovePCDynamicZone(dz:GetZoneID()); return end
+		if dz.valid then
+			if dz:GetZoneName() == "bloodmoon" then
+				c:MovePCDynamicZone(dz:GetZoneID())
+			else
+				e.self:Say("You already hold a claim to another expedition. Use it or let it lapse.")
+			end
+			return
+		end
 		local d = DEFS[active]
 		dz = c:CreateExpedition({
 			expedition = { name = d.name, min_players = 1, max_players = d.max },
@@ -73,8 +80,12 @@ function event_say(e)
 	elseif e.message:findi("ready") then
 		local dz = c:GetExpedition()
 		if dz.valid then
-			e.self:Say("Pass through, " .. c:GetCleanName() .. ".")
-			c:MovePCDynamicZone(dz:GetZoneID())
+			if dz:GetZoneName() == "bloodmoon" then
+				e.self:Say("Pass through, " .. c:GetCleanName() .. ".")
+				c:MovePCDynamicZone(dz:GetZoneID())
+			else
+				e.self:Say("You already hold a claim to another expedition. Use it or let it lapse.")
+			end
 		else
 			e.self:Say("You belong to no expedition.")
 		end

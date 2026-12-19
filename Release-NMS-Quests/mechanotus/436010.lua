@@ -91,7 +91,7 @@ function event_say(e)
 		offer_tasks(e)
 	elseif e.message:findi("ready") or e.message:findi("enter") then
 		local dz = e.other:GetExpedition()
-		if dz.valid then
+		if dz.valid and dz:GetZoneName() == "mechanotus" then
 			e.self:Say("Back into the mansion, " .. e.other:GetCleanName() .. ".")
 			e.other:MovePCDynamicZone(dz:GetZoneID())
 		else
