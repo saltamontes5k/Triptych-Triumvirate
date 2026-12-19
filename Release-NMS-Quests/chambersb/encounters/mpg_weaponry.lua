@@ -94,9 +94,6 @@ function Weaponry_Say(e)
 		eq.signal(305004, 2, 1000); -- NPC: Master_of_Weaponry
 		eq.zone_emote(MT.Yellow, "You have " .. minutes_remaining .. " minutes remaining to complete your task.");
 		event_active = true;
-	elseif e.message:findi('test_flag') and e.other:Admin() > 80 then
-		local mpg_helper = require("mpg_helper");
-		mpg_helper.UpdateGroupTrialFlag(player_list, this_bit);	
 	end
 end
 
