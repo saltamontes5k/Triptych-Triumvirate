@@ -10,8 +10,8 @@ local ach = require("achievement_flags")
 function event_spawn(e)
 	e.self:SetEntityVariable("done", "0")
 	-- v464 hard mode: the chest and the loot-event/lockout identity
-	follow the expedition name's (Hard) suffix, so hard and normal
-	run as separate lockouts with separate chests.
+	-- follow the expedition name's (Hard) suffix, so hard and normal
+	-- run as separate lockouts with separate chests.
 	local hard = raid.is_hard()
 	e.self:SetEntityVariable("hard", hard and "1" or "0")
 	local exp = eq.get_expedition()
