@@ -182,17 +182,16 @@ my %SOD_OFFERS = (
     457197 => [[303142, ()], [303143, ()], [303144, ()],
                [303145, ()], [303146, ()]],                         # Parthar
     # Kunark / Field of Scale
+    # v564: the duplicate 304100-304113 band is retired (canonical Field of
+    # Scale achievement tasks are 303200-303218, issued by Tynoc 452153's
+    # task selector). 304119-304123 are distinct mission tasks and stay here.
+    # 452108 (Severilous) and 452163 (Emperor Ganak) had no other offers and
+    # are dropped from this table; their scripts become harmless no-ops.
     452147 => [[303020, ()], [303021, 303020], [303022, 303021],
                [303023, 303022], [303024, 303023],
                [303062, ()],
-               [304103, ()], [304112, ()],
                [304119, ()], [304121, ()], [304122, ()]],            # Jaled`Dar
-    # Field of Scale -- Ring of Scale partisan set (v466, re-banded from
-    # nightstalker's 920197-920210; the five FoS dragons issue it).
-    452079 => [[304104, ()], [304105, ()], [304106, ()], [304107, ()],
-               [304120, ()], [304123, ()]],                          # Trakanon
-    452108 => [[304100, ()], [304101, ()]],                              # Severilous
-    452163 => [[304113, ()]],                                            # Emperor Ganak
+    452079 => [[304120, ()], [304123, ()]],                          # Trakanon
     # Rathe
     476122 => [[303030, ()]],                                       # Sterik Gristmaker
     476115 => [[303031, 303030], [303032, 303031], [303033, 303032]],  # Nedsin Tabbels

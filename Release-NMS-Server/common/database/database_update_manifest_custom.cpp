@@ -1452,6 +1452,439 @@ SELECT 'v562_nms_loot_source' AS k,
       AND column_name = 'source') AS source_column;
 )NMS562";
 
+
+// v563 (2026-12-19) -- GoD content database repairs that had only ever been applied
+// to the live database: Qvic door 2 keyitem 60254, Tacvi door 27 keyitem 64034,
+// removal of the Qvic -> Txevu zone-point bypass, and the six MPG raid-trial v2
+// spawn sets. Twin: utils/sql/20261219_god_db_repairs_v563.sql.
+// ---------------------------------------------------------------------------
+static const std::string kGodDbRepairsV563 = R"NMS563(
+-- v563 (2026-12-19) -- GoD content database repairs that until now existed only in the
+-- live database: Qvic door 2 and Tacvi door 27 key-item gates, removal of the
+-- Qvic -> Txevu zone-point bypass, and the six MPG raid-trial version-2 spawn sets.
+-- Twin: utils/sql/20261219_god_db_repairs_v563.sql.
+
+-- Qvic door 2: Cipher of Txevu (60254) is the key requirement.
+UPDATE `doors` SET `keyitem` = 60254 WHERE `zone` = 'qvic' AND `doorid` = 2 AND `version` IN (0, 100);
+
+-- Tacvi door 27: Zun`Muram's Signet of Command (64034) is the key requirement.
+UPDATE `doors` SET `keyitem` = 64034 WHERE `zone` = 'tacvi' AND `doorid` = 27 AND `version` IN (0, 100);
+
+-- Close the Qvic -> Txevu zone-point bypass; travel is through Qvic door 2 instead.
+DELETE FROM `zone_points` WHERE `zone` = 'qvic' AND `target_zone_id` = 297;
+
+-- MPG raid trial instances need version-2 spawn sets (the six raid masters).
+INSERT IGNORE INTO `spawn2` (`id`, `spawngroupID`, `zone`, `version`, `x`, `y`, `z`, `heading`, `respawntime`, `variance`, `pathgrid`, `path_when_zone_idle`, `_condition`, `cond_value`, `animation`, `min_expansion`, `max_expansion`, `content_flags`, `content_flags_disabled`) VALUES
+  (1520029324, 259498, 'chambersa', 2, 0.0, 0.0, -1.983928, 0.0, 640, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029325, 259499, 'chambersa', 2, -210.311111, 272.85379, 63.756577, 129.0, 10800, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029326, 259500, 'chambersa', 2, -160.755005, 160.800034, 57.797035, 485.25, 21600, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029327, 259501, 'chambersa', 2, -250.831848, 161.956558, 57.797028, 28.0, 21600, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029328, 259502, 'chambersa', 2, -319.389191, 226.490158, 57.797028, 94.25, 21600, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029329, 259503, 'chambersa', 2, -323.055878, 322.959625, 57.797028, 159.25, 21600, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029330, 259504, 'chambersa', 2, -252.839157, 385.589294, 57.797028, 226.75, 21600, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029331, 259505, 'chambersa', 2, -161.215271, 388.545929, 57.797028, 281.75, 21600, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029332, 259467, 'chambersa', 2, 0.0, 0.0, 0.0, 0.0, 640, 0, 0, 0, 3, 1, 0, -1, -1, NULL, NULL),
+  (1520029333, 275092, 'chambersb', 2, 5.0, 5.0, -1.983928, 508.0, 640, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029334, 275094, 'chambersb', 2, -208.912994, 255.566696, 63.756538, 107.5, 10800, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029335, 275095, 'chambersb', 2, -214.986832, 288.013428, 63.756577, 192.25, 10800, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029336, 42510, 'chambersc', 2, -205.0, 273.0, 66.0, 0.0, 640, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029337, 275098, 'chambersc', 2, 0.0, -4.537675, -1.984928, 0.0, 640, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029338, 275099, 'chambersc', 2, -213.835754, 272.810974, 63.756577, 136.5, 10800, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029339, 275014, 'chambersd', 2, -217.376343, 270.642883, 63.756538, 135.0, 10800, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029340, 275015, 'chambersd', 2, 0.0, 0.0, -1.983928, 0.75, 640, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029341, 42519, 'chamberse', 2, -343.25, 330.125, 96.75, 0.0, 640, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029342, 42520, 'chamberse', 2, -343.25, 293.75, 96.875, 0.0, 640, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029343, 275083, 'chamberse', 2, 0.0, 0.0, -1.983928, 0.0, 640, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029344, 275084, 'chamberse', 2, -211.430344, 274.622131, 63.756538, 133.0, 10800, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029345, 259477, 'chamberse', 2, 0.0, 0.0, 0.0, 0.0, 640, 0, 0, 0, 2, 1, 0, -1, -1, NULL, NULL),
+  (1520029346, 42522, 'chambersf', 2, -221.0, 382.0, 51.625, 32.0, 640, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029347, 42523, 'chambersf', 2, -223.0, 325.0, 51.625, 216.0, 640, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029348, 42524, 'chambersf', 2, -190.0, 328.0, 53.125, 232.0, 640, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029349, 42525, 'chambersf', 2, -164.0, 208.0, 52.125, 456.0, 640, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029350, 42526, 'chambersf', 2, -234.0, 206.0, 53.125, 64.0, 640, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029351, 42527, 'chambersf', 2, -206.0, 176.0, 52.625, 368.0, 640, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029352, 42529, 'chambersf', 2, 0.0, 0.0, 0.0, 0.0, 640, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029353, 42530, 'chambersf', 2, -205.0, 273.0, 66.0, 0.0, 640, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029354, 275081, 'chambersf', 2, -208.713898, 267.131165, 63.656548, 151.5, 10800, 0, 0, 0, 0, 1, 3, -1, -1, NULL, NULL),
+  (1520029355, 275082, 'chambersf', 2, 0.406848, 0.918189, -2.084928, 1.0, 640, 0, 0, 0, 0, 1, 0, -1, -1, NULL, NULL),
+  (1520029356, 259482, 'chambersf', 2, 0.0, 0.0, 0.0, 0.0, 640, 0, 0, 0, 2, 1, 0, -1, -1, NULL, NULL);
+
+SELECT 'v563_god_db_repairs' AS k, (SELECT COUNT(*) FROM `doors` WHERE (`zone`='qvic' AND `doorid`=2 AND `keyitem`=60254) OR (`zone`='tacvi' AND `doorid`=27 AND `keyitem`=64034)) AS keyed_doors, (SELECT COUNT(*) FROM `zone_points` WHERE `zone`='qvic' AND `target_zone_id`=297) AS qvic_txevu_points, (SELECT COUNT(*) FROM `spawn2` WHERE `zone` IN ('chambersa','chambersb','chambersc','chambersd','chamberse','chambersf') AND `version`=2) AS raid_v2_spawns;
+
+)NMS563";
+
+
+// v564 (2026-12-19) -- SoD theme-page gaps: oldfieldofbone -> oldkaesoraa /
+// oldkaesorab virtual zone points, Field of Scale 303200-303218 canonical
+// achievement band (304100-304113 retired), six herald faction reward
+// vendor stocks (per-tier faction_required 0/750/1100).
+// Twin: utils/sql/20261219_sod_theme_gaps_v564.sql.
+// ---------------------------------------------------------------------------
+static const std::string kSodThemeGapsV564 = R"SODTHEME564(
+-- v564 (2026-12-19) -- SoD theme-page gaps: Kaesora Library/Hatchery inbound
+-- zone points, Field of Scale achievement-task canonicalisation, and the six
+-- SoD herald faction reward vendor tiers.
+--
+-- Twin file for manifest entry .version = 564,
+-- .description = "20261219_sod_theme_gaps_v564". The lead integrates the
+-- manifest entry + version.h; this file is not wired here.
+--
+-- Guarded, transactional and re-runnable: the temporary guard accepts only the
+-- pristine preimage or the post-apply state, and every write is a DELETE +
+-- INSERT or an absolute UPDATE.
+--
+-- Data sources: raspersrealm themeOceangreen / themeKithicor / themeKunark /
+-- themeRathe / themeDiscord reward-tier lists; live peq reads on 2026-12-19.
+
+-- ----------------------------------------------------------------
+-- 0. Fail-closed preimage guard (pristine or already-applied state).
+-- ----------------------------------------------------------------
+DROP TEMPORARY TABLE IF EXISTS `_sod_theme_v564_guard`;
+CREATE TEMPORARY TABLE `_sod_theme_v564_guard`(ok TINYINT NOT NULL CHECK(ok=1)) ENGINE=InnoDB;
+INSERT INTO `_sod_theme_v564_guard` VALUES ((
+  (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE()
+     AND table_name='zone_points' AND column_name IN ('is_virtual','width','height')) = 3
+  AND (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE()
+     AND table_name='tasks' AND column_name='enabled') = 1
+  AND (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE()
+     AND table_name='npc_faction' AND column_name='primaryfaction') = 1
+  AND (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE()
+     AND table_name='merchantlist' AND column_name='faction_required') = 1
+  AND (SELECT COUNT(*) FROM `tasks` WHERE `id` BETWEEN 303200 AND 303218) = 19
+  AND (SELECT COUNT(*) FROM `tasks` WHERE `id` BETWEEN 304100 AND 304113) = 14
+  AND (SELECT COUNT(*) FROM `tasks` WHERE `id` BETWEEN 303200 AND 303218 AND `enabled` = 1) IN (8,19)
+  AND (SELECT COUNT(*) FROM `tasks` WHERE `id` BETWEEN 304100 AND 304113 AND `enabled` = 1) IN (2,0)
+  AND (SELECT COUNT(*) FROM `npc_types` WHERE `id` IN (466046,456001,452153,475006,472002,470001)) = 6
+  AND (SELECT COUNT(*) FROM `npc_faction` WHERE `id` IN (1520000114,1520000115)) IN (0,2)
+  AND NOT EXISTS (SELECT 1 FROM `npc_faction` WHERE (`id`=1520000114 AND `primaryfaction` <> 1222) OR (`id`=1520000115 AND `primaryfaction` <> 1223))
+  AND (SELECT COUNT(*) FROM `npc_types` WHERE (`id`=466046 AND `merchant_id` IN (999999,466046)) OR (`id`=456001 AND `merchant_id` IN (472002,456001)) OR (`id`=452153 AND `merchant_id` IN (999999,452153)) OR (`id`=475006 AND `merchant_id` IN (999999,475006)) OR (`id`=472002 AND `merchant_id`=472002) OR (`id`=470001 AND `merchant_id`=470001)) = 6
+  AND (SELECT COUNT(*) FROM `npc_types` WHERE (`id`=466046 AND `npc_faction_id` IN (1222,1520000114)) OR (`id`=456001 AND `npc_faction_id` IN (0,1520000115))) = 2
+  AND (SELECT COUNT(*) FROM `zone_points` WHERE `zone`='oldfieldofbone' AND `is_virtual`=1 AND `number` IN (600,601)) IN (0,2)
+  AND NOT EXISTS (SELECT 1 FROM `zone_points` WHERE `zone`='oldfieldofbone' AND `number` IN (600,601) AND `is_virtual` = 0)
+  AND (SELECT COUNT(*) FROM `merchantlist` WHERE `merchantid`=466046) IN (0,37)
+  AND (SELECT COUNT(*) FROM `merchantlist` WHERE `merchantid`=456001) IN (0,37)
+  AND (SELECT COUNT(*) FROM `merchantlist` WHERE `merchantid`=452153) IN (0,37)
+  AND (SELECT COUNT(*) FROM `merchantlist` WHERE `merchantid`=475006) IN (0,38)
+  AND (SELECT COUNT(*) FROM `merchantlist` WHERE `merchantid`=472002) IN (89,33)
+  AND (SELECT COUNT(*) FROM `merchantlist` WHERE `merchantid`=470001) = 34
+));
+DROP TEMPORARY TABLE `_sod_theme_v564_guard`;
+
+START TRANSACTION;
+
+-- ----------------------------------------------------------------
+-- 1. Field of Scale -> Kaesora Library / Kaesora Hatchery inbound zone points.
+--
+-- v147 already installed the click-through teleport doors in oldfieldofbone
+-- (36/37 -> oldkaesorab, 38/39/44 -> oldkaesoraa, opentype 58); the returns
+-- oldkaesoraa/oldkaesorab -> oldfieldofbone already exist (zone_points 1707/1706, number 10).
+-- But there is no walk-in zone point on the Field of Scale side and the RoF2
+-- client has no zone-line iterator for 453/454, so add two server-side virtual
+-- zone points (is_virtual=1) over the same doorway coordinates. Client::
+-- CheckVirtualZoneLines() (zone/client.cpp) calls MovePC when a player enters the
+-- box: x/y is the centre, width is the full size on both axes, z is the floor
+-- (10y tolerance below) and height the top.
+--   Library  box x 25.83..39.83, y -2221.04..-2207.04, z -50..-30 -> oldkaesoraa (33.67,-20.86,3.37)
+--   Hatchery box x -574.58..-560.58, y -1921.92..-1907.92, z -50..-30 -> oldkaesorab (-64,-30,2)
+-- The boxes sit ~39y short of the matching return landing points
+-- (27,-2168 / -610,-1884), so oldkaesora* -> oldfieldofbone does not bounce back in.
+DELETE FROM `zone_points` WHERE `zone`='oldfieldofbone' AND `is_virtual`=1 AND `number` IN (600,601);
+INSERT INTO `zone_points` (`zone`,`version`,`number`,`x`,`y`,`z`,`heading`,`target_y`,`target_x`,`target_z`,`target_heading`,`zoneinst`,`target_zone_id`,`target_instance`,`buffer`,`client_version_mask`,`min_expansion`,`max_expansion`,`content_flags`,`content_flags_disabled`,`is_virtual`,`height`,`width`) VALUES
+  ('oldfieldofbone',0,600,32.833,-2214.04,-50,0,-20.86,33.67,3.37,0,0,453,0,0,4294967295,-1,-1,NULL,NULL,1,20,14),
+  ('oldfieldofbone',0,601,-567.585,-1914.915,-50,0,-30,-64,2,0,0,454,0,0,4294967295,-1,-1,NULL,NULL,1,20,14);
+
+-- ----------------------------------------------------------------
+-- 2. Field of Scale achievement tasks: 303200-303218 canonical, 304100-304113 retired.
+--
+-- themeKunark "Achievements" lists exactly 19 fields: Partisan of Field of Scale
+-- (9) + Grand Illusion of Field of Scale (10) = 303200-303218. That band is the
+-- one 452153.lua's task_selector offers, it hands out the 19 Baron Yosig's
+-- Skeleton pieces (reward_id_list 42757-42775) and pays Tynoc 1224 +150.
+-- 304100-304113 is an older 14-row import of the same guide list: only 10
+-- distinct titles (Sarnak Recovery x3 collapsed), missing Broodling in the Hand,
+-- Dark Sentry, The Grudge, Cutting Off the Arms, Sarnak Recovery (Sokokar) and
+-- Havoc in the Hatchery, and five rows (304102, 304108-304111) had no giver at
+-- all. v545 had split the enabled flag across both bands; unify on the full band.
+UPDATE `tasks` SET `enabled` = 1 WHERE `id` BETWEEN 303200 AND 303218;
+UPDATE `tasks` SET `enabled` = 0 WHERE `id` BETWEEN 304100 AND 304113;
+
+-- ----------------------------------------------------------------
+-- 3. SoD herald faction reward vendors.
+--
+-- Preimage: Cirtan (466046) merchant_id=999999 with npc_faction_id=1222, whose
+-- primaryfaction is 332 (Highpass Guards, a legacy name collision), so his
+-- faction_required gate tested the wrong faction; Silla (456001) borrowed
+-- Argoth's merchant 472002 with npc_faction_id=0 (no faction gate at all);
+-- Tynoc (452153) and Mitius (475006) also read the shared 999999 list;
+-- 999999 is shared with 67 unrelated NPCs. Argoth (472002) and Druzzil Ro
+-- (470001) own their ids but held assorted partial stock.
+--
+-- Fix: give Cirtan and Silla dedicated npc_faction rows (same pattern as
+-- 1520000104-107), give Cirtan/Silla/Tynoc/Mitius their own merchant id (npc id),
+-- and replace the six stocks with the guide's reward tiers: base tier 0,
+-- Warmly 750, Ally 1100 (Faction:WarmlyFactionMinimum / AllyFactionMinimum).
+-- The 768 synthetic 180000-180767 Rk II scrolls on 999999 are NOT the guide's
+-- named Warmly spells; the exact guide scroll items are stocked here instead.
+-- One guide entry is absent from this database: Discord-Argoth Warmly "Song:
+-- Tempest Blade" has no items/spells_new row, so it cannot be stocked (33 rows
+-- for 472002 instead of 34).
+INSERT INTO `npc_faction` (`id`,`name`,`primaryfaction`,`ignore_primary_assist`) VALUES
+  (1520000114,'overhaul_1222',1222,0),
+  (1520000115,'overhaul_1223',1223,0)
+ON DUPLICATE KEY UPDATE `name`=VALUES(`name`), `primaryfaction`=VALUES(`primaryfaction`), `ignore_primary_assist`=0;
+UPDATE `npc_types` SET `npc_faction_id` = 1520000114 WHERE `id` = 466046;  -- Cirtan -> Cirtan, Bayle's Herald
+UPDATE `npc_types` SET `npc_faction_id` = 1520000115 WHERE `id` = 456001;  -- Silla -> Silla Herald
+UPDATE `npc_types` SET `merchant_id` = 466046 WHERE `id` = 466046;
+UPDATE `npc_types` SET `merchant_id` = 456001 WHERE `id` = 456001;
+UPDATE `npc_types` SET `merchant_id` = 452153 WHERE `id` = 452153;
+UPDATE `npc_types` SET `merchant_id` = 475006 WHERE `id` = 475006;
+DELETE FROM `merchantlist` WHERE `merchantid` IN (466046,456001,452153,475006,472002,470001);
+INSERT INTO `merchantlist` (`merchantid`,`slot`,`item`,`faction_required`) VALUES
+-- 466046 Cirtan, Bayle's Herald (Oceangreen, faction 1222)
+--   Indifferent=4 / Warmly=14 / Ally=19 (faction_required 0 / 750 / 1100)
+(466046,1,42728,0),
+(466046,2,42729,0),
+(466046,3,42886,0),
+(466046,4,42885,0),
+(466046,5,117781,750),
+(466046,6,117908,750),
+(466046,7,118127,750),
+(466046,8,118771,750),
+(466046,9,119386,750),
+(466046,10,119106,750),
+(466046,11,118861,750),
+(466046,12,118021,750),
+(466046,13,118459,750),
+(466046,14,118282,750),
+(466046,15,118631,750),
+(466046,16,119249,750),
+(466046,17,39307,750),
+(466046,18,118974,750),
+(466046,19,101453,1100),
+(466046,20,101407,1100),
+(466046,21,101424,1100),
+(466046,22,101471,1100),
+(466046,23,101442,1100),
+(466046,24,101386,1100),
+(466046,25,101478,1100),
+(466046,26,101433,1100),
+(466046,27,101495,1100),
+(466046,28,101489,1100),
+(466046,29,101448,1100),
+(466046,30,101416,1100),
+(466046,31,101460,1100),
+(466046,32,101465,1100),
+(466046,33,101398,1100),
+(466046,34,101393,1100),
+(466046,35,101485,1100),
+(466046,36,101439,1100),
+(466046,37,103100,1100),
+-- 456001 Silla Herald (Kithicor, faction 1223)
+--   Apprehensive=3 / Warmly=13 / Ally=21 (faction_required 0 / 750 / 1100)
+(456001,1,42756,0),
+(456001,2,42886,0),
+(456001,3,42885,0),
+(456001,4,117817,750),
+(456001,5,119255,750),
+(456001,6,118870,750),
+(456001,7,118396,750),
+(456001,8,118980,750),
+(456001,9,118471,750),
+(456001,10,119118,750),
+(456001,11,118149,750),
+(456001,12,118783,750),
+(456001,13,118027,750),
+(456001,14,119430,750),
+(456001,15,117914,750),
+(456001,16,118652,750),
+(456001,17,101425,1100),
+(456001,18,101387,1100),
+(456001,19,101417,1100),
+(456001,20,101461,1100),
+(456001,21,101428,1100),
+(456001,22,101496,1100),
+(456001,23,101434,1100),
+(456001,24,101449,1100),
+(456001,25,101490,1100),
+(456001,26,101472,1100),
+(456001,27,101479,1100),
+(456001,28,101411,1100),
+(456001,29,101443,1100),
+(456001,30,101394,1100),
+(456001,31,101402,1100),
+(456001,32,101408,1100),
+(456001,33,101454,1100),
+(456001,34,101399,1100),
+(456001,35,101486,1100),
+(456001,36,101466,1100),
+(456001,37,103101,1100),
+-- 452153 Tynoc, Herald of Scale (Kunark, faction 1224)
+--   Apprehensive=3 / Warmly=13 / Ally=21 (faction_required 0 / 750 / 1100)
+(452153,1,42782,0),
+(452153,2,42886,0),
+(452153,3,42885,0),
+(452153,4,117829,750),
+(452153,5,118087,750),
+(452153,6,119439,750),
+(452153,7,180511,750),
+(452153,8,119258,750),
+(452153,9,118571,750),
+(452153,10,118792,750),
+(452153,11,118888,750),
+(452153,12,119151,750),
+(452153,13,118191,750),
+(452153,14,119031,750),
+(452153,15,118670,750),
+(452153,16,117921,750),
+(452153,17,101426,1100),
+(452153,18,101455,1100),
+(452153,19,101429,1100),
+(452153,20,101435,1100),
+(452153,21,101480,1100),
+(452153,22,101497,1100),
+(452153,23,101491,1100),
+(452153,24,101462,1100),
+(452153,25,101444,1100),
+(452153,26,101395,1100),
+(452153,27,101418,1100),
+(452153,28,101420,1100),
+(452153,29,101409,1100),
+(452153,30,101456,1100),
+(452153,31,101467,1100),
+(452153,32,101473,1100),
+(452153,33,101412,1100),
+(452153,34,101403,1100),
+(452153,35,101487,1100),
+(452153,36,101400,1100),
+(452153,37,103102,1100),
+-- 475006 Mitius, Herald of Change (Rathe, faction 1225)
+--   Apprehensive=4 / Warmly=13 / Ally=21 (faction_required 0 / 750 / 1100)
+(475006,1,42720,0),
+(475006,2,42721,0),
+(475006,3,42886,0),
+(475006,4,42885,0),
+(475006,5,117844,750),
+(475006,6,118245,750),
+(475006,7,119187,750),
+(475006,8,119447,750),
+(475006,9,117933,750),
+(475006,10,118090,750),
+(475006,11,118429,750),
+(475006,12,118742,750),
+(475006,13,118573,750),
+(475006,14,118798,750),
+(475006,15,118903,750),
+(475006,16,119300,750),
+(475006,17,119034,750),
+(475006,18,101481,1100),
+(475006,19,101471,1100),
+(475006,20,101457,1100),
+(475006,21,101404,1100),
+(475006,22,101413,1100),
+(475006,23,101492,1100),
+(475006,24,101498,1100),
+(475006,25,101474,1100),
+(475006,26,101475,1100),
+(475006,27,101430,1100),
+(475006,28,101445,1100),
+(475006,29,101421,1100),
+(475006,30,101427,1100),
+(475006,31,101389,1100),
+(475006,32,101450,1100),
+(475006,33,101396,1100),
+(475006,34,101419,1100),
+(475006,35,101410,1100),
+(475006,36,101436,1100),
+(475006,37,101401,1100),
+(475006,38,103103,1100),
+-- 472002 Herald Argoth (Discord, faction 1226)
+--   Apprehensive=3 / Warmly=12 / Ally=18 (faction_required 0 / 750 / 1100)
+(472002,1,42851,0),
+(472002,2,42886,0),
+(472002,3,42885,0),
+(472002,4,118435,750),
+(472002,5,118810,750),
+(472002,6,119067,750),
+(472002,7,118251,750),
+(472002,8,119208,750),
+(472002,9,118593,750),
+(472002,10,119453,750),
+(472002,11,118763,750),
+(472002,12,118930,750),
+(472002,13,118103,750),
+(472002,14,117967,750),
+(472002,15,119306,750),
+(472002,16,101422,1100),
+(472002,17,101391,1100),
+(472002,18,101390,1100),
+(472002,19,101397,1100),
+(472002,20,101469,1100),
+(472002,21,101493,1100),
+(472002,22,101482,1100),
+(472002,23,101446,1100),
+(472002,24,101431,1100),
+(472002,25,101458,1100),
+(472002,26,101414,1100),
+(472002,27,101440,1100),
+(472002,28,101451,1100),
+(472002,29,101476,1100),
+(472002,30,101405,1100),
+(472002,31,101463,1100),
+(472002,32,101437,1100),
+(472002,33,103104,1100),
+-- 470001 Herald of Druzzil Ro (Discord, faction 1227)
+--   Apprehensive=3 / Warmly=12 / Ally=19 (faction_required 0 / 750 / 1100)
+(470001,1,42851,0),
+(470001,2,42886,0),
+(470001,3,42885,0),
+(470001,4,117970,750),
+(470001,5,119094,750),
+(470001,6,118258,750),
+(470001,7,118819,750),
+(470001,8,118109,750),
+(470001,9,118766,750),
+(470001,10,119365,750),
+(470001,11,118968,750),
+(470001,12,119236,750),
+(470001,13,117871,750),
+(470001,14,118604,750),
+(470001,15,118447,750),
+(470001,16,101470,1100),
+(470001,17,101385,1100),
+(470001,18,101477,1100),
+(470001,19,101488,1100),
+(470001,20,101452,1100),
+(470001,21,101441,1100),
+(470001,22,101423,1100),
+(470001,23,101406,1100),
+(470001,24,101447,1100),
+(470001,25,101415,1100),
+(470001,26,101494,1100),
+(470001,27,101392,1100),
+(470001,28,101483,1100),
+(470001,29,101432,1100),
+(470001,30,101438,1100),
+(470001,31,101484,1100),
+(470001,32,101459,1100),
+(470001,33,101464,1100),
+(470001,34,103105,1100);
+
+COMMIT;
+
+-- Verification (expected: virtual_zps=2; fos_canon=19; fos_dup=0; herald_merchants=6;
+-- herald_stock=216; base_rows=20; warmly_rows=77; ally_rows=119).
+SELECT 'v564_sod_theme_gaps' AS k,
+  (SELECT COUNT(*) FROM `zone_points` WHERE `zone`='oldfieldofbone' AND `is_virtual`=1 AND `target_zone_id` IN (453,454)) AS virtual_zps,
+  (SELECT COUNT(*) FROM `tasks` WHERE `id` BETWEEN 303200 AND 303218 AND `enabled`=1) AS fos_canon_enabled,
+  (SELECT COUNT(*) FROM `tasks` WHERE `id` BETWEEN 304100 AND 304113 AND `enabled`=1) AS fos_dup_enabled,
+  (SELECT COUNT(*) FROM `npc_types` WHERE `id` IN (466046,456001,452153,475006,472002,470001) AND `merchant_id`=`id`) AS herald_merchants,
+  (SELECT COUNT(*) FROM `merchantlist` WHERE `merchantid` IN (466046,456001,452153,475006,472002,470001)) AS herald_stock,
+  (SELECT COUNT(*) FROM `merchantlist` WHERE `merchantid` IN (466046,456001,452153,475006,472002,470001) AND `faction_required`=0) AS base_rows,
+  (SELECT COUNT(*) FROM `merchantlist` WHERE `merchantid` IN (466046,456001,452153,475006,472002,470001) AND `faction_required`=750) AS warmly_rows,
+  (SELECT COUNT(*) FROM `merchantlist` WHERE `merchantid` IN (466046,456001,452153,475006,472002,470001) AND `faction_required`=1100) AS ally_rows;
+
+)SODTHEME564";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -72376,6 +72809,37 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "empty",
 		.match = "",
 		.sql = kNmsLootSourceV562,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v563 (2026-12-19) -- GoD content DB repairs previously only applied to the
+	// live database: Qvic door 2 keyitem 60254, Tacvi door 27 keyitem 64034, delete
+	// the Qvic -> Txevu zone-point bypass, add the six MPG raid-trial v2 spawn
+	// sets. Twin: utils/sql/20261219_god_db_repairs_v563.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 563,
+		.description = "20261219_god_db_repairs_v563",
+		.check = "SELECT 1 FROM (SELECT 1) x WHERE (SELECT COUNT(*) FROM `doors` WHERE `zone`='qvic' AND `doorid`=2 AND `version` IN (0,100) AND `keyitem`=60254) < 2 OR (SELECT COUNT(*) FROM `doors` WHERE `zone`='tacvi' AND `doorid`=27 AND `version` IN (0,100) AND `keyitem`=64034) < 2 OR EXISTS (SELECT 1 FROM `zone_points` WHERE `zone`='qvic' AND `target_zone_id`=297) OR (SELECT COUNT(*) FROM `spawn2` WHERE `zone` IN ('chambersa','chambersb','chambersc','chambersd','chamberse','chambersf') AND `version`=2) < 33",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kGodDbRepairsV563,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v564 (2026-12-19) -- SoD theme-page gaps: oldfieldofbone -> oldkaesoraa /
+	// oldkaesorab virtual zone points, Field of Scale 303200-303218 canonical
+	// achievement band (304100-304113 retired), six herald faction reward
+	// vendor stocks (per-tier faction_required 0/750/1100). Twin:
+	// utils/sql/20261219_sod_theme_gaps_v564.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 564,
+		.description = "20261219_sod_theme_gaps_v564",
+		.check = "SELECT 1 FROM (SELECT 1) x WHERE (SELECT COUNT(*) FROM `zone_points` WHERE `zone`='oldfieldofbone' AND `is_virtual`=1 AND `number` IN (600,601) AND `target_zone_id` IN (453,454)) < 2 OR (SELECT COUNT(*) FROM `tasks` WHERE `id` BETWEEN 303200 AND 303218 AND `enabled`=1) < 19 OR (SELECT COUNT(*) FROM `tasks` WHERE `id` BETWEEN 304100 AND 304113 AND `enabled`=1) > 0 OR (SELECT COUNT(*) FROM `npc_types` WHERE `id` IN (466046,456001,452153,475006,472002,470001) AND `merchant_id`=`id`) < 6 OR (SELECT COUNT(*) FROM `merchantlist` WHERE `merchantid` IN (466046,456001,452153,475006,472002,470001)) <> 216 OR (SELECT COUNT(*) FROM `npc_types` WHERE (`id`=466046 AND `npc_faction_id`=1520000114) OR (`id`=456001 AND `npc_faction_id`=1520000115)) < 2",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kSodThemeGapsV564,
 		.content_schema_update = false,
 	},
 };
