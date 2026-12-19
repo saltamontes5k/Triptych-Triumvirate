@@ -38,7 +38,7 @@ function setup_lockouts(expedition)
 		[317003] = {TURE_EVENT,        eq.seconds("4d12h"), Spawn_ture},
 		[317002] = {HANVAR_EVENT,      eq.seconds("4d12h"), Spawn_hanvar},
 		[317107] = {AMV_EVENT,         eq.seconds("4d12h"), PH_amv},
-		[317109] = {OMM_EVENT,         eq.seconds("4d12h"), Spawn_omm},
+		[317109] = {OMM_EVENT,         eq.seconds("4d12h"), PH_omm},
 		[1]      = {LOWER_GLOBE_EVENT, eq.seconds("4d12h"), PH_lorb},
 		[2]      = {UPPER_GLOBE_EVENT, eq.seconds("4d12h"), PH_uorb},
 		[3]      = {REPLAY_EVENT,      eq.seconds("2h"),    PH_augs}
@@ -67,6 +67,8 @@ function event_spawn(e)
 				v[3]() -- boss spawning function
 			end
 		end
+		-- returning expeditions: AMV/OMM are only up once the four seals are done
+		Check_omm(expedition);
 	end
 end
 
@@ -87,6 +89,9 @@ function Spawn_hanvar()
 end
 
 function PH_amv()	
+end
+
+function PH_omm()
 end
 
 function Spawn_omm()
@@ -145,6 +150,18 @@ function Check_uorb(expedition, lockout_name)
 
 	if not spawned_orb then
 		-- eq.debug("Check_uorb: No Upper Orb");
+	end
+end
+
+function Check_omm(expedition)
+	-- the seal to the upper platform only opens after all four seal bosses die
+	if expedition:HasLockout(OMM_EVENT) then
+		return
+	end
+
+	if expedition:HasLockout(KELDOVAN_EVENT) and expedition:HasLockout(JELVAN_EVENT)
+		and expedition:HasLockout(TURE_EVENT) and expedition:HasLockout(HANVAR_EVENT) then
+		Spawn_omm();
 	end
 end
 
@@ -248,6 +265,12 @@ function AddLockout(lockout)
 				Check_lorb(expedition, lockout_name);
 			elseif lockout_name == TURE_EVENT or lockout_name == HANVAR_EVENT then
 				Check_uorb(expedition, lockout_name);
+			end
+
+			-- the upper platform (AMV + OMM) opens once all four seal events are done
+			if lockout_name == KELDOVAN_EVENT or lockout_name == JELVAN_EVENT
+				or lockout_name == TURE_EVENT or lockout_name == HANVAR_EVENT then
+				Check_omm(expedition);
 			end
 		end
 	end
