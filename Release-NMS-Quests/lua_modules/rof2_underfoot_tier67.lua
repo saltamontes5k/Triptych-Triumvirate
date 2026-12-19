@@ -200,7 +200,9 @@ local function gatekeeper(e)
             end
         end
     else
-        npc:Say("The ways are open. Use the doors here for Kernagir and Brell's Temple, or the pads in Pellucid and Arthicrex.")
+        -- Tier 8/9 group trials are not ported (docs/underfoot-tier89-gap.md); say
+        -- so instead of implying the higher-tier missions exist.
+        npc:Say("The ways are open. The doors here lead to Kernagir and Brell's Temple; the pads in Pellucid and Arthicrex lead to the Fungal Forest and Lichen Creep. Their four trials are not restored.")
     end
 end
 
