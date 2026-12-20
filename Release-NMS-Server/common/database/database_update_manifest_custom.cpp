@@ -2267,6 +2267,44 @@ SELECT 'v571_blessing_mithaniel_spectre_butcherblock_location' AS k,
     AND (`x` <> -2489 OR `y` <> 694 OR `z` <> 3)) AS stale_state_rows;
 )NMS571";
 
+// v572 (2026-12-19) -- Favor of Mithaniel Marr: the ten spectres of evil (npc
+// 344282-344291) were race 85 but gender 0 / bodytype 1 / size 6, so the
+// client fell back to the human model. Match the standard a_spectre template:
+// gender 2 (neuter), bodytype 3 (Undead), size 10. Race stays 85; the client
+// swaps it to Spectre2 (485) for display. Twin:
+// utils/sql/20261219_blessing_mithaniel_spectre_model_v572.sql.
+// ---------------------------------------------------------------------------
+static const std::string kBlessingMithanielSpectreModelV572 = R"NMS572(
+-- v572 (2026-12-19) -- Favor of Mithaniel Marr: all ten spectres of evil
+-- (npc 344282-344291) were inserted as race 85 (Spectre) but with gender 0
+-- (male), bodytype 1 (Humanoid) and size 6. The client has no male model for
+-- this race, so it falls back to the human model; the spectres looked human
+-- instead of like spectres.
+--
+-- Match the standard a_spectre template: gender 2 (neuter), bodytype 3
+-- (Undead), size 10. Race stays 85 - Client::FixModel already swaps it to the
+-- Spectre2 (485) display race the necromancer spectre pets (Child of
+-- Bertoxxulous) use.
+--
+-- Guarded to the current wrong values so it is a one-shot no-op once applied.
+-- Twin of common/database/database_update_manifest_custom.cpp v572.
+
+UPDATE `npc_types`
+   SET `gender` = 2,
+       `bodytype` = 3,
+       `size` = 10
+ WHERE `id` BETWEEN 344282 AND 344291
+   AND `race` = 85
+   AND (`gender` <> 2 OR `bodytype` <> 3 OR `size` <> 10);
+
+-- Verification (expected: spectre_rows=10, fixed_rows=10).
+SELECT 'v572_blessing_mithaniel_spectre_model' AS k,
+  COUNT(*) AS spectre_rows,
+  SUM(`gender` = 2 AND `bodytype` = 3 AND `size` = 10 AND `race` = 85) AS fixed_rows
+FROM `npc_types`
+WHERE `id` BETWEEN 344282 AND 344291;
+)NMS572";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -73337,6 +73375,22 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "not_empty",
 		.match = "",
 		.sql = kBlessingMithanielSpectreButcherblockLocationV571,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v572 (2026-12-19) -- Favor of Mithaniel Marr: the ten spectres of evil
+	// (npc 344282-344291) were race 85 but gender 0 / bodytype 1 / size 6, so
+	// the client fell back to the human model. Set gender 2 (neuter),
+	// bodytype 3 (Undead), size 10 to match the standard a_spectre template.
+	// Twin: utils/sql/20261219_blessing_mithaniel_spectre_model_v572.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 572,
+		.description = "20261219_blessing_mithaniel_spectre_model_v572",
+		.check = "SELECT 1 FROM `npc_types` WHERE `id` BETWEEN 344282 AND 344291 AND (`gender` <> 2 OR `bodytype` <> 3 OR `size` <> 10) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingMithanielSpectreModelV572,
 		.content_schema_update = false,
 	},
 };
