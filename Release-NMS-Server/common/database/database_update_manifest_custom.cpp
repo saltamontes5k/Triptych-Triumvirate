@@ -1885,6 +1885,56 @@ SELECT 'v564_sod_theme_gaps' AS k,
 
 )SODTHEME564";
 
+// v565 (2026-12-19) -- Favor of Karana: the Avatar of Karana in South Karana
+// (spawn2 3390209, npc 344219) spawns at z=20 while the South Karana map floor
+// at (-1811, -3693) is 123.25 -- 103 units below ground. Move z only to 125.0
+// (1.75 above the floor, the same ~2-unit stand v359 gave the South Karana
+// spectre). zone_state_spawns saves the NPC's live x/y/z/heading (SaveNPCState
+// overrides the spawn2 copy) and a resume applies it, so resync the saved row
+// to the corrected spawn2 point (it had drifted to 1459.97, 2047.8, 46.84
+// during a live session) or the old position would outlive this migration.
+// Twin: utils/sql/20261219_blessing_karana_avatar_z_v565.sql.
+// ---------------------------------------------------------------------------
+static const std::string kBlessingKaranaAvatarZV565 = R"NMS565(
+-- v565 (2026-12-19) -- Favor of Karana task 700154: the Avatar of Karana
+-- (npc 344219, spawn2 3390209) in South Karana was at (-1811, -3693, 20).
+-- The South Karana map collision floor at that spot is z 123.25, so he sat
+-- 103 units underground and could not be reached. Move z only to 125.0 --
+-- 1.75 above the floor, the same ~2-unit stand v359 gave the South Karana
+-- spectre.
+--
+-- zone_state_spawns saves the NPC's live x/y/z/heading (SaveNPCState overrides
+-- the spawn2 copy) and a resume applies it via Spawn2::SetStoredLocation, so
+-- resync it to the corrected spawn2 point; otherwise the saved live position
+-- (1459.97, 2047.8, 46.84) would outlive this migration.
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v565.
+
+UPDATE `spawn2`
+   SET `z` = 125
+ WHERE `id` = 3390209
+   AND `zone` = 'southkarana'
+   AND `z` < 120;
+
+UPDATE `zone_state_spawns` AS `zss`
+  JOIN `spawn2` AS `s2` ON `s2`.`id` = `zss`.`spawn2_id`
+   SET `zss`.`x` = `s2`.`x`,
+       `zss`.`y` = `s2`.`y`,
+       `zss`.`z` = `s2`.`z`,
+       `zss`.`heading` = `s2`.`heading`
+ WHERE `zss`.`spawn2_id` = 3390209
+   AND `s2`.`zone` = 'southkarana';
+
+-- Verification (expected: spawn_z=125, stale_state_rows=0).
+SELECT 'v565_blessing_karana_avatar_z' AS k,
+  (SELECT `z` FROM `spawn2` WHERE `id` = 3390209) AS spawn_z,
+  (SELECT COUNT(*) FROM `zone_state_spawns` `zss`
+    JOIN `spawn2` `s2` ON `s2`.`id` = `zss`.`spawn2_id`
+    WHERE `zss`.`spawn2_id` = 3390209
+      AND (`zss`.`x` <> `s2`.`x` OR `zss`.`y` <> `s2`.`y`
+           OR `zss`.`z` <> `s2`.`z` OR `zss`.`heading` <> `s2`.`heading`)) AS stale_state_rows;
+)NMS565";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -72840,6 +72890,23 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "not_empty",
 		.match = "",
 		.sql = kSodThemeGapsV564,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v565 (2026-12-19) -- Favor of Karana: lift the Avatar of Karana in South
+	// Karana from z 20 (103 units below the map floor at -1811,-3693) to z 125.
+	// zone_state_spawns saves the NPC's live x/y/z/heading and a resume applies
+	// it, so resync that saved row to the corrected spawn2 point (it had drifted
+	// to 1459.97, 2047.8, 46.84 during a live session).
+	// Twin: utils/sql/20261219_blessing_karana_avatar_z_v565.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 565,
+		.description = "20261219_blessing_karana_avatar_z_v565",
+		.check = "SELECT 1 FROM `spawn2` AS `s` LEFT JOIN `zone_state_spawns` AS `z` ON `z`.`spawn2_id` = `s`.`id` WHERE `s`.`id` = 3390209 AND `s`.`zone` = 'southkarana' AND (`s`.`z` < 120 OR (`z`.`spawn2_id` IS NOT NULL AND (`z`.`x` <> `s`.`x` OR `z`.`y` <> `s`.`y` OR `z`.`z` <> `s`.`z` OR `z`.`heading` <> `s`.`heading`))) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingKaranaAvatarZV565,
 		.content_schema_update = false,
 	},
 };
