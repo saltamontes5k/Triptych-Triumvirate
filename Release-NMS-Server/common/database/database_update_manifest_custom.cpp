@@ -2524,6 +2524,66 @@ SELECT 'v576_blessing_tunare_seed_clicky' AS k,
   (SELECT `cast_time` FROM `spells_new` WHERE `id` = 8699) AS spell_cast_time;
 )NMS576";
 
+// ---------------------------------------------------------------------------
+// v577 (2026-12-19) -- Favor of Innoruuk task 700145 (blessing tree 206):
+// the Innothule quest giver 'an evil little imp' was the shared Plane of Hate
+// creature npc 76059 on hostile npc_faction 99 (an_abhorrent), so it attacked
+// the player before they could hail it and take the favor. Clone it to the
+// factionless blessing npc 344318 (indifferent to every player), repoint
+// spawngroup 5004215 and the two SpeakWith task activities (0 and 6) to the
+// clone; the three Plane of Hate spawns stay on npc 76059 untouched.
+// Twin: utils/sql/20261219_blessing_innoruuk_imp_neutral_v577.sql.
+// ---------------------------------------------------------------------------
+static const std::string kBlessingInnoruukImpNeutralV577 = R"NMS577(
+-- v577 (2026-12-19) -- Favor of Innoruuk task 700145 (blessing tree 206).
+--
+-- The evil little imp quest giver in Innothule Swamp was the shared Plane of
+-- Hate creature npc 76059, still on its hostile npc_faction 99 (an_abhorrent,
+-- primary faction 425) with a 70 unit aggro radius. It attacks a player
+-- before they can hail it, so the Favor of Innoruuk cannot be taken.
+--
+-- Clone it to a dedicated blessing npc_type 344318 (same name and stats,
+-- npc_faction_id 0 = indifferent to every player, npc_aggro 0), repoint the
+-- Innothule spawngroup 5004215 to it, and update the two SpeakWith
+-- activities (700145 activity 0 and 6) to match the clone. The three Plane
+-- of Hate spawns (spawn2 21547/21548/21550) stay on npc 76059 unchanged.
+--
+-- zone_state_spawns has no row for spawn2 3390215 today; delete any so a
+-- stored state cannot resurrect the hostile imp.
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v577.
+
+DROP TABLE IF EXISTS `nms_v577_npc`;
+CREATE TABLE `nms_v577_npc` AS SELECT * FROM `npc_types` WHERE `id` = 76059;
+UPDATE `nms_v577_npc`
+   SET `id` = 344318,
+       `npc_faction_id` = 0,
+       `npc_aggro` = 0
+ WHERE `id` = 76059;
+INSERT INTO `npc_types` SELECT * FROM `nms_v577_npc`;
+DROP TABLE `nms_v577_npc`;
+
+UPDATE `spawnentry` SET `npcID` = 344318
+ WHERE `spawngroupID` = 5004215 AND `npcID` = 76059;
+
+UPDATE `task_activities` SET `npc_match_list` = '344318'
+ WHERE `taskid` = 700145 AND `activityid` IN (0, 6) AND `npc_match_list` = '76059';
+
+DELETE FROM `zone_state_spawns` WHERE `spawn2_id` = 3390215;
+
+-- Verification (expected: imp_faction=0, imp_aggro=0, imp_spawn_npc=344318,
+-- imp_match_rows=2, hate_imp_faction=99, hate_spawns=3, stale_state_rows=0).
+SELECT 'v577_blessing_innoruuk_imp_neutral' AS k,
+  (SELECT `npc_faction_id` FROM `npc_types` WHERE `id` = 344318) AS imp_faction,
+  (SELECT `npc_aggro` FROM `npc_types` WHERE `id` = 344318) AS imp_aggro,
+  (SELECT `npcID` FROM `spawnentry` WHERE `spawngroupID` = 5004215) AS imp_spawn_npc,
+  (SELECT COUNT(*) FROM `task_activities` WHERE `taskid` = 700145
+     AND `activityid` IN (0, 6) AND `npc_match_list` = '344318') AS imp_match_rows,
+  (SELECT `npc_faction_id` FROM `npc_types` WHERE `id` = 76059) AS hate_imp_faction,
+  (SELECT COUNT(*) FROM `spawnentry` WHERE `npcID` = 76059) AS hate_spawns,
+  (SELECT COUNT(*) FROM `zone_state_spawns` WHERE `spawn2_id` = 3390215) AS stale_state_rows;
+)NMS577";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -73673,6 +73733,24 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "not_empty",
 		.match = "",
 		.sql = kBlessingTunareSeedClickyV576,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v577 (2026-12-19) -- Favor of Innoruuk task 700145 (blessing tree 206):
+	// the Innothule quest giver 'an evil little imp' was the shared Plane of Hate
+	// npc 76059 on hostile npc_faction 99, so it attacked before the player could
+	// hail it for the favor. Clone it to factionless blessing npc 344318
+	// (indifferent to every player), repoint spawngroup 5004215 and both
+	// SpeakWith activities (0 and 6) to the clone; the Plane of Hate spawns stay
+	// on npc 76059. Twin: utils/sql/20261219_blessing_innoruuk_imp_neutral_v577.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 577,
+		.description = "20261219_blessing_innoruuk_imp_neutral_v577",
+		.check = "SELECT 1 FROM `npc_types` WHERE `id` = 344318 AND (`name` <> 'an_evil_little_imp' OR `npc_faction_id` <> 0 OR `npc_aggro` <> 0) UNION ALL SELECT 1 FROM `spawnentry` WHERE `spawngroupID` = 5004215 AND `npcID` <> 344318 UNION ALL SELECT 1 FROM `task_activities` WHERE `taskid` = 700145 AND `activityid` IN (0, 6) AND `npc_match_list` <> '344318' UNION ALL SELECT 1 FROM `zone_state_spawns` WHERE `spawn2_id` = 3390215 UNION ALL SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM `npc_types` WHERE `id` = 344318) UNION ALL SELECT 1 WHERE (SELECT COUNT(*) FROM `task_activities` WHERE `taskid` = 700145 AND `activityid` IN (0, 6) AND `npc_match_list` = '344318') <> 2 UNION ALL SELECT 1 WHERE (SELECT COUNT(*) FROM `spawnentry` WHERE `spawngroupID` = 5004215 AND `npcID` = 344318) <> 1 LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingInnoruukImpNeutralV577,
 		.content_schema_update = false,
 	},
 };
