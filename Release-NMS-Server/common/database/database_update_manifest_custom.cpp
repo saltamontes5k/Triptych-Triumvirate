@@ -1935,6 +1935,60 @@ SELECT 'v565_blessing_karana_avatar_z' AS k,
            OR `zss`.`z` <> `s2`.`z` OR `zss`.`heading` <> `s2`.`heading`)) AS stale_state_rows;
 )NMS565";
 
+// v566 (2026-12-19) -- Favor of Mithaniel Marr task 700163, step 4: the Highpass
+// Hold spectre of evil (npc 344284, spawn2 3390302) and the activity's zone
+// were born in zone 'highpass' (zoneidnumber 5), but players zone into
+// Highpass Hold at 'highpasshold' (zoneidnumber 407, version 0). highpass has
+// only 2 spawn rows (spawn2 2311's gnoll group plus this spectre); highpasshold
+// owns the zone's 265 spawn rows and the modern zone-point links. Move the
+// spawn to highpasshold (same map-checked gnoll-camp point, 150, 760, 7 -
+// highpasshold loads the same collision map via map_file_name 'highpass') and
+// point task activity 3 at zone 407.
+// Twin: utils/sql/20261219_blessing_mithaniel_spectre_zone_v566.sql.
+// ---------------------------------------------------------------------------
+static const std::string kBlessingMithanielSpectreZoneV566 = R"NMS566(
+-- v566 (2026-12-19) -- Favor of Mithaniel Marr task 700163, step 4: "Vanquish
+-- the spectre of evil in Highpass Hold." The spectre (npc 344284, spawn2
+-- 3390302) was created in zone 'highpass' (zoneidnumber 5), and the task
+-- activity names zone 5 too. Players zone into Highpass Hold at 'highpasshold'
+-- (zoneidnumber 407, version 0): it owns the zone's spawns (265 spawn2 rows)
+-- and the modern zone-point links, while 'highpass' has only 2 spawn rows -
+-- spawn2 2311's gnoll group and this spectre. So the spectre is not where the
+-- quest sends the player.
+--
+-- Move spawn2 3390302 to highpasshold version 0 without changing its
+-- map-checked gnoll-camp spot (150, 760, 7): highpasshold loads the same
+-- collision map (zone.map_file_name = 'highpass'), a gnoll spawns beside it
+-- at 146.63, 757.88, 6.75, and the floor there is z 0. Point task activity 3
+-- (zone list) at zone 407.
+--
+-- No zone_state_spawns row exists for spawn2 3390302 today; drop any that
+-- appear from the old highpass copy so a stored location cannot outlive this
+-- move.
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v566.
+
+UPDATE `spawn2`
+   SET `zone` = 'highpasshold'
+ WHERE `id` = 3390302
+   AND `zone` = 'highpass'
+   AND `version` = 0;
+
+UPDATE `task_activities`
+   SET `zones` = '407'
+ WHERE `taskid` = 700163
+   AND `activityid` = 3
+   AND `zones` = '5';
+
+DELETE FROM `zone_state_spawns` WHERE `spawn2_id` = 3390302;
+
+-- Verification (expected: spawn_zone=highpasshold, activity_zones=407, stale_state_rows=0).
+SELECT 'v566_blessing_mithaniel_spectre_zone' AS k,
+  (SELECT `zone` FROM `spawn2` WHERE `id` = 3390302) AS spawn_zone,
+  (SELECT `zones` FROM `task_activities` WHERE `taskid` = 700163 AND `activityid` = 3) AS activity_zones,
+  (SELECT COUNT(*) FROM `zone_state_spawns` WHERE `spawn2_id` = 3390302) AS stale_state_rows;
+)NMS566";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -72907,6 +72961,24 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "not_empty",
 		.match = "",
 		.sql = kBlessingKaranaAvatarZV565,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v566 (2026-12-19) -- Favor of Mithaniel Marr task 700163 step 4: the
+	// Highpass Hold spectre of evil (npc 344284, spawn2 3390302) and the
+	// activity zone were created in 'highpass' (5), but players zone into
+	// Highpass Hold at 'highpasshold' (407), which owns the zone's spawns and
+	// modern zone-point links. Move spawn2 3390302 to highpasshold and
+	// activity 3's zone list to 407. Twin:
+	// utils/sql/20261219_blessing_mithaniel_spectre_zone_v566.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 566,
+		.description = "20261219_blessing_mithaniel_spectre_zone_v566",
+		.check = "SELECT 1 FROM `spawn2` WHERE `id` = 3390302 AND `zone` = 'highpass' UNION ALL SELECT 1 FROM `task_activities` WHERE `taskid` = 700163 AND `activityid` = 3 AND `zones` = '5' LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingMithanielSpectreZoneV566,
 		.content_schema_update = false,
 	},
 };
