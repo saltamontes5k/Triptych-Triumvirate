@@ -2721,6 +2721,79 @@ SELECT 'v578_blessing_brell_recipe_fixes' AS k,
   (SELECT COUNT(*) FROM `fishing` WHERE `zoneid` = 394 AND `Itemid` = 97267) AS crescent_perch_fishing;
 )NMS578";
 
+// ---------------------------------------------------------------------------
+// v579 (2026-12-19) -- Favor of Erollisi Marr task 700127: move Oograh
+// Breaknose (npc 344305, spawn2 3390290, steamfont) to the requested
+// (-719, -1161, -108) and Jheri Dorsay (npc 344307, spawn2 3390292,
+// gfaydark) to (486, 306, 77). Oograh's old point was shared with a skeleton
+// and Bristlebane's Party Machine; Jheri's was up at z 117 instead of the
+// ground-level Kelethin path at z 77. The live zone_state_spawns row for
+// Oograh (saved 22:39:44 at -719.955, -1161.06, -108.519, heading 249) is
+// synced to the exact requested spot.
+// Twin: utils/sql/20261219_blessing_erollisi_locations_v579.sql.
+// ---------------------------------------------------------------------------
+static const std::string kBlessingErollisiLocationsV579 = R"NMS579(
+-- v579 (2026-12-19) -- Favor of Erollisi Marr task 700127 location fixes.
+--
+-- Oograh Breaknose (npc 344305, spawn2 3390290, spawngroup 5004290) in
+-- Steamfont ('steamfont') moves from (-753, -1151, -108) to the requested
+-- (-719, -1161, -108). The old point is shared with a_skeleton spawn2 3078
+-- and Bristlebane's Party Machine 3390325. The steamfont collision map floor
+-- at the requested point is z -111.91, so z -108 is 3.91 above; nearest
+-- other spawn is 35.4 units away (the old point).
+--
+-- The live zone_state_spawns row for spawn2 3390290 (saved 2026-12-19
+-- 22:39:44 at -719.955, -1161.06, -108.519, heading 249) is already at the
+-- requested spot; sync its x/y/z to the exact integer coordinates. Heading
+-- is left as the saved 249, and spawn2 heading stays 0.
+--
+-- Jheri Dorsay (npc 344307, spawn2 3390292, spawngroup 5004292) in Greater
+-- Faydark ('gfaydark') moves from (500, 300, 117) to (486, 306, 77), the
+-- ground-level Kelethin path (collision floor z 73.94; z 77 is 3.06 above;
+-- nearest other spawn 39.4 units). No zone_state_spawns row exists for
+-- 3390292 today; any that appears is moved too.
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v579.
+
+UPDATE `spawn2`
+   SET `x` = -719, `y` = -1161, `z` = -108
+ WHERE `id` = 3390290
+   AND `zone` = 'steamfont'
+   AND `version` = 0
+   AND (`x` <> -719 OR `y` <> -1161 OR `z` <> -108);
+
+UPDATE `zone_state_spawns`
+   SET `x` = -719, `y` = -1161, `z` = -108
+ WHERE `spawn2_id` = 3390290
+   AND (`x` <> -719 OR `y` <> -1161 OR `z` <> -108);
+
+UPDATE `spawn2`
+   SET `x` = 486, `y` = 306, `z` = 77
+ WHERE `id` = 3390292
+   AND `zone` = 'gfaydark'
+   AND `version` = 0
+   AND (`x` <> 486 OR `y` <> 306 OR `z` <> 77);
+
+UPDATE `zone_state_spawns`
+   SET `x` = 486, `y` = 306, `z` = 77
+ WHERE `spawn2_id` = 3390292
+   AND (`x` <> 486 OR `y` <> 306 OR `z` <> 77);
+
+-- Verification (expected: -719/-1161/-108, 486/306/77, stale_state_rows=0).
+SELECT 'v579_blessing_erollisi_locations' AS k,
+  (SELECT `x` FROM `spawn2` WHERE `id` = 3390290) AS oograh_x,
+  (SELECT `y` FROM `spawn2` WHERE `id` = 3390290) AS oograh_y,
+  (SELECT `z` FROM `spawn2` WHERE `id` = 3390290) AS oograh_z,
+  (SELECT `x` FROM `spawn2` WHERE `id` = 3390292) AS jheri_x,
+  (SELECT `y` FROM `spawn2` WHERE `id` = 3390292) AS jheri_y,
+  (SELECT `z` FROM `spawn2` WHERE `id` = 3390292) AS jheri_z,
+  (SELECT COUNT(*) FROM `zone_state_spawns`
+     WHERE (`spawn2_id` = 3390290
+            AND (`x` <> -719 OR `y` <> -1161 OR `z` <> -108))
+        OR (`spawn2_id` = 3390292
+            AND (`x` <> 486 OR `y` <> 306 OR `z` <> 77))) AS stale_state_rows;
+)NMS579";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -73904,6 +73977,22 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "not_empty",
 		.match = "",
 		.sql = kBlessingBrellRecipeFixesV578,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v579 (2026-12-19) -- Favor of Erollisi Marr task 700127: move Oograh
+	// Breaknose (npc 344305, spawn2 3390290) in Steamfont to (-719, -1161,
+	// -108) and Jheri Dorsay (npc 344307, spawn2 3390292) in Greater Faydark
+	// to (486, 306, 77); sync both live zone-state rows.
+	// Twin: utils/sql/20261219_blessing_erollisi_locations_v579.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 579,
+		.description = "20261219_blessing_erollisi_locations_v579",
+		.check = "SELECT 1 FROM `spawn2` WHERE (`id` = 3390290 AND (`zone` <> 'steamfont' OR `version` <> 0 OR `x` <> -719 OR `y` <> -1161 OR `z` <> -108)) OR (`id` = 3390292 AND (`zone` <> 'gfaydark' OR `version` <> 0 OR `x` <> 486 OR `y` <> 306 OR `z` <> 77)) UNION ALL SELECT 1 FROM `zone_state_spawns` WHERE (`spawn2_id` = 3390290 AND (`x` <> -719 OR `y` <> -1161 OR `z` <> -108)) OR (`spawn2_id` = 3390292 AND (`x` <> 486 OR `y` <> 306 OR `z` <> 77)) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingErollisiLocationsV579,
 		.content_schema_update = false,
 	},
 };
