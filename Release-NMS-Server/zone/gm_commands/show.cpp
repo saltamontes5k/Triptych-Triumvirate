@@ -52,6 +52,7 @@
 #include "show/zone_status.cpp"
 #include "show/zone_variables.cpp"
 #include "show/exemptions.cpp"
+#include "show/ground_spawns.cpp"
 
 void command_show(Client *c, const Seperator *sep)
 {
@@ -76,6 +77,7 @@ void command_show(Client *c, const Seperator *sep)
 		Cmd{.cmd = "emotes", .u = "emotes", .fn = ShowEmotes, .a = {"#emoteview"}},
 		Cmd{.cmd = "field_of_view", .u = "field_of_view", .fn = ShowFieldOfView, .a = {"#fov"}},
 		Cmd{.cmd = "flags", .u = "flags", .fn = ShowFlags, .a = {"#flags"}},
+		Cmd{.cmd = "ground_spawns", .u = "ground_spawns [Item ID]", .fn = ShowGroundSpawns, .a = {"#groundspawns", "#showgroundspawns"}},
 		Cmd{.cmd = "group_info", .u = "group_info", .fn = ShowGroupInfo, .a = {"#ginfo"}},
 		Cmd{.cmd = "hatelist", .u = "hatelist", .fn = ShowHateList, .a = {"#hatelist"}},
 		Cmd{.cmd = "inventory", .u = "inventory", .fn = ShowInventory, .a = {"#peekinv"}},

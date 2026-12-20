@@ -167,7 +167,7 @@ Stock detail (syntax, subcommands) is documented locally in reference/GM Command
 | #sensetrap | 0 | Analog for ldon sense trap for the newer clients since we still don't have it working. |
 | #serverrules | 0 | Show server rules |
 | #set | 50 | Set command used to set various things |
-| #show | 50 | Show command used to show various things |
+| #show | 50 | Show command used to show various things. `#show ground_spawns [Item ID]` lists ground objects as `Object <entity> | Item <id> | Model <model> | X Y Z`. |
 | #shutdown | 150 | Shut this zone process down |
 | #size | 80 | Change your targets size (alias of #feature size) |
 | #soulmark | 100 | Manipulate account flags |
