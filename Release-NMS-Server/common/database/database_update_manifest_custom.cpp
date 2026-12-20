@@ -2098,6 +2098,175 @@ SELECT 'v568_blessing_brell_party_plans_book' AS k,
   (SELECT COUNT(*) FROM `books` WHERE `name` = '10AVBrellBook') AS book_text;
 )NMS568";
 
+// v569 (2026-12-19) -- Favor of Mithaniel Marr: move the Highpass Hold spectre
+// of evil (npc 344284, spawn2 3390302) off the gnoll camp to (-164, 350, 4),
+// so it no longer attacks low-level players. The highpass map floor there is
+// z 0, so z 4 matches the nearby ~3.75 stands. Twin:
+// utils/sql/20261219_blessing_mithaniel_spectre_location_v569.sql.
+// ---------------------------------------------------------------------------
+static const std::string kBlessingMithanielSpectreLocationV569 = R"NMS569(
+-- v569 (2026-12-19) -- Favor of Mithaniel Marr: move the Highpass Hold spectre
+-- of evil (npc 344284, spawn2 3390302, spawngroup 5004302) off the gnoll
+-- camp to (-164, 350, 4), where it no longer attacks low-level players.
+--
+-- The requested point is on the zone collision map: the floor is z 0, so z 4
+-- matches the ~3.75 stand of the nearby Highpass Hold spawns. Zone 'highpasshold'
+-- version 0 and task activity 3 (700163, zones 407) are unchanged.
+--
+-- zone_state_spawns has no row for this spawn today; if one appears, move its
+-- stored location too so a saved zone-state resume cannot put the spectre back
+-- on the gnoll camp.
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v569.
+
+UPDATE `spawn2`
+   SET `x` = -164, `y` = 350, `z` = 4
+ WHERE `id` = 3390302
+   AND `zone` = 'highpasshold'
+   AND `version` = 0
+   AND (`x` <> -164 OR `y` <> 350 OR `z` <> 4);
+
+UPDATE `zone_state_spawns`
+   SET `x` = -164, `y` = 350, `z` = 4
+ WHERE `spawn2_id` = 3390302
+   AND (`x` <> -164 OR `y` <> 350 OR `z` <> 4);
+
+-- Verification (expected: x=-164, y=350, z=4, stale_state_rows=0).
+SELECT 'v569_blessing_mithaniel_spectre_location' AS k,
+  (SELECT `x` FROM `spawn2` WHERE `id` = 3390302) AS spawn_x,
+  (SELECT `y` FROM `spawn2` WHERE `id` = 3390302) AS spawn_y,
+  (SELECT `z` FROM `spawn2` WHERE `id` = 3390302) AS spawn_z,
+  (SELECT COUNT(*) FROM `zone_state_spawns` WHERE `spawn2_id` = 3390302
+    AND (`x` <> -164 OR `y` <> 350 OR `z` <> 4)) AS stale_state_rows;
+)NMS569";
+
+// v570 (2026-12-19) -- Favor of Tunare task 700226 (blessing tree 215): the
+// Avatar of Tunare (npc 344221, spawn2 3390211) moves in Greater Faydark from
+// (-2350,-1480,14) to the requested (-2253,-1626,0) (map floor z -2.63) and
+// takes the Tunare model: race 62 (Race::Tunare), gender 2, as every other
+// race-62 row. The Bag of Mysterious Seeds (976215) was a plain item with no
+// script; its right-click now credits the matching planting activity (while
+// active) and spawns a_tiny_treant (new npc 344317: race 64 Treant, size 2,
+// level 1, non-aggressive, no loot). Twin:
+// utils/sql/20261219_blessing_tunare_avatar_model_seeds_v570.sql.
+// ---------------------------------------------------------------------------
+static const std::string kBlessingTunareAvatarModelSeedsV570 = R"NMS570(
+-- v570 (2026-12-19) -- Favor of Tunare task 700226 (blessing tree 215).
+--
+-- The Avatar of Tunare (npc 344221, spawn2 3390211) in Greater Faydark
+-- moves from (-2350, -1480, 14) to the requested (-2253, -1626, 0); the
+-- gfaydark collision map floor there is z -2.63, so z 0 is 2.63 above
+-- the ground. Put her in Tunare's own model: race 62 (Race::Tunare),
+-- gender 2 (Neuter), like every other race-62 Tunare row. Level, size,
+-- heading and the spawn timers are unchanged.
+--
+-- The Bag of Mysterious Seeds (976215) is a plain quest item (clickeffect
+-- -1) and had no script. global/items/976215.lua now credits the matching
+-- one of the ten explore activities (if still active) and spawns
+-- a_tiny_treant (npc 344317) at the click. The bag is not consumed: one
+-- bag has to plant all ten sites.
+--
+-- zone_state_spawns holds an NPC's saved live x/y/z/heading; resync any
+-- row for the moved spawn so the old location cannot outlive this move.
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v570.
+
+UPDATE `spawn2`
+   SET `x` = -2253, `y` = -1626, `z` = 0
+ WHERE `id` = 3390211
+   AND `zone` = 'gfaydark'
+   AND `version` = 0;
+
+UPDATE `zone_state_spawns` AS `zss`
+  JOIN `spawn2` AS `s2` ON `s2`.`id` = `zss`.`spawn2_id`
+   SET `zss`.`x` = `s2`.`x`,
+       `zss`.`y` = `s2`.`y`,
+       `zss`.`z` = `s2`.`z`,
+       `zss`.`heading` = `s2`.`heading`
+ WHERE `zss`.`spawn2_id` = 3390211;
+
+UPDATE `npc_types`
+   SET `race` = 62, `gender` = 2
+ WHERE `id` = 344221
+   AND `name` = 'Avatar_of_Tunare';
+
+-- a_tiny_treant: the seed's sprout. Treant model (race 64, bodytype 25),
+-- level 1, tiny (size 2), harmless (npc_aggro 0, no faction, no loot).
+INSERT INTO `npc_types`
+    (`id`,`name`,`lastname`,`level`,`race`,`class`,`bodytype`,`hp`,`mana`,
+     `gender`,`texture`,`helmtexture`,`size`,`runspeed`,`npc_spells_id`,
+     `npc_spells_effects_id`,`loottable_id`,`npc_faction_id`,`npc_aggro`,
+     `aggroradius`,`mindmg`,`maxdmg`,`attack_delay`,`see_invis`,`see_invis_undead`)
+VALUES
+    (344317,'a_tiny_treant','',1,64,1,25,25,0,2,0,0,2,0,0,0,0,0,0,0,0,0,30,0,0)
+ON DUPLICATE KEY UPDATE
+    `name` = VALUES(`name`), `lastname` = VALUES(`lastname`),
+    `level` = VALUES(`level`), `race` = VALUES(`race`), `class` = VALUES(`class`),
+    `bodytype` = VALUES(`bodytype`), `hp` = VALUES(`hp`), `mana` = VALUES(`mana`),
+    `gender` = VALUES(`gender`), `texture` = VALUES(`texture`),
+    `helmtexture` = VALUES(`helmtexture`), `size` = VALUES(`size`),
+    `runspeed` = VALUES(`runspeed`), `npc_spells_id` = VALUES(`npc_spells_id`),
+    `npc_spells_effects_id` = VALUES(`npc_spells_effects_id`),
+    `loottable_id` = VALUES(`loottable_id`), `npc_faction_id` = VALUES(`npc_faction_id`),
+    `npc_aggro` = VALUES(`npc_aggro`), `aggroradius` = VALUES(`aggroradius`),
+    `mindmg` = VALUES(`mindmg`), `maxdmg` = VALUES(`maxdmg`),
+    `attack_delay` = VALUES(`attack_delay`), `see_invis` = VALUES(`see_invis`),
+    `see_invis_undead` = VALUES(`see_invis_undead`);
+
+-- Verification (expected: spawn_x=-2253, spawn_y=-1626, spawn_z=0,
+-- avatar_race=62, avatar_gender=2, tiny_treant_rows=1, stale_state_rows=0).
+SELECT 'v570_blessing_tunare_avatar_model_seeds' AS k,
+  (SELECT `x` FROM `spawn2` WHERE `id` = 3390211) AS spawn_x,
+  (SELECT `y` FROM `spawn2` WHERE `id` = 3390211) AS spawn_y,
+  (SELECT `z` FROM `spawn2` WHERE `id` = 3390211) AS spawn_z,
+  (SELECT `race` FROM `npc_types` WHERE `id` = 344221) AS avatar_race,
+  (SELECT `gender` FROM `npc_types` WHERE `id` = 344221) AS avatar_gender,
+  (SELECT COUNT(*) FROM `npc_types` WHERE `id` = 344317 AND `name` = 'a_tiny_treant') AS tiny_treant_rows,
+  (SELECT COUNT(*) FROM `zone_state_spawns` WHERE `spawn2_id` = 3390211 AND (`x` <> -2253 OR `y` <> -1626 OR `z` <> 0)) AS stale_state_rows;
+)NMS570";
+
+// v571 (2026-12-19) -- Favor of Mithaniel Marr: move the Butcherblock spectre
+// of evil (npc 344285, spawn2 3390303) to the requested (-2489, 694, 3). The
+// Butcherblock map floor there is z -3.4; no other spawn is within 120 units.
+// zone_state_spawns has a live old-point row, so move it too. Twin:
+// utils/sql/20261219_blessing_mithaniel_spectre_butcherblock_location_v571.sql.
+// ---------------------------------------------------------------------------
+static const std::string kBlessingMithanielSpectreButcherblockLocationV571 = R"NMS571(
+-- v571 (2026-12-19) -- Favor of Mithaniel Marr: move the Butcherblock spectre
+-- of evil (npc 344285, spawn2 3390303, spawngroup 5004303) from (-2489, 677,
+-- -12) to (-2489, 694, 3) as requested.
+--
+-- The requested point is on the Butcherblock collision map: floor z -3.4, so
+-- z 3 is 6.4 above, and no other spawn is within 120 units. Zone 'butcher'
+-- v0 and task activity 4 (700163, zones 68) are unchanged.
+--
+-- zone_state_spawns has a live row for spawn2 3390303 from 2026-12-19 20:35
+-- at the old point. A stored zone-state location overrides spawn2 on a zone
+-- resume, so move that row too.
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v571.
+
+UPDATE `spawn2`
+   SET `x` = -2489, `y` = 694, `z` = 3
+ WHERE `id` = 3390303
+   AND `zone` = 'butcher'
+   AND `version` = 0
+   AND (`x` <> -2489 OR `y` <> 694 OR `z` <> 3);
+
+UPDATE `zone_state_spawns`
+   SET `x` = -2489, `y` = 694, `z` = 3
+ WHERE `spawn2_id` = 3390303
+   AND (`x` <> -2489 OR `y` <> 694 OR `z` <> 3);
+
+-- Verification (expected: x=-2489, y=694, z=3, stale_state_rows=0).
+SELECT 'v571_blessing_mithaniel_spectre_butcherblock_location' AS k,
+  (SELECT `x` FROM `spawn2` WHERE `id` = 3390303) AS spawn_x,
+  (SELECT `y` FROM `spawn2` WHERE `id` = 3390303) AS spawn_y,
+  (SELECT `z` FROM `spawn2` WHERE `id` = 3390303) AS spawn_z,
+  (SELECT COUNT(*) FROM `zone_state_spawns` WHERE `spawn2_id` = 3390303
+    AND (`x` <> -2489 OR `y` <> 694 OR `z` <> 3)) AS stale_state_rows;
+)NMS571";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -73122,6 +73291,52 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "not_empty",
 		.match = "",
 		.sql = kBlessingBrellPartyPlansBookV568,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v569 (2026-12-19) -- Favor of Mithaniel Marr: move the Highpass Hold
+	// spectre of evil (npc 344284, spawn2 3390302) off the gnoll camp to
+	// (-164, 350, 4) so it no longer attacks low-level players. Twin:
+	// utils/sql/20261219_blessing_mithaniel_spectre_location_v569.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 569,
+		.description = "20261219_blessing_mithaniel_spectre_location_v569",
+		.check = "SELECT 1 FROM `spawn2` WHERE `id` = 3390302 AND (`x` <> -164 OR `y` <> 350 OR `z` <> 4) UNION ALL SELECT 1 FROM `zone_state_spawns` WHERE `spawn2_id` = 3390302 AND (`x` <> -164 OR `y` <> 350 OR `z` <> 4) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingMithanielSpectreLocationV569,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v570 (2026-12-19) -- Favor of Tunare task 700226: move the Avatar of
+	// Tunare in Greater Faydark to (-2253,-1626,0) and give her the Tunare
+	// model (race 62, gender 2). The Bag of Mysterious Seeds right-click
+	// credits the matching planting explore activity and spawns
+	// a_tiny_treant (new npc 344317). Twin:
+	// utils/sql/20261219_blessing_tunare_avatar_model_seeds_v570.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 570,
+		.description = "20261219_blessing_tunare_avatar_model_seeds_v570",
+		.check = "SELECT 1 FROM (SELECT 1) d WHERE (SELECT COUNT(*) FROM `spawn2` WHERE `id` = 3390211 AND `zone` = 'gfaydark' AND `version` = 0 AND `x` = -2253 AND `y` = -1626 AND `z` = 0) <> 1 OR (SELECT COUNT(*) FROM `zone_state_spawns` WHERE `spawn2_id` = 3390211 AND (`x` <> -2253 OR `y` <> -1626 OR `z` <> 0)) > 0 OR (SELECT COUNT(*) FROM `npc_types` WHERE `id` = 344221 AND `race` = 62 AND `gender` = 2) <> 1 OR (SELECT COUNT(*) FROM `npc_types` WHERE `id` = 344317 AND `name` = 'a_tiny_treant' AND `race` = 64 AND `class` = 1 AND `level` = 1 AND `size` = 2 AND `npc_aggro` = 0 AND `loottable_id` = 0) <> 1 LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingTunareAvatarModelSeedsV570,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v571 (2026-12-19) -- Favor of Mithaniel Marr: move the Butcherblock
+	// spectre of evil (npc 344285, spawn2 3390303) to (-2489, 694, 3).
+	// Twin: utils/sql/20261219_blessing_mithaniel_spectre_butcherblock_location_v571.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 571,
+		.description = "20261219_blessing_mithaniel_spectre_butcherblock_location_v571",
+		.check = "SELECT 1 FROM `spawn2` WHERE `id` = 3390303 AND (`x` <> -2489 OR `y` <> 694 OR `z` <> 3) UNION ALL SELECT 1 FROM `zone_state_spawns` WHERE `spawn2_id` = 3390303 AND (`x` <> -2489 OR `y` <> 694 OR `z` <> 3) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingMithanielSpectreButcherblockLocationV571,
 		.content_schema_update = false,
 	},
 };
