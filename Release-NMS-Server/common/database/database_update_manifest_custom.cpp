@@ -2794,6 +2794,57 @@ SELECT 'v579_blessing_erollisi_locations' AS k,
             AND (`x` <> 486 OR `y` <> 306 OR `z` <> 77))) AS stale_state_rows;
 )NMS579";
 
+// ---------------------------------------------------------------------------
+// v580 (2026-12-19) -- Blessing of the Gods, Favor of Cazic-Thule (task 700118):
+// move the Avatar of Cazic-Thule (npc 344212, spawn2 3390202, spawngroup
+// 5004202) in The Feerrott ('feerrott') from (-1124, -25, -23) to (-1140, 47,
+// -9), the client /loc order 47 -1140 -9. The live zone_state_spawns row
+// (id 1425600, saved 23:09:23, heading 132) is already at the requested
+// point and is synced to the exact integer x/y/z.
+// Twin: utils/sql/20261219_blessing_cazic_avatar_location_v580.sql.
+// ---------------------------------------------------------------------------
+static const std::string kBlessingCazicAvatarLocationV580 = R"NMS580(
+-- v580 (2026-12-19) -- Blessing of the Gods, Favor of Cazic-Thule (task 700118):
+-- move the Avatar of Cazic-Thule (npc 344212, spawn2 3390202, spawngroup
+-- 5004202) in The Feerrott ('feerrott') from (-1124, -25, -23) to
+-- (-1140, 47, -9).
+--
+-- The request's "47 -1140 -9" is the client /loc Y X Z order: server X is
+-- -1140, Y is 47, Z is -9. The live zone_state_spawns snapshot for this
+-- spawn (row 1425600, saved 2026-12-19 23:09:23) already holds the moved
+-- NPC at -1140.43, 47.7264, -9.36814, heading 132, confirming that order.
+-- Sync its x/y/z to the exact integer point; leave the saved heading 132
+-- and spawn2 heading 0 alone.
+--
+-- The feerrott collision map floor at (-1140, 47) is z -12.631, so z -9
+-- is 3.63 above the floor (the old point was 19.89 below its floor at
+-- -3.112). No other spawn2 in feerrott is within 40 units of the new point.
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v580.
+
+UPDATE `spawn2`
+   SET `x` = -1140, `y` = 47, `z` = -9
+ WHERE `id` = 3390202
+   AND `zone` = 'feerrott'
+   AND `version` = 0
+   AND (`x` <> -1140 OR `y` <> 47 OR `z` <> -9);
+
+UPDATE `zone_state_spawns`
+   SET `x` = -1140, `y` = 47, `z` = -9
+ WHERE `spawn2_id` = 3390202
+   AND (`x` <> -1140 OR `y` <> 47 OR `z` <> -9);
+
+-- Verification (expected: -1140/47/-9, stale_state_rows=0).
+SELECT 'v580_blessing_cazic_avatar_location' AS k,
+  (SELECT `x` FROM `spawn2` WHERE `id` = 3390202) AS cazic_x,
+  (SELECT `y` FROM `spawn2` WHERE `id` = 3390202) AS cazic_y,
+  (SELECT `z` FROM `spawn2` WHERE `id` = 3390202) AS cazic_z,
+  (SELECT COUNT(*) FROM `zone_state_spawns`
+     WHERE `spawn2_id` = 3390202
+       AND (`x` <> -1140 OR `y` <> 47 OR `z` <> -9)) AS stale_state_rows;
+)NMS580";
+
+// ---------------------------------------------------------------------------
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -73995,4 +74046,21 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.sql = kBlessingErollisiLocationsV579,
 		.content_schema_update = false,
 	},
+	// ------------------------------------------------------------------
+	// v580 (2026-12-19) -- Blessing of the Gods, Favor of Cazic-Thule (task
+	// 700118): move the Avatar of Cazic-Thule (npc 344212, spawn2 3390202)
+	// in The Feerrott from (-1124, -25, -23) to (-1140, 47, -9); sync its
+	// live zone-state row. Client /loc order 47 -1140 -9 is Y X Z.
+	// Twin: utils/sql/20261219_blessing_cazic_avatar_location_v580.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 580,
+		.description = "20261219_blessing_cazic_avatar_location_v580",
+		.check = "SELECT 1 FROM `spawn2` WHERE `id` = 3390202 AND (`zone` <> 'feerrott' OR `version` <> 0 OR `x` <> -1140 OR `y` <> 47 OR `z` <> -9) UNION ALL SELECT 1 FROM `zone_state_spawns` WHERE `spawn2_id` = 3390202 AND (`x` <> -1140 OR `y` <> 47 OR `z` <> -9) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingCazicAvatarLocationV580,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
 };
