@@ -1,6 +1,7 @@
 -- PoTimeA/B
 
 local prog = require("nms_progression");
+local potime_state = require("potime_state")
 
 local expedition_info = {
     expedition = { name = "The Prison of the Forsaken", min_players = 1, max_players = 72 },
@@ -222,6 +223,13 @@ function event_click_door(e)
         if instance_id == 0 then
             e.self:Message(MT.Red, "The dial turns, but the instance will not answer. Yell at a GM.")
             return
+        end
+
+        if created then
+            -- Instance ids are recycled and the 7-day per-instance buckets
+            -- outlive the instance. Wipe the old occupant's phase state (and
+            -- its saved zone variables) before the hourglass skip writes.
+            potime_state.begin(instance_id)
         end
 
         -- Hourglass pass: boot this fresh instance at zone Phase 3 (the

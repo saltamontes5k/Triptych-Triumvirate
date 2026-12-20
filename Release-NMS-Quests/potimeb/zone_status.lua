@@ -145,18 +145,8 @@ local p3TrashByWave = {
 -- wipes all in-memory zone variables) no longer resets phase and wing
 -- progress. event_spawn restores them before the "spawn" timer runs
 -- do_the_spawn, letting its existing phase branches re-setup correctly.
-local tracked_variables = {
-	'Phase', 'Phase 1 Started', 'Counter', 'p2wing',
-	P1AIR, P1EARTH, P1WATER, P1FIRE, P1UNDEAD,
-	P2AIR, P2EARTH, P2WATER, P2FIRE, P2UNDEAD,
-	FEROCIOUSWARBOAR, BLACKHEART, XEROAN, KRAKSMAAL, DEADLYWARBOAR,
-	SKULLSMASH, HERLSOAKIAN, SINRUNAL, NEEDLETUSK, RIANIT,
-	DERSOOL, XERSKEL, SQUADLEADER, DARKKNIGHT, TORMENT,
-	DREAMWARP, AVATAR, SUPGUARDIAN,
-	TERRIS, SARYRN, TALLONZEK, VALLONZEK,
-	BERTOXXULOUOS, CAZICTHULE, INNORUUK, RALLOSZEK,
-	QUARM,
-}
+local potime_state = require("potime_state")
+local tracked_variables = potime_state.tracked_variables
 
 function SaveState()
 	local inst = eq.get_zone_instance_id()
@@ -179,6 +169,11 @@ function RestoreState()
 end
 
 function event_spawn(e)
+	-- A brand-new expedition clears any zone variables its recycled instance id
+	-- loaded from the previous occupant's saved zone state (see potime_state).
+	if potime_state.consume_fresh(eq.get_zone_instance_id()) then
+		eq.get_zone():ClearVariables()
+	end
 	-- restore persisted encounter variables before do_the_spawn reads them
 	RestoreState()
 	e.self:SetTimer("spawn",1)
