@@ -20,13 +20,19 @@ sub EVENT_SAY {
 }
 
 sub EVENT_ITEM {
-    if (plugin::check_handin(\%itemcount, 976221 => 1)) {
+    # Deliver credits the pie before EVENT_ITEM fires. Consume only that
+    # credited pie; do not add a second UpdateTaskActivity credit.
+    my $delivered = 0;
+    for my $slot (1 .. 4) {
+        my $inst = plugin::val("item${slot}_inst");
+        next unless $inst;
+        next unless $inst->GetID() == 976221;
+        my $used = $inst->GetTaskDeliveredCount();
+        $delivered += $used if $used > 0;
+    }
+    if ($delivered && plugin::check_handin(\%itemcount, 976221 => $delivered)) {
         my $i = $client->GetBucket('bless-quell-farmer-pie') || 0;
         quest::say($PIE_LINES[$i % scalar(@PIE_LINES)]);
         $client->SetBucket('bless-quell-farmer-pie', $i + 1);
-        $client->UpdateTaskActivity(700181, 2, 1) if $client->IsTaskActive(700181);
-    }
-    else {
-        plugin::return_items(\%itemcount);
     }
 }

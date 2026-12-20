@@ -1,5 +1,5 @@
 # Roderik, High Priest of Brell -- Rank II "Deity Favor" giver (blessing tree 202).
-# Task assignment + flavor only: the rank is granted by EVENT_TASK_COMPLETE ->
+# Task assignment, delivery hand-in + flavor: the rank is granted by EVENT_TASK_COMPLETE ->
 # plugin::BlessingGrantRank (single-authority design).
 
 my $TREE = 202;
@@ -9,6 +9,23 @@ sub _bless_give {
     return if $client->GetBucket("bless-gave-$item");
     $client->SummonItem($item, $charges || 1);
     $client->SetBucket("bless-gave-$item", 1);
+}
+
+# The task system credits a Deliver step before EVENT_ITEM fires. Consume only
+# the copies it just credited; the global NPC EVENT_ITEM always exists, so the
+# engine's "no local handler" task-delivery removal never runs and whatever is
+# left in the bucket would be returned with the catch-all "no need" line.
+sub _bless_consume_delivered {
+    my ($itemcount) = @_;
+    my %delivered;
+    for my $slot (1 .. 4) {
+        my $inst = plugin::val("item${slot}_inst");
+        next unless $inst;
+        my $used = $inst->GetTaskDeliveredCount();
+        $delivered{$inst->GetID()} += $used if $used > 0;
+    }
+    return 0 unless %delivered;
+    return plugin::check_handin($itemcount, %delivered);
 }
 
 sub EVENT_SAY {
@@ -27,4 +44,8 @@ sub EVENT_SAY {
     } else {
         plugin::Whisper("Your task is already upon you, $name. See it done.");
     }
+}
+
+sub EVENT_ITEM {
+    _bless_consume_delivered(\%itemcount);
 }

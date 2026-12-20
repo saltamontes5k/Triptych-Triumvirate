@@ -1,4 +1,5 @@
-# Nettle Higglesbury - Misty Thicket
+# Nettle Higglesbury - Misty Thicket (zone 33; the zone 415 folder is a
+# different Misty Thicket and has no Nettle spawn).
 # The Serpent's Spine :: Peace and Understanding - Quellious' Favor (task 600220)
 # + blessing task 700181 (Quellious' Favor, tree 210).
 # Hail dialogue from Alla 4832. The wand-click lines ("Is...is that pie I
