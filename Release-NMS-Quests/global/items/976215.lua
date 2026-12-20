@@ -36,7 +36,8 @@ local function site_at(zone_id, x, y, z)
 end
 
 function event_item_click(e)
-    local client = e.self
+    -- Item scripts put the clicking Client in e.owner; e.self is the ItemInstance.
+    local client = e.owner
     if not client then return end
 
     if not client:IsTaskActive(TASK_ID) then

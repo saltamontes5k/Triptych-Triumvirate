@@ -943,6 +943,44 @@ sub EVENT_ITEM_CLICK_CAST_CLIENT {
             }
         }
     }
+
+    # =====================================================================
+    # Bertoxxulous Rank II favor: the five plague jars (976225-976229).
+    # v295/v297 pointed them at Blessing: Disease (44014), a 40-point
+    # instant nuke plus a 36/tick DoT that one-shot the 30 hp level-1 hosts.
+    # The jars now cast their stock Culling Fever spells (17647/17648/17650/
+    # 17649/17651: unresistable, no damage, SE_CHA +1 flavor), so the host
+    # survives. Credit the matching 700100 'Infect ...' activity when the
+    # right jar is clicked on the right target; IsTaskActivityActive keeps
+    # the sequential steps (and the existing SpeakWith auto-credit) honest.
+    # =====================================================================
+    if ($client->IsTaskActive(700100)) {
+        my %BERT_PLAGUE_TARGET = (
+            344230 => 1,  344231 => 2,  344232 => 3,  344233 => 4,  344234 => 5,
+            344235 => 7,  344236 => 8,  344237 => 9,
+            344238 => 11, 344239 => 12, 344240 => 14, 344241 => 15, 344242 => 17,
+        );
+        # activity => [jar item id, its Culling Fever click spell id]
+        my %BERT_PLAGUE_JAR = (
+            1  => [976225, 17647], 2  => [976225, 17647], 3  => [976225, 17647],
+            4  => [976225, 17647], 5  => [976225, 17647],
+            7  => [976226, 17648], 8  => [976226, 17648], 9  => [976226, 17648],
+            11 => [976227, 17650], 12 => [976227, 17650],
+            14 => [976228, 17649], 15 => [976228, 17649],
+            17 => [976229, 17651],
+        );
+        my $bert_target = $client->GetTarget();
+        my $bert_activity = ($bert_target && $bert_target->IsNPC())
+            ? $BERT_PLAGUE_TARGET{$bert_target->GetNPCTypeID()} : undef;
+        if ($bert_activity && $client->IsTaskActivityActive(700100, $bert_activity)) {
+            my $bert_jar = $BERT_PLAGUE_JAR{$bert_activity};
+            if ($bert_jar
+                && $item_id == $bert_jar->[0]
+                && $spell_id == $bert_jar->[1]) {
+                $client->UpdateTaskActivity(700100, $bert_activity, 1);
+            }
+        }
+    }
 }
 
 sub EVENT_TASKACCEPTED {

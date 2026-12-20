@@ -2394,6 +2394,136 @@ SELECT 'v573_blessing_prexus_fishing_fix' AS k,
      AND `description` LIKE '%Only the Blessed catch counts.%') AS task_text_clarified;
 )NMS573";
 
+// v574 (2026-12-19) -- Favor of Bertoxxulous: move Scheredin, Priest of
+// Bertoxxulous (npc 344224, spawn2 3390221) in East Freeport ('freporte')
+// to the requested location (-343, -1067, -58). The player /loc order is
+// Y,X,Z: Y -343 and X -1067 convert to spawn2 x -1067, y -343. The
+// freporte collision map floor at x -1067, y -343 is z -61.97, so z -58 is
+// 3.97 above the floor (the nearby spawns stand ~1.3-4.5 above it). Heading
+// is unchanged (0). zone_state_spawns has no row for this spawn today; if
+// one appears, move its stored location too. Twin:
+// utils/sql/20261219_blessing_bert_scheredin_location_v574.sql.
+// ---------------------------------------------------------------------------
+static const std::string kBlessingBertScheredinLocationV574 = R"NMS574(
+-- v574 (2026-12-19) -- Favor of Bertoxxulous: move Scheredin, Priest of
+-- Bertoxxulous (npc 344224, spawn2 3390221, spawngroup 5004221) in East
+-- Freeport ('freporte') to the requested location (-343, -1067, -58).
+--
+-- The coordinates are in EverQuest /loc order (Y, X, Z): Y -343, X -1067.
+-- The spawn2 row is X, Y, Z, so it is set to x -1067, y -343, z -58.
+-- The freporte collision map floor there is z -61.97, so z -58 is 3.97
+-- above the floor. The nearest other spawn is 37.6 units away. Heading is
+-- unchanged; zone 'freporte' version 0 is unchanged.
+--
+-- zone_state_spawns has no row for this spawn today; move any stored
+-- position too so a saved zone-state resume cannot restore the old spot.
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v574.
+
+UPDATE `spawn2`
+   SET `x` = -1067, `y` = -343, `z` = -58
+ WHERE `id` = 3390221
+   AND `zone` = 'freporte'
+   AND `version` = 0
+   AND (`x` <> -1067 OR `y` <> -343 OR `z` <> -58);
+
+UPDATE `zone_state_spawns`
+   SET `x` = -1067, `y` = -343, `z` = -58
+ WHERE `spawn2_id` = 3390221
+   AND (`x` <> -1067 OR `y` <> -343 OR `z` <> -58);
+
+-- Verification (expected: spawn_x=-1067, spawn_y=-343, spawn_z=-58,
+-- stale_state_rows=0).
+SELECT 'v574_blessing_bert_scheredin_location' AS k,
+  (SELECT `x` FROM `spawn2` WHERE `id` = 3390221) AS spawn_x,
+  (SELECT `y` FROM `spawn2` WHERE `id` = 3390221) AS spawn_y,
+  (SELECT `z` FROM `spawn2` WHERE `id` = 3390221) AS spawn_z,
+  (SELECT COUNT(*) FROM `zone_state_spawns` WHERE `spawn2_id` = 3390221
+    AND (`x` <> -1067 OR `y` <> -343 OR `z` <> -58)) AS stale_state_rows;
+)NMS574";
+
+// v575 (2026-12-19) -- Favor of Bertoxxulous task 700100: the five plague
+// jars all pointed at Blessing: Disease (44014): 40 instant damage plus a
+// 36/tick DoT against the 30 hp level-1 hosts, killing them in one hit.
+// The 'Infect ...' activities are SpeakWith rows with no event hook, so the
+// kill never updated the task. Put each jar back on its own stock Culling
+// Fever click spell (17647/17648/17650/17649/17651: unresistable, no
+// damage, SE_CHA +1 flavor), and global_player.pl now credits the matching
+// 700100 activity when the jar is clicked on the right target.
+// Twin: utils/sql/20261219_blessing_bert_plague_fix_v575.sql.
+// ---------------------------------------------------------------------------
+static const std::string kBlessingBertPlagueFixV575 = R"NMS575(
+-- v575 (2026-12-19) -- Favor of Bertoxxulous task 700100 (blessing tree 201).
+--
+-- v295/v297 gave all five plague jars Blessing: Disease (44014): 40 direct
+-- damage plus a 36/tick DoT against the 30 hp level-1 hosts. A click killed
+-- the host in one hit, and no hook credited the 'Infect ...' activity.
+--
+-- Restore each jar's own stock Culling Fever click spell (17647/17648/17650/
+-- 17649/17651: unresistable, no damage, SE_CHA +1 flavor) so the plague
+-- does not one-shot its host. global_player.pl EVENT_ITEM_CLICK_CAST_CLIENT
+-- credits the matching 700100 activity when the right jar is clicked on
+-- the right NPC.
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v575.
+
+UPDATE `items` SET `clickeffect` = 17647 WHERE `id` = 976225;
+UPDATE `items` SET `clickeffect` = 17648 WHERE `id` = 976226;
+UPDATE `items` SET `clickeffect` = 17650 WHERE `id` = 976227;
+UPDATE `items` SET `clickeffect` = 17649 WHERE `id` = 976228;
+UPDATE `items` SET `clickeffect` = 17651 WHERE `id` = 976229;
+
+-- Verification (expected: 17647,17648,17650,17649,17651, still_44014=0).
+SELECT 'v575_blessing_bert_plague_fix' AS k,
+  (SELECT `clickeffect` FROM `items` WHERE `id` = 976225) AS mold,
+  (SELECT `clickeffect` FROM `items` WHERE `id` = 976226) AS goo,
+  (SELECT `clickeffect` FROM `items` WHERE `id` = 976227) AS cholerae,
+  (SELECT `clickeffect` FROM `items` WHERE `id` = 976228) AS hidebloom,
+  (SELECT `clickeffect` FROM `items` WHERE `id` = 976229) AS scallops,
+  (SELECT COUNT(*) FROM `items` WHERE `id` BETWEEN 976225 AND 976229
+    AND `clickeffect` = 44014) AS still_44014;
+)NMS575";
+
+// v576 (2026-12-19) -- Favor of Tunare task 700226: the Bag of Mysterious Seeds
+// (item 976215) was still a plain item (clickeffect -1, clicktype 0), so it
+// showed no click effect. Give it the Crescent Reach Bag of Seeds click effect:
+// Plant Seedling (spell 8699), a harmless self-only no-op click, clicktype 1
+// and unlimited charges, casttime 0. global/items/976215.lua now uses e.owner
+// (the Client); e.self is the ItemInstance and raised IsTaskActive nil.
+// Twin: utils/sql/20261219_blessing_tunare_seed_clicky_v576.sql.
+// ---------------------------------------------------------------------------
+static const std::string kBlessingTunareSeedClickyV576 = R"NMS576(
+-- v576 (2026-12-19) -- Favor of Tunare task 700226: the Bag of Mysterious Seeds
+-- (item 976215) was still a plain item (clickeffect -1, clicktype 0, maxcharges 0),
+-- so it showed no click effect. Give it the same click effect the Crescent Reach
+-- Bag of Seeds uses: Plant Seedling (spell 8699), a harmless self-only no-op
+-- click. clicktype 1 = normal inventory click; maxcharges -1 = unlimited.
+-- The click remains instant (casttime 0) and is handled by
+-- global/items/976215.lua, which now uses e.owner (the Client) instead of the
+-- ItemInstance e.self that raised 'IsTaskActive is a nil value' on the first deploy.
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v576.
+
+UPDATE `items`
+   SET `clickeffect` = 8699,
+       `clicktype` = 1,
+       `maxcharges` = -1,
+       `clicklevel` = 0,
+       `clicklevel2` = 0,
+       `casttime` = 0,
+       `casttime_` = 0
+ WHERE `id` = 976215;
+
+-- Verification (expected: clickeffect=8699, clicktype=1, maxcharges=-1,
+-- spell_name=Plant Seedling, spell_cast_time=2000).
+SELECT 'v576_blessing_tunare_seed_clicky' AS k,
+  (SELECT `clickeffect` FROM `items` WHERE `id` = 976215) AS clickeffect,
+  (SELECT `clicktype` FROM `items` WHERE `id` = 976215) AS clicktype,
+  (SELECT `maxcharges` FROM `items` WHERE `id` = 976215) AS maxcharges,
+  (SELECT `name` FROM `spells_new` WHERE `id` = 8699) AS spell_name,
+  (SELECT `cast_time` FROM `spells_new` WHERE `id` = 8699) AS spell_cast_time;
+)NMS576";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -73497,6 +73627,52 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "not_empty",
 		.match = "",
 		.sql = kBlessingPrexusFishingFixV573,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v574 (2026-12-19) -- Favor of Bertoxxulous: move Scheredin, Priest of
+	// Bertoxxulous (npc 344224, spawn2 3390221) in East Freeport to the
+	// requested /loc (-343, -1067, -58) -> spawn2 x -1067, y -343, z -58.
+	// Twin: utils/sql/20261219_blessing_bert_scheredin_location_v574.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 574,
+		.description = "20261219_blessing_bert_scheredin_location_v574",
+		.check = "SELECT 1 FROM `spawn2` WHERE `id` = 3390221 AND (`zone` <> 'freporte' OR `version` <> 0 OR `x` <> -1067 OR `y` <> -343 OR `z` <> -58) UNION ALL SELECT 1 FROM `zone_state_spawns` WHERE `spawn2_id` = 3390221 AND (`x` <> -1067 OR `y` <> -343 OR `z` <> -58) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingBertScheredinLocationV574,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v575 (2026-12-19) -- Favor of Bertoxxulous task 700100: restore each
+	// plague jar's non-damaging Culling Fever click spell and credit its
+	// 'Infect ...' activity on a correct target click (see the SQL block).
+	// Twin: utils/sql/20261219_blessing_bert_plague_fix_v575.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 575,
+		.description = "20261219_blessing_bert_plague_fix_v575",
+		.check = "SELECT 1 FROM `items` WHERE (`id` = 976225 AND `clickeffect` <> 17647) OR (`id` = 976226 AND `clickeffect` <> 17648) OR (`id` = 976227 AND `clickeffect` <> 17650) OR (`id` = 976228 AND `clickeffect` <> 17649) OR (`id` = 976229 AND `clickeffect` <> 17651) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingBertPlagueFixV575,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v576 (2026-12-19) -- Favor of Tunare task 700226: give the Bag of
+	// Mysterious Seeds its clicky. Plant Seedling (8699) is the Crescent
+	// Reach Bag of Seeds click effect; clicktype 1, unlimited charges. The
+	// item Lua now uses e.owner (Client) instead of e.self (ItemInstance).
+	// Twin: utils/sql/20261219_blessing_tunare_seed_clicky_v576.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 576,
+		.description = "20261219_blessing_tunare_seed_clicky_v576",
+		.check = "SELECT 1 FROM `items` WHERE `id` = 976215 AND (`clickeffect` <> 8699 OR `clicktype` <> 1 OR `maxcharges` <> -1 OR `clicklevel` <> 0 OR `clicklevel2` <> 0 OR `casttime` <> 0 OR `casttime_` <> 0) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingTunareSeedClickyV576,
 		.content_schema_update = false,
 	},
 };
