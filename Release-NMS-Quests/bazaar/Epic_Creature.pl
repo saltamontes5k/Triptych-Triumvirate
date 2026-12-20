@@ -70,20 +70,20 @@ my $EPIC_DATA = <<'END_EPIC_DATA';
 [Dranik's Scar] Give the Blackfall Blade to Korbuk for the hidden Vxed flag.
 [Vxed] Kill the three Blackfall Borerlings, then the Blackfall Borer, and loot a Vial of Blackfall Blood.
 [Dranik's Scar] Give the vial to Korbuk for a Sealed Vial of Blackfall Blood.
-[Everfrost] Give the sealed vial to Kimber Whitefoot in the morning; return at 7 PM for the Potion of Blackfall Spirit.
+[Everfrost] (NOT IMPLEMENTED) Kimber Whitefoot's script is disabled; the Potion of Blackfall Spirit cannot be obtained here.
 [Dranik's Scar] Give the Potion of Blackfall Spirit to Korbuk.
 [The Bloodfields] (RAID) Kill 4 Girplan Slashers to spawn the Girplan Devourer; loot the Decrepit Hilt.
 [Dranik's Scar] Give the Decrepit Hilt to Korbuk.
-[Firiona Vie] (combine) Give Corfia Nultethen (Elder Elvish) a Platinum Bar and a Nocturnal Mask of Acuity, then the hilt.
+[Firiona Vie] (NOT IMPLEMENTED) Corfia Nultethen's script is disabled; the Glistening Hilt cannot be made here.
 [Veksar] Kill Decaying Lord Galuk Drek and loot the Skeletal Tome of Galuk Drek.
 [Firiona Vie] Give the tome to Corfia for a Glistening Hilt.
 [Dranik's Scar] Give the Glistening Hilt to Korbuk.
 [Wall of Slaughter] (RAID) Kill the Dragorn Champion for the Stone of Eternal Power: Northeast Eye.
 [Nobles' Causeway] Ground spawn the Southwest Eye at 1140,665; also Muramite Proving Grounds -3765,-730 and Bloodfields 1530,1040.
 [Dranik's Scar] Give Korbuk the four eyes.
-[Butcherblock] (combine) Forge a Gemming Tool; give it and Spell: Fire to Gridbar, then the Glistening Hilt for a Carved Keg Stamp.
-[Shadow Haven] Give the Carved Keg Stamp to Koren Galund at -310,1440 for a Tube of Setting Solution.
-[Butcherblock] Give the Tube of Setting Solution to Gridbar Galund for the Hilt of Eternal Power.
+[Butcherblock] (NOT IMPLEMENTED) Gridbar Galund's script is disabled; the Carved Keg Stamp cannot be made here.
+[Shadow Haven] (NOT IMPLEMENTED) Koren Galund's step is unreachable because Gridbar never issues the stamp.
+[Butcherblock] (NOT IMPLEMENTED) Gridbar Galund's script is disabled; the Hilt of Eternal Power cannot be made here.
 [Dranik's Scar] Give the Hilt of Eternal Power to Korbuk.
 [Ruined City of Dranik] (RAID) Give Krekk Brimblade the blade, potion and hilt; kill him and loot the Champion's Sword of Eternal Power.
 @@ warrior|2.0|Kreljnok's Sword of Eternal Power
@@ -131,7 +131,7 @@ my $EPIC_DATA = <<'END_EPIC_DATA';
 [Timorous Deep] Give the Orb of the Triumvirate to the Avatar of Water for the Water Sprinkler of Nem Ankh.
 @@ cleric|1.5|Harmony of the Soul
 [Gate] Own the Water Sprinkler of Nem Ankh, or complete the Cleric 1.5 pre-quest (three Plasmatic high priests).
-[Nedaria's Landing] Hail Tavon Vastsea at 1025,1525 and say 'Call to duty'.
+[Nedaria's Landing] Hail Tavon Vastsea at 1025,1525 and say 'call you to duty'.
 [Barindu] Hail Jomaj Kaiijin at 130,-665; a Kyv Runner kills him and attacks, so kill it.
 [Barindu] Kill nearby Muramites until an Encrypted Note drops.
 [Abysmal Sea] Give the Encrypted Note to Shav the Cryptologist at -165,-295.
@@ -139,17 +139,17 @@ my $EPIC_DATA = <<'END_EPIC_DATA';
 [Abysmal Sea] Give the four quarters to Shav for an Assembled Map.
 [Nedaria's Landing] Give the Assembled Map to Cartographer Tweister at 1010,2725.
 [Lesser Faydark] (RAID) Kill Taskmaster Mirot at -60,3430, his Wayfarers and the reanimated camp; loot a Magically Sealed Letter.
-[Nedaria's Landing] Give the Magically Sealed Letter to Tavon Vastsea for a Dark Disciples Note of Service.
-[Wakening Lands] Give the note to Scout Leader Plavo at -3085,780.
+[Nedaria's Landing] Give the Magically Sealed Letter to Tavon Vastsea for a Dark Disciples Notice of Service.
+[Wakening Lands] (NOT IMPLEMENTED) Scout Leader Plavo's script is disabled; this note cannot be turned in.
 [Ssraeshza Temple] Loot a Shissar Cerebral Cortex from a Shissar Arcanist or an elite temple guard.
-[Western Wastes] Kill Scout Pirri and loot a Dragon Cerebrum.
+[Western Wastes] (NOT IMPLEMENTED) Scout Pirri's script is disabled; no Dragon Cerebrum from him here.
 [Akheva Ruins] Kill Atulinae`Vius and loot an Akhevan Brain Stem.
-[Wakening Lands] (RAID) Give Plavo the three brains; Dark Disciple Master spawns with Plavo's Remains and minions.
+[Wakening Lands] (RAID) (NOT IMPLEMENTED) Plavo's hand-in is disabled; the Dark Disciple Master event cannot start here.
 [Wakening Lands] (RAID) Kill them all, then DPS the gilded chest for the Aegis of Chaotic Worship.
 [Nedaria's Landing] Give the aegis to Tavon Vastsea, who returns it.
 [Plane of Knowledge] Give the aegis to Borik Darkanvil at -390,500.
 [Ruined City of Dranik] Hail Natvil at 990,-305.
-[Wall of Slaughter] Loot Bazu Plasma from a Bazu, Murkglider Plasma from a Murkglider, Pyrlien Plasma from a Dragorn Assassin.
+[Wall of Slaughter] Loot Bazu Plasma from a Bazu, Murkglider Plasma from a Murkglider, Pyrilen Plasma from a Dragorn Assassin.
 [Wall of Slaughter] (combine) Combine the three plasmas in a brew barrel, trivial 100, for a Soul Temper.
 [Any forge] (combine) Combine the Soul Temper, a Water Flask and the Aegis of Chaotic Worship for the Harmony of the Soul.
 @@ cleric|2.0|Aegis of Superior Divinity
@@ -207,9 +207,9 @@ Note: the last hand-in consumes the Fiery Avenger - finish that separate quest (
 [Abysmal Sea] Hail Lovine Lemise at -185,195 for a potion bag; gather four drops in Natimbi, Riwwi, Qinimi and Barindu.
 [Abysmal Sea] (combine) Combine the four drops in the bag; give it to Lovine, then Mist of the Breathless to Reiya.
 [Ferubi] Kill the Shade of Reiya the Pained for a shard; Barindu's Vuranish Xxuro (RAID) drops the other.
-[Halls of Honor] Hail Irak Altil for the flag, then give Redis Linrok (Nedaria's Landing) the three soulstones.
+[Halls of Honor] Hold the three soulstones and hail Irak Altil for the flag; Redis Linrok only opens the Catacombs expedition, he takes no turn-in.
 [Wall of Slaughter] (RAID) Kill Durunal the Cursebearer and loot A Dark and Twisted Sword.
-[Halls of Honor] (combine) Give Irak the sword, then combine the four soulstones in it for Redemption.
+[Halls of Honor] (combine) Hold Redis' Soulstone (69983) as the fourth, give Irak the sword, then combine all four in it for Redemption.
 @@ paladin|2.0|Nightbane, Sword of the Valiant
 [Halls of Honor] Hail Irak Altil at 5,-1365 to learn about his master.
 [Northern Felwithe] Hail Galrun Starforge at 45,-210 for Galrun's bag, a 4-slot container.
@@ -261,7 +261,7 @@ Note: the last hand-in consumes the Fiery Avenger - finish that separate quest (
 [Toxxulia Forest] Give the Glohnor wrappings to Marl Kastane for the Will of Innoruuk.
 [City of Mist] (RAID) Give Lhranc the Corrupted Ghoulbane, Heart, Head and Will; kill him; give his token to Marl.
 @@ shadowknight|1.5|Innoruuk's Voice
-[Gate] Own Innoruuk's Curse, or complete the Shadowknight 1.5 pre-quest (Innoruuk's Voice, non-functional).
+[Gate] Own Innoruuk's Curse, or the non-functional Innoruuk's Voice pre-quest. NOTE: Sienn Kastane's script is disabled here and sets no flags, so every step on this page is inert.
 [Plane of Knowledge] Hail Sienn Kastane at -885,230; give her the non-functional Innoruuk's Voice if you have it.
 [Ruined City of Dranik] Kill murkgliders or the Murkglider Breeder at -770,890 for a Gelatinous Murkglider Egg.
 [Plane of Knowledge] Give the egg to Grand Librarian Maelin for The Silent Gods.
@@ -321,7 +321,7 @@ Note: the last hand-in consumes the Fiery Avenger - finish that separate quest (
 [Burning Wood] Give the Refined Ancient Sword to Telin to spawn Faelin, who trades Swiftwind.
 [Plane of Hate] Loot a Shattered Emerald of Corruption; Xanuusus (North Karana) trades Earthcaller for it and the Mithril Blade.
 @@ ranger|1.5|Heartwood Blade
-[Any zone] Gate: own Swiftwind and Earthcaller OR complete the 1.5 pre-quest chain for Essence of Earth and Wind.
+[Any zone] Gate: own Earthcaller OR complete the 1.5 pre-quest chain for Essence of Earth and Wind (Swiftwind is not checked).
 [East Karana] Hail Althele (-3600,-1600); forage a Sickly Maiden's Hair (Rathe Mountains) and give it to her.
 [Surefall Glade] Give the Tuft to Corun Finisc for a Borrowed Medicine Bag and six Magical Sample Vials.
 [Dranik's Scar] Forage a Fallen Tree Branch; combine it with a Whittling Knife (Abysmal Sea) into a Long Net Pole (combine).
@@ -468,7 +468,7 @@ Note: the last hand-in consumes the Fiery Avenger - finish that separate quest (
 [Plane of Tranquility] Give both halves to Vortix (+1845,-735).
 [The Scarlet Desert] Kill the Disciple of Sun (722,-949) for a Symbol of Sun.
 [The Bazaar] Give Vortix's letter to Eryke Stremstin (-402,+146) and 1000pp for Celestial Thread.
-[Western Wastes] Say "I seek to prove myself to the Order" at +3300,+2800; kill the Disciple of Moon.
+[Western Wastes] At +3300,+2800 the Disciple of Moon spawns by proximity (saylink "prove yourself"); kill it.
 [Plane of Justice] (RAID) Kill the epic Seventh Hammer for a Symbol of Order (requires the Mark of Justice).
 [Any zone] Polish each symbol with Divine Crystalline Glaze in a kiln (combine).
 [Any zone] Combine the polished symbols, Celestial Thread and a Belt Pattern into an Initiate's Sash (combine).
@@ -516,7 +516,7 @@ Note: the last hand-in consumes the Fiery Avenger - finish that separate quest (
 [Kithicor Forest] (RAID) Give the Sealed Box to a dark elf in the central building; kill General V'Ghera for General's Pouch.
 [Highpass Hold] Give Stanos the Cazic Quill, Jagged Diamond Dagger and General's Pouch for Ragebringer.
 @@ rogue|1.5|Fatestealer
-[Any zone] Gate: own Ragebringer OR complete the 1.5 pre-quest chain (Smuggler's Camp tasks).
+[Any zone] Gate: own Ragebringer; the Smuggler's Camp pre-quest does not open this chain on this server.
 [Highpass Hold] Hail Stanos Herkanor (+10,+325); say "I need to see Stanos" to Anson McBale if he is down.
 [Firiona Vie] Say "The sun is setting on the horizon" to Vorla Diensk (-440,-3310) for an Occluded Sun Pendant.
 [Shar Vahl] A King's Feast for Rakutah (Blade Form); [Rivervale] Jumjum Twist for Lendel (Perfect Balance) (combine).
@@ -535,7 +535,7 @@ Note: the last hand-in consumes the Fiery Avenger - finish that separate quest (
 [Chardok, Halls of Betrayal] Combine all parts in the Cage of Transmutation (-365,+185) for a Jack-O-Lantern (combine).
 [Rivervale] Give the Jack-O-Lantern to Shakey Scarecrow.
 [Kithicor Forest] Get a Hemisphere of Blue Metal from Kithicor (-555,+1960); more bits in Torden and Plane of Mischief.
-[Steamfont Mountains] Say "Yes" at Findleznax to spawn Renux; kill her for a Festering Heart of Rage.
+[Steamfont Mountains] Say "help" to Findleznax Grimblewimbus, then "yes" to the decomposing body to spawn Renux Herkanor; the Festering Heart of Rage has no live loot source on this server.
 [Any zone] Combine the blue metal pieces and heart in a forge for a Pulsating Blue Metal Sphere (combine).
 [South Ro] Give the Sphere to A Wayward Kiraikuei; in Innoruuk's Realm (RAID) kill Lanys for Pages and Soulstone.
 [Steamfont Mountains] Give Yendar the Stack of Pages to learn dark-energy imbuing.
@@ -584,7 +584,7 @@ Note: the last hand-in consumes the Fiery Avenger - finish that separate quest (
 [Steamfont] (combine) Give Forpar the lute head, body and strings for the Mystical Lute.
 [Dreadlands] Give Baldric both page 24 halves, page 25 and the Mystical Lute for the Singing Short Sword.
 @@ bard|1.5|Prismatic Dragon Blade
-Gate: own Singing Short Sword OR complete the 1.5 pre-quest chain.
+Gate: own Singing Short Sword OR the 1.5 pre-quest. NOTE: the Lantaric`Dar chain and the Walthin prism path are disabled/unimplemented here, so this 1.5 cannot be finished on this server.
 [Wakening Land] Hail Lantaric`Dar at +415,+3950 and say "I know Baldric Slezaf".
 [Dragon Necropolis] Kill mercenary excavators near the entrance until Excavator Quellin spawns.
 [Dragon Necropolis] Kill Tarn Macklin mid-zone, by the building with the fallen door, for a Cracked Dragon Bone.
@@ -596,12 +596,12 @@ Gate: own Singing Short Sword OR complete the 1.5 pre-quest chain.
 [Dragon Necropolis] (RAID) Return with a raid; kill the lich casters to activate Vesthon, then kill him.
 [Dragon Necropolis] (RAID) Kill the Dracoliche of Hsagra and loot the Dark Orb.
 [Wakening Land] Give the Dark Orb to Lantaric`Dar; he hands it back for you to keep for the 2.0.
-[Temple of Solusek Ro] Hail Walthin Fireweaver, say "dragons" then "note" for a Faded Scrap of Parchment.
+[Temple of Solusek Ro] (NOT IMPLEMENTED) Walthin Fireweaver no longer gives the Faded Scrap of Parchment.
 [Skyfire Mountains] Forage the Earth, Fire, Ice and Wind Dragon Crystals.
 [North Karana] Kill a dire griffon for a Plains Dragon Crystal; dire kodiak (Jaggedpine), dire leech (Swamp of No Hope), dire panda (Stonebrunt).
 [Nobles' Causeway] Kill dragorns for Dragorn Blood x8; buy 8 Velium Bars in Thurgadin to enchant; imbue 8 Raw Diamonds.
 [Skyfire Mountains] (combine) Combine each crystal with Dragorn Blood, an Enchanted Velium Bar and an imbued diamond for 8 Dragon Prisms.
-[Temple of Solusek Ro] Hail Walthin Fireweaver with all eight prisms for the Kithicor spawn flag.
+[Temple of Solusek Ro] (NOT IMPLEMENTED) Walthin Fireweaver does not set the Kithicor spawn flag here.
 [Kithicor Forest] Hail a cloaked figure; kill malignant shadows until a shadow thief spawns; loot the Crest of Rizlona and Note from Metala.
 [Kithicor Forest] (combine) Combine the eight prisms in the Crest of Rizlona to make the Draconic Prism.
 [South Karana] Give the Note from Metala to Vhalen Nostrolo for Vhalen's Necklace.
@@ -648,19 +648,19 @@ Gate: own Singing Short Sword OR complete the 1.5 pre-quest chain.
 [Burning Woods] (combine) Sack the four staff pieces and give the Bundle of Staves to Jeb for the Staff of the Serpent.
 @@ enchanter|1.5|Oculus of Persuasion
 Gate: own Staff of the Serpent OR complete the 1.5 pre-quest chain.
-[Burning Woods] Hail Jeb Lumsed at -1200,-4000 for a Tattered Illegible Tome (10 slots).
+[Burning Woods] Hail Jeb Lumsed at -1200,-4000, then say "prepared" for a Tattered Illegible Tome (10 slots).
 [Charasis] Take a Cryptic Page at -135,+245,-165; Old Sebilis: page in the Ilis jail at -260,+355,-176.
 [Cazic Thule] Take a Cryptic Page at +430,-390; Crystal Caverns: page in the queen's room at -590,-940,-536.
 [Skyshrine] Take a Cryptic Page in the SW tower at +150,+385,+3; Velketor's Labyrinth: page at +260,-425,+21.
 [Crypt of Nadox] Take a page near the broodmother at +785,+1745,-82; Najena: page near Rathyl at -160,-120,-19.
 [Fungus Grove] Take a page at +1135,+1275; Ocean of Tears: page at +945,+7860,-232 between three sirens.
 [Burning Woods] (combine) Combine the ten pages in the tome and give Jeb the Complete Illegible Tome.
-[Plane of Knowledge] Hail Grand Librarian Maelin, give his Note to Lobaen to Lobaen, then take the Sealed Documents to Jeb.
+[Plane of Knowledge] With ench_epic 2, say "Jeb Lumsed sent me" to Grand Librarian Maelin, give his Note to Lobaen, then take the Sealed Documents to Jeb.
 [Burning Woods] Give Jeb the Sealed Documents; say "I would like a chest" for the Ornate Staff Chest.
 [Natimbi] Kill an enticing potameid at -845,+1560 for the Sullied Gold Filigree.
-[Halls of Honor] Give the filigree to Anthone Chapin in Rydda Dar's basement for the Purified Gold Filigree.
+[Halls of Honor] Give Anthone Chapin in Rydda Dar's basement BOTH the Sullied Gold Filigree and Assembling the Staff for the Purified Gold Filigree.
 [Mistmoore] Take the Taste of Enticement from the table in the Dark Huntress' room.
-[Tower of Frozen Shadow] Charm Advisor Svartmane on the 7th floor and give him the fruit for the 1st Piece of the Staff.
+[Tower of Frozen Shadow] (NOT IMPLEMENTED) Advisor Svartmane's turn-in is disabled; the 1st Piece of the Staff has no live source.
 [Plane of Justice] Kill the yrendan scarab at about -1300,-850 for the 2nd Piece of the Staff.
 [Vxed] Kill any named in the trial for the 3rd Piece of the Staff.
 [Bloodfields] Kill War Caller Kaavi for the 4th Piece of the Staff.
@@ -719,25 +719,25 @@ Gate: own Staff of the Serpent OR complete the 1.5 pre-quest chain.
 [Plane of Sky] Give the Master of Elements the four Elements to receive the Orb of Mastery.
 @@ magician|1.5|Staff of Elemental Essence
 Gate: own Orb of Mastery OR complete Bantil's 1.5 pre-quest.
-[Plane of Knowledge] Hail Bantil Io`Tuv on the fourth floor of the library for a Tattered Note.
+[Plane of Knowledge] Ask Bantil Io`Tuv about footsteps, his research, the Great Library and pieces for a Tattered Note.
 [Akheva] /open Danvi's Corpse in the northeast corner for the Journal of Magus Tvish.
 [Plane of Knowledge] Give the journal to Bantil Io`Tuv.
 [Western Wastes] Say "Violet Roses" to the Lost Tomekeeper on the gnome boat for the Tome of Primal Fires.
 [Plane of Knowledge] Give the tome to Bantil Io`Tuv.
 [Charasis] Take the Book of Bindings and Incantations from the southeast table in the east wing (+70,-615).
 [The Deep] Kill Grigor Rojha at the Ssraeshza zone line for the Codex of Ice and Ether.
-[Plane of Knowledge] Give both books to Bantil Io`Tuv.
+[Plane of Knowledge] Give Bantil Io`Tuv the Book of Bindings, then the Codex of Ice and Ether (two separate hand-ins).
 [Commonlands] Target Jahsohn Ak`sot and say "Bantil sent me"; do the same to Walnan in Butcherblock.
 [Najena] Say "Bantil sent me" to Akksstaff to spawn Akksstaff's Minion; kill it and the Host of Akksstaff adds.
 [Najena] Hail Akksstaff again and say "Tell me of his demise" for the Sentience of Elements.
 [Plane of Knowledge] Give the Sentience of Elements to Bantil Io`Tuv.
-[Plane of Tranquility] Ask Sarhya, Taq`aal, Miak and Jurmak about the elemental essences.
+[Plane of Tranquility] Ask Sarhya and Taq`aal about the essences; Miak's and Jurmak's handlers are broken here, so the fire essence branch is unreachable.
 [Mons Letalis] Kill the Elemental Essence of Earth for its essence.
 [Nobles' Causeway] Follow the windswept trail trigger at one of the four spots to the Elemental Essence of Air; kill it.
 [Cobalt Scar] Give High Priest Margle four Ice Burrower Meats from Western Wastes to spawn Tiknonmanin; kill it for the Water essence.
-[Plane of Tactics] Hail Gnaap Guinders for a Note from Gnaap; loot a Diaku Forged Maul; give both to Bor Warhammer for a Reinforced Flask.
+[Plane of Tactics] Hail Gnaap Guinders for a Note from Gnaap; loot a Diaku Forged Maul; give both to Bor_Wharhammer for a Reinforced Flask.
 [Plane of Tranquility] (combine) Brew the flask with Hydrolyzed Ether (Plane of Storms), Metallic Liquid (Plane of Valor), Heavy Water (Ferubi).
-[Plane of Tactics] Give Gnaap the Corrosive Solution and say "ready" to spawn the Elemental Essence of Fire; kill it.
+[Plane of Tactics] Give Gnaap the Corrosive Solution to spawn the Elemental Essence of Fire (no "ready" trigger); kill it.
 [Plane of Knowledge] Give Bantil the four Elemental Essences for the Staff of Elemental Essence.
 @@ magician|2.0|Focus of Primal Elements
 [Dranik's Scar] Hail Iilivina at -570,-260 and hand her the Staff of Elemental Essence.
@@ -886,14 +886,14 @@ Gate: own Scythe of the Shadowed Soul OR complete the 1.5 pre-quest chain (Gebor
 [Emerald Jungle] Give the Iksar Scale to the Spirit Sentinel for the Spear of Fate.
 @@ shaman|1.5|Crafted Talisman of Fates
 Gate: own Spear of Fate OR complete the 1.5 pre-quest chain (Black Fur Boots to the Lake of Ill Omen Spirit Sentinel).
-[West Freeport] Hail the Elder Spirit of Enlightenment in the Jade Tiger's Den and say "It is so".
-[Lake Rathetear] Hail Kimm McShannel at -935, +2260; kill the Ancient Megalodon for Lustrous Seaweed.
-[Lake Rathetear] Give the Lustrous Seaweed to Kimm McShannel for the Twine-wrapped Lustrous Seaweed.
+[West Freeport] Hail the Elder Spirit of Enlightenment in the Jade Tiger's Den, say "shaman", then "It is so".
+[Lake Rathetear] (NOT IMPLEMENTED) #Kimm McShannel's script is disabled; Lustrous Seaweed has no live hand-in path.
+[Lake Rathetear] (NOT IMPLEMENTED) The Twine-wrapped Lustrous Seaweed step cannot be completed here.
 [Fungus Grove] Hail Lupot Nukla at +642, +512 and take two Bleak Fungus from Shuddering Fungus.
 [Twilight Sea] Give three Twinkling Shrubs to Tikl Huk at -1530, -1795 for Tied Twinkling Shrubs.
-[Cobalt Scar] Hail Yoppa Greenthumb in the sunken ship, kill the sharks and loot Brittle Burned Bark.
+[Cobalt Scar] (NOT IMPLEMENTED) Yoppa Greenthumb's .lua is disabled and shadows the working .pl; no shark spawn here.
 [Shadeweaver's Thicket] Give Wunshi Kashra 1000 platinum for a Thatched Medicine Bag.
-[The Warrens] Hail Wilslik Gissu at +605, +225 before any combine, then make both combines in the bag.
+[The Warrens] (NOT IMPLEMENTED) Wilslik Gissu's script is disabled; the Distilled Potion of Endurance has no live source.
 [The Warrens] Combine two Bleak Fungus with the seaweed (combine, alchemy 100) for Shadowed Pulp.
 [The Warrens] Combine the bark with the Tied Twinkling Shrubs (combine, alchemy 100) for Brittle Twigs.
 [The Warrens] Give the Shadowed Pulp and Brittle Twigs to Wilslik Gissu for a Distilled Potion of Endurance.
@@ -904,12 +904,12 @@ Gate: own Spear of Fate OR complete the 1.5 pre-quest chain (Black Fur Boots to 
 [Crypt of Nadox] Kill Spiritseeker Nadox at -395, -535 for the Ring of the Undead Spiritcharmer.
 [Umbral Plains] Kill the Netherbian Swarmfiend at -1113, -1169 for the Amulet of the Spiritist.
 [Shadeweaver's Thicket] Give both trinkets to Wunshi, then report back to the Elder Spirit.
-[Lake Rathetear] Give Kimm McShannel the Gemmed Bangle of Enlightenment.
+[Lake Rathetear] (NOT IMPLEMENTED) Kimm McShannel's script is disabled; this hand-in cannot be made.
 [Dranik's Scar] Collect three Perfect Marked Ukun Skin from Fang, Ukun Gutfeaster and Ukun Slavehunter.
 [Crypt of Decay] Kill Corrupted Knight and Elite Corrupted Knight for Corruption Powder.
 [The Grey] Kill a sun revenant in the northwest corner for four Revenant Teeth.
 [Howling Stones] Kill a pulsating bile for two Corrosive Goo.
-[Lake Rathetear] Combine all four in the Heyokah Medicine Bag (combine); give the agent to Kimm for a purse.
+[Lake Rathetear] (NOT IMPLEMENTED) The Heyokah Medicine Bag hand-in to Kimm cannot be made here.
 @@ shaman|2.0|Blessed Spiritstaff of the Heyokah
 [West Freeport] With the Crafted Talisman of Fates (1.5), hail the Elder Spirit and say "Prepared to carry on".
 [Fungus Grove] Hail Lupot Nukla about the necklace taken by force.
@@ -958,19 +958,19 @@ Gate: own Spear of Fate OR complete the 1.5 pre-quest chain (Black Fur Boots to 
 [Fungus Grove] Combine the head, both claws and the seal in the box (combine) for a sealed chest.
 [Shar Vahl] Give the Sealed Gilded Wooden Chest to Elder Animist Dumul for the Claw of the Savage Spirit.
 @@ beastlord|1.5|Savage Lord's Totem
-Gate: own Claw of the Savage Spirit OR complete the 1.5 pre-quest chain (Decorated Statuette of the Feral).
+Gate: own BOTH Claws of the Savage Spirit (primary and secondary) OR complete the 1.5 pre-quest chain (Decorated Statuette of the Feral).
 [Shar Vahl] Hail Elder Animist Muada on the palace roof; he wants a Helm of the Feral.
 [Plane of Disease] Ground spawn Roaring Grass at +65, +1777; the Petrified Fangshrub is in Riwwi at -349, -29.
 [Siren's Grotto] Kill an Ailing Walrus for a Wildspirit Tear.
 [Gulf of Gunthak] Give Savage Lord Hunter at -2644, +918 three Blue Diamonds for a Taut Leather Swatch.
-[Shar Vahl] Give Muada the four items; tailor the helm (combine), equip it and hail him for a letter.
+[Shar Vahl] Give Muada the four items; tailor the helm (combine), equip it and say "I am done" for a letter.
 [Ocean of Tears] Marrey McGrannel at +665, +1995 and Irionu Bastun in The Overthere sign the letter.
 [Jaggedpine Forest] Rashara Wrualla at +324, -1592 and Ikpug Giblod in Cazic Thule sign the letter.
 [Western Wastes] Sneak or invis to Diddugu at +4246, -93 (KOS) for the last signature.
 [Shar Vahl] Give the signed letter to Muada; he sends you for two corrupted essences.
 [The Maiden's Eye] Kill the Frantic Ravenous Beast for a Darkened Spirit Essence.
 [Plane of Nightmare] Kill Ravenous Nightstalkers for a Disturbed Beast Essence.
-[Shar Vahl] Give both essences to Muada for a Note to Irionu.
+[Shar Vahl] Give both essences to Muada for the flag, then say "greater calling" for a Note to Irionu.
 [The Overthere] Give the Note to Irionu Bastun; she sends you after a feral drogmor.
 [Gulf of Gunthak] Kill the Delirious Drogmor for the Swirling Feral Essence and take it back to Irionu.
 [Ocean of Tears] Give Marrey McGrannel three ales for the Feral Lord's Brooch.
@@ -1032,19 +1032,19 @@ Gate: own Claw of the Savage Spirit OR complete the 1.5 pre-quest chain (Decorat
 [Warsliks Woods] Kill the ferocious goblins, then say "ready" to the Raving Goblinmaster and kill him for his tome.
 [Lake of Ill Omen] Give Maniac's Garbled Tome and Medal of Mastery to Keras for the Kerasian Axe of Ire.
 @@ berserker|1.5|Raging Taelosian Alloy Axe
-Gate: own Kerasian Axe of Ire OR complete the 1.5 pre-quest chain (Lamenting Spirit and Hate's Fury net).
+Gate: own Kerasian Axe of Ire, or hail your hometown berserker guildmaster with the epic flag for a Raging Soul Shard; there is no Lamenting Spirit bypass here.
 [Lake of Ill Omen] Hail Keras McArik, then hail your hometown berserker guildmaster for a Raging Soul Shard.
-[Lake of Ill Omen] Return to Keras and ask what materials he needs for a new axe.
+[Lake of Ill Omen] (NOT IMPLEMENTED) Keras' 1.5 dialogue is commented out; he will not discuss a new axe.
 [Kod'Taz] Loot four Shimmering Aligned Ore; hynid and cragbeast blood drop in Taelosian zones (four each).
 [Kod'Taz] Ground spawn four Taelosian Fern Samples in Kod'Taz and Yxtta on an hour respawn.
 [Abysmal Sea] Give Taelosian Mountain Tea Leaves to Galidnus Corkpopper for tea, then brew four extracts.
-[Plane of Valor] Collect four Sacred Water.
+[Plane of Valor] (ORPHAN) Sacred Water is not used by any live hand-in here.
 [Lake of Ill Omen] Give Keras four each ore, hynid blood, cragbeast blood, fern and tea extract for tempered ore.
 [Plane of Knowledge] Give the four Taelosian Tempered Ore to Baeldarr Hawkeye at -420, +510.
 [Dranik's Scar] Ground spawn four Darkwood Sapling Branches at +1005, -20 and the other two spots.
 [Plane of Knowledge] Give the four branches to Baeldarr Hawkeye for four Trial Taelosian Alloy Blood Axes.
-[Old Sebilis] Kill the four juggernauts near -1555, -166 to spawn An Ancient Sebilite Protector (RAID).
-[Old Sebilis] Wield each trial axe until it breaks, then kill the two Sebilite Guardians before the Protector.
+[Old Sebilis] (NOT IMPLEMENTED) The trial-axe Sebilis event is disabled on this server.
+[Old Sebilis] (NOT IMPLEMENTED) The trial-axe Sebilis event is disabled on this server.
 [Lake of Ill Omen] Give the four tested axes to Keras for the Taelosian Alloy Blood Axe.
 [Abysmal Sea] Give the axe and Raging Soul Shard to Teekan Opousbabolaoi at -200, -195 for the epic.
 @@ berserker|2.0|Vengeful Taelosian Blood Axe
