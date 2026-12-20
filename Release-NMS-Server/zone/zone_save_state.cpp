@@ -326,6 +326,10 @@ inline void LoadNPCState(Zone *zone, NPC *n, ZoneStateSpawnsRepository::ZoneStat
 
 	n->SetResumedFromZoneSuspend(false);
 	LoadLootStateData(zone, n, s.loot_data);
+	// Mode 5 (Custom:LootSystem): the restore above reinstates the saved loot rows without
+	// running the spawn-time AddLootTable(), so rebuild the replay tape now, while the
+	// resumed flag is still clear and before the NPC can die. No rolls, no loot changes.
+	n->RestorePersonalLootTape();
 	n->SetResumedFromZoneSuspend(true);
 	LoadNPCBuffs(n, s.buffs);
 

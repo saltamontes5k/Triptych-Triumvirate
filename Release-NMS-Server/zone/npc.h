@@ -259,8 +259,8 @@ public:
 	};
 
 	// Result of one RollPersonalLoot() call. source_history_available separates the two cases
-	// the dispatcher must not confuse: false -> no captured replayable history exists (e.g. a
-	// zone-suspend restored NPC), so personal replay is unavailable and the caller keeps native
+	// the dispatcher must not confuse: false -> no replayable history exists (e.g. an NPC with
+	// no eligible loot tables), so personal replay is unavailable and the caller keeps native
 	// loot; true -> the tape was replayed, and items may legitimately be empty because the RNG
 	// produced no drops.
 	struct PersonalLootRoll {
@@ -282,6 +282,13 @@ public:
 	// each calls DoUpgradeLoot() once per item, so an item can be upgraded twice when both
 	// fire, exactly like the physical loot. Consumes zone->random, emits no messages.
 	void ApplyPersonalDeathUpgrades(std::vector<PersonalLootRollResult> &items, bool loot_buff_enabled, bool seasonal_or_hardcore);
+
+	// Mode 5: LoadNPCState restores an NPC's physical loot from saved loot_data without
+	// calling AddLootTable(), so the spawn-time replay tape stays empty and RollPersonalLoot()
+	// would report source history unavailable. Rebuild the tape from the same eligibility
+	// gates AddLootTable() applies at spawn (table exists + content filter passes; local
+	// table first, then each qualifying global table). Makes no rolls and changes no loot.
+	void RestorePersonalLootTape();
 	inline uint32 GetCopper() const { return m_loot_copper; }
 	inline uint32 GetSilver() const { return m_loot_silver; }
 	inline uint32 GetGold() const { return m_loot_gold; }

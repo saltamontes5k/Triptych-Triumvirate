@@ -16,6 +16,29 @@
 #define snprintf	_snprintf
 #endif
 
+// Spawn-time eligibility gate for a loot source. Shared by AddLootTable() (capture at spawn)
+// and RestorePersonalLootTape() (rebuild after a zone-state resume) so the replay tape's
+// gates cannot drift apart: load the table, then require it to exist and pass content
+// filtering. Returns nullptr when the source is ineligible.
+static LoottableRepository::Loottable *LoadEligibleLootTable(uint32 loottable_id)
+{
+	zone->LoadLootTable(loottable_id);
+
+	auto *l = zone->GetLootTable(loottable_id);
+	if (!l) {
+		return nullptr;
+	}
+
+	auto content_flags = ContentFlags{
+		.min_expansion = l->min_expansion,
+		.max_expansion = l->max_expansion,
+		.content_flags = l->content_flags,
+		.content_flags_disabled = l->content_flags_disabled
+	};
+
+	return WorldContentService::Instance()->DoesPassContentFiltering(content_flags) ? l : nullptr;
+}
+
 void NPC::AddLootTable(uint32 loottable_id, bool is_global)
 {
 	// check if it's a GM spawn
@@ -39,9 +62,7 @@ void NPC::AddLootTable(uint32 loottable_id, bool is_global)
 		m_loot_platinum = 0;
 	}
 
-	zone->LoadLootTable(loottable_id);
-
-	const auto *l = zone->GetLootTable(loottable_id);
+	const auto *l = LoadEligibleLootTable(loottable_id);
 	if (!l) {
 		m_loading_global_loot = false;
 		return;
@@ -54,18 +75,6 @@ void NPC::AddLootTable(uint32 loottable_id, bool is_global)
 		l->name,
 		is_global
 	);
-
-	auto content_flags = ContentFlags{
-		.min_expansion = l->min_expansion,
-		.max_expansion = l->max_expansion,
-		.content_flags = l->content_flags,
-		.content_flags_disabled = l->content_flags_disabled
-	};
-
-	if (!WorldContentService::Instance()->DoesPassContentFiltering(content_flags)) {
-		m_loading_global_loot = false;
-		return;
-	}
 
 	// NMS personal replay rolls (mode 5): record this table in the replay tape once every
 	// early-out has passed, so filtered/skipped tables are never captured. is_global is part
@@ -932,9 +941,9 @@ NPC::PersonalLootRoll NPC::RollPersonalLoot()
 	PersonalLootRoll roll;
 
 	// No captured history means we must not invent one. Emptiness is the only test: a
-	// zone-suspend restored NPC lands here with an empty tape even though it has physical
-	// loot, because AddLootTable returns on m_resumed_from_zone_suspend before the capture
-	// point. Callers treat false as "personal replay unavailable, keep native loot".
+	// zone-suspend restored NPC gets its tape rebuilt by RestorePersonalLootTape(), so an
+	// empty tape here means the NPC has no replayable table sources at all. Callers treat
+	// false as "personal replay unavailable, keep native loot".
 	roll.source_history_available = !m_loot_source_tables.empty();
 	if (!roll.source_history_available) {
 		return roll;
@@ -1036,6 +1045,35 @@ NPC::PersonalLootRoll NPC::RollPersonalLoot()
 	}
 
 	return roll;
+}
+
+// Mode 5 replay tape rebuild for zone-state-resumed NPCs. LoadNPCState() restores the saved
+// physical loot without calling AddLootTable(), so m_loot_source_tables would stay empty and
+// RollPersonalLoot() would report source history unavailable -- leaving the corpse physically
+// lootable and silently bypassing Custom:LootSystem=5. Re-derive the tape from the same
+// eligibility gates AddLootTable() applies at spawn (table exists and passes content
+// filtering; local table first, then every global table that qualifies for this NPC).
+// Nothing is rolled here, and no cash or physical loot is touched.
+void NPC::RestorePersonalLootTape()
+{
+	m_loot_source_tables.clear();
+	if (!npctype_id || !zone) {
+		return;
+	}
+
+	// Same order as Spawn2::Process: local table first, then CheckGlobalLootTables()'s list.
+	// is_global is part of the entry's identity (Fabled forcing, cash rolls), so it must match.
+	if (LoadEligibleLootTable(m_loottable_id)) {
+		m_loot_source_tables.push_back({m_loottable_id, false});
+	}
+	if (DropsGlobalLoot()) {
+		for (const auto &loottable_id : zone->GetGlobalLootTables(this)) {
+			const auto id = static_cast<uint32>(loottable_id);
+			if (LoadEligibleLootTable(id)) {
+				m_loot_source_tables.push_back({id, true});
+			}
+		}
+	}
 }
 
 // Pure read, no RNG, no mutation: every final id must resolve before the dispatcher strips

@@ -1475,8 +1475,9 @@ namespace {
 	// loot-table items so it only ever holds quest/script loot, coin stays native on the
 	// corpse, and raids are exempt -- a killer inside a raid always uses normal loot.
 	// Staging is all-or-nothing: nothing is stripped until every recipient has rolled,
-	// upgraded and validated. An NPC with no spawn-time tape (zone-suspend restore,
-	// script-only loot) fails safe: physical loot preserved.
+	// upgraded and validated. A zone-state resumed NPC rebuilds its tape with the same
+	// spawn-time eligibility gates (NPC::RestorePersonalLootTape); an NPC with no replayable
+	// tape (script-only loot) fails safe: physical loot preserved.
 	// ---------------------------------------------------------------------------
 	struct StagedPersonalRoll {
 		Client *recipient = nullptr;
