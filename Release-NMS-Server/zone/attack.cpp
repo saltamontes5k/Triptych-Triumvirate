@@ -3156,13 +3156,39 @@ bool NPC::Death(Mob* killer_mob, int64 damage, uint16 spell, EQ::skills::SkillTy
 			}
 		}
 
-		// Triune of Fate: direct alt-currency award. A flat 1-in-N roll per group/raid member per
-		// corpse. Currency is personal - it never enters the loot tables or the corpse.
+		// Triune of Fate: direct alt-currency award. A flat 1-in-N roll per in-zone group/raid
+		// member per corpse. Currency is personal - it never enters the loot tables or the corpse.
+		// Only clients in this zone have a member pointer in Raid::members / Group::members, so
+		// out-of-zone members are not in the pool (same scope as the /nmsloot coin split).
 		// Deliberately ungated: no level-range check and no con-color check of any kind. A parked
 		// low-level alt in a group rolls, and a grey-con kill rolls. Both are accepted design
 		// choices, not defects - do not reintroduce either gate without asking first.
 		if (killer && killer->IsClient()) {
-			auto TryTriuneOfFateAward = [](Client* c) {
+			Client* kc = killer->CastToClient();
+
+			// One list is both the roll pool and the announcement audience: a win is announced to
+			// the other members who were rolled on this corpse.
+			std::vector<Client*> triune_pool;
+
+			if (Raid* r = entity_list.GetRaidByClient(kc)) {
+				for (const auto& m : r->members) {
+					if (m.member && m.member->IsClient()) {
+						triune_pool.push_back(m.member->CastToClient());
+					}
+				}
+			}
+			else if (Group* g = entity_list.GetGroupByClient(kc)) {
+				for (const auto& mm : g->members) {
+					if (mm && mm->IsClient()) {
+						triune_pool.push_back(mm->CastToClient());
+					}
+				}
+			}
+			else {
+				triune_pool.push_back(kc);
+			}
+
+			auto TryTriuneOfFateAward = [&triune_pool](Client* c) {
 				if (!c) {
 					return;
 				}
@@ -3172,27 +3198,16 @@ bool NPC::Death(Mob* killer_mob, int64 damage, uint16 spell, EQ::skills::SkillTy
 					c->AddAlternateCurrencyValue(6, 1, true);
 					c->Message(Chat::Green, "You receive 1 Triune of Fate.");
 					c->SendMarqueeMessage(15, "YOU HAVE FOUND A TRIUNE OF FATE!", 4000);
+					for (Client* other : triune_pool) {
+						if (other != c) {
+							other->Message(Chat::Yellow, "%s has found a Triune of Fate!", c->GetCleanName());
+						}
+					}
 				}
 			};
 
-			Client* kc = killer->CastToClient();
-
-			if (Raid* r = entity_list.GetRaidByClient(kc)) {
-				for (const auto& m : r->members) {
-					if (m.member && m.member->IsClient()) {
-						TryTriuneOfFateAward(m.member->CastToClient());
-					}
-				}
-			}
-			else if (Group* g = entity_list.GetGroupByClient(kc)) {
-				for (const auto& mm : g->members) {
-					if (mm && mm->IsClient()) {
-						TryTriuneOfFateAward(mm->CastToClient());
-					}
-				}
-			}
-			else {
-				TryTriuneOfFateAward(kc);
+			for (Client* c : triune_pool) {
+				TryTriuneOfFateAward(c);
 			}
 		}
 

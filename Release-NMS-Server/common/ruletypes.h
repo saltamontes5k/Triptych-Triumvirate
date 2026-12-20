@@ -1393,7 +1393,7 @@ RULE_INT(Custom, 	FarmingInstanceTemplateVersion,			0, "Template version for non
 RULE_BOOL(Custom, 	DoubleAttackSkillRanged, 				true, "Use Double & Triple Attack skills for ranged attacks")
 RULE_BOOL(Custom, 	TemporaryStunImmunity, 					true, "Clients become immune to Stun for a duration after being stunned")
 RULE_BOOL(Custom,   ForceNPCFearPathing, 					true, "Forces NPCs to Fear path even if Combat:EnableFearPathing is disabled.")
-RULE_INT(Custom,    TriuneOfFateDropChance,					150,     "Increase this value to make Triune of Fate drops more rare (1 in N per player per kill)")
+RULE_INT(Custom,    TriuneOfFateDropChance,					150,     "Increase this value to make Triune of Fate drops more rare (1 in N per in-zone group/raid member per kill)")
 RULE_BOOL(Custom,	GroupIncentiveProgram,					true, "Enable GroupIncentiveProgram")
 RULE_BOOL(Custom, 	UseAAEXPVeterancy,						true, "Use max AA on any character in account for value of AA:ModernAAScalingAALimit if it is higher")
 RULE_REAL(Custom,	CastedSpellCritBonusRatio, 				1.0000000000000, "Multiply casted (Not procs) spells crit ratio by this value")
