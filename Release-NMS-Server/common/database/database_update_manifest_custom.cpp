@@ -2904,7 +2904,117 @@ SELECT 'v581_blessing_cazic_noble_fix' AS k,
   (SELECT COUNT(*) FROM `zone_state_spawns`
      WHERE `spawn2_id` = 3390220
        AND (`x` <> -120 OR `y` <> -94 OR `z` <> 4)) AS stale_state_rows;
-)NMS581";
+// v582 (2026-12-20) -- Favor of Brell Serilis task 700109: add a pre-TSS
+// Celebratory Seafood Medley variant that uses 2x Fresh Fish instead of
+// Fresh Fish + Crescent Perch. v578 restored the 10th Anniversary recipe
+// (which needs Crescent Perch), but Crescent Reach (394) is locked until TSS.
+// New recipe 992021 makes the same output 976244 at trivial 17 in the same
+// oven/spit container set and leaves 992015 enabled for after TSS.
+// Twin: utils/sql/20261220_blessing_brell_seafood_fresh_fish_v582.sql.
+// ---------------------------------------------------------------------------
+static const std::string kBlessingBrellSeafoodFreshFishV582 = R"NMS582(
+-- v582 (2026-12-20) -- Favor of Brell Serilis task 700109 (blessing tree 202).
+--
+-- v578 restored the 10th Anniversary Celebratory Seafood Medley recipe
+-- 992015 (Fresh Fish + Crescent Perch 97267), but Crescent Reach (394) is
+-- locked until TSS, so Crescent Perch cannot be obtained while the favor is
+-- current. Add a parallel pre-TSS recipe 992021 that uses 2x Fresh Fish
+-- instead: same output 976244, same trivial 17, same oven/spit container set
+-- (copied from 992015's iscontainer rows), and no Crescent Perch.
+-- 992015 stays enabled so the Crescent Perch version remains available after
+-- TSS; the two distinct ingredient sets cannot match the same combine.
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v582.
+
+DELETE FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992021;
+DELETE FROM `tradeskill_recipe` WHERE `id` = 992021;
+
+INSERT INTO `tradeskill_recipe`
+  (`id`,`name`,`tradeskill`,`skillneeded`,`trivial`,`nofail`,`replace_container`, `notes`,`must_learn`,`learned_by_item_id`,`quest`,`enabled`,`min_expansion`,`max_expansion`)
+VALUES
+  (992021,'Celebratory Seafood Medley (Fresh Fish)',60,0,17,0,0, 'Brell favor alternative: 2 Fresh Fish, no Crescent Perch',0,0,0,1,-1,-1);
+
+INSERT INTO `tradeskill_recipe_entries`
+  (`recipe_id`,`item_id`,`successcount`,`failcount`,`componentcount`,`salvagecount`,`iscontainer`)
+VALUES
+  (992021, 976244, 1, 0, 0, 0, 0),  -- output
+  (992021, 51176, 0, 0, 1, 0, 0),   -- 1 lb. Saltwater Crab
+  (992021, 9726, 0, 0, 1, 0, 0),    -- Cream
+  (992021, 13019, 0, 0, 2, 0, 0);   -- 2x Fresh Fish (no Crescent Perch)
+
+INSERT INTO `tradeskill_recipe_entries`
+  (`recipe_id`,`item_id`,`successcount`,`failcount`,`componentcount`,`salvagecount`,`iscontainer`)
+SELECT 992021, `item_id`, `successcount`, `failcount`, `componentcount`, `salvagecount`, `iscontainer`
+FROM `tradeskill_recipe_entries`
+WHERE `recipe_id` = 992015 AND `iscontainer` = 1;
+
+-- Verification (expected: alt_exists=1, alt_enabled=1, alt_trivial=17,
+-- alt_containers=7, alt_fish=2, alt_perch_rows=0, alt_output=1,
+-- original_enabled=1, original_perch_rows=1).
+SELECT 'v582_blessing_brell_seafood_fresh_fish' AS k,
+  (SELECT COUNT(*) FROM `tradeskill_recipe` WHERE `id` = 992021) AS alt_exists,
+  (SELECT `enabled` FROM `tradeskill_recipe` WHERE `id` = 992021) AS alt_enabled,
+  (SELECT `trivial` FROM `tradeskill_recipe` WHERE `id` = 992021) AS alt_trivial,
+  (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992021 AND `iscontainer` = 1) AS alt_containers,
+  (SELECT `componentcount` FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992021 AND `item_id` = 13019 AND `iscontainer` = 0) AS alt_fish,
+  (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992021 AND `item_id` = 97267) AS alt_perch_rows,
+  (SELECT `successcount` FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992021 AND `item_id` = 976244 AND `iscontainer` = 0) AS alt_output,
+  (SELECT `enabled` FROM `tradeskill_recipe` WHERE `id` = 992015) AS original_enabled,
+  (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992015 AND `item_id` = 97267 AND `iscontainer` = 0) AS original_perch_rows;
+)NMS582";
+
+// v583 (2026-12-20) -- Favor of Tunare task 700226: the ten planting boxes
+// were transcribed from the Allakhazam clues in /loc (Y,X,Z) order but put
+// straight into the server X,Y,Z columns, so every box has X and Y swapped.
+// Audit against the client maps at C:/games/eqtriune/maps and the collision
+// maps: swap both axes on all ten boxes and set z to the collision floor.
+// Site 6 (Lavastorm, near Najena) had no floor at its old swapped point; it
+// gets a 40x40 flat floor patch at x -993..-953, y -1020..-980, z 12.
+// Twin: utils/sql/20261220_blessing_tunare_planting_locations_v583.sql.
+// ---------------------------------------------------------------------------
+static const std::string kBlessingTunarePlantingLocationsV583 = R"NMS583(
+-- v583 (2026-12-20) -- Favor of Tunare task 700226 (blessing tree 215).
+-- The ten planting boxes were transcribed from the Allakhazam clues in /loc
+-- (Y,X,Z) order but placed straight into the server X,Y,Z columns, so every
+-- box has X and Y swapped. Audit against the client maps at
+-- C:/games/eqtriune/maps and the zone collision maps: swap both axes on all
+-- ten boxes and set their z bound to the collision floor of the corrected box.
+--
+-- New center server X,Y,Z (and the client /loc Y,X,Z value):
+--   1 Eastern Wastes      x=-60   y=-7619 z=162.6  /loc -7619 -60 162.6
+--   2 Stonebrunt          x=1259  y=-3243 z=113.3  /loc -3243 1259 113.3
+--   3 Shadeweaver         x=-1100 y=-1060 z=-211.1 /loc -1060 -1100 -211.1
+--   4 The Overthere       x=3615  y=-3314 z=252.0  /loc -3314 3615 252.0
+--   5 Steamfont           x=1491  y=-1076 z=-185.3 /loc -1076 1491 -185.3
+--   6 Lavastorm (Najena)  x=-973  y=-1000 z=12.1   /loc -1000 -973 12.1
+--   7 Lake of Ill Omen    x=-130  y=1900  z=132.8  /loc 1900 -130 132.8
+--   8 Nektulos            x=-760  y=455   z=-8.7   /loc 455 -760 -8.7
+--   9 Kithicor            x=-390  y=-5    z=-29.7  /loc -5 -390 -29.7
+--  10 Rathe Mountains     x=760   y=5410  z=9.9    /loc 5410 760 9.9
+--
+-- Site 6 had no floor at all in the live v0 Lavastorm map at its old swapped
+-- point. Its 40x40 box is moved to a flat floor patch just outside the Najena
+-- zone point: floor 12.0-12.3 over the whole box (9/9 samples).
+-- The other nine boxes keep their existing 120x120 footprint, with axes swapped.
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v583.
+
+UPDATE task_activities SET min_x=-120, max_x=0, min_y=-7679, max_y=-7559, min_z=145, max_z=180 WHERE taskid=700226 AND activitytype=5 AND activityid=1;
+UPDATE task_activities SET min_x=1199, max_x=1319, min_y=-3303, max_y=-3183, min_z=60, max_z=170 WHERE taskid=700226 AND activitytype=5 AND activityid=2;
+UPDATE task_activities SET min_x=-1160, max_x=-1040, min_y=-1120, max_y=-1000, min_z=-235, max_z=-185 WHERE taskid=700226 AND activitytype=5 AND activityid=3;
+UPDATE task_activities SET min_x=3555, max_x=3675, min_y=-3374, max_y=-3254, min_z=215, max_z=310 WHERE taskid=700226 AND activitytype=5 AND activityid=4;
+UPDATE task_activities SET min_x=1431, max_x=1551, min_y=-1136, max_y=-1016, min_z=-200, max_z=-125 WHERE taskid=700226 AND activitytype=5 AND activityid=5;
+UPDATE task_activities SET min_x=-993, max_x=-953, min_y=-1020, max_y=-980, min_z=5, max_z=25 WHERE taskid=700226 AND activitytype=5 AND activityid=6;
+UPDATE task_activities SET min_x=-190, max_x=-70, min_y=1840, max_y=1960, min_z=105, max_z=165 WHERE taskid=700226 AND activitytype=5 AND activityid=7;
+UPDATE task_activities SET min_x=-820, max_x=-700, min_y=395, max_y=515, min_z=-15, max_z=0 WHERE taskid=700226 AND activitytype=5 AND activityid=8;
+UPDATE task_activities SET min_x=-450, max_x=-330, min_y=-65, max_y=55, min_z=-45, max_z=0 WHERE taskid=700226 AND activitytype=5 AND activityid=9;
+UPDATE task_activities SET min_x=700, max_x=820, min_y=5350, max_y=5470, min_z=-10, max_z=25 WHERE taskid=700226 AND activitytype=5 AND activityid=10;
+
+-- Verification (expected: 10 rows with centers: -60,-7619 / 1259,-3243 / ...).
+SELECT a.activityid, (a.min_x+a.max_x)/2 AS cx, (a.min_y+a.max_y)/2 AS cy,
+       a.min_z, a.max_z, LEFT(a.target_name,32) AS target_name
+  FROM task_activities a WHERE a.taskid=700226 AND a.activitytype=5 AND a.activityid BETWEEN 1 AND 10 ORDER BY a.activityid;
+)NMS583";
 
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
@@ -74139,6 +74249,39 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "not_empty",
 		.match = "",
 		.sql = kBlessingCazicNobleFixV581,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v582 (2026-12-20) -- Favor of Brell Serilis task 700109: add the pre-TSS
+	// Celebratory Seafood Medley variant using 2x Fresh Fish (no Crescent
+	// Perch), alongside the 10th Anniversary Crescent Perch recipe 992015.
+	// Twin: utils/sql/20261220_blessing_brell_seafood_fresh_fish_v582.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 582,
+		.description = "20261220_blessing_brell_seafood_fresh_fish_v582",
+		.check = "SELECT 1 FROM (SELECT 1) d WHERE NOT EXISTS (SELECT 1 FROM `tradeskill_recipe` WHERE `id` = 992021 AND `enabled` = 1) OR (SELECT `trivial` FROM `tradeskill_recipe` WHERE `id` = 992021) <> 17 OR NOT EXISTS (SELECT 1 FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992021 AND `item_id` = 13019 AND `iscontainer` = 0 AND `componentcount` = 2) OR EXISTS (SELECT 1 FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992021 AND `item_id` = 97267 AND `iscontainer` = 0) OR NOT EXISTS (SELECT 1 FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992021 AND `item_id` = 976244 AND `iscontainer` = 0 AND `successcount` = 1) OR NOT EXISTS (SELECT 1 FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992021 AND `item_id` = 15 AND `iscontainer` = 1) OR (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992021 AND `iscontainer` = 1) <> (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992015 AND `iscontainer` = 1) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingBrellSeafoodFreshFishV582,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v583 (2026-12-20) -- Favor of Tunare task 700226: the ten planting boxes
+	// were transcribed in /loc (Y,X,Z) order but stored directly in the server
+	// X,Y,Z columns, swapping X and Y. Audit against the client maps at
+	// C:/games/eqtriune/maps and the collision maps; swap both axes, set z to
+	// the collision floor, and move site 6 (Lavastorm, near Najena) to a flat
+	// 40x40 floor patch at x -993..-953, y -1020..-980, z 12.
+	// Twin: utils/sql/20261220_blessing_tunare_planting_locations_v583.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 583,
+		.description = "20261220_blessing_tunare_planting_locations_v583",
+		.check = "SELECT 1 FROM `task_activities` WHERE `taskid` = 700226 AND `activitytype` = 5 AND ((activityid=1 AND NOT (min_x=-120 AND max_x=0 AND min_y=-7679 AND max_y=-7559 AND min_z=145 AND max_z=180)) OR (activityid=2 AND NOT (min_x=1199 AND max_x=1319 AND min_y=-3303 AND max_y=-3183 AND min_z=60 AND max_z=170)) OR (activityid=3 AND NOT (min_x=-1160 AND max_x=-1040 AND min_y=-1120 AND max_y=-1000 AND min_z=-235 AND max_z=-185)) OR (activityid=4 AND NOT (min_x=3555 AND max_x=3675 AND min_y=-3374 AND max_y=-3254 AND min_z=215 AND max_z=310)) OR (activityid=5 AND NOT (min_x=1431 AND max_x=1551 AND min_y=-1136 AND max_y=-1016 AND min_z=-200 AND max_z=-125)) OR (activityid=6 AND NOT (min_x=-993 AND max_x=-953 AND min_y=-1020 AND max_y=-980 AND min_z=5 AND max_z=25)) OR (activityid=7 AND NOT (min_x=-190 AND max_x=-70 AND min_y=1840 AND max_y=1960 AND min_z=105 AND max_z=165)) OR (activityid=8 AND NOT (min_x=-820 AND max_x=-700 AND min_y=395 AND max_y=515 AND min_z=-15 AND max_z=0)) OR (activityid=9 AND NOT (min_x=-450 AND max_x=-330 AND min_y=-65 AND max_y=55 AND min_z=-45 AND max_z=0)) OR (activityid=10 AND NOT (min_x=700 AND max_x=820 AND min_y=5350 AND max_y=5470 AND min_z=-10 AND max_z=25))) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingTunarePlantingLocationsV583,
 		.content_schema_update = false,
 	},
 };
