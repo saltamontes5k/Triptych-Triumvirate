@@ -2054,6 +2054,50 @@ SELECT 'v567_blessing_bristlebane_image_access_models' AS k,
   (SELECT COUNT(*) FROM `npc_types` WHERE `id` BETWEEN 344308 AND 344315 AND `race` = 457 AND `bodytype` = 5) AS clockwork_constructs;
 )NMS567";
 
+// v568 (2026-12-19) -- Favor of Brell Serilis task 700109: v113 cloned the
+// rank-2 favor items from Spiderling Silk (13099), leaving 976217 "Brells
+// Party Plans" as a plain item (book 0, no filename, itemclass 0, itemtype 0).
+// The stock 42899 "Brell's Party Plans" is a readable book: book 1, booktype
+// 0, filename '10AVBrellBook' (the books.name row), itemclass 2, itemtype 31.
+// Without those the client never sends OP_ReadBook and the party plans do not
+// open. Restore the book identity from 42899 (icon 778 and the custom name
+// are kept). Twin:
+// utils/sql/20261219_blessing_brell_party_plans_book_v568.sql.
+// ---------------------------------------------------------------------------
+static const std::string kBlessingBrellPartyPlansBookV568 = R"NMS568(
+-- v568 (2026-12-19) -- Favor of Brell Serilis task 700109 (blessing tree 202).
+--
+-- v113 cloned the rank-2 favor items from Spiderling Silk (13099), so item
+-- 976217 "Brells Party Plans" was left as a plain item: book 0, no filename,
+-- itemclass 0, itemtype 0. The stock original 42899 "Brell's Party Plans" is
+-- a readable book: book 1, booktype 0, filename '10AVBrellBook', itemclass 2
+-- (book) and itemtype 31 (Book). With the clone's itemtype the client never
+-- asks the server to read it (OP_ReadBook). Restore those book fields from
+-- the stock row; the custom name, lore, icon 778 and click data are kept.
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v568.
+
+UPDATE `items`
+   SET `book` = 1,
+       `booktype` = 0,
+       `filename` = '10AVBrellBook',
+       `itemclass` = 2,
+       `itemtype` = 31
+ WHERE `id` = 976217
+   AND (`book` <> 1 OR `booktype` <> 0 OR `filename` <> '10AVBrellBook'
+        OR `itemclass` <> 2 OR `itemtype` <> 31);
+
+-- Verification (expected: book=1, booktype=0, filename=10AVBrellBook,
+-- itemclass=2, itemtype=31, book_text=1).
+SELECT 'v568_blessing_brell_party_plans_book' AS k,
+  (SELECT `book` FROM `items` WHERE `id` = 976217) AS book,
+  (SELECT `booktype` FROM `items` WHERE `id` = 976217) AS booktype,
+  (SELECT `filename` FROM `items` WHERE `id` = 976217) AS filename,
+  (SELECT `itemclass` FROM `items` WHERE `id` = 976217) AS itemclass,
+  (SELECT `itemtype` FROM `items` WHERE `id` = 976217) AS itemtype,
+  (SELECT COUNT(*) FROM `books` WHERE `name` = '10AVBrellBook') AS book_text;
+)NMS568";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -73062,6 +73106,22 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "not_empty",
 		.match = "",
 		.sql = kBlessingBristlebaneImageAccessModelsV567,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v568 (2026-12-19) -- Favor of Brell Serilis task 700109: restore the
+	// readable-book identity of 976217 (book, booktype, filename, itemclass,
+	// itemtype) from stock 42899 Brell's Party Plans; v113's Spiderling Silk
+	// clone lost them, so the client never requested the book text.
+	// Twin: utils/sql/20261219_blessing_brell_party_plans_book_v568.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 568,
+		.description = "20261219_blessing_brell_party_plans_book_v568",
+		.check = "SELECT 1 FROM `items` WHERE `id` = 976217 AND (`book` <> 1 OR `booktype` <> 0 OR `filename` <> '10AVBrellBook' OR `itemclass` <> 2 OR `itemtype` <> 31) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingBrellPartyPlansBookV568,
 		.content_schema_update = false,
 	},
 };
