@@ -2305,6 +2305,95 @@ FROM `npc_types`
 WHERE `id` BETWEEN 344282 AND 344291;
 )NMS572";
 
+// v573 (2026-12-19) -- Favor of Prexus task 700172 (blessing tree 209).
+//
+// 1. The Ocean of Tears fishing step targeted zoneidnumber 409 (the unused
+//    `oceanoftears` zone row). The reachable Ocean of Tears is zoneidnumber
+//    69 (`oot`): both the Butcherblock boat and the Portal to Ocean spell
+//    lead there. Move the activity zone filter and the Blessed Gunthak
+//    Mackerel fishing row to 69 so the second fish can be caught.
+// 2. The eight blessed fish were entered at chance 3 against 100-weight
+//    ordinary fish plus the 100-weight global rows: about 1% of qualifying
+//    catches, and 0.1% in the Abysmal Sea's 3005-weight table. Raise all
+//    eight to chance 100 so the favor is a special catch, not a huge grind.
+// 3. The eight fish-up activities shared one sequential step ladder, so the
+//    Primate refused every fish until all eight had already been caught.
+//    Put all fish-up activities on step 2 and hang each delivery activity
+//    off its matching fish with req_activity_id. This lets the task accept
+//    each fish as soon as it is caught (and is what the turn-in expects).
+//
+// Twin: utils/sql/20261219_blessing_prexus_fishing_fix_v573.sql.
+// ---------------------------------------------------------------------------
+static const std::string kBlessingPrexusFishingFixV573 = R"NMS573(
+-- v573 (2026-12-19) -- Favor of Prexus task 700172 (blessing tree 209).
+--
+-- 1. The Ocean of Tears fishing step targeted zoneidnumber 409 (the unused
+--    `oceanoftears` zone row). The reachable Ocean of Tears is zoneidnumber
+--    69 (`oot`): both the Butcherblock boat and the Portal to Ocean spell
+--    lead there. Move the activity zone filter and the Blessed Gunthak
+--    Mackerel fishing row to 69 so the second fish can be caught.
+-- 2. The eight blessed fish were entered at chance 3 against 100-weight
+--    ordinary fish plus the 100-weight global rows: about 1% of qualifying
+--    catches, and 0.1% in the Abysmal Sea's 3005-weight table. Raise all
+--    eight to chance 100 so the favor is a special catch, not a huge grind.
+-- 3. The eight fish-up activities shared one sequential step ladder, so the
+--    Primate refused every fish until all eight had already been caught.
+--    Put all fish-up activities on step 2 and hang each delivery activity
+--    off its matching fish with req_activity_id. This lets the task accept
+--    each fish as soon as it is caught (and is what the turn-in expects).
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v573.
+UPDATE `task_activities`
+   SET `zones` = '69'
+ WHERE `taskid` = 700172 AND `activityid` = 2 AND `zones` = '409';
+
+UPDATE `fishing`
+   SET `zoneid` = 69
+ WHERE `zoneid` = 409 AND `Itemid` = 976231;
+
+UPDATE `fishing`
+   SET `chance` = 100
+ WHERE `Itemid` BETWEEN 976230 AND 976237
+   AND `chance` = 3;
+
+UPDATE `task_activities`
+   SET `step` = 2
+ WHERE `taskid` = 700172 AND `activityid` BETWEEN 1 AND 8
+   AND `step` BETWEEN 2 AND 9;
+
+UPDATE `task_activities`
+   SET `req_activity_id` = `activityid` - 8
+ WHERE `taskid` = 700172 AND `activityid` BETWEEN 9 AND 16
+   AND `req_activity_id` = -1;
+
+UPDATE `task_activities`
+   SET `description_override` = CONCAT(`description_override`, ' Only the Blessed catch counts.')
+ WHERE `taskid` = 700172 AND `activityid` BETWEEN 1 AND 8
+   AND `description_override` NOT LIKE '%Only the Blessed catch counts.%';
+
+UPDATE `tasks`
+   SET `description` = CONCAT(`description`, ' Only the Blessed catch counts.')
+ WHERE `id` = 700172
+   AND `description` NOT LIKE '%Only the Blessed catch counts.%';
+
+-- Verification (expected: 8, 8, 1, 1, 8, 8, 1).
+SELECT 'v573_blessing_prexus_fishing_fix' AS k,
+  (SELECT COUNT(*) FROM `task_activities` WHERE `taskid` = 700172
+     AND `activityid` BETWEEN 1 AND 8 AND `step` = 2) AS fish_step2,
+  (SELECT COUNT(*) FROM `task_activities` WHERE `taskid` = 700172
+     AND `activityid` BETWEEN 9 AND 16 AND `req_activity_id` = `activityid` - 8) AS deliveries_linked,
+  (SELECT COUNT(*) FROM `task_activities` WHERE `taskid` = 700172
+     AND `activityid` = 2 AND `zones` = '69') AS oot_zone,
+  (SELECT COUNT(*) FROM `fishing` WHERE `Itemid` = 976231 AND `zoneid` = 69) AS mackerel_in_oot,
+  (SELECT COUNT(*) FROM `fishing` WHERE `Itemid` BETWEEN 976230 AND 976237
+     AND `chance` = 100) AS blessed_chance100,
+  (SELECT COUNT(*) FROM `task_activities` WHERE `taskid` = 700172
+     AND `activityid` BETWEEN 1 AND 8
+     AND `description_override` LIKE '%Only the Blessed catch counts.%') AS fish_text_clarified,
+  (SELECT COUNT(*) FROM `tasks` WHERE `id` = 700172
+     AND `description` LIKE '%Only the Blessed catch counts.%') AS task_text_clarified;
+)NMS573";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -73391,6 +73480,23 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "not_empty",
 		.match = "",
 		.sql = kBlessingMithanielSpectreModelV572,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v573 (2026-12-19) -- Favor of Prexus task 700172 (blessing tree 209).
+	// The Ocean of Tears step pointed at unreachable zone 409 instead of the
+	// live OOT (69); the blessed fish were chance-3 needles in 100-weight
+	// tables; and every delivery waited for all eight fish to be caught.
+	// See kBlessingPrexusFishingFixV573 for details.
+	// Twin: utils/sql/20261219_blessing_prexus_fishing_fix_v573.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 573,
+		.description = "20261219_blessing_prexus_fishing_fix_v573",
+		.check = "SELECT 1 FROM `task_activities` WHERE `taskid` = 700172 AND ((`activityid` BETWEEN 1 AND 8 AND (`step` <> 2 OR `description_override` NOT LIKE '%Only the Blessed catch counts.%')) OR (`activityid` BETWEEN 9 AND 16 AND `req_activity_id` <> (`activityid` - 8)) OR (`activityid` = 2 AND `zones` <> '69')) UNION ALL SELECT 1 FROM `fishing` WHERE (`zoneid` = 409 AND `Itemid` = 976231) OR (`Itemid` BETWEEN 976230 AND 976237 AND `chance` <> 100) UNION ALL SELECT 1 FROM `tasks` WHERE `id` = 700172 AND `description` NOT LIKE '%Only the Blessed catch counts.%' UNION ALL SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM `fishing` WHERE `Itemid` = 976231 AND `zoneid` = 69) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingPrexusFishingFixV573,
 		.content_schema_update = false,
 	},
 };
