@@ -116,7 +116,13 @@ uint32 ZoneDatabase::LoadForage(uint32 zone_id, uint8 skill_level)
 	return item_id;
 }
 
-uint32 ZoneDatabase::LoadFishing(uint32 zone_id, uint8 skill_level, uint32 &npc_id, uint8 &npc_chance)
+uint32 ZoneDatabase::LoadFishing(
+	uint32 zone_id,
+	uint8 skill_level,
+	uint32 &npc_id,
+	uint8 &npc_chance,
+	Client *client
+)
 {
 	uint32 fishing_items[FISHING_ITEM_LIMIT] = {};
 	int fishing_chances[FISHING_ITEM_LIMIT] = {};
@@ -144,21 +150,21 @@ uint32 ZoneDatabase::LoadFishing(uint32 zone_id, uint8 skill_level, uint32 &npc_
 	uint32 npc_ids[FISHING_ITEM_LIMIT] = {};
 	uint32 npc_chances[FISHING_ITEM_LIMIT] = {};
 
-	int    current_chance = 0;
-	uint32 item_id        = 0;
-	uint8  count          = 0;
+	uint32 item_id     = 0;
+	uint8  count       = 0;
+	int    table_total = 0;
 
+	// Raw weights first. A boosted row below needs the whole table's weight.
 	for (const auto &e: l) {
 		if (count >= FISHING_ITEM_LIMIT) {
 			break;
 		}
 
 		fishing_items[count]   = e.Itemid;
-		fishing_chances[count] = e.chance + current_chance;
+		fishing_chances[count] = e.chance;
 		npc_ids[count]         = e.npc_id;
 		npc_chances[count]     = e.npc_chance;
-
-		current_chance = fishing_chances[count];
+		table_total           += e.chance;
 
 		count++;
 	}
@@ -166,8 +172,27 @@ uint32 ZoneDatabase::LoadFishing(uint32 zone_id, uint8 skill_level, uint32 &npc_
 	npc_id     = 0;
 	npc_chance = 0;
 
-	if (count <= 0) {
+	if (count <= 0 || table_total <= 0) {
 		return 0;
+	}
+
+	// Blessing of the Gods favor fish: while the client has an open Fish task
+	// activity for an item in this zone's table (a catch would credit it), that
+	// row is weighted equal to all the other rows together -- half of the
+	// zone-table catches are the active quest's fish. Outside that activity,
+	// or after it is caught, the row keeps only its normal table weight, so
+	// the boosted catch exists only while the quest is active.
+	ClientTaskState *task_state = client ? client->GetTaskState() : nullptr;
+
+	int current_chance = 0;
+	for (uint8 i = 0; i < count; i++) {
+		int chance = fishing_chances[i];
+		if (task_state && task_state->IsActiveFishTaskItem(client, fishing_items[i])) {
+			chance = std::max(chance, table_total - chance);
+		}
+
+		current_chance     += chance;
+		fishing_chances[i]  = current_chance;
 	}
 
 	const int roll = zone->random.Int(1, current_chance);
@@ -311,7 +336,7 @@ void Client::GoFish(bool guarantee, bool use_bait)
 		if (zone->random.Int(0, RuleI(Zone, FishingChance)) <= fishing_skill ) {
 			uint32 npc_id = 0;
 			uint8 npc_chance = 0;
-			food_id = content_db.LoadFishing(m_pp.zone_id, fishing_skill, npc_id, npc_chance);
+			food_id = content_db.LoadFishing(m_pp.zone_id, fishing_skill, npc_id, npc_chance, this);
 
 			//check for add NPC
 			if (npc_chance > 0 && npc_id) {

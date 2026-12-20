@@ -920,6 +920,25 @@ void ClientTaskState::UpdateTasksForItem(Client* client, TaskActivityType type, 
 	UpdateTasks(client, filter, count);
 }
 
+// True when a catch of item_id right now would credit a Fish activity on one of
+// this client's active tasks in the current zone: the activity is open, its
+// zone filter matches, the item is on its item list and any area filter is
+// satisfied (the same CanUpdate gate the actual credit from
+// UpdateTasksForItem goes through). LoadFishing uses this to weight an active
+// quest's catch so the boost exists only while that activity is active.
+bool ClientTaskState::IsActiveFishTaskItem(Client* client, uint32_t item_id) const
+{
+	if (!client || !item_id) {
+		return false;
+	}
+
+	TaskUpdateFilter filter{};
+	filter.type     = TaskActivityType::Fish;
+	filter.item_id  = item_id;
+
+	return FindTask(client, filter).first != 0;
+}
+
 void ClientTaskState::UpdateTasksOnLoot(Client* client, Corpse* corpse, int item_id, int count)
 {
 	// corpse may be null (script-driven loot credit). Activities without an npc_match_list

@@ -59,6 +59,7 @@ public:
 	void RemoveTaskByTaskID(Client *client, uint32 task_id);
 	bool UpdateTasksByNPC(Client* client, TaskActivityType type, NPC* npc);
 	void UpdateTasksForItem(Client* client, TaskActivityType type, int item_id, int count = 1);
+	bool IsActiveFishTaskItem(Client* client, uint32_t item_id) const;
 	void UpdateTasksOnLoot(Client* client, Corpse* corpse, int item_id, int count = 1);
 	void UpdateTasksOnExplore(Client* client, const glm::vec4& loc);
 	bool UpdateTasksOnSpeakWith(Client* client, NPC* npc);

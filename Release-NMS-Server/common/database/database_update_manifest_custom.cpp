@@ -4151,6 +4151,39 @@ SELECT 'v586_rondor_oot' AS k,
     WHERE s2.id=3390280 AND (zss.x<>s2.x OR zss.y<>s2.y OR zss.z<>s2.z OR zss.grid<>s2.pathgrid OR zss.current_waypoint<>0)) AS stale_state;
 )NMS586_A";
 
+// ------------------------------------------------------------------
+// v587 (2026-12-20) -- Favor of Prexus task 700172 (blessing tree 209): gate
+// the blessed-fish boost on the active quest. v573 put the eight blessed fish
+// (976230-976237) at chance 100 in `fishing` for every fisher. Restore the
+// baseline chance 3 here; the roll-time boost now lives in Client::GoFish /
+// ZoneDatabase::LoadFishing and applies only while the fish's Fish activity is
+// open for the client in this zone. See zone/forage.cpp and
+// ClientTaskState::IsActiveFishTaskItem (zone/task_client_state.cpp).
+// Twin: utils/sql/20261220_blessing_prexus_quest_fish_chance_v587.sql.
+// ------------------------------------------------------------------
+static const std::string kBlessingPrexusQuestFishChanceV587 = R"NMS587_A(
+-- v587 (2026-12-20) -- Favor of Prexus task 700172 (blessing tree 209).
+--
+-- v573 raised the eight blessed fish (976230-976237) to chance 100 in the
+-- `fishing` table for every fisher. The boost is now applied at roll time in
+-- Client::GoFish/LoadFishing: while the client has an open Fish activity for
+-- the item in the current zone (a catch now would credit the favor), that
+-- row is weighted equal to all the other rows together -- half of the zone's
+-- table catches. Outside an open activity, or after that fish is caught, the
+-- row keeps only its normal table weight, so restore the v573 baseline 3.
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v587.
+UPDATE `fishing`
+   SET `chance` = 3
+ WHERE `Itemid` BETWEEN 976230 AND 976237
+   AND `chance` <> 3;
+
+-- Verification (expected: 8).
+SELECT 'v587_blessing_prexus_quest_fish_chance' AS k,
+  (SELECT COUNT(*) FROM `fishing` WHERE `Itemid` BETWEEN 976230 AND 976237
+     AND `chance` = 3) AS blessed_chance3;
+)NMS587_A";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -75465,6 +75498,20 @@ ManifestEntry{
 	.condition = "not_empty",
 	.match = "",
 	.sql = kBlessingRondorOotLocationV586,
+	.content_schema_update = false,
+},
+// ------------------------------------------------------------------
+// v587 (2026-12-20) -- Favor of Prexus task 700172: restore the eight blessed
+// fish to their baseline chance 3; the active-quest boost is now a roll-time
+// weight in Client::GoFish/LoadFishing (see kBlessingPrexusQuestFishChanceV587).
+// ------------------------------------------------------------------
+ManifestEntry{
+	.version = 587,
+	.description = "20261220_blessing_prexus_quest_fish_chance_v587",
+	.check = "SELECT 1 FROM `fishing` WHERE `Itemid` BETWEEN 976230 AND 976237 AND `chance` <> 3 LIMIT 1",
+	.condition = "not_empty",
+	.match = "",
+	.sql = kBlessingPrexusQuestFishChanceV587,
 	.content_schema_update = false,
 },
 };
