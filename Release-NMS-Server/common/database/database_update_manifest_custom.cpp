@@ -3018,6 +3018,82 @@ SELECT a.activityid, (a.min_x+a.max_x)/2 AS cx, (a.min_y+a.max_y)/2 AS cy,
   FROM task_activities a WHERE a.taskid=700226 AND a.activitytype=5 AND a.activityid BETWEEN 1 AND 10 ORDER BY a.activityid;
 )NMS583";
 
+
+// v584 (2026-12-20) -- Favor of Solusek Ro task 700208: fix the ten bonfire
+// explore boxes (Allakhazam /loc Y,X,Z values had been written straight into
+// server X,Y,Z; z bands were stale / the retired revamped South Ro zone and
+// the wrong Kelethin/Dagnor's spots were used). Audit against
+// C:/games/eqtriune/maps and the live v0 collision maps; re-sited the spectre
+// tower step to its classic-zone home in the Oasis of Marr (37). Also replace
+// the Flames of Solusek Ro click (Flame Lick 33661, a 46k one-shot nuke) with
+// the stock Gnomish Firework effect Firework: Blazing Comet (spell 30).
+// Twin: utils/sql/20261220_blessing_solusek_beacons_clicky_v584.sql.
+// ---------------------------------------------------------------------------
+static const std::string kBlessingSolusekBeaconsClickyV584 = R"NMS584(
+-- v584 (2026-12-20) -- Favor of Solusek Ro task 700208 (blessing tree 213).
+--
+-- 1) The ten bonfire boxes were transcribed from the Allakhazam guides in
+--    the client's /loc (Y,X,Z) order straight into the server X,Y,Z columns.
+--    Audit against C:/games/eqtriune/maps (and the live collision maps):
+--    swap X/Y back for the sites that still sit in classic zones, set the
+--    box z bounds to the local collision floor, and re-site the sites whose
+--    live landmark/zone no longer exists on this custom server:
+--      * South Ro: the revamped southro (393) is retired here (no zone
+--        points; all teleports are rewritten to sro 35). The old-world
+--        Spectre Tower still exists in the Oasis of Marr (zone 37).
+--        Move the beacon there, centred at x=434 y=-385, tower base z 45.9.
+--      * Greater Faydark: 'beneath Kelethin' is the ground under the tree
+--        city (around the lift at x=-294 y=77, floor -3.8), not a platform.
+--      * Dagnor's Cauldron: the Unrest alley is the land at x=-689 y=-1709,
+--        floor 76.4 (the old (x=-1648,y=-693) point is underwater).
+--      * Burning Woods: the meteor crater floor is z -618; old z -279..-199
+--        floated 350u above the meteor.
+--      * Iceclad: the tower approach floor is 113 (old z -79..1 was below).
+--      * Nektulos/Toxxulia/Everfrost: same /loc-vs-X/Y swap and z floor fix.
+--    Commonlands (ecommons) was already on real floor and is not touched.
+--
+-- 2) Flames of Solusek Ro (item 976212) clicked Flame Lick (spell 33661),
+--    a 46,000 point one-shot nuke (the raid-boss version from live). Make it
+--    a stock Gnomish Firework: Firework: Blazing Comet (spell 30), with
+--    the 1.5s firework cast time. Charges stay unlimited (-1) and the 60s
+--    per-item recast is unchanged.
+--
+-- New centre server X,Y,Z (and the client /loc Y,X,Z value):
+--   1 Oasis of Marr (Spectre Tower) x=434  y=-385  z=45.9   /loc -385 434 45.9
+--   2 Jaggedpine                    x=1732 y=1012  z=-16.7  /loc 1012 1732 -16.7
+--   3 Everfrost (giant statue)      x=-5412 y=630  z=42.0   /loc 630 -5412 42.0
+--   4 East Commonlands (unchanged)  x=2680 y=283  z=-55.3  /loc 283 2680 -55.3
+--   5 Nektulos                      x=136  y=-97   z=-8.9   /loc -97 136 -8.9
+--   6 Toxxulia (druid ring)         x=-1144 y=963  z=26.0   /loc 963 -1144 26.0
+--   7 Greater Faydark (under Kelethin) x=-294 y=77 z=-3.8   /loc 77 -294 -3.8
+--   8 Dagnor's Cauldron (Unrest alley) x=-689 y=-1709 z=76.4 /loc -1709 -689 76.4
+--   9 Burning Woods (meteor)        x=-1022 y=-782 z=-622.5 /loc -782 -1022 -622.5
+--  10 Iceclad (Tower of Frozen Shadow) x=2967 y=1527 z=113.4 /loc 1527 2967 113.4
+--
+-- Every 100x100 box is 100% floor-covered in a 11x11 collision-map sample
+-- with the new z band (121/121 points).
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v584.
+
+UPDATE task_activities SET zones='37', target_name='bonfire of the Oasis of Marr', description_override='Set the flame near the Spectre Tower in the Oasis of Marr.', min_x=384, max_x=484, min_y=-435, max_y=-335, min_z=30, max_z=180 WHERE taskid=700208 AND activityid=1 AND activitytype=5;
+UPDATE task_activities SET min_x=1682, max_x=1782, min_y=962, max_y=1062, min_z=-30, max_z=0 WHERE taskid=700208 AND activityid=2 AND activitytype=5;
+UPDATE task_activities SET min_x=-5462, max_x=-5362, min_y=580, max_y=680, min_z=-50, max_z=280 WHERE taskid=700208 AND activityid=3 AND activitytype=5;
+UPDATE task_activities SET min_x=86, max_x=186, min_y=-147, max_y=-47, min_z=-30, max_z=15 WHERE taskid=700208 AND activityid=5 AND activitytype=5;
+UPDATE task_activities SET min_x=-1194, max_x=-1094, min_y=913, max_y=1013, min_z=15, max_z=80 WHERE taskid=700208 AND activityid=6 AND activitytype=5;
+UPDATE task_activities SET min_x=-344, max_x=-244, min_y=27, max_y=127, min_z=-15, max_z=15 WHERE taskid=700208 AND activityid=7 AND activitytype=5;
+UPDATE task_activities SET min_x=-739, max_x=-639, min_y=-1759, max_y=-1659, min_z=55, max_z=215 WHERE taskid=700208 AND activityid=8 AND activitytype=5;
+UPDATE task_activities SET min_x=-1072, max_x=-972, min_y=-832, max_y=-732, min_z=-640, max_z=-590 WHERE taskid=700208 AND activityid=9 AND activitytype=5;
+UPDATE task_activities SET min_x=2917, max_x=3017, min_y=1477, max_y=1577, min_z=100, max_z=140 WHERE taskid=700208 AND activityid=10 AND activitytype=5;
+
+UPDATE items SET clickeffect=30, casttime=1500, casttime_=1500 WHERE id=976212;
+
+-- Verification: activityid, box centre x/y, z band, zone, name.
+SELECT activityid, (min_x+max_x)/2 AS cx, (min_y+max_y)/2 AS cy, min_z, max_z, zones, LEFT(target_name,40) AS target_name
+  FROM task_activities WHERE taskid=700208 AND activitytype=5 AND activityid BETWEEN 1 AND 10 ORDER BY activityid;
+SELECT id, Name, clickeffect, casttime, casttime_, maxcharges, recastdelay FROM items WHERE id=976212;
+
+)NMS584";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -74284,6 +74360,26 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "not_empty",
 		.match = "",
 		.sql = kBlessingTunarePlantingLocationsV583,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v584 (2026-12-20) -- Favor of Solusek Ro task 700208: correct the ten
+	// bonfire explore boxes against the client maps at C:/games/eqtriune/maps
+	// and collision maps (swap /loc Y,X back to server X,Y; z to floor; the
+	// revamped southro 393 is retired here so the Spectre Tower beacon goes
+	// to its classic-zone home in the Oasis of Marr 37; Kelethin is the
+	// ground beneath the city; Dagnor's spot is the Unrest alley). Also swap
+	// the Flames of Solusek Ro click from Flame Lick (33661, 46k one-shot)
+	// to the Gnomish Firework effect Firework: Blazing Comet (spell 30).
+	// Twin: utils/sql/20261220_blessing_solusek_beacons_clicky_v584.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 584,
+		.description = "20261220_blessing_solusek_beacons_clicky_v584",
+		.check = "SELECT 1 FROM `task_activities` WHERE `taskid` = 700208 AND `activitytype` = 5 AND ((activityid=1 AND NOT (min_x=384 AND max_x=484 AND min_y=-435 AND max_y=-335 AND min_z=30 AND max_z=180 AND zones='37' AND target_name='bonfire of the Oasis of Marr' AND description_override='Set the flame near the Spectre Tower in the Oasis of Marr.')) OR (activityid=2 AND NOT (min_x=1682 AND max_x=1782 AND min_y=962 AND max_y=1062 AND min_z=-30 AND max_z=0)) OR (activityid=3 AND NOT (min_x=-5462 AND max_x=-5362 AND min_y=580 AND max_y=680 AND min_z=-50 AND max_z=280)) OR (activityid=5 AND NOT (min_x=86 AND max_x=186 AND min_y=-147 AND max_y=-47 AND min_z=-30 AND max_z=15)) OR (activityid=6 AND NOT (min_x=-1194 AND max_x=-1094 AND min_y=913 AND max_y=1013 AND min_z=15 AND max_z=80)) OR (activityid=7 AND NOT (min_x=-344 AND max_x=-244 AND min_y=27 AND max_y=127 AND min_z=-15 AND max_z=15)) OR (activityid=8 AND NOT (min_x=-739 AND max_x=-639 AND min_y=-1759 AND max_y=-1659 AND min_z=55 AND max_z=215)) OR (activityid=9 AND NOT (min_x=-1072 AND max_x=-972 AND min_y=-832 AND max_y=-732 AND min_z=-640 AND max_z=-590)) OR (activityid=10 AND NOT (min_x=2917 AND max_x=3017 AND min_y=1477 AND max_y=1577 AND min_z=100 AND max_z=140))) UNION ALL SELECT 1 FROM `items` WHERE `id` = 976212 AND (`clickeffect` <> 30 OR `casttime` <> 1500 OR `casttime_` <> 1500) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingSolusekBeaconsClickyV584,
 		.content_schema_update = false,
 	},
 };
