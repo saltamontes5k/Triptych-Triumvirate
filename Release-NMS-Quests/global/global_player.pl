@@ -981,6 +981,33 @@ sub EVENT_ITEM_CLICK_CAST_CLIENT {
             }
         }
     }
+    # =====================================================================
+    # Cazic-Thule Rank II favor: the three fear wands (976222-976224).
+    # The task's 'Use the Wand ... on ...' steps are SpeakWith activities, so
+    # the engine auto-credits hailing the target. Also credit the matching
+    # activity when the right wand is clicked on the target -- that is what
+    # the step text asks for. IsTaskActivityActive keeps the sequence honest
+    # and stops the hail path from double-crediting the same step.
+    # =====================================================================
+    if ($client->IsTaskActive(700118)
+        && ($item_id == 976222 || $item_id == 976223 || $item_id == 976224)) {
+        my %CAZIC_FAVOR_ACTIVITY = (
+            344260 => 1, 344261 => 2, 344262 => 3, 344263 => 4,
+            344316 => 5, 344264 => 6, 344265 => 7,
+        );
+        my $cazic_target = $client->GetTarget();
+        my $cazic_activity = ($cazic_target && $cazic_target->IsNPC())
+            ? $CAZIC_FAVOR_ACTIVITY{$cazic_target->GetNPCTypeID()} : undef;
+        # Activities 1-4 name their wand; the Qeynos court (5-7) takes any.
+        my %CAZIC_WAND = (976222 => [1, 2], 976223 => [3], 976224 => [4]);
+        if ($cazic_activity && $client->IsTaskActivityActive(700118, $cazic_activity)) {
+            my $wand_ok = $cazic_activity >= 5;
+            if (!$wand_ok && exists $CAZIC_WAND{$item_id}) {
+                $wand_ok = (grep { $_ == $cazic_activity } @{$CAZIC_WAND{$item_id}}) ? 1 : 0;
+            }
+            $client->UpdateTaskActivity(700118, $cazic_activity, 1) if $wand_ok;
+        }
+    }
 }
 
 sub EVENT_TASKACCEPTED {

@@ -2845,6 +2845,67 @@ SELECT 'v580_blessing_cazic_avatar_location' AS k,
 )NMS580";
 
 // ---------------------------------------------------------------------------
+// v581 (2026-12-19) -- Blessing of the Gods, Favor of Cazic-Thule (task 700118):
+// v526 renamed the North Qeynos court target to 'a Qeynos Noble' (npc 344316)
+// and repointed its spawn, but left the SpeakWith activity's npc_match_list on
+// the old Lord Antonius Bayle npc id 466029. The task filter matches SpeakWith
+// by npc_match_list (zone/task_client_state.cpp CanUpdate), so hailing the
+// noble never credited activity 5. Point the match list at 344316. Also move
+// the noble's spawn2 3390220 (spawngroup 5004220, qeynos2) to (-120, -94, 4)
+// and sync its live zone_state_spawns row.
+// Twin: utils/sql/20261219_blessing_cazic_noble_fix_v581.sql.
+// ---------------------------------------------------------------------------
+static const std::string kBlessingCazicNobleFixV581 = R"NMS581(
+-- v581 (2026-12-19) -- Favor of Cazic-Thule task 700118: fix the Qeynos Noble
+-- step's SpeakWith match list and move the noble.
+--
+-- v526 renamed the North Qeynos court target to 'a Qeynos Noble' (npc 344316)
+-- and repointed spawnentry, but left task_activities 700118/5 npc_match_list
+-- on 466029 (Lord Antonius Bayle). SpeakWith is matched against
+-- npc_match_list, so hailing the noble never credits the activity. Point it
+-- at the new noble id.
+--
+-- Move spawn2 3390220 (spawngroup 5004220, qeynos2, version 0) from
+-- (-146, -161, 4) to (-120, -94, 4) and sync the live zone_state_spawns row
+-- (which is what the zone resumes the NPC from) to the same x/y/z; heading is
+-- left alone.
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v581.
+
+UPDATE `task_activities`
+   SET `npc_match_list` = '344316'
+ WHERE `taskid` = 700118
+   AND `activityid` = 5
+   AND `npc_match_list` = '466029';
+
+UPDATE `spawn2`
+   SET `x` = -120, `y` = -94, `z` = 4
+ WHERE `id` = 3390220
+   AND `zone` = 'qeynos2'
+   AND `version` = 0
+   AND (`x` <> -120 OR `y` <> -94 OR `z` <> 4);
+
+UPDATE `zone_state_spawns`
+   SET `x` = -120, `y` = -94, `z` = 4
+ WHERE `spawn2_id` = 3390220
+   AND (`x` <> -120 OR `y` <> -94 OR `z` <> 4);
+
+-- Verification (expected: noble_match=344316, stale_match=0, -120/-94/4,
+-- stale_state_rows=0).
+SELECT 'v581_blessing_cazic_noble_fix' AS k,
+  (SELECT `npc_match_list` FROM `task_activities`
+     WHERE `taskid` = 700118 AND `activityid` = 5) AS noble_match,
+  (SELECT COUNT(*) FROM `task_activities`
+     WHERE `taskid` = 700118 AND `activityid` = 5
+       AND `npc_match_list` = '466029') AS stale_match,
+  (SELECT `x` FROM `spawn2` WHERE `id` = 3390220) AS noble_x,
+  (SELECT `y` FROM `spawn2` WHERE `id` = 3390220) AS noble_y,
+  (SELECT `z` FROM `spawn2` WHERE `id` = 3390220) AS noble_z,
+  (SELECT COUNT(*) FROM `zone_state_spawns`
+     WHERE `spawn2_id` = 3390220
+       AND (`x` <> -120 OR `y` <> -94 OR `z` <> 4)) AS stale_state_rows;
+)NMS581";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -74063,4 +74124,21 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.content_schema_update = false,
 	},
 	// ------------------------------------------------------------------
+	// v581 (2026-12-19) -- Favor of Cazic-Thule task 700118: the North Qeynos
+	// court target became npc 344316 'a Qeynos Noble' in v526, but activity 5
+	// still has npc_match_list 466029 (Lord Antonius Bayle), so hailing the
+	// noble never credits the SpeakWith step. Point the match list at 344316
+	// and move the noble's spawn2 3390220 (spawngroup 5004220, qeynos2) to
+	// (-120, -94, 4), syncing the live zone_state_spawns row.
+	// Twin: utils/sql/20261219_blessing_cazic_noble_fix_v581.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 581,
+		.description = "20261219_blessing_cazic_noble_fix_v581",
+		.check = "SELECT 1 FROM `task_activities` WHERE `taskid` = 700118 AND `activityid` = 5 AND `npc_match_list` <> '344316' UNION ALL SELECT 1 FROM `spawn2` WHERE `id` = 3390220 AND (`zone` <> 'qeynos2' OR `version` <> 0 OR `x` <> -120 OR `y` <> -94 OR `z` <> 4) UNION ALL SELECT 1 FROM `zone_state_spawns` WHERE `spawn2_id` = 3390220 AND (`x` <> -120 OR `y` <> -94 OR `z` <> 4) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingCazicNobleFixV581,
+		.content_schema_update = false,
+	},
 };
