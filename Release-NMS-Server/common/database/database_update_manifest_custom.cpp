@@ -2904,6 +2904,8 @@ SELECT 'v581_blessing_cazic_noble_fix' AS k,
   (SELECT COUNT(*) FROM `zone_state_spawns`
      WHERE `spawn2_id` = 3390220
        AND (`x` <> -120 OR `y` <> -94 OR `z` <> 4)) AS stale_state_rows;
+)NMS581";
+
 // v582 (2026-12-20) -- Favor of Brell Serilis task 700109: add a pre-TSS
 // Celebratory Seafood Medley variant that uses 2x Fresh Fish instead of
 // Fresh Fish + Crescent Perch. v578 restored the 10th Anniversary recipe
