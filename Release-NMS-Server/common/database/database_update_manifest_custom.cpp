@@ -1989,6 +1989,71 @@ SELECT 'v566_blessing_mithaniel_spectre_zone' AS k,
   (SELECT COUNT(*) FROM `zone_state_spawns` WHERE `spawn2_id` = 3390302) AS stale_state_rows;
 )NMS566";
 
+// v567 (2026-12-19) -- Favor of Bristlebane task 700136 (blessing tree 205):
+// Bristlebane's Image (npc 344214) shared its Plane of Knowledge spawn point
+// with Guardian Aderrawyn (npc 202031) at (-188, 216, -110). Move spawn2
+// 3390204 to (-199, 174, -109), the same floor 43 units away; move with it
+// any stored zone_state_spawns location. Use the Bristlebane god model
+// (race 153, gender 2) instead of Human (race 1). All eight Party Machine
+// targets (npc 344308-344315) were race 60 (Skeleton) / bodytype 1
+// (Humanoid): use the Gnomework clockwork model 457 (as on #Clockwork_Party
+// Machine 202401), bodytype 5 (Construct), gender 2.
+// Twin: utils/sql/20261219_blessing_bristlebane_image_access_models_v567.sql.
+// ---------------------------------------------------------------------------
+static const std::string kBlessingBristlebaneImageAccessModelsV567 = R"NMS567(
+-- v567 (2026-12-19) -- Favor of Bristlebane task 700136 (blessing tree 205).
+--
+-- Bristlebane's Image (npc 344214, spawn2 3390204) in Plane of Knowledge was
+-- placed on the exact same point as Guardian Aderrawyn (npc 202031, spawn2
+-- 40382) at (-188, 216, -110), so the two models overlap. Move the Image to
+-- the requested (-199, 174, -109), 43 units away on the same floor (the
+-- poknowledge collision map's floor there is z -114; -109 is 5 above it).
+-- The request named Plane of Tranquility, but the quest NPC and the
+-- destination coordinates are both in Plane of Knowledge ('poknowledge').
+-- Heading is unchanged. zone_state_spawns has no row for this spawn today,
+-- but rewrite any stored location for it to the new point so a stale copy
+-- cannot outlive the move.
+--
+-- The Image was race 1 (Human, gender 0). Use the Bristlebane god model:
+-- race 153 (Race::Bristlebane), gender 2 like the other race-153 rows.
+--
+-- All eight Bristlebane's Party Machine targets (npc 344308-344315) were
+-- race 60 (Skeleton) with bodytype 1 (Humanoid). They are wind-up
+-- clockworks: use the Gnomework model (race 457, the race used by
+-- #Clockwork_Party_Machine 202401), bodytype 5 (Construct), gender 2.
+-- Their positions, level and spawn timers are unchanged.
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v567.
+
+UPDATE `spawn2`
+   SET `x` = -199, `y` = 174, `z` = -109
+ WHERE `id` = 3390204
+   AND `zone` = 'poknowledge'
+   AND `version` = 0;
+
+UPDATE `zone_state_spawns`
+   SET `x` = -199, `y` = 174, `z` = -109
+ WHERE `spawn2_id` = 3390204;
+
+UPDATE `npc_types`
+   SET `race` = 153, `gender` = 2
+ WHERE `id` = 344214;
+
+UPDATE `npc_types`
+   SET `race` = 457, `bodytype` = 5, `gender` = 2
+ WHERE `id` BETWEEN 344308 AND 344315;
+
+-- Verification (expected: spawn_x=-199, spawn_y=174, spawn_z=-109,
+-- image_race=153, clockwork_race=457, clockwork_constructs=8).
+SELECT 'v567_blessing_bristlebane_image_access_models' AS k,
+  (SELECT `x` FROM `spawn2` WHERE `id` = 3390204) AS spawn_x,
+  (SELECT `y` FROM `spawn2` WHERE `id` = 3390204) AS spawn_y,
+  (SELECT `z` FROM `spawn2` WHERE `id` = 3390204) AS spawn_z,
+  (SELECT `race` FROM `npc_types` WHERE `id` = 344214) AS image_race,
+  (SELECT `race` FROM `npc_types` WHERE `id` = 344308) AS clockwork_race,
+  (SELECT COUNT(*) FROM `npc_types` WHERE `id` BETWEEN 344308 AND 344315 AND `race` = 457 AND `bodytype` = 5) AS clockwork_constructs;
+)NMS567";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -72979,6 +73044,24 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "not_empty",
 		.match = "",
 		.sql = kBlessingMithanielSpectreZoneV566,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v567 (2026-12-19) -- Favor of Bristlebane task 700136: Bristlebane's
+	// Image in Plane of Knowledge shared (-188,216,-110) exactly with Guardian
+	// Aderrawyn; move spawn2 3390204 to (-199,174,-109) (same map floor). Use
+	// the Bristlebane model 153 and gender 2 instead of Human. All eight Party
+	// Machine targets 344308-344315 become Gnomework clockworks (race 457,
+	// bodytype 5 Construct, gender 2) instead of Skeleton/Humanoid.
+	// Twin: utils/sql/20261219_blessing_bristlebane_image_access_models_v567.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 567,
+		.description = "20261219_blessing_bristlebane_image_access_models_v567",
+		.check = "SELECT 1 FROM (SELECT 1) d WHERE (SELECT COUNT(*) FROM `spawn2` WHERE `id` = 3390204 AND `zone` = 'poknowledge' AND `version` = 0 AND `x` = -199 AND `y` = 174 AND `z` = -109) <> 1 OR (SELECT COUNT(*) FROM `zone_state_spawns` WHERE `spawn2_id` = 3390204 AND (`x` <> -199 OR `y` <> 174 OR `z` <> -109)) > 0 OR (SELECT COUNT(*) FROM `npc_types` WHERE `id` = 344214 AND `race` = 153 AND `gender` = 2) <> 1 OR (SELECT COUNT(*) FROM `npc_types` WHERE `id` BETWEEN 344308 AND 344315 AND `race` = 457 AND `bodytype` = 5 AND `gender` = 2) <> 8 LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingBristlebaneImageAccessModelsV567,
 		.content_schema_update = false,
 	},
 };
