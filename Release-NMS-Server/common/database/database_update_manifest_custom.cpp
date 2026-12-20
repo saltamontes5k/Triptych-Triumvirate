@@ -2584,6 +2584,143 @@ SELECT 'v577_blessing_innoruuk_imp_neutral' AS k,
   (SELECT COUNT(*) FROM `zone_state_spawns` WHERE `spawn2_id` = 3390215) AS stale_state_rows;
 )NMS577";
 
+// v578 (2026-12-19) -- Favor of Brell Serilis task 700109: repair the
+// Brell's Party Plans tradeskill chain. The recipe search asks for an
+// iscontainer row matching the combiner's bagtype (or its item id): 932874
+// Silver Fork, 935705 Metal Camp Chair, 931776 Wood Strips and 931777 Woven
+// Basket had none at all, so their kits could not see them. 992014 Kiola Nut
+// Brew lacked the generic Brewing Barrel token (19) and 992015 Celebratory
+// Seafood Medley lacked the Oven token (15). Add the bagtype token plus
+// every real container item of that bagtype for all nine task recipes.
+// Also repair the transcription slips found while auditing against the
+// book: 992012 had a spurious Water Flask; 992013 had trivial 21 (it is
+// 17); 992015 used 2x Fresh Fish (needs Fresh Fish + Crescent Perch 97267);
+// 931776 was missing Planing Tool 8086 (returned on success/failure); and
+// 97267 Crescent Perch had no fishing source (add it to Crescent Reach 394).
+// Twin: utils/sql/20261219_blessing_brell_recipe_fixes_v578.sql.
+// ---------------------------------------------------------------------------
+static const std::string kBlessingBrellRecipeFixesV578 = R"NMS578(
+-- v578 (2026-12-19) -- Favor of Brell Serilis task 700109 (blessing tree 202).
+--
+-- Repair the Brell's Party Plans tradeskill chain.  The recipe search asks
+-- for an iscontainer row matching the combiner's bagtype (or its item id):
+-- 932874 Silver Fork, 935705 Metal Camp Chair, 931776 Wood Strips and
+-- 931777 Woven Basket had none at all, so no jewelry kit / forge / fletching
+-- kit could see them.  992014 Kiola Nut Brew lacked the generic Brewing
+-- Barrel token (19) and 992015 Celebratory Seafood Medley lacked the Oven
+-- token (15): both were only findable from the few specific containers v119
+-- happened to name.  For all nine task recipes below add the bagtype token
+-- plus every real container item of that bagtype.
+--
+-- Also repair the transcription slips found while auditing the recipe chain
+-- against Brell's Party Plans / the 10th Anniversary recipe:
+--   * 992012 Unfired Plain Dining Plate had a spurious Water Flask;
+--   * 992013 Plain Dining Plate had trivial 21 (the recipe is trivial 17);
+--   * 992015 used 2x Fresh Fish instead of Fresh Fish + Crescent Perch 97267;
+--   * 931776 Wood Strips was missing Planing Tool 8086 (returned on both
+--     success and failure);
+--   * 97267 Crescent Perch had no fishing source: add it to Crescent Reach
+--     (zoneidnumber 394) at skill 0, chance 100.
+-- The four duplicated lower-id stock recipes v119 replaced (930414,
+-- 933777, 933783, 939565) are deliberately left without container rows: they
+-- stay invisible, so they cannot be chosen over the task's custom recipes.
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v578.
+
+DROP TEMPORARY TABLE IF EXISTS `tmp_brell_recipe_container_types`;
+CREATE TEMPORARY TABLE `tmp_brell_recipe_container_types` (
+  `recipe_id` int NOT NULL,
+  `bagtype` int NOT NULL
+);
+INSERT INTO `tmp_brell_recipe_container_types` VALUES
+  (932874, 20),  -- Silver Fork: Jewelcraft kits
+  (992011, 16),  -- Silk Napkin: sewing kits / looms
+  (992012, 21),  -- Unfired Plain Dining Plate: pottery wheels
+  (992013, 22),  -- Plain Dining Plate: kilns
+  (992014, 19),  -- Kiola Nut Brew: brewing barrels
+  (992015, 15),  -- Celebratory Seafood Medley: ovens / spits
+  (935705, 17),  -- Metal Camp Chair: forges
+  (931776, 18),  -- Wood Strips: fletching kits / tables
+  (931777, 18);  -- Woven Basket: fletching kits / tables
+
+INSERT INTO `tradeskill_recipe_entries`
+  (`recipe_id`,`item_id`,`successcount`,`failcount`,`componentcount`,`salvagecount`,`iscontainer`)
+SELECT t.`recipe_id`, i.`id`, 0, 0, 0, 0, 1
+FROM `tmp_brell_recipe_container_types` t
+JOIN `items` i ON i.`bagtype` = t.`bagtype`
+LEFT JOIN `tradeskill_recipe_entries` e
+  ON e.`recipe_id` = t.`recipe_id` AND e.`item_id` = i.`id` AND e.`iscontainer` = 1
+WHERE e.`id` IS NULL;
+
+INSERT INTO `tradeskill_recipe_entries`
+  (`recipe_id`,`item_id`,`successcount`,`failcount`,`componentcount`,`salvagecount`,`iscontainer`)
+SELECT t.`recipe_id`, t.`bagtype`, 0, 0, 0, 0, 1
+FROM `tmp_brell_recipe_container_types` t
+LEFT JOIN `tradeskill_recipe_entries` e
+  ON e.`recipe_id` = t.`recipe_id` AND e.`item_id` = t.`bagtype` AND e.`iscontainer` = 1
+WHERE e.`id` IS NULL;
+
+DROP TEMPORARY TABLE `tmp_brell_recipe_container_types`;
+
+-- 992012: the book's potter step is Pie Tin Sketch + Small Block of Clay only.
+DELETE FROM `tradeskill_recipe_entries`
+ WHERE `recipe_id` = 992012 AND `item_id` = 13006
+   AND `iscontainer` = 0 AND `componentcount` > 0;
+
+-- 992013: the fired plate is trivial 17 (was mistyped 21).
+UPDATE `tradeskill_recipe` SET `trivial` = 17
+ WHERE `id` = 992013 AND `trivial` <> 17;
+
+-- 992015: Fresh Fish x1 + Crescent Perch x1, not Fresh Fish x2.
+UPDATE `tradeskill_recipe_entries` SET `componentcount` = 1
+ WHERE `recipe_id` = 992015 AND `item_id` = 13019
+   AND `iscontainer` = 0 AND `componentcount` = 2;
+INSERT INTO `tradeskill_recipe_entries`
+  (`recipe_id`,`item_id`,`successcount`,`failcount`,`componentcount`,`salvagecount`,`iscontainer`)
+SELECT 992015, 97267, 0, 0, 1, 0, 0
+FROM `items` i
+LEFT JOIN `tradeskill_recipe_entries` e
+  ON e.`recipe_id` = 992015 AND e.`item_id` = 97267 AND e.`iscontainer` = 0
+WHERE i.`id` = 97267 AND e.`id` IS NULL;
+
+-- 931776: Planing Tool is required and is returned on success and failure.
+INSERT INTO `tradeskill_recipe_entries`
+  (`recipe_id`,`item_id`,`successcount`,`failcount`,`componentcount`,`salvagecount`,`iscontainer`)
+SELECT 931776, 8086, 1, 1, 1, 0, 0
+FROM `items` i
+LEFT JOIN `tradeskill_recipe_entries` e
+  ON e.`recipe_id` = 931776 AND e.`item_id` = 8086 AND e.`iscontainer` = 0
+WHERE i.`id` = 8086 AND e.`id` IS NULL;
+
+-- 97267 Crescent Perch was unfishable: Crescent Reach (394) had no row.
+INSERT INTO `fishing`
+  (`zoneid`,`Itemid`,`skill_level`,`chance`,`npc_id`,`npc_chance`,`min_expansion`,`max_expansion`)
+SELECT 394, 97267, 0, 100, 0, 0, -1, -1
+FROM (SELECT 1) x
+LEFT JOIN `fishing` f ON f.`zoneid` = 394 AND f.`Itemid` = 97267
+WHERE f.`id` IS NULL;
+
+-- Verification (expected: 9,31,4,6,11,7,11,10,10; water_flask_rows=0;
+-- plate_trivial=17; fresh_fish=1; perch_ingredient=1; planing_tool=1;
+-- crescent_perch_fishing=1).
+SELECT 'v578_blessing_brell_recipe_fixes' AS k,
+  (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 932874 AND `iscontainer` = 1) AS silver_fork_containers,
+  (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992011 AND `iscontainer` = 1) AS silk_napkin_containers,
+  (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992012 AND `iscontainer` = 1) AS unfired_plate_containers,
+  (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992013 AND `iscontainer` = 1) AS plate_containers,
+  (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992014 AND `iscontainer` = 1) AS kiola_containers,
+  (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992015 AND `iscontainer` = 1) AS seafood_containers,
+  (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 935705 AND `iscontainer` = 1) AS chair_containers,
+  (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 931776 AND `iscontainer` = 1) AS strips_containers,
+  (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 931777 AND `iscontainer` = 1) AS basket_containers,
+  (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992012 AND `item_id` = 13006 AND `iscontainer` = 0) AS water_flask_rows,
+  (SELECT `trivial` FROM `tradeskill_recipe` WHERE `id` = 992013) AS plate_trivial,
+  (SELECT `componentcount` FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992015 AND `item_id` = 13019 AND `iscontainer` = 0) AS fresh_fish,
+  (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992015 AND `item_id` = 97267 AND `iscontainer` = 0) AS perch_ingredient,
+  (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 931776 AND `item_id` = 8086 AND `componentcount` = 1 AND `successcount` = 1 AND `failcount` = 1) AS planing_tool,
+  (SELECT COUNT(*) FROM `fishing` WHERE `zoneid` = 394 AND `Itemid` = 97267) AS crescent_perch_fishing;
+)NMS578";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -73751,6 +73888,22 @@ VALUES (3340036,'thevoida',24,20,0,0,0,0,85.0,-44.0,8.0,76.0,0,219,0,0,429496729
 		.condition = "not_empty",
 		.match = "",
 		.sql = kBlessingInnoruukImpNeutralV577,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v578 (2026-12-19) -- Favor of Brell Serilis task 700109: complete the
+	// container rows for the Brell's Party Plans recipes (Silver Fork et al),
+	// repair the custom recipe transcription slips, and add the missing
+	// Crescent Perch fishing source in Crescent Reach.
+	// Twin: utils/sql/20261219_blessing_brell_recipe_fixes_v578.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 578,
+		.description = "20261219_blessing_brell_recipe_fixes_v578",
+		.check = "SELECT 1 FROM (SELECT 1) d WHERE NOT EXISTS (SELECT 1 FROM `tradeskill_recipe_entries` WHERE `recipe_id` IN (932874,992011,992012,992013,992014,992015,935705,931776,931777) AND `iscontainer` = 1) OR (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 932874 AND `iscontainer` = 1) < 2 OR (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992014 AND `iscontainer` = 1) < 2 OR (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992015 AND `iscontainer` = 1) < 2 OR (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 935705 AND `iscontainer` = 1) < 2 OR (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 931776 AND `iscontainer` = 1) < 2 OR (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 931777 AND `iscontainer` = 1) < 2 OR (SELECT COUNT(*) FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992012 AND `item_id` = 13006 AND `iscontainer` = 0) > 0 OR (SELECT `trivial` FROM `tradeskill_recipe` WHERE `id` = 992013) <> 17 OR (SELECT `componentcount` FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992015 AND `item_id` = 13019 AND `iscontainer` = 0) <> 1 OR NOT EXISTS (SELECT 1 FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 992015 AND `item_id` = 97267 AND `iscontainer` = 0 AND `componentcount` = 1) OR NOT EXISTS (SELECT 1 FROM `tradeskill_recipe_entries` WHERE `recipe_id` = 931776 AND `item_id` = 8086 AND `componentcount` = 1 AND `successcount` = 1 AND `failcount` = 1) OR NOT EXISTS (SELECT 1 FROM `fishing` WHERE `zoneid` = 394 AND `Itemid` = 97267) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingBrellRecipeFixesV578,
 		.content_schema_update = false,
 	},
 };
