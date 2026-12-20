@@ -22,6 +22,8 @@ my $MKT_ROW_H      = 34;
 my $MKT_ROWS       = 7;
 my $MKT_WARDROBE_SECS = 6 * 3600;
 my $MKT_ORNA_PRICE   = 4;   # Triunes per ornament piece (featured costs double)
+my $MKT_RELIC_SECS   = 7 * 24 * 3600;   # relics rotate weekly
+my $MKT_RELIC_OFFSET = 3 * 24 * 3600;   # epoch is Thursday; shift so the week rolls Monday 00:00 UTC
 
 my @MKT_PACKS = (
 	[ 9016011, "Oathbound" ],
@@ -454,6 +456,18 @@ sub _wardrobe_restock_text {
 	return ($h > 0 ? $h . "h " : "") . $m . "m";
 }
 
+sub _relic_cycle {
+	return int((time() + $MKT_RELIC_OFFSET) / $MKT_RELIC_SECS);
+}
+
+sub _relic_restock_text {
+	my $left = $MKT_RELIC_SECS - ((time() + $MKT_RELIC_OFFSET) % $MKT_RELIC_SECS);
+	my $d = int($left / 86400);
+	my $h = int(($left % 86400) / 3600);
+	my $m = int(($left % 3600) / 60);
+	return $d > 0 ? $d . "d " . $h . "h" : ($h > 0 ? $h . "h " . $m . "m" : $m . "m");
+}
+
 # rotation = one ornament per armor slot, chosen by the cycle number (shared
 # seed); one random piece per rotation is FEATURED and costs double
 sub _mk_wardrobe_rows {
@@ -464,6 +478,10 @@ sub _mk_wardrobe_rows {
 		my ($slot_name, $items) = @$slot;
 		next unless $items && scalar @$items;
 		my $idx = ($cycle * 31 + $i * 17) % scalar @$items;
+		my $tries = 0;
+		while ($MKT_CLICKY{$items->[$idx][0]} && $tries++ < scalar @$items) {
+			$idx = ($idx + 1) % scalar @$items;
+		}
 		my ($id, $name) = @{ $items->[$idx] };
 		push @rows, {
 			id => $id, name => $name, price => $MKT_ORNA_PRICE, sub => $slot_name,
@@ -489,6 +507,10 @@ sub _mk_weapon_rows {
 		my ($group_name, $items) = @$group;
 		next unless $items && scalar @$items;
 		my $idx = ($cycle * 29 + $i * 13) % scalar @$items;
+		my $tries = 0;
+		while ($MKT_CLICKY{$items->[$idx][0]} && $tries++ < scalar @$items) {
+			$idx = ($idx + 1) % scalar @$items;
+		}
 		my ($id, $name) = @{ $items->[$idx] };
 		push @rows, {
 			id => $id, name => $name, price => $MKT_ORNA_PRICE, sub => $group_name,
@@ -522,7 +544,7 @@ sub _apply_ornament_pricing {
 # Relics: three clicky ornamentations per rotation, priced by their click effect
 # (no cooldown = 500, short = 300, tiered down to 100 for long recasts).
 sub _mk_relic_rows {
-	my $cycle = plugin::_wardrobe_cycle();
+	my $cycle = plugin::_relic_cycle();
 	my @ids = sort { $a <=> $b } keys %MKT_CLICKY;
 	my @rows;
 	for my $k (0 .. 2) {
@@ -619,7 +641,7 @@ sub market_draw {
 	}
 	elsif ($cat_now == 5) {
 		_mk_text($c, $win, $g, $MKT_W - 16, 46,
-			"Relic rotation " . plugin::_wardrobe_cycle() . " -- restocks in " . plugin::_wardrobe_restock_text(),
+			"Relic rotation " . plugin::_relic_cycle() . " -- restocks in " . plugin::_relic_restock_text(),
 			10, "gray", 2);
 	}
 	elsif ($cat_now == 0) {
