@@ -794,7 +794,7 @@ Gate: own Staff of the Four OR complete Talwyn's 1.5 pre-quest.
 [Citadel of Anguish] (RAID) Kill Warden Hanvar to spawn an Orb of Discordant Energy.
 [Citadel of Anguish] (RAID) Or kill Arch Magus Vangl, Overlord Mata Muram, or finish Jelvan's ring event.
 [Citadel of Anguish] Loot the Globe of Discordant Energy and take it to Talwyn Flamecaller.
-[Lavastorm] Give Talwyn Flamecaller the Globe of Discordant Energy; he splits it into two Broken Orbs of Discordant Energy. (The "What final tasks?" say checks wiz_epic, not wiz_epic20, and does nothing here.)
+[Lavastorm] Give Talwyn Flamecaller the Globe of Discordant Energy; he splits it into two Broken Orbs of Discordant Energy and explains the two spire tasks (say "What final tasks?").
 [Dreadlands] (combine) Levitate up the northwest giant spire and combine a broken orb in a Spacial Distortion.
 [Mons Letalis] (combine) Combine the other broken orb in the Spacial Distortion atop the northwest spire.
 [Lavastorm] (combine) Remove augments, then give Talwyn both infused orbs and the Staff of Prismatic Power for Staff of Phenomenal Power.

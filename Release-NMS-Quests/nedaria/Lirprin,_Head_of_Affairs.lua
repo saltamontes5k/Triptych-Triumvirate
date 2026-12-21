@@ -41,8 +41,8 @@ function event_say(e)
 		elseif(e.message:findi("bronze breastplate")) then
 			e.self:Emote("sighs, I'm not really wearing a bronze breastplate, " .. e.other:GetName() .. ". That's what we like to call a 'figure of speech'.");
 		elseif(e.message:findi("know")) then
-			if(qglobals["Fatestealer_lairyn"]) then
-				e.self:Say("placeholder");
+			if(qglobals["rogue_epic_lairyn"] == "1" and qglobals["rogue_epic_larithim"] == "1" and qglobals["rogue_epic_durgin"] == "1" and qglobals["rogue_epic_keetra"] == "1") then
+				e.self:Say("Then it is as I feared. Wren Simsy is the one behind these attacks. She has been using her talent for disguise to move unseen among the Dragorn. I have word that she plans to assassinate Daignal the Revered in the Ruined City of Dranik. You must warn him at once - and stop Wren before she can strike. Do not bring more than four with you; she is dangerous and will not hesitate to use her shadowed assassins.");
 			else
 				e.self:Emote("taps his foot impatiently. There's no time to tarry, " .. e.other:GetName() .. ". So far, your research has turned up nothing at all. Keep looking for [" .. eq.say_link("Lairyn Debeian").."], ["..eq.say_link("Wren Simsy").."], ["..eq.say_link("Longarm Larithim") .."], [" .. eq.say_link("Durgin Skell") .. "] and [" .. eq.say_link("Keetra the Lost") .. "].. Come back and speak with me when you know more.");
 			end
@@ -61,6 +61,9 @@ function event_trade(e)
 		e.other:Ding();
 		e.other:Message(MT.Yellow,'You have gained 5 ability points!');
 		eq.set_global("Fatestealer","2",5,"F");
+	end
+	if( qglobals["Fatestealer"] == "3" and item_lib.check_turn_in(e.trade, {item1 = 52345}) ) then -- Bloodied Torn Parchment
+		e.self:Say("'Orders to torture and kill Lairyn Debeian...' Lirprin's face darkens as he reads the bloodstained scrap. 'This was written by someone with access to a magical disguise, but the hand... I know this hand. Wren Simsy. I should have known better than to trust her. If you have not already, clear the other suspects and warn Daignal the Revered in the Ruined City of Dranik before she strikes.'");
 	end
 	if( qglobals["Fatestealer"] == "3" and item_lib.check_turn_in(e.trade, {item1 = 47100,item2 = 52342,item3 = 21346,item4 = 52347}) ) then
 		e.other:QuestReward(e.self,{itemid=52348, exp=50000}); --Nightshade, Blade of Entropy

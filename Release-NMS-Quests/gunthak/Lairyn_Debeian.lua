@@ -4,25 +4,17 @@ local add_waves;
 local named_spawn = false;
 
 function event_say(e)
-	local epic_pre_onefive	= 0;
-	local epic_onefive		= 0;
-	local epic_two			= 0;
-	local epic_twofive		= 0;
+	local qglobals = eq.get_qglobals(e.other);
 
-	if e.other:HasClass(Class.ROGUE) then
-		local data_bucket				= ("Epic-Rogue-"..e.other:CharacterID());
-		if eq.get_data(data_bucket) ~= "" then
-			local temp = eq.get_data(data_bucket);
-			s = eq.split(temp, ',');
-
-			epic_pre_onefive	= tonumber(s[1]);
-			epic_onefive		= tonumber(s[2]);		
-			epic_two			= tonumber(s[3]);
-			epic_twofive		= tonumber(s[4]);
-		end
-	end
-
-	if e.other:HasClass(Class.WIZARD) then
+	if e.other:HasClass(Class.ROGUE) and qglobals["Fatestealer"] == "3" and e.message:findi("lirprin sent me") then
+		e.other:Message(MT.NPCQuestSay, "Lairyn Debeian is disturbingly pale for an Erudite. He looks terribly frightened. 'They'll return any moment! The shadows are everywhere, always watching . . . Waiting for me to rest so they can kill me. I try to fight them off but they always return. They whisper to me when I am all alone. No one else in the gulf believes me. You must help! Please believe that what I say is true! Oh no, here they come - please don't let the shadows take me away!'");
+		named_spawn = false;
+		add_waves = 0;
+		eq.set_global("rog_epic_wave","0",3,"H2");
+		e.self:SetRunning(true);
+		e.self:MoveTo(-54.34,1584,2.9,138,true);
+		eq.set_timer("move1",2 * 1000);
+	elseif e.other:HasClass(Class.WIZARD) then
 		if e.message:findi("hail") then
 			e.self:Emote("peers up from his journal and smiles at you warmly, 'Greetings, friend. I was so involved in my research that I did not hear you approaching.' He closes the leather-bound tome and pats it with one slender hand. 'Please forgive my lack of courtesy. I am Lairyn from the order of the Crimson Hands, and this little book here is my life's work. I am currently unraveling the secret of a [" .. eq.say_link("What new power?", false, "new power") .. "] that has emerged on Broken Skull Rock.");
 		elseif e.message:findi("new power") then
@@ -34,12 +26,6 @@ function event_say(e)
 	else
 		if e.message:findi("hail") then
 			e.self:Emote("stares at you directly in the eyes. 'Greetings, " .. e.other:GetName() .. ".  I suppose you're here like everyone else in search of fame and fortune.  Good luck to you, and good day.  I have many things to attend to.");
-		elseif epic_two == 1 and e.message:findi("lirprin sent me") then
-			e.other:Message(MT.NPCQuestSay, "Lairyn Debeian is disturbingly pale for an Erudite. He looks terribly frightened. 'They'll return any moment! The shadows are everywhere, always watching . . . Waiting for me to rest so they can kill me. I try to fight them off but they always return. They whisper to me when I am all alone. No one else in the gulf believes me. You must help! Please believe that what I say is true! Oh no, here they come - please don't let the shadows take me away!'");
-			add_waves = 0;
-			e.self:SetRunning(true);
-			e.self:MoveTo(-54.34,1584,2.9,138,true);
-			eq.set_timer("move1",2 * 1000);
 		end
 	end
 end
@@ -97,7 +83,7 @@ function event_trade(e)
 		e.self:SetHP(e.self:GetHP() + 3000);
 	elseif e.other:HasClass(Class.ROGUE) and e.other:HasItem(52347) and item_lib.check_turn_in(e.trade, {item1 = 52344}) then -- Item: Krill's Head
 		e.self:Emote("adjusts his spectacles and peers at the head, 'True enough. This is a Wayfarer . . . Errr, was at one time. I imagine he renounced his membership in the Brotherhood sometime before he took up a career of tormenting a poor scholar. They must have been trying to get to Nedaria by coming after me. I am famliar with Krill and he is a follower, not a leader. Someone else is the mastermind behind this - a person with access to magical disguises to hide their identity. [Lirprin] must know of this at once, ".. e.other:GetName() .. ".");
-		eq.set_data("Epic-Rogue-Lairyn-"..e.other:CharacterID(), "1");
+		eq.set_global("rogue_epic_lairyn","1",5,"F");
 		eq.depop_with_timer();
 		e.other:Message(MT.Yellow, "You have confirmed Lairyn's innocence.");
 	end

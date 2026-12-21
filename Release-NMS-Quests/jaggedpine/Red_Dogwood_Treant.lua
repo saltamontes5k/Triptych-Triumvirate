@@ -37,35 +37,17 @@ function event_timer(e)
 end
 
 function event_say(e)
-	if e.other:HasClass(Class.RANGER) then -- Ranger Only
-		local data_bucket = ("Epic-Ranger-"..e.other:CharacterID());
-		local s					= nil;	-- Status Array
-
-		if eq.get_data(data_bucket) ~= "" then -- Has Started
-			local temp = eq.get_data(data_bucket);
-			s = eq.split(temp, ',');
-	
-			epic_pre_onefive	= tonumber(s[1]);
-			epic_onefive		= tonumber(s[2]);		
-			epic_two			= tonumber(s[3]);
-			epic_twofive		= tonumber(s[4]);
-
-			if epic_onefive == 12 and treesize >= 8 and e.message:findi("hail") then
-				e.self:Emote("looks about for a moment. It peers at the sky and the earth for a while. It then looks down and says, We finally meet. Thank you for helping me to grow. I understand that I have been blessed by spirits of rain and earth and that is why I can speak to you and move. You have given me much, my friend. Now I would give something to you. The great treant gently pulls a small piece of wood from its bole. The wood is hard and dark. It then reaches down with one of its high branches and plucks a singular flower, smaller and of blue color that differs from the white of the others. The petals fall from the flower as he reaches out and hands you these two items. I have been with you and your people for a while. I know what you seek. That seed will grow the plant you need. The heartwood is for you. May it serve you well.");
-				e.other:SummonItem(62623); -- Item: Red Dogwood Heartwood
-				e.other:SummonItem(62624); -- Item: Spring Dogwood Seed
-				update_ranger_epic_databucket(e,epic_pre_onefive,13,epic_two,epic_twofive);
-				currclient = e.other;
-				eq.set_timer("e2", 4* 1000); -- 4s
-				eq.set_timer("e3", 8 * 1000); -- 8s
-				eq.set_timer("e4", 12 * 1000); -- 12s
-				eq.set_timer("depop", 15 * 1000); -- 15s
-			end
-		end
+	local qglobals = eq.get_qglobals(e.other);
+	if e.other:HasClass(Class.RANGER) and qglobals["ranger_epic"] == "3" and treesize >= 8 and e.message:findi("hail") then -- Ranger Only
+		e.self:Emote("looks about for a moment. It peers at the sky and the earth for a while. It then looks down and says, We finally meet. Thank you for helping me to grow. I understand that I have been blessed by spirits of rain and earth and that is why I can speak to you and move. You have given me much, my friend. Now I would give something to you. The great treant gently pulls a small piece of wood from its bole. The wood is hard and dark. It then reaches down with one of its high branches and plucks a singular flower, smaller and of blue color that differs from the white of the others. The petals fall from the flower as he reaches out and hands you these two items. I have been with you and your people for a while. I know what you seek. That seed will grow the plant you need. The heartwood is for you. May it serve you well.");
+		e.other:SummonItem(62623); -- Item: Red Dogwood Heartwood
+		e.other:SummonItem(62624); -- Item: Spring Dogwood Seed
+		eq.set_global("ranger_epic","3",5,"F");
+		e.other:Message(MT.Yellow, "Your quest has been advanced");
+		currclient = e.other;
+		eq.set_timer("e2", 4* 1000); -- 4s
+		eq.set_timer("e3", 8 * 1000); -- 8s
+		eq.set_timer("e4", 12 * 1000); -- 12s
+		eq.set_timer("depop", 15 * 1000); -- 15s
 	end
-end
-
-function update_ranger_epic_databucket(e,pre_one_five,one_five,two,two_five)
-	eq.set_data("Epic-Ranger-"..e.other:CharacterID(), pre_one_five..","..one_five..","..two..","..two_five);
-	e.other:Message(MT.Yellow, "Your quest has been advanced"); -- Made up to let people know the flags have been updated.
 end

@@ -153,7 +153,12 @@ sub EVENT_SAY {
 		quest::summonitem(57051); #Blended Elixir of Fortitude
 	}
 	if ($client->GetGlobal("beast_epic") ==21 && $text=~/lost/i) {
-		quest::say("dummy...");
+		if (plugin::check_hasitem($client, 57027)) {
+			quest::say("You still carry your Spiritbound Totem, $name. Guard it well, for it is needed for the final step.");
+		} else {
+			quest::say("Ah, you have misplaced it. Do not worry, $name; I can call its essence back to you. Take care of it this time.");
+			quest::summonitem(57027); # Spiritbound Totem
+		}
 	}	
 }
 

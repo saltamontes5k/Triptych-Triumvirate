@@ -523,6 +523,14 @@ sub EVENT_COMBINE_VALIDATE {
 		}
 	}
 
+	if ($recipe_id == 19908 || $recipe_id == 19917) {
+		if ($validate_type =~/check_zone/i) {
+			if ($zone_id != 317) {
+				return 1;
+			}
+		}
+	}
+
     if ($recipe_id == 927863) {
         my $name = $client->GetCleanName();
         plugin::WorldAnnounceItem("$name has forged the {item} within the Crucible of the Elements! Hail the Prismatic Conquerer!", 2017730);
@@ -597,6 +605,49 @@ sub EVENT_COMBINE_SUCCESS {
             ? $SILVERWING_TIER{$recipe_id}{melee}
             : $SILVERWING_TIER{$recipe_id}{caster};
         quest::summonfixeditem($result);
+    }
+    elsif ($recipe_id == 13412) {
+        # Ranger 1.5: Seed and Blessings combined in Fertile Earth.
+        my $cur = $client->GetGlobal("ranger_epic") || 0;
+        if ($cur == 2) {
+            quest::setglobal("ranger_epic", "3", 5, "F");
+        }
+    }
+    elsif ($recipe_id == 13413) {
+        # Ranger 1.5: Heartwood Blade (Wind-blessed Heartwood + Block of Purest Silver).
+        my $cur = $client->GetGlobal("ranger_epic") || 0;
+        if ($cur >= 3 && $cur < 5) {
+            quest::setglobal("ranger_epic", "5", 5, "F");
+        }
+    }
+    elsif ($recipe_id == 19914 || $recipe_id == 19915) {
+        # Ranger 2.0: Spirit Cage (Crooked Cage + elemental parts).
+        # Allow it to complete from state 6 too, in case the player assembles
+        # the cage before turning in the Travelers Journal.
+        my $cur = $client->GetGlobal("ranger_epic") || 0;
+        if ($cur >= 6 && $cur < 8) {
+            quest::setglobal("ranger_epic", "8", 5, "F");
+        }
+    }
+    elsif ($recipe_id == 19908) {
+        # Druid 2.0: free Yuisaha in Anguish; he grants Essence of Rainfall.
+        quest::summonitem(62883);
+        if ($client->GetZoneID() == 317) {
+            quest::unique_spawn(317115, 0, 0, 358, 4436, 208, 504);
+        }
+    }
+    elsif ($recipe_id == 19917) {
+        # Ranger 2.0: combine the Globe in the Elemental Ice Spirit Cage to call Oshimai.
+        if ($client->GetZoneID() == 317) {
+            quest::unique_spawn(317113, 0, 0, 513, 4783, 278, 504);
+        }
+    }
+    elsif ($recipe_id == 19919) {
+        # Enchanter 2.0: Oculus of Persuasion + Purifying Crystal hidden-flag combine.
+        my $cur = $client->GetGlobal("ench_epic") || 0;
+        if ($cur == 8) {
+            quest::setglobal("ench_epic", "9", 5, "F");
+        }
     }
 }
 
