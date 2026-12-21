@@ -4428,6 +4428,104 @@ SELECT 'v592_epic15_npc_ground_z' AS k,
       (`id`=151718 AND ABS(`z`-(267.29))<0.01)) AS spawn_rows;
 )NMS592_A";
 
+// ------------------------------------------------------------------
+// v593 (2026-12-21) -- Bazaar (zone 151, version 0, old-school bazaar.map):
+// 24 NPC spawns sat closer to a wall than half their model height + 0.5.
+// Nudged out to clearance 0.5*size + 1.5 against the server collision map
+// floor (same z, no wall crossed, >=4.5u from neighbours); spawn2 and the
+// saved zone_state_spawns rows synced. Twin:
+// utils/sql/20261221_bazaar_npc_wall_clearance_v593.sql.
+// ------------------------------------------------------------------
+static const std::string kBazaarNpcWallClearanceV593 = R"NMS593_A(
+-- v593 (2026-12-21) -- Bazaar (zone 151, version 0, old-school bazaar.map)
+-- NPC wall clearance: 24 spawns sat closer to a wall than half their model
+-- height + 0.5. Nudged out into open floor to clearance 0.5*size + 1.5,
+-- verified against maps/base/bazaar.map (same floor, no wall crossed,
+-- >=4.5u from neighbours). Updates spawn2 and the saved zone_state_spawns
+-- rows (the zone loads position from state rows when present).
+--
+--   s2=40633 V`Lynn_Renloe size=5.5 (101.00,-780.00) -> (100.804,-777.759) d 2.00->4.24
+--   s2=40639 Barrenzin size=5.0 (131.00,-807.00) -> (134.000,-807.000) d 1.00->4.00
+--   s2=2141087 Coldain_Messenger size=4.0 (-14.79,-773.80) -> (-15.096,-775.519) d 1.80->3.52
+--   s2=2141202 Crystalwing_Scholar size=6.0 (-34.00,-774.00) -> (-34.218,-776.490) d 2.00->4.49
+--   s2=2141204 Rebel_Clockwork size=6.0 (-4.00,-775.00) -> (-4.131,-776.494) d 3.00->4.49
+--   s2=2141246 Khael_the_Spellforger size=6.0 (36.00,-681.00) -> (43.486,-683.006) d 1.00->4.60
+--   s2=2141247 Morvain_the_Diminisher size=7.0 (36.00,-686.00) -> (40.000,-686.000) d 1.00->5.00
+--   s2=2141584 A_Distant_Memory size=6.0 (-175.78,-762.71) -> (-176.626,-764.520) d 2.71->4.52
+--   s2=2141593 Aeyln_D`sai size=6.0 (-225.09,-762.40) -> (-225.855,-764.518) d 2.40->4.52
+--   s2=2141650 Purveyor_of_Armour_Glamour size=6.0 (140.28,-586.00) -> (140.062,-588.490) d 2.00->4.49
+--   s2=3388070 Ambassador_Terratoe size=3.5 (320.00,22.00) -> (318.750,22.000) d 2.00->3.25
+--   s2=3390001 Andor_Drakon size=9.0 (-261.00,155.00) -> (-261.000,160.000) d 1.00->6.00
+--   s2=3390002 Magi_of_Yendor size=9.0 (-236.00,161.00) -> (-241.000,161.000) d 1.00->6.00
+--   s2=3390003 Almar_The_Wise size=9.0 (-236.00,177.00) -> (-241.000,177.000) d 1.00->6.00
+--   s2=3390004 Dora_The_Embalmer size=9.0 (-236.00,186.00) -> (-241.000,186.000) d 1.00->6.00
+--   s2=3390005 Nick_Danger size=8.0 (-236.00,195.00) -> (-240.500,195.000) d 1.00->5.50
+--   s2=3390007 Silas_Quickveil size=8.0 (-298.00,155.00) -> (-294.143,159.596) d 1.00->5.60
+--   s2=3390008 Krag_Lavafury size=9.0 (-240.00,218.00) -> (-241.454,214.006) d 2.00->5.99
+--   s2=3390009 Arick_Mersans size=9.0 (-238.00,206.00) -> (-241.000,206.000) d 3.00->6.00
+--   s2=3390013 Titania_Duskblade size=9.0 (-281.00,217.00) -> (-281.000,214.000) d 3.00->6.00
+--   s2=3390014 Elyndra_Farwatch size=9.0 (-260.00,217.00) -> (-260.218,214.510) d 3.50->5.99
+--   s2=3390015 Doc_Hoppers size=9.0 (-290.00,218.00) -> (-290.000,214.000) d 2.00->6.00
+--   s2=3390016 Fred_Wildcog size=9.0 (-296.00,204.00) -> (-294.008,203.826) d 4.00->5.99
+--   s2=1520022986 The_Provisioner size=6.0 (68.00,-786.00) -> (65.500,-786.000) d 2.00->4.50
+--
+
+UPDATE `spawn2` SET `x`=100.804, `y`=-777.759 WHERE `id`=40633;
+UPDATE `spawn2` SET `x`=134.000, `y`=-807.000 WHERE `id`=40639;
+UPDATE `spawn2` SET `x`=-15.096, `y`=-775.519 WHERE `id`=2141087;
+UPDATE `spawn2` SET `x`=-34.218, `y`=-776.490 WHERE `id`=2141202;
+UPDATE `spawn2` SET `x`=-4.131, `y`=-776.494 WHERE `id`=2141204;
+UPDATE `spawn2` SET `x`=43.486, `y`=-683.006 WHERE `id`=2141246;
+UPDATE `spawn2` SET `x`=40.000, `y`=-686.000 WHERE `id`=2141247;
+UPDATE `spawn2` SET `x`=-176.626, `y`=-764.520 WHERE `id`=2141584;
+UPDATE `spawn2` SET `x`=-225.855, `y`=-764.518 WHERE `id`=2141593;
+UPDATE `spawn2` SET `x`=140.062, `y`=-588.490 WHERE `id`=2141650;
+UPDATE `spawn2` SET `x`=318.750, `y`=22.000 WHERE `id`=3388070;
+UPDATE `spawn2` SET `x`=-261.000, `y`=160.000 WHERE `id`=3390001;
+UPDATE `spawn2` SET `x`=-241.000, `y`=161.000 WHERE `id`=3390002;
+UPDATE `spawn2` SET `x`=-241.000, `y`=177.000 WHERE `id`=3390003;
+UPDATE `spawn2` SET `x`=-241.000, `y`=186.000 WHERE `id`=3390004;
+UPDATE `spawn2` SET `x`=-240.500, `y`=195.000 WHERE `id`=3390005;
+UPDATE `spawn2` SET `x`=-294.143, `y`=159.596 WHERE `id`=3390007;
+UPDATE `spawn2` SET `x`=-241.454, `y`=214.006 WHERE `id`=3390008;
+UPDATE `spawn2` SET `x`=-241.000, `y`=206.000 WHERE `id`=3390009;
+UPDATE `spawn2` SET `x`=-281.000, `y`=214.000 WHERE `id`=3390013;
+UPDATE `spawn2` SET `x`=-260.218, `y`=214.510 WHERE `id`=3390014;
+UPDATE `spawn2` SET `x`=-290.000, `y`=214.000 WHERE `id`=3390015;
+UPDATE `spawn2` SET `x`=-294.008, `y`=203.826 WHERE `id`=3390016;
+UPDATE `spawn2` SET `x`=65.500, `y`=-786.000 WHERE `id`=1520022986;
+
+-- Saved transient zone-state rows hold location over spawn2 on zone boot.
+UPDATE `zone_state_spawns` SET `x`=100.804, `y`=-777.759 WHERE `spawn2_id`=40633;
+UPDATE `zone_state_spawns` SET `x`=134.000, `y`=-807.000 WHERE `spawn2_id`=40639;
+UPDATE `zone_state_spawns` SET `x`=-15.096, `y`=-775.519 WHERE `spawn2_id`=2141087;
+UPDATE `zone_state_spawns` SET `x`=-34.218, `y`=-776.490 WHERE `spawn2_id`=2141202;
+UPDATE `zone_state_spawns` SET `x`=-4.131, `y`=-776.494 WHERE `spawn2_id`=2141204;
+UPDATE `zone_state_spawns` SET `x`=43.486, `y`=-683.006 WHERE `spawn2_id`=2141246;
+UPDATE `zone_state_spawns` SET `x`=40.000, `y`=-686.000 WHERE `spawn2_id`=2141247;
+UPDATE `zone_state_spawns` SET `x`=-176.626, `y`=-764.520 WHERE `spawn2_id`=2141584;
+UPDATE `zone_state_spawns` SET `x`=-225.855, `y`=-764.518 WHERE `spawn2_id`=2141593;
+UPDATE `zone_state_spawns` SET `x`=140.062, `y`=-588.490 WHERE `spawn2_id`=2141650;
+UPDATE `zone_state_spawns` SET `x`=318.750, `y`=22.000 WHERE `spawn2_id`=3388070;
+UPDATE `zone_state_spawns` SET `x`=-261.000, `y`=160.000 WHERE `spawn2_id`=3390001;
+UPDATE `zone_state_spawns` SET `x`=-241.000, `y`=161.000 WHERE `spawn2_id`=3390002;
+UPDATE `zone_state_spawns` SET `x`=-241.000, `y`=177.000 WHERE `spawn2_id`=3390003;
+UPDATE `zone_state_spawns` SET `x`=-241.000, `y`=186.000 WHERE `spawn2_id`=3390004;
+UPDATE `zone_state_spawns` SET `x`=-240.500, `y`=195.000 WHERE `spawn2_id`=3390005;
+UPDATE `zone_state_spawns` SET `x`=-294.143, `y`=159.596 WHERE `spawn2_id`=3390007;
+UPDATE `zone_state_spawns` SET `x`=-241.454, `y`=214.006 WHERE `spawn2_id`=3390008;
+UPDATE `zone_state_spawns` SET `x`=-241.000, `y`=206.000 WHERE `spawn2_id`=3390009;
+UPDATE `zone_state_spawns` SET `x`=-281.000, `y`=214.000 WHERE `spawn2_id`=3390013;
+UPDATE `zone_state_spawns` SET `x`=-260.218, `y`=214.510 WHERE `spawn2_id`=3390014;
+UPDATE `zone_state_spawns` SET `x`=-290.000, `y`=214.000 WHERE `spawn2_id`=3390015;
+UPDATE `zone_state_spawns` SET `x`=-294.008, `y`=203.826 WHERE `spawn2_id`=3390016;
+UPDATE `zone_state_spawns` SET `x`=65.500, `y`=-786.000 WHERE `spawn2_id`=1520022986;
+
+-- Verification (expected: 24 rows on target x/y).
+SELECT 'v593_bazaar_npc_wall_clearance' AS k,
+  (SELECT COUNT(*) FROM `spawn2` WHERE (`id`=40633 AND ABS(`x`-(100.804))<0.01 AND ABS(`y`-(-777.759))<0.01) OR (`id`=40639 AND ABS(`x`-(134.000))<0.01 AND ABS(`y`-(-807.000))<0.01) OR (`id`=2141087 AND ABS(`x`-(-15.096))<0.01 AND ABS(`y`-(-775.519))<0.01) OR (`id`=2141202 AND ABS(`x`-(-34.218))<0.01 AND ABS(`y`-(-776.490))<0.01) OR (`id`=2141204 AND ABS(`x`-(-4.131))<0.01 AND ABS(`y`-(-776.494))<0.01) OR (`id`=2141246 AND ABS(`x`-(43.486))<0.01 AND ABS(`y`-(-683.006))<0.01) OR (`id`=2141247 AND ABS(`x`-(40.000))<0.01 AND ABS(`y`-(-686.000))<0.01) OR (`id`=2141584 AND ABS(`x`-(-176.626))<0.01 AND ABS(`y`-(-764.520))<0.01) OR (`id`=2141593 AND ABS(`x`-(-225.855))<0.01 AND ABS(`y`-(-764.518))<0.01) OR (`id`=2141650 AND ABS(`x`-(140.062))<0.01 AND ABS(`y`-(-588.490))<0.01) OR (`id`=3388070 AND ABS(`x`-(318.750))<0.01 AND ABS(`y`-(22.000))<0.01) OR (`id`=3390001 AND ABS(`x`-(-261.000))<0.01 AND ABS(`y`-(160.000))<0.01) OR (`id`=3390002 AND ABS(`x`-(-241.000))<0.01 AND ABS(`y`-(161.000))<0.01) OR (`id`=3390003 AND ABS(`x`-(-241.000))<0.01 AND ABS(`y`-(177.000))<0.01) OR (`id`=3390004 AND ABS(`x`-(-241.000))<0.01 AND ABS(`y`-(186.000))<0.01) OR (`id`=3390005 AND ABS(`x`-(-240.500))<0.01 AND ABS(`y`-(195.000))<0.01) OR (`id`=3390007 AND ABS(`x`-(-294.143))<0.01 AND ABS(`y`-(159.596))<0.01) OR (`id`=3390008 AND ABS(`x`-(-241.454))<0.01 AND ABS(`y`-(214.006))<0.01) OR (`id`=3390009 AND ABS(`x`-(-241.000))<0.01 AND ABS(`y`-(206.000))<0.01) OR (`id`=3390013 AND ABS(`x`-(-281.000))<0.01 AND ABS(`y`-(214.000))<0.01) OR (`id`=3390014 AND ABS(`x`-(-260.218))<0.01 AND ABS(`y`-(214.510))<0.01) OR (`id`=3390015 AND ABS(`x`-(-290.000))<0.01 AND ABS(`y`-(214.000))<0.01) OR (`id`=3390016 AND ABS(`x`-(-294.008))<0.01 AND ABS(`y`-(203.826))<0.01) OR (`id`=1520022986 AND ABS(`x`-(65.500))<0.01 AND ABS(`y`-(-786.000))<0.01)) AS spawn_rows;
+)NMS593_A";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -75825,6 +75923,20 @@ ManifestEntry{
 	.condition = "not_empty",
 	.match = "",
 	.sql = kEpic15NpcGroundZV592,
+	.content_schema_update = false,
+},
+// ------------------------------------------------------------------
+// v593 (2026-12-21) -- Bazaar (old-school layout, zone 151 v0) NPC wall
+// clearance: 24 wall-hugging spawns nudged out to 0.5*size + 1.5 units
+// of wall clearance on the live bazaar.map floor; state rows synced.
+// ------------------------------------------------------------------
+ManifestEntry{
+	.version = 593,
+	.description = "20261221_bazaar_npc_wall_clearance_v593",
+	.check = "SELECT 1 FROM `spawn2` WHERE (`id`=40633 AND (ABS(`x`-(100.804))>0.01 OR ABS(`y`-(-777.759))>0.01)) OR (`id`=40639 AND (ABS(`x`-(134.000))>0.01 OR ABS(`y`-(-807.000))>0.01)) OR (`id`=2141087 AND (ABS(`x`-(-15.096))>0.01 OR ABS(`y`-(-775.519))>0.01)) OR (`id`=2141202 AND (ABS(`x`-(-34.218))>0.01 OR ABS(`y`-(-776.490))>0.01)) OR (`id`=2141204 AND (ABS(`x`-(-4.131))>0.01 OR ABS(`y`-(-776.494))>0.01)) OR (`id`=2141246 AND (ABS(`x`-(43.486))>0.01 OR ABS(`y`-(-683.006))>0.01)) OR (`id`=2141247 AND (ABS(`x`-(40.000))>0.01 OR ABS(`y`-(-686.000))>0.01)) OR (`id`=2141584 AND (ABS(`x`-(-176.626))>0.01 OR ABS(`y`-(-764.520))>0.01)) OR (`id`=2141593 AND (ABS(`x`-(-225.855))>0.01 OR ABS(`y`-(-764.518))>0.01)) OR (`id`=2141650 AND (ABS(`x`-(140.062))>0.01 OR ABS(`y`-(-588.490))>0.01)) OR (`id`=3388070 AND (ABS(`x`-(318.750))>0.01 OR ABS(`y`-(22.000))>0.01)) OR (`id`=3390001 AND (ABS(`x`-(-261.000))>0.01 OR ABS(`y`-(160.000))>0.01)) OR (`id`=3390002 AND (ABS(`x`-(-241.000))>0.01 OR ABS(`y`-(161.000))>0.01)) OR (`id`=3390003 AND (ABS(`x`-(-241.000))>0.01 OR ABS(`y`-(177.000))>0.01)) OR (`id`=3390004 AND (ABS(`x`-(-241.000))>0.01 OR ABS(`y`-(186.000))>0.01)) OR (`id`=3390005 AND (ABS(`x`-(-240.500))>0.01 OR ABS(`y`-(195.000))>0.01)) OR (`id`=3390007 AND (ABS(`x`-(-294.143))>0.01 OR ABS(`y`-(159.596))>0.01)) OR (`id`=3390008 AND (ABS(`x`-(-241.454))>0.01 OR ABS(`y`-(214.006))>0.01)) OR (`id`=3390009 AND (ABS(`x`-(-241.000))>0.01 OR ABS(`y`-(206.000))>0.01)) OR (`id`=3390013 AND (ABS(`x`-(-281.000))>0.01 OR ABS(`y`-(214.000))>0.01)) OR (`id`=3390014 AND (ABS(`x`-(-260.218))>0.01 OR ABS(`y`-(214.510))>0.01)) OR (`id`=3390015 AND (ABS(`x`-(-290.000))>0.01 OR ABS(`y`-(214.000))>0.01)) OR (`id`=3390016 AND (ABS(`x`-(-294.008))>0.01 OR ABS(`y`-(203.826))>0.01)) OR (`id`=1520022986 AND (ABS(`x`-(65.500))>0.01 OR ABS(`y`-(-786.000))>0.01)) UNION ALL SELECT 1 FROM `zone_state_spawns` WHERE (`spawn2_id`=40633 AND (ABS(`x`-(100.804))>0.01 OR ABS(`y`-(-777.759))>0.01)) OR (`spawn2_id`=40639 AND (ABS(`x`-(134.000))>0.01 OR ABS(`y`-(-807.000))>0.01)) OR (`spawn2_id`=2141087 AND (ABS(`x`-(-15.096))>0.01 OR ABS(`y`-(-775.519))>0.01)) OR (`spawn2_id`=2141202 AND (ABS(`x`-(-34.218))>0.01 OR ABS(`y`-(-776.490))>0.01)) OR (`spawn2_id`=2141204 AND (ABS(`x`-(-4.131))>0.01 OR ABS(`y`-(-776.494))>0.01)) OR (`spawn2_id`=2141246 AND (ABS(`x`-(43.486))>0.01 OR ABS(`y`-(-683.006))>0.01)) OR (`spawn2_id`=2141247 AND (ABS(`x`-(40.000))>0.01 OR ABS(`y`-(-686.000))>0.01)) OR (`spawn2_id`=2141584 AND (ABS(`x`-(-176.626))>0.01 OR ABS(`y`-(-764.520))>0.01)) OR (`spawn2_id`=2141593 AND (ABS(`x`-(-225.855))>0.01 OR ABS(`y`-(-764.518))>0.01)) OR (`spawn2_id`=2141650 AND (ABS(`x`-(140.062))>0.01 OR ABS(`y`-(-588.490))>0.01)) OR (`spawn2_id`=3388070 AND (ABS(`x`-(318.750))>0.01 OR ABS(`y`-(22.000))>0.01)) OR (`spawn2_id`=3390001 AND (ABS(`x`-(-261.000))>0.01 OR ABS(`y`-(160.000))>0.01)) OR (`spawn2_id`=3390002 AND (ABS(`x`-(-241.000))>0.01 OR ABS(`y`-(161.000))>0.01)) OR (`spawn2_id`=3390003 AND (ABS(`x`-(-241.000))>0.01 OR ABS(`y`-(177.000))>0.01)) OR (`spawn2_id`=3390004 AND (ABS(`x`-(-241.000))>0.01 OR ABS(`y`-(186.000))>0.01)) OR (`spawn2_id`=3390005 AND (ABS(`x`-(-240.500))>0.01 OR ABS(`y`-(195.000))>0.01)) OR (`spawn2_id`=3390007 AND (ABS(`x`-(-294.143))>0.01 OR ABS(`y`-(159.596))>0.01)) OR (`spawn2_id`=3390008 AND (ABS(`x`-(-241.454))>0.01 OR ABS(`y`-(214.006))>0.01)) OR (`spawn2_id`=3390009 AND (ABS(`x`-(-241.000))>0.01 OR ABS(`y`-(206.000))>0.01)) OR (`spawn2_id`=3390013 AND (ABS(`x`-(-281.000))>0.01 OR ABS(`y`-(214.000))>0.01)) OR (`spawn2_id`=3390014 AND (ABS(`x`-(-260.218))>0.01 OR ABS(`y`-(214.510))>0.01)) OR (`spawn2_id`=3390015 AND (ABS(`x`-(-290.000))>0.01 OR ABS(`y`-(214.000))>0.01)) OR (`spawn2_id`=3390016 AND (ABS(`x`-(-294.008))>0.01 OR ABS(`y`-(203.826))>0.01)) OR (`spawn2_id`=1520022986 AND (ABS(`x`-(65.500))>0.01 OR ABS(`y`-(-786.000))>0.01)) LIMIT 1",
+	.condition = "not_empty",
+	.match = "",
+	.sql = kBazaarNpcWallClearanceV593,
 	.content_schema_update = false,
 },
 };
