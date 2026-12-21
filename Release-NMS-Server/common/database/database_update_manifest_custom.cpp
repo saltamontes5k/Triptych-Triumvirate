@@ -4353,6 +4353,29 @@ SELECT 'v590_innoruuk_flame_platform' AS k,
   (SELECT COUNT(*) FROM `spawn2` WHERE `pathgrid`=1520001060) AS grid_refs;
 )NMS590_A";
 
+// ------------------------------------------------------------------
+// v591 (2026-12-21) -- Rogue Epic 1.5: attach lootdrop 24002 (Festering
+// Heart of Rage, item 20909, 100%) to Renux Herkanor's loottable 887.
+// The lootdrop existed with no loottable referencing it, so the 1.5 step
+// could never drop its item. Twin: utils/sql/20261221_rogue_epic15_festering_heart_v591.sql.
+// ------------------------------------------------------------------
+static const std::string kRogueEpic15FesteringHeartV591 = R"NMS591_A(
+-- v591 (2026-12-21) -- Rogue Epic 1.5: Renux Herkanor (loottable 887) drops the
+-- Festering Heart of Rage (20909), needed for the Pulsating Blue Metal Sphere.
+-- lootdrop 24002 held the item at 100% but no loottable referenced the drop.
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v591.
+
+INSERT IGNORE INTO `loottable_entries`
+  (`loottable_id`,`lootdrop_id`,`multiplier`,`droplimit`,`mindrop`,`probability`)
+VALUES (887, 24002, 1, 1, 1, 100);
+
+-- Verification (expected: 1).
+SELECT 'v591_rogue_epic15_festering_heart' AS k,
+  (SELECT COUNT(*) FROM `loottable_entries`
+    WHERE `loottable_id`=887 AND `lootdrop_id`=24002 AND `probability`=100) AS renux_drop;
+)NMS591_A";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -75721,6 +75744,19 @@ ManifestEntry{
 	.condition = "not_empty",
 	.match = "",
 	.sql = kBlessingInnoruukFlamePlatformV590,
+	.content_schema_update = false,
+},
+// ------------------------------------------------------------------
+// v591 (2026-12-21) -- Rogue Epic 1.5: Renux Herkanor's loottable 887
+// gains lootdrop 24002 (Festering Heart of Rage, item 20909).
+// ------------------------------------------------------------------
+ManifestEntry{
+	.version = 591,
+	.description = "20261221_rogue_epic15_festering_heart_v591",
+	.check = "SELECT 1 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `loottable_entries` WHERE `loottable_id`=887 AND `lootdrop_id`=24002 AND `multiplier`=1 AND `droplimit`=1 AND `mindrop`=1 AND `probability`=100)",
+	.condition = "not_empty",
+	.match = "",
+	.sql = kRogueEpic15FesteringHeartV591,
 	.content_schema_update = false,
 },
 };
