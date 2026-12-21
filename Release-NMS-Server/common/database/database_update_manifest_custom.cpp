@@ -4303,6 +4303,56 @@ SELECT 'v589_innoruuk_rondor_oot' AS k,
      WHERE s2.id=3390280 AND (zss.x<>s2.x OR zss.y<>s2.y OR zss.z<>s2.z OR zss.grid<>s2.pathgrid OR zss.current_waypoint<>0)) AS stale_state;
 )NMS589_A";
 
+// ------------------------------------------------------------------
+// v590 (2026-12-20) -- Blessing of the Gods: Favor of Innoruuk task 700145.
+// v585 moved the Flame off the real green-fire platform to an unrelated aviak
+// spawn anchor and the enraged guard with it. Alla 4828's /loc 2485,994 is
+// Y,X -> server 994,2485 (the aviak camp around the green fire, z 110.88).
+// Restore the Flame there and the enraged guard to 1030,2520; clear the
+// guard's old 1520001060 wander grid and sync zone_state_spawns.
+// Twin: utils/sql/20261220_blessing_innoruuk_flame_platform_v590.sql.
+// ------------------------------------------------------------------
+static const std::string kBlessingInnoruukFlamePlatformV590 = R"NMS590_A(
+-- v590 (2026-12-20) -- Blessing of the Gods: Favor of Innoruuk task 700145.
+--
+-- v585 relocated Innoruuk's Flame (spawn2 3390281) and the task's
+-- an enraged aviak guard (spawn2 3390282) to unrelated aviak spawn anchors
+-- at 2458.43,2478.56 and 2451.15,2329.70. Allakhazam 4828's /loc 2485,994
+-- is Y,X -> server X 994, Y 2485: the aviak camp around the visible green
+-- fire (spawn2 groups 7115-7117 at z 110.879997). Move the Flame back to
+-- 994,2485,110.879997 and the enraged guard to the converted original
+-- 1030,2520,110.879997, clearing the guard's old 1520001060 wander grid.
+-- Sync any saved zone_state_spawns rows (their stored location takes
+-- precedence over spawn2 at resume). The now-unused 1520001060 grid rows
+-- are left in place.
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v590.
+
+UPDATE `spawn2`
+   SET `x`=994, `y`=2485, `z`=110.879997, `pathgrid`=0
+ WHERE `id`=3390281 AND `zone`='lakerathe' AND `version`=0;
+
+UPDATE `spawn2`
+   SET `x`=1030, `y`=2520, `z`=110.879997, `pathgrid`=0
+ WHERE `id`=3390282 AND `zone`='lakerathe' AND `version`=0;
+
+UPDATE `zone_state_spawns`
+   SET `x`=994, `y`=2485, `z`=110.879997, `grid`=0, `current_waypoint`=0
+ WHERE `spawn2_id`=3390281 AND `zone_id`=51;
+
+UPDATE `zone_state_spawns`
+   SET `x`=1030, `y`=2520, `z`=110.879997, `grid`=0, `current_waypoint`=0
+ WHERE `spawn2_id`=3390282 AND `zone_id`=51;
+
+-- Verification (expected: 2, 2, 0).
+SELECT 'v590_innoruuk_flame_platform' AS k,
+  (SELECT COUNT(*) FROM `spawn2` WHERE (`id`=3390281 AND ABS(`x`-994)<0.01 AND ABS(`y`-2485)<0.01 AND ABS(`z`-110.879997)<0.01 AND `pathgrid`=0)
+                                  OR (`id`=3390282 AND ABS(`x`-1030)<0.01 AND ABS(`y`-2520)<0.01 AND ABS(`z`-110.879997)<0.01 AND `pathgrid`=0)) AS spawn2_rows,
+  (SELECT COUNT(*) FROM `zone_state_spawns` WHERE (`spawn2_id`=3390281 AND ABS(`x`-994)<0.01 AND ABS(`y`-2485)<0.01 AND ABS(`z`-110.879997)<0.01 AND `grid`=0 AND `current_waypoint`=0)
+                                               OR (`spawn2_id`=3390282 AND ABS(`x`-1030)<0.01 AND ABS(`y`-2520)<0.01 AND ABS(`z`-110.879997)<0.01 AND `grid`=0 AND `current_waypoint`=0)) AS state_rows,
+  (SELECT COUNT(*) FROM `spawn2` WHERE `pathgrid`=1520001060) AS grid_refs;
+)NMS590_A";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -75658,6 +75708,19 @@ ManifestEntry{
 	.condition = "not_empty",
 	.match = "",
 	.sql = kBlessingInnoruukRondorOotV589,
+	.content_schema_update = false,
+},
+// ------------------------------------------------------------------
+// v590 (2026-12-20) -- Favor of Innoruuk: v585 misplaced the Flame and the
+// enraged aviak guard; v590 puts them back on the real green-flame platform.
+// ------------------------------------------------------------------
+ManifestEntry{
+	.version = 590,
+	.description = "20261220_blessing_innoruuk_flame_platform_v590",
+	.check = "SELECT 1 FROM `spawn2` WHERE `id`=3390281 AND (`zone`<>'lakerathe' OR `version`<>0 OR ABS(`x`-994)>0.01 OR ABS(`y`-2485)>0.01 OR ABS(`z`-110.879997)>0.01 OR `pathgrid`<>0) UNION ALL SELECT 1 FROM `spawn2` WHERE `id`=3390282 AND (`zone`<>'lakerathe' OR `version`<>0 OR ABS(`x`-1030)>0.01 OR ABS(`y`-2520)>0.01 OR ABS(`z`-110.879997)>0.01 OR `pathgrid`<>0) UNION ALL SELECT 1 FROM `zone_state_spawns` WHERE `spawn2_id`=3390281 AND (ABS(`x`-994)>0.01 OR ABS(`y`-2485)>0.01 OR ABS(`z`-110.879997)>0.01 OR `grid`<>0 OR `current_waypoint`<>0) UNION ALL SELECT 1 FROM `zone_state_spawns` WHERE `spawn2_id`=3390282 AND (ABS(`x`-1030)>0.01 OR ABS(`y`-2520)>0.01 OR ABS(`z`-110.879997)>0.01 OR `grid`<>0 OR `current_waypoint`<>0)",
+	.condition = "not_empty",
+	.match = "",
+	.sql = kBlessingInnoruukFlamePlatformV590,
 	.content_schema_update = false,
 },
 };
