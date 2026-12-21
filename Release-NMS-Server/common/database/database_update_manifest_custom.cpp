@@ -4184,6 +4184,60 @@ SELECT 'v587_blessing_prexus_quest_fish_chance' AS k,
      AND `chance` = 3) AS blessed_chance3;
 )NMS587_A";
 
+// ------------------------------------------------------------------
+// v588 (2026-12-20) -- Favor of Prexus task 700172 (blessing tree 209):
+// move the two blessed catches out of the underwater zones. The
+// 15 lb. Saltwater Tuna (activity 6, item 976235) goes from the Abysmal
+// Sea (279) to Natimbi (280); the Kedge Grunion (activity 7, item 976236)
+// goes from Kedge Keep (64) to The Twilight Sea (170).
+// Twin: utils/sql/20261220_blessing_prexus_move_fish_zones_v588.sql.
+// ------------------------------------------------------------------
+static const std::string kBlessingPrexusFishZonesV588 = R"NMS588_A(
+-- v588 (2026-12-20) -- Blessing of the Gods: Favor of Prexus task 700172
+-- (blessing tree 209).
+--
+-- Players cannot find a spot that lets them fish in the Abysmal Sea (279) or
+-- Kedge Keep (64): both are underwater zones and Client::CanFish's water-map
+-- scan does not find a reachable fishing spot in them. Move the two blessed
+-- catches to known fishable waters instead:
+--   * Blessed 15 lb. Saltwater Tuna (activity 6, item 976235):
+--       Abysmal Sea (279) -> Natimbi (280)
+--   * Blessed Kedge Grunion (activity 7, item 976236):
+--       Kedge Keep (64) -> The Twilight Sea (170)
+-- The item names stay the same; only the activity zone filter, its wording
+-- and the fishing row move with the catch.
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v588.
+UPDATE `task_activities`
+   SET `zones` = '280',
+       `description_override` = 'Fish up a Blessed 15 lb. Saltwater Tuna in Natimbi. Only the Blessed catch counts.'
+ WHERE `taskid` = 700172 AND `activityid` = 6 AND `zones` = '279';
+
+UPDATE `task_activities`
+   SET `zones` = '170',
+       `description_override` = 'Fish up a Blessed Kedge Grunion in the Twilight Sea. Only the Blessed catch counts.'
+ WHERE `taskid` = 700172 AND `activityid` = 7 AND `zones` = '64';
+
+UPDATE `fishing`
+   SET `zoneid` = 280
+ WHERE `zoneid` = 279 AND `Itemid` = 976235;
+
+UPDATE `fishing`
+   SET `zoneid` = 170
+ WHERE `zoneid` = 64 AND `Itemid` = 976236;
+
+-- Verification (expected: 1, 1, 1, 1, 0, 0).
+SELECT 'v588_blessing_prexus_fish_zones' AS k,
+  (SELECT COUNT(*) FROM `task_activities` WHERE `taskid` = 700172 AND `activityid` = 6 AND `zones` = '280'
+     AND `description_override` = 'Fish up a Blessed 15 lb. Saltwater Tuna in Natimbi. Only the Blessed catch counts.') AS tuna_activity,
+  (SELECT COUNT(*) FROM `task_activities` WHERE `taskid` = 700172 AND `activityid` = 7 AND `zones` = '170'
+     AND `description_override` = 'Fish up a Blessed Kedge Grunion in the Twilight Sea. Only the Blessed catch counts.') AS grunion_activity,
+  (SELECT COUNT(*) FROM `fishing` WHERE `Itemid` = 976235 AND `zoneid` = 280 AND `chance` = 3) AS tuna_fishing,
+  (SELECT COUNT(*) FROM `fishing` WHERE `Itemid` = 976236 AND `zoneid` = 170 AND `chance` = 3) AS grunion_fishing,
+  (SELECT COUNT(*) FROM `fishing` WHERE `Itemid` = 976235 AND `zoneid` <> 280) AS tuna_left_behind,
+  (SELECT COUNT(*) FROM `fishing` WHERE `Itemid` = 976236 AND `zoneid` <> 170) AS grunion_left_behind;
+)NMS588_A";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -75512,6 +75566,19 @@ ManifestEntry{
 	.condition = "not_empty",
 	.match = "",
 	.sql = kBlessingPrexusQuestFishChanceV587,
+	.content_schema_update = false,
+},
+// ------------------------------------------------------------------
+// v588 (2026-12-20) -- Favor of Prexus: move the tuna and grunion fishing
+// activities and fishing rows to Natimbi and The Twilight Sea.
+// ------------------------------------------------------------------
+ManifestEntry{
+	.version = 588,
+	.description = "20261220_blessing_prexus_move_fish_zones_v588",
+	.check = "(SELECT 1 FROM `task_activities` WHERE `taskid`=700172 AND ((`activityid`=6 AND (`zones`<>'280' OR `description_override`<>'Fish up a Blessed 15 lb. Saltwater Tuna in Natimbi. Only the Blessed catch counts.')) OR (`activityid`=7 AND (`zones`<>'170' OR `description_override`<>'Fish up a Blessed Kedge Grunion in the Twilight Sea. Only the Blessed catch counts.')))) UNION ALL (SELECT 1 FROM `fishing` WHERE (`Itemid`=976235 AND `zoneid`<>280) OR (`Itemid`=976236 AND `zoneid`<>170)) UNION ALL (SELECT 1 FROM DUAL WHERE (SELECT COUNT(*) FROM `task_activities` WHERE `taskid`=700172 AND ((`activityid`=6 AND `zones`='280') OR (`activityid`=7 AND `zones`='170'))) <> 2) UNION ALL (SELECT 1 FROM DUAL WHERE (SELECT COUNT(*) FROM `fishing` WHERE (`Itemid`=976235 AND `zoneid`=280) OR (`Itemid`=976236 AND `zoneid`=170)) <> 2)",
+	.condition = "not_empty",
+	.match = "",
+	.sql = kBlessingPrexusFishZonesV588,
 	.content_schema_update = false,
 },
 };
