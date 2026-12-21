@@ -122,7 +122,11 @@ sub EVENT_SAY {
 
         # The Bazaar: the keeper of the faithful.
         if (plugin::BlessingIsAgnostic($deity)) {
-            plugin::Whisper("You walk alone, $name, and yours is the harder road -- the unaligned have no royal path to devotion. The Tranquil Keeper, by the Plane of Knowledge portal stones in the Plane of Tranquility, binds your cause and takes your blank idol. And know this: Rank II will demand the favor of ALL SIXTEEN gods. Every avatar. Every quest. No exceptions.");
+            if ($rank >= 2) {
+                plugin::Whisper("Your devotion -- " . plugin::BlessingDevotionTitle($client) . " -- burns at Rank $rank. Show me your [$status_link]? The next rank may be [$advance_link], if you would rather not wait on the gods.");
+            } else {
+                plugin::Whisper("You walk alone, $name, and yours is the harder road -- the unaligned have no royal path to devotion. The Tranquil Keeper, by the Plane of Knowledge portal stones in the Plane of Tranquility, binds your cause and takes your blank idol. And know this: Rank II will demand the favor of ALL SIXTEEN gods. Every avatar. Every quest. No exceptions.");
+            }
             return;
         }
         if ($rank >= 2) {

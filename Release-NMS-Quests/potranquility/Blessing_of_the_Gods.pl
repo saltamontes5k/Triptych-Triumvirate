@@ -101,7 +101,7 @@ sub EVENT_SAY {
                 if (!plugin::BlessingCause($client)) {
                     plugin::Whisper("You walk alone, $name, yet even the unaligned may be devoted. Name your [$cause_link] and I will bind your path. But hear me: the unaligned have no royal road -- you will earn every inch of it.");
                 } elsif ($rank >= 2) {
-                    plugin::Whisper("Your devotion -- " . plugin::BlessingDevotionTitle($client) . " -- burns at Rank $rank. Show me your [$status_link]?");
+                    plugin::Whisper("Your devotion -- " . plugin::BlessingDevotionTitle($client) . " -- burns at Rank $rank. Show me your [$status_link]? The next rank may be [$advance_link], if you would rather not wait on the gods.");
                 } elsif ($rank >= 1) {
                     plugin::Whisper("Your devotion is bound, $name. Rank II demands the favor of ALL SIXTEEN gods -- every avatar, every quest, no exceptions. Show me your [$status_link]?");
                 } elsif ($client->IsTaskActive($task)) {
