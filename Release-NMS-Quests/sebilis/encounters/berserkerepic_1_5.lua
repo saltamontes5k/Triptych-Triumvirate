@@ -5,7 +5,7 @@ function Juggernaut_Death(e)
      local clist = eq.get_entity_list():GetClientList();
      if ( clist ~= nil ) then
 		 for currclient in clist.entries do
-			if(currclient:HasClassID(16)) then			
+			if(currclient:HasClassID(Class.BERSERKER)) then
 				local qglobals = eq.get_qglobals(currclient);
 				if(qglobals["berserk_epic"] == "3" and qglobals["berserker_seb"] == nil) then				
 					eq.spawn2(89194, 0, 0, -225.93, -1556.52, -173.84, 320); -- needs_heading_validation
@@ -40,8 +40,8 @@ function Protector_Timer(e)
 			e.self:ForeachHateList(
 				function(ent, hate, damage, frenzy)
 					if(ent:IsClient()) then
-						if(ent:CastToMob():GetClass()==16 and damage > 0) then --berserker
-							local currclient=ent:CastToClient();
+						local currclient = ent:CastToClient();
+						if(currclient and currclient:HasClassID(Class.BERSERKER) and damage > 0) then --berserker
 							if(math.random(3)==1) then 
 								if(currclient:GetItemIDAt(Slot.Primary) % 1000000 ==16779) then
 									eq.target_global("berserk_epic_test17759", "1", "F", 0,currclient:CharacterID(),0);
@@ -122,8 +122,8 @@ function Protector_Death(e)
 	e.self:ForeachHateList(
 		function(ent, hate, damage, frenzy)
 			if(ent:IsClient()) then
-				if(ent:CastToMob():GetClass()==16 and damage > 0) then --berserker
-					local currclient=ent:CastToClient();
+				local currclient = ent:CastToClient();
+				if(currclient and currclient:HasClassID(Class.BERSERKER) and damage > 0) then --berserker
 					if(currclient:HasItem(17833) and currclient:HasItem(17898) and currclient:HasItem(17399) and currclient:HasItem(18976)) then
 						currclient:Message(13,"Stepping back for a moment, you look over the axes that you have crafted. Two of them seem to be no more durable than any other axe you've seen, another is completely broken, yet the fourth catches your eye. The blade has nary a nick anywhere on it, the handle seemingly able to withstand immense amounts of punishment.");
 						eq.target_global("berserk_epic", "4", "F", 0,currclient:CharacterID(),0);

@@ -3,7 +3,7 @@ function event_spawn(e)
 end
 
 function event_enter(e)
-	if(e.other:Class() == "Druid") then
+	if(e.other:HasClass(Class.DRUID)) then
 		local qglobals = eq.get_qglobals(e.self,e.other);
 		if(qglobals["druid_epic"] == "10" and not eq.get_entity_list():IsMobSpawnedByNpcTypeID(302086)) then	
 			eq.spawn2(302086, 0, 0, 1051,-708.5,437,0); -- NPC: Tranlinor_the_Maimed

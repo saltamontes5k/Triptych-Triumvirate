@@ -21,7 +21,7 @@ function event_enter_zone(e)
 end
 
 function event_loot(e)
-	if(e.self:Class() == "Warrior" and e.item:GetID() == 60312) then -- Stone of Eternal Power: Northeast Eye
+	if(e.self:HasClass(Class.WARRIOR) and e.item:GetID() == 60312) then -- Stone of Eternal Power: Northeast Eye
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["warrior_epic"] == "10") then
 			if (qglobals["warr_epic_wos"] == nil ) then
@@ -31,7 +31,7 @@ function event_loot(e)
 		else
 			return 1;
 		end
-	elseif(e.self:Class() == "Wizard" and e.item:GetID() == 11445) then  --Fluxing Rod
+	elseif(e.self:HasClass(Class.WIZARD) and e.item:GetID() == 11445) then  --Fluxing Rod
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["wiz_epic"] == "1") then
 			if (qglobals["wiz_wos_chest"] == nil) then
@@ -41,14 +41,14 @@ function event_loot(e)
 		else
 			return 1;
 		end
-	elseif(e.self:Class() == "Paladin" and e.item:GetID() == 69971) then
+	elseif(e.self:HasClass(Class.PALADIN) and e.item:GetID() == 69971) then
 		local qglobals = eq.get_qglobals(e.self);
 		if (qglobals["paladin_epic"] == "6" and qglobals["paladin_epic_wos"] == nil ) then
 			eq.spawn2(283157,0,0,e.self:GetX(),e.self:GetY(),e.self:GetZ(),e.self:GetHeading()); -- #a chest (Epic 1.5)
 			eq.set_global("paladin_epic_wos","1",5,"F");
 		end
 		e.self:Message(MT.Gray,"As you hold the sword, your soul is tugged for a few seconds and then all four soulstones speak in unison, 'This sword is the key, this sword is the misery, this sword is the instrument that took us away, and this sword is what will set us free. Take this cursed sword to Irak Altil, for he will know how to end our pain.");	
-	elseif(e.self:Class() == "Cleric" and e.item:GetID() == 12433) then
+	elseif(e.self:HasClass(Class.CLERIC) and e.item:GetID() == 12433) then
 		local qglobals = eq.get_qglobals(e.self);
 		if (qglobals["cleric20_robedropped"] ~= nil) then
 			e.self:DelGlobal("cleric20_robedropped");
@@ -56,7 +56,7 @@ function event_loot(e)
 		else
 			return 1; -- loot fail
 		end
-	elseif(e.self:Class() == "Shaman" and e.item:GetID() == 57404) then
+	elseif(e.self:HasClass(Class.SHAMAN) and e.item:GetID() == 57404) then
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["shaman_epic"] == "12") then
 			if(qglobals["shaman_epic_wos"] == nil ) then
@@ -66,7 +66,7 @@ function event_loot(e)
 		else
 			return 1;
 		end
-	elseif(e.self:Class() == "Druid" and e.item:GetID() == 62872) then
+	elseif(e.self:HasClass(Class.DRUID) and e.item:GetID() == 62872) then
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["druid_epic"] == "10") then
 			if(qglobals["druid_epic_wos"] == nil ) then
@@ -76,7 +76,7 @@ function event_loot(e)
 		else
 			return 1;
 		end
-	elseif(e.self:Class() == "Ranger" and e.item:GetID() == 76999) then
+	elseif(e.self:HasClass(Class.RANGER) and e.item:GetID() == 76999) then
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["ranger_epic"] == "8") then
 			if(qglobals["rng_wos_chest"] == nil ) then
@@ -86,7 +86,7 @@ function event_loot(e)
 		else
 			return 1;
 		end			
-	elseif(e.self:Class() == "Enchanter" and e.item:GetID() == 57919) then
+	elseif(e.self:HasClass(Class.ENCHANTER) and e.item:GetID() == 57919) then
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["ench_epic"] == "9") then
 			if(qglobals["ench_wos_chest"] == nil ) then

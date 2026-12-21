@@ -1,5 +1,5 @@
 function event_killed_merit(e)
-    if (e.self:GetSpawnPointY() > 250 and e.other:Class() == "Cleric") then
+    if (e.self:GetSpawnPointY() > 250 and e.other:HasClass(Class.CLERIC)) then
         local qglobals = eq.get_qglobals(e.other);
         -- we are flagged to spawn the event and we haven't already spawned one
         if (qglobals["cleric20_darkdisciples"] ~= nil and qglobals[e.self:GetID() .. "_darkdisciple"] == nil and qglobals["cleric20_robedropped"] == nil) then

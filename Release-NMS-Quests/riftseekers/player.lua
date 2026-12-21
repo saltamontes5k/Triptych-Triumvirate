@@ -14,7 +14,7 @@ end
 
 
 function event_loot(e)
-	if(e.self:Class() == "Ranger" and e.item:GetID() == 11427) then
+	if(e.self:HasClass(Class.RANGER) and e.item:GetID() == 11427) then
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["ranger_epic"] == "8") then
 			if(qglobals["rng_rss_chest"] == nil ) then

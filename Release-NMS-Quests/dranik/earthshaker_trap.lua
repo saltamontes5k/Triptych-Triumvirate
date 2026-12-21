@@ -6,7 +6,7 @@ end
 
 function event_enter(e)
 	--e.other:Message(MT.Yellow,"The gr");
-	if(e.other:Class() == "Druid") then
+	if(e.other:HasClass(Class.DRUID)) then
 		local qglobals = eq.get_qglobals(e.other);
 		if (qglobals["druid_epic"] == "7" and qglobals["druid_epic_dranik"] == nil and not eq.get_entity_list():IsMobSpawnedByNpcTypeID(336214)) then
 			e.other:Message(MT.Yellow,"The ground shakes violently and a deep thudding sound rolls across the land");
@@ -18,7 +18,7 @@ function event_enter(e)
 end
 
 function event_timer(e)
-	if (e.timer=="ranger_epic_depop") then
+	if (e.timer=="druid_epic_depop") then
 		eq.stop_timer("ranger_epic_depop");
 		eq.depop_all(336214); 
 	end

@@ -3,7 +3,7 @@ function event_spawn(e)
 end
 
 function event_enter(e)
-	if(e.other:Class() == "Ranger") then
+	if(e.other:HasClass(Class.RANGER)) then
 		local qglobals = eq.get_qglobals(e.self,e.other);
 		if(qglobals["ranger_epic"] == "6" and not eq.get_entity_list():IsMobSpawnedByNpcTypeID(300069) and e.other:HasItem(62628)) then
 			e.other:Message(MT.Yellow,"Your Heated Loadstone gets warm for a moment.");
