@@ -4,21 +4,14 @@ local epic_disabled = false; -- re-enabled 2026-12-21 (1.5 pass) -- Disabling fo
 function event_say(e)
 	if not epic_disabled then
 		if e.other:HasClass(Class.MONK) then
-			local data_bucket = ("Epic-Monk-"..e.other:CharacterID());
-			if eq.get_data(data_bucket) ~= "" then -- Has Started
-				local temp = eq.get_data(data_bucket);
-				s = eq.split(temp, ',');
+			local qglobals = eq.get_qglobals(e.other);
 
-				local epic_pre_onefive	= tonumber(s[1]);
-				local epic_onefive		= tonumber(s[2]);
-				local epic_two			= tonumber(s[3]);
-				local epic_twofive		= tonumber(s[4]);
-
-				if epic_onefive == 10 and e.message:findi("hail") then
+			if qglobals["monk_epic"] == "4" then
+				if e.message:findi("hail") then
 					e.other:Message(MT.NPCQuestSay, "Quigli says 'I have nothing for you unless say you have the [right price]. . .'");
-				elseif epic_onefive == 10 and e.message:findi("right") then
+				elseif e.message:findi("right") then
 					e.other:Message(MT.NPCQuestSay, "Quigli says 'I have just placed my 'ands on this 'ere book and I'd be willin to part with it for a mighty price else you could try and [defeat me crew].'");
-				elseif epic_onefive == 10 and e.message:findi("defeat") then
+				elseif e.message:findi("defeat") then
 					e.other:Message(MT.NPCQuestSay, "Quigli says 'Good. . .good. I 'aven't 'ad much change to stretch me arms in a while.'");
 					make_attackable(e.self, true);
 					eq.set_timer("adds", 5 * 1000); -- 5 Sec
