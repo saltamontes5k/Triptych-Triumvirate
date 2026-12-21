@@ -219,7 +219,7 @@ Note: the last hand-in consumes the Fiery Avenger - finish that separate quest (
 [Greater Faydark] Hail Guard Fayfear at 991,194 about activity in Crushbone.
 [Crushbone] Kill the Orc Messenger in the first-floor throne room and loot Orcish Battle Plans.
 [Steamfont Mountains] Give Bigilam Wantilans at -1695,480 a Mana Battery - Class Six for A Slain Vampire's Heart.
-[Northern Felwithe] (combine) Hand Galrun the bag with the pact, fangs, plans and heart; return with a 6-54 raid.
+[Northern Felwithe] (combine) Hand Galrun the bag with the pact, fangs, plans and heart; return with a 1-54 group/expedition (min set to 1 here; solo only bypasses as GM).
 [Mistmoore Catacombs] (RAID) Kill the fake Valdoon, then three Guardians, then Valdoon; loot Valdoon Kel`Novar's Heart.
 [Northern Felwithe] Give the heart to Galrun for a Token of Cleansing.
 [Natimbi] Hail Kemik Arulon at -910,-1615 for An Unfilled Set of Prayer Beads.
@@ -347,7 +347,7 @@ Note: the last hand-in consumes the Fiery Avenger - finish that separate quest (
 [Any zone] Combine the Wind-blessed Heartwood and Block of Purest Silver in a fletching kit (combine).
 @@ ranger|2.0|Aurora, the Heartwood Blade
 [Nedaria's Landing] Hail a Wayfarers Brotherhood Officer (+500,+1450).
-[Noble's Causeway] Fight Siflu (+240,+655) below 50% and say "What adventurers" for a Heated Loadstone.
+[Noble's Causeway] Fight Siflu (+240,+655) down to 15% HP and say "adventurers" for a Heated Loadstone.
 [Wall of Slaughter] With the Loadstone spawn a mangled muramite captain (-1115,+40); loot the Travelers Journal and Spirit Manacles.
 [Nedaria's Landing] Give the Travelers Journal to the Wayfarers Brotherhood Officer.
 [Torgiran Mines] Kill a crazed miner, delirious miner or broken Skull Bruiser for a Crooked Cage.
@@ -794,7 +794,7 @@ Gate: own Staff of the Four OR complete Talwyn's 1.5 pre-quest.
 [Citadel of Anguish] (RAID) Kill Warden Hanvar to spawn an Orb of Discordant Energy.
 [Citadel of Anguish] (RAID) Or kill Arch Magus Vangl, Overlord Mata Muram, or finish Jelvan's ring event.
 [Citadel of Anguish] Loot the Globe of Discordant Energy and take it to Talwyn Flamecaller.
-[Lavastorm] Say "What final tasks?" to Talwyn for two Broken Orbs of Discordant Energy.
+[Lavastorm] Give Talwyn Flamecaller the Globe of Discordant Energy; he splits it into two Broken Orbs of Discordant Energy. (The "What final tasks?" say checks wiz_epic, not wiz_epic20, and does nothing here.)
 [Dreadlands] (combine) Levitate up the northwest giant spire and combine a broken orb in a Spacial Distortion.
 [Mons Letalis] (combine) Combine the other broken orb in the Spacial Distortion atop the northwest spire.
 [Lavastorm] (combine) Remove augments, then give Talwyn both infused orbs and the Staff of Prismatic Power for Staff of Phenomenal Power.
