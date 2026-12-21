@@ -1,7 +1,7 @@
 	-- Cleric 1.5 Epic Quest // Harmony of the Soul // --Drogerin	
 -- items: 9591, 9945, 9948, 9597
 
-local epic_disabled = true;
+local epic_disabled = false; -- re-enabled 2026-12-21 (1.5 pass)
 
 function event_say(e)
 	if not epic_disabled then

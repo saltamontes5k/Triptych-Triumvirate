@@ -2,7 +2,7 @@
 -- also used in prequest
 -- items: 77608, 77612, 77613, 77600, 77601, 77602, 77604, 77605, 77606, 77607
 
-local epic_disabled = true;
+local epic_disabled = false; -- re-enabled 2026-12-21 (1.5 pass)
 
 function event_say(e)
     if not epic_disabled and e.other:HasClass(Class.BARD) then

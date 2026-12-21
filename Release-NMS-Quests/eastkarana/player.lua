@@ -1,7 +1,7 @@
 -- BeginFile: eastkarana\player.pl
 -- Quest file for East Karana: Paladin message during Necromancer Epic 1.5 (Soulwhisper)
 
-local epic_disabled = true; -- Disabling for omens (epics) cannot reference perl expansion vars from lua.
+local epic_disabled = false; -- re-enabled 2026-12-21 (1.5 pass) -- Disabling for omens (epics) cannot reference perl expansion vars from lua.
 
 function event_loot(e)
 	if not epic_disabled then

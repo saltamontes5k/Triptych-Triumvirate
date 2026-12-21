@@ -2,7 +2,7 @@
 --Warrior Epic 1.5 subquest. When a warrior on this part of the quest zones
 --in, Decaying Lord Galuk Drek will spawn with a 1 hour lockout
 
-local epic_disabled = true; -- Disabling for omens (epics) cannot reference perl expansion vars from lua.
+local epic_disabled = false; -- re-enabled 2026-12-21 (1.5 pass) -- Disabling for omens (epics) cannot reference perl expansion vars from lua.
 
 function event_enter_zone(e)
 	local qglobals = eq.get_qglobals(e.self);

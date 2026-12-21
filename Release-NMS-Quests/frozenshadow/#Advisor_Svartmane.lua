@@ -1,6 +1,6 @@
 -- items: 52964, 54289
 
-local epic_disabled = true;
+local epic_disabled = false; -- re-enabled 2026-12-21 (1.5 pass)
 
 function event_trade(e)
 	local item_lib = require("items");

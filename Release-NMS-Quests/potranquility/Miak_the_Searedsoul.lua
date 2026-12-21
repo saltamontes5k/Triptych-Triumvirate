@@ -1,7 +1,7 @@
 function event_say(e)
 	if e.message:findi("elemental essences") then
 		local qglobals = eq.get_qglobals(e.other)
-		local mape_epic_global = tonumber(qglobals["mage_epic"]) or 0
+		local mage_epic_global = tonumber(qglobals["mage_epic"]) or 0
 		if mage_epic_global == 6 then
 			e.self:Say("Ahh the eternal search for knowledge, both bane and blessing to mortals. So, you seek the Elemental Essence of Fire? I have heard very little of it in many years, although, come to think of it, I have heard rumors of a powerful elemental trapped in the personal forge of Tagrin. I suspect that might be a good place to begin your search at the very least, but you'll need to find someone there willing to speak with you. Good luck seeker.")
 			eq.set_global("mage_epic_fire1", "1", 5, "F")

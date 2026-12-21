@@ -2,7 +2,7 @@
 --Warrior Epic 1.5
 -- items: 60312, 60313, 60314, 60315, 60316, 15433, 60311, 60318, 60319, 60320
 
-local epic_disabled = true; -- Disabling for omens (epics) cannot reference perl expansion vars from lua.
+local epic_disabled = false; -- re-enabled 2026-12-21 (1.5 pass) -- Disabling for omens (epics) cannot reference perl expansion vars from lua.
 
 function event_say(e)
 	local qglobals = eq.get_qglobals(e.other);

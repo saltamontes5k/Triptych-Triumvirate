@@ -2,13 +2,13 @@
 --Shadowknight Epic Prequest
 -- items: 55902, 21870, 21782, 22944
 
-local disabled = true; -- Disabling for omens (epics) cannot reference perl expansion vars from lua.
+local disabled = false; -- re-enabled 2026-12-21 (1.5 pass)
 
 function event_say(e)
 	local qglobals = eq.get_qglobals(e.other);
 
-	if disabled then
-		if(e.other:Class() == "Shadow Knight") then
+	if not disabled then
+		if(e.other:HasClass(Class.SHADOWKNIGHT)) then
 			if(e.message:findi("hail") and qglobals["shadowknight_pre"] == nil) then
 				e.self:Say("Greetings, dark one. Do you feel it? I am sure you do. Innoruuk's voice is so distant now. His voice is merely a whisper. This disturbs me greatly. How will the evil ones do their master's bidding without his dark guidance? I fear the end is almost near for true champions of darkness such as yourself. We cannot let that happen! I believe I know of a way to slow down the diminishing of our master's voice. There is a sword of great evil. It is however not of this world. I believe I can summon it to this plane of existence, but I will need several items first. Will you [" .. eq.say_link("take on this task") .. "]? Your future and the future of all our dark brethren depends on obtaining this sword!");
 				eq.set_global("shadowknight_pre","1",5,"F"); --Flagged for Prequest
