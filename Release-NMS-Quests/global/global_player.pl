@@ -858,6 +858,24 @@ sub EVENT_ITEM_CLICK_CAST_CLIENT {
             $client->Message(15, "The Needle thirsts for a soul that can hate you back.");
             return 1;
         }
+        # The Favor of Innoruuk (700145) 'bring hatred' / 'light the Flame'
+        # steps are SpeakWith activities, so the engine only auto-credits
+        # them when you hail the target. The quest text (Alla 4828) asks
+        # for the Needle click instead, so credit the matching step here;
+        # IsTaskActivityActive keeps the sequence honest and stops a later
+        # hail from double-crediting it.
+        if ($client->IsTaskActive(700145)) {
+            my %INNORUUK_FAVOR_ACTIVITY = (
+                344277 => 1,  # Lauren
+                344278 => 2,  # Tyler
+                344279 => 3,  # Rondor Sandskipper
+                344280 => 4,  # Innoruuk's Flame
+            );
+            my $activity = $INNORUUK_FAVOR_ACTIVITY{$target->GetNPCTypeID()};
+            if ($activity && $client->IsTaskActivityActive(700145, $activity)) {
+                $client->UpdateTaskActivity(700145, $activity, 1);
+            }
+        }
         $target->AddToHateList($client, 200);
         $client->Message(15, "The Needle drinks deep: your target's hatred turns upon you.");
         return 1;
