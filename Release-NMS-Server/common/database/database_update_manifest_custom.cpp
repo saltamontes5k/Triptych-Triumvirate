@@ -4376,6 +4376,58 @@ SELECT 'v591_rogue_epic15_festering_heart' AS k,
     WHERE `loottable_id`=887 AND `lootdrop_id`=24002 AND `probability`=100) AS renux_drop;
 )NMS591_A";
 
+// ------------------------------------------------------------------
+// v592 (2026-12-21) -- Epic 1.5 quest NPC Z fixes verified against both
+// the client map P markers and the server collision floor: 5 spawns
+// were physically wrong (1 sunk, 4 floating); saved zone_state_spawns
+// synced. Five other marker outliers were left alone where the floor
+// proved the current DB z correct.
+// Twin: utils/sql/20261221_epic15_npc_ground_z_v592.sql.
+// ------------------------------------------------------------------
+static const std::string kEpic15NpcGroundZV592 = R"NMS592_A(
+-- v592 (2026-12-21) -- Epic 1.5 quest NPC Z fixes from the client map pack
+-- (C:/games/eqtriune/maps P markers, map XY = (-server_x,-server_y))
+-- verified against the server collision map floor and neighbouring spawns.
+--
+-- Only spawns whose current Z was physically wrong were moved:
+--   spawn2  NPC                      zone          old z      new z     floor
+--   2948    Brunar_Rankin            freporte      -63.50     -52.13    -55.97
+--   59646   #Netherbian_Swarmfiend   umbral        -14.00     -23.97    (neighbours -23.38)
+--   142629  #Coterie_Corruptor        tenebrous     338.50     316.72    312.56
+--   41386   #Hobgoblin_Horrorfiend   ponightmare   -98.375    -110.16   -114.02
+--   151718  All-Seeing_Eye           mischiefplane 283.625    267.29    264.91
+--
+-- Map-marker outliers left unchanged because the server map floor proves the
+-- current Z is standing correctly (marker label Z was stale):
+--   spawn2 17371 Keras_McArik (floor 230.11, db 234.50), 49750 #Whiahdi
+--   (floor 274.32, db 278.00), 53332 Korbuk_Brimblade (floor 238.94,
+--   db 243.25), 151836 #Ukun_Gutfeaster (floor 230.47, db 234.25), 59371
+--   #Kimm_McShannel (floor -3.22, db 1.30).
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v592.
+
+UPDATE `spawn2` SET `z`=-52.13  WHERE `id`=2948;
+UPDATE `spawn2` SET `z`=-23.97  WHERE `id`=59646;
+UPDATE `spawn2` SET `z`=316.72  WHERE `id`=142629;
+UPDATE `spawn2` SET `z`=-110.16 WHERE `id`=41386;
+UPDATE `spawn2` SET `z`=267.29  WHERE `id`=151718;
+
+UPDATE `zone_state_spawns` SET `z`=-52.13  WHERE `spawn2_id`=2948;
+UPDATE `zone_state_spawns` SET `z`=-23.97  WHERE `spawn2_id`=59646;
+UPDATE `zone_state_spawns` SET `z`=316.72  WHERE `spawn2_id`=142629;
+UPDATE `zone_state_spawns` SET `z`=-110.16 WHERE `spawn2_id`=41386;
+UPDATE `zone_state_spawns` SET `z`=267.29  WHERE `spawn2_id`=151718;
+
+-- Verification (expected: 5 rows on target z).
+SELECT 'v592_epic15_npc_ground_z' AS k,
+  (SELECT COUNT(*) FROM `spawn2` WHERE
+      (`id`=2948   AND ABS(`z`-(-52.13))<0.01) OR
+      (`id`=59646  AND ABS(`z`-(-23.97))<0.01) OR
+      (`id`=142629 AND ABS(`z`-(316.72))<0.01) OR
+      (`id`=41386  AND ABS(`z`-(-110.16))<0.01) OR
+      (`id`=151718 AND ABS(`z`-(267.29))<0.01)) AS spawn_rows;
+)NMS592_A";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -75757,6 +75809,22 @@ ManifestEntry{
 	.condition = "not_empty",
 	.match = "",
 	.sql = kRogueEpic15FesteringHeartV591,
+	.content_schema_update = false,
+},
+// ------------------------------------------------------------------
+// v592 (2026-12-21) -- Epic 1.5 quest NPC Z fixes from the client map
+// P markers cross-checked against the server collision floor: 5 spawns
+// were physically wrong (Brunar_Rankin in East Freeport sunk below the
+// guild floor; #Netherbian_Swarmfiend, #Coterie_Corruptor,
+// #Hobgoblin_Horrorfiend and All-Seeing_Eye floating above theirs).
+// ------------------------------------------------------------------
+ManifestEntry{
+	.version = 592,
+	.description = "20261221_epic15_npc_ground_z_v592",
+	.check = "SELECT 1 FROM `spawn2` WHERE (`id`=2948 AND ABS(`z`-(-52.13))>0.01) OR (`id`=59646 AND ABS(`z`-(-23.97))>0.01) OR (`id`=142629 AND ABS(`z`-316.72)>0.01) OR (`id`=41386 AND ABS(`z`-(-110.16))>0.01) OR (`id`=151718 AND ABS(`z`-267.29)>0.01) UNION ALL SELECT 1 FROM `zone_state_spawns` WHERE (`spawn2_id`=2948 AND ABS(`z`-(-52.13))>0.01) OR (`spawn2_id`=59646 AND ABS(`z`-(-23.97))>0.01) OR (`spawn2_id`=142629 AND ABS(`z`-316.72)>0.01) OR (`spawn2_id`=41386 AND ABS(`z`-(-110.16))>0.01) OR (`spawn2_id`=151718 AND ABS(`z`-267.29)>0.01) LIMIT 1",
+	.condition = "not_empty",
+	.match = "",
+	.sql = kEpic15NpcGroundZV592,
 	.content_schema_update = false,
 },
 };
