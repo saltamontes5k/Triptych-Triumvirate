@@ -7681,19 +7681,28 @@ void Client::Handle_OP_FaceChange(const EQApplicationPacket *app)
 
 	auto fc = reinterpret_cast<FaceChange_Struct*>(app->pBuffer);
 
-	// Notify other clients in zone
-	SetFaceAppearance(*fc, true);
+	// The face picker also covers Drakkin heritage. Heritage is not a cosmetic:
+	// it was chosen at creation and gates the heritage breath AAs/resists and
+	// the Crescent Reach lineage quests. After zoning the client re-sends
+	// heritage 0 (Atathus the Red) here, so accepting a face change was
+	// resetting the saved lineage. Keep the profile's heritage instead; GMs
+	// can still change it with #feature heritage.
+	FaceChange_Struct face_change = *fc;
+	face_change.drakkin_heritage = m_pp.drakkin_heritage;
 
-	m_pp.haircolor = fc->haircolor;
-	m_pp.beardcolor = fc->beardcolor;
-	m_pp.eyecolor1 = fc->eyecolor1;
-	m_pp.eyecolor2 = fc->eyecolor2;
-	m_pp.hairstyle = fc->hairstyle;
-	m_pp.face = fc->face;
-	m_pp.beard = fc->beard;
-	m_pp.drakkin_heritage = fc->drakkin_heritage;
-	m_pp.drakkin_tattoo = fc->drakkin_tattoo;
-	m_pp.drakkin_details = fc->drakkin_details;
+	// Notify other clients in zone
+	SetFaceAppearance(face_change, true);
+
+	m_pp.haircolor = face_change.haircolor;
+	m_pp.beardcolor = face_change.beardcolor;
+	m_pp.eyecolor1 = face_change.eyecolor1;
+	m_pp.eyecolor2 = face_change.eyecolor2;
+	m_pp.hairstyle = face_change.hairstyle;
+	m_pp.face = face_change.face;
+	m_pp.beard = face_change.beard;
+	m_pp.drakkin_heritage = face_change.drakkin_heritage;
+	m_pp.drakkin_tattoo = face_change.drakkin_tattoo;
+	m_pp.drakkin_details = face_change.drakkin_details;
 	Save();
 	MessageString(Chat::Red, FACE_ACCEPTED);
 	return;
