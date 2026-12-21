@@ -4238,6 +4238,71 @@ SELECT 'v588_blessing_prexus_fish_zones' AS k,
   (SELECT COUNT(*) FROM `fishing` WHERE `Itemid` = 976236 AND `zoneid` <> 170) AS grunion_left_behind;
 )NMS588_A";
 
+// ------------------------------------------------------------------
+// v589 (2026-12-20) -- Blessing of the Gods: Favor of Innoruuk task 700145.
+// Rondor Sandskipper was still out of reach: v586 fixed his z but left the
+// spawn, grid 1520001059 and the activity zone filter in `oceanoftears`
+// (zoneidnumber 409) -- a zone with no zone point, no teleport spell and
+// peqzone=0. `oot` (69) is the live Ocean of Tears: the Butcherblock boat
+// and the Portal to Ocean spell both lead there. Move the spawn, rebuild
+// the grid on the old map's collision mesh, and point the activity zone
+// filter at 69. Verified: 8 waypoints, all connecting segments dry with
+// >=1.00u terrain clearance.
+// Twin: utils/sql/20261220_blessing_innoruuk_rondor_oot_v589.sql.
+// ------------------------------------------------------------------
+static const std::string kBlessingInnoruukRondorOotV589 = R"NMS589_A(
+-- v589 (2026-12-20) -- Blessing of the Gods: Favor of Innoruuk task 700145.
+--
+-- Rondor Sandskipper (spawn2 3390280, npc 344279) was still unreachable:
+-- v585/v586 placed him, grid 1520001059 and the task activity zone filter in
+-- `oceanoftears` (zoneidnumber 409). That zone row has no zone point, no
+-- teleport spell and peqzone=0; the Butcherblock boat's zone point and the
+-- Portal to Ocean spell both lead to `oot` (zoneidnumber 69).
+--
+-- In the reachable `oot` map the Allakhazam anchor 7529,-1669 is underwater
+-- (top -201.2 with the water surface at -20.06). The southwest island --
+-- Zachariah Reigh Isle -- has its north beach at 7660,-2050, collision top
+-- 0.647862. Put Rondor at floor+1 (1.647862) there and rebuild the eight
+-- points of grid 1520001059 as a 12u ring at floor+1 around that point.
+-- Every connecting segment is dry with at least 1.00u terrain clearance.
+--
+-- Twin of common/database/database_update_manifest_custom.cpp v589.
+
+UPDATE `spawn2`
+   SET `zone`='oot', `x`=7660, `y`=-2050, `z`=1.647862, `pathgrid`=1520001059
+ WHERE `id`=3390280 AND `version`=0;
+
+UPDATE `grid` SET `zoneid`=69 WHERE `id`=1520001059;
+
+DELETE FROM `grid_entries` WHERE `gridid`=1520001059;
+INSERT INTO `grid_entries` (`gridid`,`zoneid`,`number`,`x`,`y`,`z`,`heading`,`pause`,`centerpoint`) VALUES
+  (1520001059,69,1,7671.59111,-2046.894171,3.206013,0,20,0),
+  (1520001059,69,2,7666,-2039.607695,2.154835,0,20,0),
+  (1520001059,69,3,7656.894171,-2038.40889,0.806679,0,20,0),
+  (1520001059,69,4,7649.607695,-2044,-0.048723,0,20,0),
+  (1520001059,69,5,7648.40889,-2053.105829,0.089711,0,20,0),
+  (1520001059,69,6,7654,-2060.392305,1.140889,0,20,0),
+  (1520001059,69,7,7663.105829,-2061.59111,2.489044,0,20,0),
+  (1520001059,69,8,7670.392305,-2056,3.344447,0,20,0);
+
+UPDATE `task_activities`
+   SET `zones`='69'
+ WHERE `taskid`=700145 AND `activityid`=3 AND `zones`='409';
+
+UPDATE `zone_state_spawns` zss JOIN `spawn2` s2 ON s2.id=zss.spawn2_id
+   SET zss.x=s2.x, zss.y=s2.y, zss.z=s2.z, zss.grid=s2.pathgrid, zss.current_waypoint=0
+ WHERE s2.id=3390280;
+
+-- Verification (expected: 8, 1, 0, 1, 0).
+SELECT 'v589_innoruuk_rondor_oot' AS k,
+  (SELECT COUNT(*) FROM `grid_entries` WHERE `gridid`=1520001059 AND `zoneid`=69) AS entries,
+  (SELECT COUNT(*) FROM `task_activities` WHERE `taskid`=700145 AND `activityid`=3 AND `zones`='69') AS activity_oot,
+  (SELECT COUNT(*) FROM `task_activities` WHERE FIND_IN_SET('409', `zones`)) AS activity_409,
+  (SELECT COUNT(*) FROM `spawn2` WHERE `id`=3390280 AND `zone`='oot' AND `pathgrid`=1520001059) AS spawn_oot,
+  (SELECT COUNT(*) FROM `zone_state_spawns` zss JOIN `spawn2` s2 ON s2.id=zss.spawn2_id
+     WHERE s2.id=3390280 AND (zss.x<>s2.x OR zss.y<>s2.y OR zss.z<>s2.z OR zss.grid<>s2.pathgrid OR zss.current_waypoint<>0)) AS stale_state;
+)NMS589_A";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -75579,6 +75644,20 @@ ManifestEntry{
 	.condition = "not_empty",
 	.match = "",
 	.sql = kBlessingPrexusFishZonesV588,
+	.content_schema_update = false,
+},
+// ------------------------------------------------------------------
+// v589 (2026-12-20) -- Favor of Innoruuk: move Rondor Sandskipper from the
+// unreachable oceanoftears zone 409 to the live oot zone 69, and fix the
+// task activity zone filter.
+// ------------------------------------------------------------------
+ManifestEntry{
+	.version = 589,
+	.description = "20261220_blessing_innoruuk_rondor_oot_v589",
+	.check = "SELECT 1 FROM `spawn2` WHERE `id`=3390280 AND (`zone`<>'oot' OR `version`<>0 OR ABS(`x`-7660)>0.01 OR ABS(`y`-(-2050))>0.01 OR ABS(`z`-1.647862)>0.01 OR `pathgrid`<>1520001059) UNION ALL SELECT 1 WHERE (SELECT COUNT(*) FROM `grid_entries` WHERE `gridid`=1520001059) <> 8 UNION ALL SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM `grid` WHERE `id`=1520001059 AND `zoneid`=69 AND `type`=9) UNION ALL SELECT 1 FROM `grid_entries` WHERE `gridid`=1520001059 AND NOT ((`number`=1 AND `zoneid`=69 AND ABS(`x`-7671.59111)<=0.01 AND ABS(`y`-(-2046.894171))<=0.01 AND ABS(`z`-3.206013)<=0.01 AND `pause`=20 AND `centerpoint`=0) OR (`number`=2 AND `zoneid`=69 AND ABS(`x`-7666)<=0.01 AND ABS(`y`-(-2039.607695))<=0.01 AND ABS(`z`-2.154835)<=0.01 AND `pause`=20 AND `centerpoint`=0) OR (`number`=3 AND `zoneid`=69 AND ABS(`x`-7656.894171)<=0.01 AND ABS(`y`-(-2038.40889))<=0.01 AND ABS(`z`-0.806679)<=0.01 AND `pause`=20 AND `centerpoint`=0) OR (`number`=4 AND `zoneid`=69 AND ABS(`x`-7649.607695)<=0.01 AND ABS(`y`-(-2044))<=0.01 AND ABS(`z`-(-0.048723))<=0.01 AND `pause`=20 AND `centerpoint`=0) OR (`number`=5 AND `zoneid`=69 AND ABS(`x`-7648.40889)<=0.01 AND ABS(`y`-(-2053.105829))<=0.01 AND ABS(`z`-0.089711)<=0.01 AND `pause`=20 AND `centerpoint`=0) OR (`number`=6 AND `zoneid`=69 AND ABS(`x`-7654)<=0.01 AND ABS(`y`-(-2060.392305))<=0.01 AND ABS(`z`-1.140889)<=0.01 AND `pause`=20 AND `centerpoint`=0) OR (`number`=7 AND `zoneid`=69 AND ABS(`x`-7663.105829)<=0.01 AND ABS(`y`-(-2061.59111))<=0.01 AND ABS(`z`-2.489044)<=0.01 AND `pause`=20 AND `centerpoint`=0) OR (`number`=8 AND `zoneid`=69 AND ABS(`x`-7670.392305)<=0.01 AND ABS(`y`-(-2056))<=0.01 AND ABS(`z`-3.344447)<=0.01 AND `pause`=20 AND `centerpoint`=0)) UNION ALL SELECT 1 FROM `task_activities` WHERE `taskid`=700145 AND `activityid`=3 AND `zones`<>'69' UNION ALL SELECT 1 FROM `task_activities` WHERE FIND_IN_SET('409', `zones`) UNION ALL SELECT 1 FROM `zone_state_spawns` zss WHERE zss.spawn2_id=3390280 AND (ABS(zss.`x`-7660)>0.01 OR ABS(zss.`y`-(-2050))>0.01 OR ABS(zss.`z`-1.647862)>0.01 OR zss.`grid`<>1520001059 OR zss.`current_waypoint`<>0) LIMIT 1",
+	.condition = "not_empty",
+	.match = "",
+	.sql = kBlessingInnoruukRondorOotV589,
 	.content_schema_update = false,
 },
 };
