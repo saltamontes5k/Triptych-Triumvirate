@@ -51,7 +51,8 @@ function event_trade(e)
 			e.other:Ding();
 			e.other:AddEXP(100);
 		end
-	elseif(item_lib.check_turn_in(e.trade, {item1 = 62617})) then
+	end
+	if(item_lib.check_turn_in(e.trade, {item1 = 62617})) then
 		e.self:Say("Well, this certainly is an interesting puzzle. I see here that these creatures were infected in their spinal columns. I'll tell you that a part of my research involves the use of the fluids of the brain and spine. I suspect that further details might be unpleasant. I might be able to help you, but I'll need materials to work with. Gather fluids from the brain of the creature with the greatest mental power that you can find. I'll test it and see if it's strong enough and has the right properties. If I can duplicate what you saw in these infected creatures, perhaps I can help. Aslo, bring back those notes that Corun made, I'll need them as well.");
 		e.self:Emote("makes a few hasty scribbles in the margins of Corun's Notes and hands them back to you.");
 		e.other:SummonItem(62654); -- Item: Corun's Notes - annotated
@@ -72,7 +73,7 @@ function event_trade(e)
 	elseif(item_lib.check_turn_in(e.trade, {item1 = 62854})) then  --Full Padded Bag
 		e.self:Emote("takes the crystal fragments from the pouch. She applies a drop of liquid to it. The liquid turns the crystal white where it spreads.");
 		e.self:Say("These small crystals are easier to work with than the Mind Crystal. They also differ from the Mind Crystal in that they are from the Plane of Discord. Take this mixture and find something to enhance its magical power and you just might be able to purify the Mind Crystal. I have no idea what that might be, but I know what it should be. You'll need two components. One will increase the power of the mixture, something with a lot of magical power. It needs to be a liquid or powder to integrate properly. And you'll need a stabilizer, something to help the mixture and the new material to remain stable. This influences the kind of attunement that the crystal takes on during the process. It should be something from nature if you want the result to suit your tastes. You'll have to find someone that knows of something about it among the druids for help on what to use.");
-		e.other:SummonItem(62855); --Bowl of Foul-smelling Liquid	
+		e.other:SummonItem(62855); --Bowl of Foul-smelling Liquid
 	end
 	item_lib.return_items(e.self, e.other, e.trade)
 end
