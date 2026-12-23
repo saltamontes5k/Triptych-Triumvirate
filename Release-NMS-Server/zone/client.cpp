@@ -7403,6 +7403,8 @@ void Client::HandleLDoNOpen(NPC *target)
 {
 	if (target && VergalidMission::ReservedHazard(*target)) return;
 
+	const auto *rof_raid_cache = target ? RofTierOneRaid::FindCache(target->GetNPCTypeID()) : nullptr;
+
 	if(target)
 	{
 		if(target->GetClass() != Class::LDoNTreasure)
@@ -7451,6 +7453,45 @@ void Client::HandleLDoNOpen(NPC *target)
 		}
 		else
 		{
+			DynamicZone *rof_raid_dz = nullptr;
+			uint16 rof_raid_cache_entity = 0;
+			if (rof_raid_cache) {
+				auto *dz = zone ? zone->GetDynamicZone() : nullptr;
+				if (!dz || !zone->GetInstanceID() || dz->GetInstanceID() != zone->GetInstanceID() ||
+					dz->GetZoneID() != rof_raid_cache->zone_id || dz->GetName() != rof_raid_cache->name ||
+					dz->GetZoneVersion() != rof_raid_cache->version || dz->GetType() != DynamicZoneType::Expedition ||
+					dz->IsExpired() || !dz->HasMember(CharacterID()) || !dz->HasDatabaseMember(CharacterID()) ||
+					target->GetEntityVariable("dodh_raid:occurrence") != dz->GetUUID()) {
+					return;
+				}
+				// Claim before destroying the live cache. A rejected update leaves it available to retry.
+				const auto claimed = database.QueryDatabase(rof_raid_cache->event_id
+					? fmt::format(
+						"UPDATE {} e JOIN {} v "
+						"ON v.dz_uuid=e.dz_uuid AND v.template_id=e.template_id AND v.event_id=e.event_id "
+						"AND v.instance_id=e.instance_id SET e.{}=1 "
+						"WHERE e.dz_uuid='{}' AND e.template_id={} AND e.event_id={} AND e.instance_id={} "
+						"AND v.character_id={} AND e.{}=0",
+						rof_raid_cache->EventTable(), rof_raid_cache->VictoryTable(), rof_raid_cache->CacheField(),
+						Strings::Escape(dz->GetUUID()), rof_raid_cache->template_id, rof_raid_cache->event_id,
+						dz->GetInstanceID(), CharacterID(), rof_raid_cache->CacheField())
+					: fmt::format(
+					"UPDATE rof_tier_one_raid_victories v "
+					"JOIN rof_tier_one_raid_victories opener ON opener.dz_uuid=v.dz_uuid "
+					"AND opener.template_id=v.template_id AND opener.instance_id=v.instance_id "
+					"SET v.cache_opened=1 WHERE v.dz_uuid='{}' AND v.template_id={} "
+					"AND v.instance_id={} AND opener.character_id={} AND opener.cache_opened=0 AND v.cache_opened=0",
+					Strings::Escape(dz->GetUUID()), rof_raid_cache->template_id, dz->GetInstanceID(), CharacterID()));
+				if (!claimed.Success()) {
+					Message(Chat::Red, "The cache could not be opened. Try again.");
+					return;
+				}
+				if (!claimed.RowsAffected()) {
+					return;
+				}
+				rof_raid_dz = dz;
+				rof_raid_cache_entity = target->GetID();
+			}
 			target->AddToHateList(this, 0, 500000, false, false, false);
 			if(target->GetLDoNTrapType() != 0)
 			{
@@ -7467,7 +7508,31 @@ void Client::HandleLDoNOpen(NPC *target)
 					AddEXP(ExpSource::LDoNChest, target->GetLevel()*target->GetLevel()*2625/10, GetLevelCon(target->GetLevel()));
 				}
 			}
-			target->Death(this, 0, SPELL_UNKNOWN, EQ::skills::SkillHandtoHand);
+			RofTierOneRaid::ScopedCacheOpen cache_open(rof_raid_cache != nullptr);
+			const bool cache_death = target->Death(this, 0, SPELL_UNKNOWN, EQ::skills::SkillHandtoHand);
+			if (rof_raid_dz) {
+				const auto *corpse = entity_list.GetCorpseByID(rof_raid_cache_entity);
+				if (cache_death && corpse && corpse->GetNPCTypeID() == rof_raid_cache->npc_type) {
+					// Unlock only the corpse produced by this successful open.
+					rof_raid_dz->SetLootEvent(rof_raid_cache_entity, rof_raid_cache->loot_event, DzLootEvent::Type::Entity);
+				} else if (!corpse) {
+					// No loot exists. Hand back the claim so a live or rebuilt cache can be opened.
+					const auto released = database.QueryDatabase(rof_raid_cache->event_id
+						? fmt::format(
+							"UPDATE {} SET {}=0 WHERE dz_uuid='{}' "
+							"AND template_id={} AND event_id={} AND instance_id={} AND {}=1",
+							rof_raid_cache->EventTable(), rof_raid_cache->CacheField(),
+							Strings::Escape(rof_raid_dz->GetUUID()), rof_raid_cache->template_id,
+							rof_raid_cache->event_id, rof_raid_dz->GetInstanceID(), rof_raid_cache->CacheField())
+						: fmt::format(
+						"UPDATE rof_tier_one_raid_victories SET cache_opened=0 WHERE dz_uuid='{}' "
+						"AND template_id={} AND instance_id={} AND cache_opened=1",
+						Strings::Escape(rof_raid_dz->GetUUID()), rof_raid_cache->template_id, rof_raid_dz->GetInstanceID()));
+					if (!released.Success() || !released.RowsAffected()) {
+						LogDebug("Could not release RoF raid cache claim for DZ [{}]", rof_raid_dz->GetID());
+					}
+				}
+			}
 		}
 	}
 }

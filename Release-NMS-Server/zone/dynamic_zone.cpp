@@ -20,6 +20,7 @@
 
 #include "dynamic_zone.h"
 #include "client.h"
+#include "rof_tier_one_raid.h"
 #include "expedition_request.h"
 #include "string_ids.h"
 #include "tss_ashengate.h"
@@ -1369,6 +1370,30 @@ bool DynamicZone::CanClientLootCorpse(Client* client, uint32_t npc_type_id, uint
 	if (!HasMember(client->CharacterID()))
 	{
 		return false;
+	}
+
+	if (const auto *cache = RofTierOneRaid::FindCache(npc_type_id)) {
+		if (GetType() != DynamicZoneType::Expedition || GetZoneID() != cache->zone_id ||
+			GetZoneVersion() != cache->version || GetName() != cache->name || IsExpired() ||
+			!HasDatabaseMember(client->CharacterID()) ||
+			GetLootEvent(entity_id, DzLootEvent::Type::Entity) != cache->loot_event) {
+			return false;
+		}
+		const auto earned = database.QueryDatabase(cache->event_id
+			? fmt::format(
+				"SELECT 1 FROM {} v JOIN {} e "
+				"ON v.dz_uuid=e.dz_uuid AND v.template_id=e.template_id AND v.event_id=e.event_id "
+				"AND v.instance_id=e.instance_id WHERE e.dz_uuid='{}' AND e.template_id={} "
+				"AND e.event_id={} AND e.instance_id={} AND v.character_id={} AND e.{}=1",
+				cache->VictoryTable(), cache->EventTable(), Strings::Escape(GetUUID()), cache->template_id,
+				cache->event_id, GetInstanceID(), client->CharacterID(), cache->CacheField())
+			: fmt::format(
+			"SELECT 1 FROM rof_tier_one_raid_victories WHERE dz_uuid='{}' "
+			"AND template_id={} AND instance_id={} AND character_id={} AND cache_opened=1",
+			Strings::Escape(GetUUID()), cache->template_id, GetInstanceID(), client->CharacterID()));
+		if (!earned.Success() || earned.RowCount() != 1) {
+			return false;
+		}
 	}
 
 	// expeditions may prevent looting based on client's lockouts

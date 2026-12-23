@@ -20,6 +20,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 #include "../common/eq_constants.h"
 #include "../common/eq_packet_structs.h"
 #include "../common/rulesys.h"
+#include "rof_tier_one_raid.h"
 #include "../common/spdat.h"
 #include "../common/strings.h"
 #include "../common/data_verification.h"
@@ -2670,6 +2671,10 @@ void NPC::Damage(Mob* other, int64 damage, uint16 spell_id, EQ::skills::SkillTyp
 
 bool NPC::Death(Mob* killer_mob, int64 damage, uint16 spell, EQ::skills::SkillType attack_skill, KilledByTypes killed_by, bool is_buff_tic)
 {
+	if (RofTierOneRaid::FindCache(GetNPCTypeID()) && !RofTierOneRaid::CacheOpenAllowed()) {
+		return false;
+	}
+
 	const auto achievement_npc_name_identity =
 		EQ::Achievements::NpcNameIdentityHash(GetOrigName());
 

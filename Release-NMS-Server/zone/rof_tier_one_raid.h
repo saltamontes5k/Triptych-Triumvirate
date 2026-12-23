@@ -49,6 +49,22 @@ struct Cache {
 
 inline constexpr int ZoneVersion = 31;
 inline constexpr const char *CacheLootEvent = "Victory";
+
+// EQS: the legitimate cache-open path (HandleLDoNOpen) must be allowed to destroy
+// the cache NPC; ordinary combat must not kill a RoF/Underfoot raid cache.
+inline bool &CacheOpenAllowed()
+{
+	static thread_local bool allowed = false;
+	return allowed;
+}
+
+struct ScopedCacheOpen {
+	bool previous;
+	explicit ScopedCacheOpen(bool allowed = true) : previous(CacheOpenAllowed()) { CacheOpenAllowed() = allowed; }
+	~ScopedCacheOpen() { CacheOpenAllowed() = previous; }
+	ScopedCacheOpen(const ScopedCacheOpen &) = delete;
+	ScopedCacheOpen &operator=(const ScopedCacheOpen &) = delete;
+};
 inline constexpr std::array<Cache, 38> Caches{{
 	{304121103, 921100, 752, "High Priest Syltetzalvek"},
 	{304121123, 921101, 754, "The Madness of King Tormax"},
