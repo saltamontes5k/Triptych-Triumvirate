@@ -48,6 +48,20 @@ my %BLESS_R1_IDOL = (
     216 => 976203,                  # Golden Idol of Veeshan
 );
 
+# Favor-giver handout markers. Each giver's _bless_give helper sets
+# bless-gave-<item> once per character so an item is handed out only once.
+# A change of deity/cause severs all devotion and must clear these too:
+# otherwise redoing an item-gated favor after the reset cannot receive its
+# item again. All current handout items are the contiguous block
+# 976210-976229 (Mithaniel's Eye through Bertoxxulous's five jars); add any
+# new giver handout item here, not just at the _bless_give call site.
+my @BLESS_GAVE_ITEMS = (976210 .. 976229);
+
+sub _BlessingClearGave {
+    my $c = shift;
+    $c->DeleteBucket("bless-gave-$_") for @BLESS_GAVE_ITEMS;
+}
+
 # ---------------------------------------------------------------------------
 # Agnostic "cause" system.
 # An Agnostic (140/396) chooses a cause BEFORE Rank I (at the Tranquil Keeper,
@@ -448,6 +462,7 @@ sub BlessingSetCause {
         $c->DeleteBucket('bless-r1-claimed');
         $c->DeleteBucket('bless-cause');
         for my $i (0 .. 15) { $c->DeleteBucket("bless-r2done-$i"); }
+        _BlessingClearGave($c);
         $c->Message(15, "Your change of cause has severed your devotion. Your devotion must be earned anew.");
         return 0;
     }
@@ -481,6 +496,7 @@ sub BlessingCheckDeity {
         $c->DeleteBucket('bless-r1-claimed');
         $c->DeleteBucket('bless-cause');
         for my $i (0 .. 15) { $c->DeleteBucket("bless-r2done-$i"); }
+        _BlessingClearGave($c);
         $c->Message(15, "Your change of faith has severed your divine blessings. Your devotion must be earned anew.");
     }
     return $deity;
