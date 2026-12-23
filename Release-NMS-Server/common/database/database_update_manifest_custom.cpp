@@ -4526,6 +4526,33 @@ SELECT 'v593_bazaar_npc_wall_clearance' AS k,
   (SELECT COUNT(*) FROM `spawn2` WHERE (`id`=40633 AND ABS(`x`-(100.804))<0.01 AND ABS(`y`-(-777.759))<0.01) OR (`id`=40639 AND ABS(`x`-(134.000))<0.01 AND ABS(`y`-(-807.000))<0.01) OR (`id`=2141087 AND ABS(`x`-(-15.096))<0.01 AND ABS(`y`-(-775.519))<0.01) OR (`id`=2141202 AND ABS(`x`-(-34.218))<0.01 AND ABS(`y`-(-776.490))<0.01) OR (`id`=2141204 AND ABS(`x`-(-4.131))<0.01 AND ABS(`y`-(-776.494))<0.01) OR (`id`=2141246 AND ABS(`x`-(43.486))<0.01 AND ABS(`y`-(-683.006))<0.01) OR (`id`=2141247 AND ABS(`x`-(40.000))<0.01 AND ABS(`y`-(-686.000))<0.01) OR (`id`=2141584 AND ABS(`x`-(-176.626))<0.01 AND ABS(`y`-(-764.520))<0.01) OR (`id`=2141593 AND ABS(`x`-(-225.855))<0.01 AND ABS(`y`-(-764.518))<0.01) OR (`id`=2141650 AND ABS(`x`-(140.062))<0.01 AND ABS(`y`-(-588.490))<0.01) OR (`id`=3388070 AND ABS(`x`-(318.750))<0.01 AND ABS(`y`-(22.000))<0.01) OR (`id`=3390001 AND ABS(`x`-(-261.000))<0.01 AND ABS(`y`-(160.000))<0.01) OR (`id`=3390002 AND ABS(`x`-(-241.000))<0.01 AND ABS(`y`-(161.000))<0.01) OR (`id`=3390003 AND ABS(`x`-(-241.000))<0.01 AND ABS(`y`-(177.000))<0.01) OR (`id`=3390004 AND ABS(`x`-(-241.000))<0.01 AND ABS(`y`-(186.000))<0.01) OR (`id`=3390005 AND ABS(`x`-(-240.500))<0.01 AND ABS(`y`-(195.000))<0.01) OR (`id`=3390007 AND ABS(`x`-(-294.143))<0.01 AND ABS(`y`-(159.596))<0.01) OR (`id`=3390008 AND ABS(`x`-(-241.454))<0.01 AND ABS(`y`-(214.006))<0.01) OR (`id`=3390009 AND ABS(`x`-(-241.000))<0.01 AND ABS(`y`-(206.000))<0.01) OR (`id`=3390013 AND ABS(`x`-(-281.000))<0.01 AND ABS(`y`-(214.000))<0.01) OR (`id`=3390014 AND ABS(`x`-(-260.218))<0.01 AND ABS(`y`-(214.510))<0.01) OR (`id`=3390015 AND ABS(`x`-(-290.000))<0.01 AND ABS(`y`-(214.000))<0.01) OR (`id`=3390016 AND ABS(`x`-(-294.008))<0.01 AND ABS(`y`-(203.826))<0.01) OR (`id`=1520022986 AND ABS(`x`-(65.500))<0.01 AND ABS(`y`-(-786.000))<0.01)) AS spawn_rows;
 )NMS593_A";
 
+// ------------------------------------------------------------------
+// v594 (2026-12-22) -- Clear accidental evolving flags on three copied
+// items (9000100, 9021001, 9021002). They inherited evo columns from their
+// donors in v457/v495 but have no items_evolving_details row, so they could
+// never accrue, could occupy cap/tab rows, and crashed #evolve target via
+// the missing cache entry. Two are sold by merchant 202411.
+// Twin: utils/sql/20261222_evolving_orphan_clones_v594.sql.
+// Rollback: utils/sql/20261222_evolving_orphan_clones_v594_rollback.sql
+// ------------------------------------------------------------------
+static const std::string kEvolveOrphanClonesV594 = R"NMS594_A(
+-- v594 (2026-12-22) -- Clear accidental evolving flags on three copied items.
+DELETE FROM `character_evolving_items` WHERE `item_id` IN (9000100, 9021001, 9021002);
+
+UPDATE `items`
+SET `evoitem` = 0, `evoid` = 0, `evolvinglevel` = 0, `evomax` = 0
+WHERE `id` IN (9000100, 9021001, 9021002);
+
+-- verification: expect bad_items=0, bad_rows=0, present=3
+SELECT 'bad_items' AS k,
+  (SELECT COUNT(*) FROM `items` WHERE `id` IN (9000100, 9021001, 9021002)
+     AND (`evoitem` <> 0 OR `evoid` <> 0 OR `evolvinglevel` <> 0 OR `evomax` <> 0)) AS n
+UNION ALL SELECT 'bad_rows',
+  (SELECT COUNT(*) FROM `character_evolving_items` WHERE `item_id` IN (9000100, 9021001, 9021002))
+UNION ALL SELECT 'present',
+  (SELECT COUNT(*) FROM `items` WHERE `id` IN (9000100, 9021001, 9021002));
+)NMS594_A";
+
 std::vector<ManifestEntry> manifest_entries_custom = {
 	ManifestEntry{
 		.version = 1,
@@ -71670,7 +71697,8 @@ UNION ALL SELECT 'rk1369 new', COUNT(*) FROM `aa_rank_effects` WHERE `rank_id` =
 -- v461 (2026-11-21) -- EvolvingItems:MaxActiveEvolvingItems live rule.
 -- Final-tier (max evolve level) items never earn progression and do not count
 -- against the cap. Activating past the cap deactivates the least-progressed
--- active item; a character that logs in over the cap is reset to none active.
+-- active item; a character that logs in over the cap sheds only the excess,
+-- least-progressed first (d20e403c).
 INSERT INTO `rule_values` (`ruleset_id`, `rule_name`, `rule_value`, `notes`)
 VALUES (1, 'EvolvingItems:MaxActiveEvolvingItems', '3',
         'Maximum activated evolving items at once; 0 = unlimited. Final-tier items do not count.')
@@ -75939,4 +75967,21 @@ ManifestEntry{
 	.sql = kBazaarNpcWallClearanceV593,
 	.content_schema_update = false,
 },
+	// ------------------------------------------------------------------
+	// v594 (2026-12-22) -- Clear accidental evolving flags on three copied
+	// items (9000100, 9021001, 9021002). They inherited evo columns from
+	// v457/v495 donors but have no items_evolving_details row, so they could
+	// never accrue, could occupy cap/tab rows, and crashed #evolve target via
+	// the missing cache entry. Two are sold by merchant 202411.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 594,
+		.description = "20261222_evolving_orphan_clones_v594",
+		.check = "SELECT 1 FROM `items` WHERE `id` IN (9000100, 9021001, 9021002) AND (`evoitem` <> 0 OR `evoid` <> 0 OR `evolvinglevel` <> 0 OR `evomax` <> 0) UNION ALL SELECT 1 FROM `character_evolving_items` WHERE `item_id` IN (9000100, 9021001, 9021002) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kEvolveOrphanClonesV594,
+		.content_schema_update = true,
+	},
+
 };
