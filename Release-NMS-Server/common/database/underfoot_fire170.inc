@@ -1,7 +1,7 @@
 // Generated 2026-12-23 from utils/sql/20261223_underfoot_fire170_v595.sql (keep in sync).
 inline const std::string kUnderfootFire170V595 = [] {
   std::string s;
-  s += R"UF595FIRE0(-- v595 (2026-12-23) -- Underfoot Fire in the Hole baseline (Fire170).
+  s += R"UF595_0(-- v595 (2026-12-23) -- Underfoot Fire in the Hole baseline (Fire170).
 -- Ported from the current upstream EQEmu-Database fire170 artifacts
 -- (migrations/underfoot/fire170/actual-release/CONTENT-ACTUAL.json + foundation DDL).
 -- The upstream staging/activation phases are collapsed into one EQS migration;
@@ -125,7 +125,8 @@ CREATE TABLE IF NOT EXISTS rof2_fire_run_actions (
 -- Guardian snapshot immutable;creator/native sequence become actual returning
 -- holder accepted key/accept sequence at strict return. No reward delivery ledger.
 -- Initial SOURCE DDL supersedes frozen13material/R15 initial DDL only if selected
--- by Database owner; no ALTER/serving migration/backfill authority here.
+)UF595_0";
+  s += R"UF595_1(-- by Database owner; no ALTER/serving migration/backfill authority here.
 
 -- SOURCE ONLY. Exact Database-owner review/GO required; never executed here.
 -- Finite14 nonstackable one-unit Fire170 materials only. Seal UUID is native
@@ -227,7 +228,8 @@ INSERT INTO `task_activities` (`taskid`,`activityid`,`req_activity_id`,`step`,`a
 (920168,0,-1,0,3,'LootoneSynoviumMembraneArthicrex',0,1,'LootoneSynoviumMembraneArthicrex','','50747','',0,-9999999.0,-9999999.0,-9999999.0,9999999.0,9999999.0,9999999.0,'-1','0','485',0,0,0),
 (920168,1,-1,0,3,'Loot10SparkEssenceLichen',0,10,'Loot10SparkEssenceLichen','','50748','',0,-9999999.0,-9999999.0,-9999999.0,9999999.0,9999999.0,9999999.0,'-1','0','487',0,0,0),
 (920168,2,-1,1,5,'Create->activateactualIncorporealConstruct->deathFungalForest',2,1,'Create->activateactualIncorporealConstruct->deathFungalForest','','','',0,-9999999.0,-9999999.0,-9999999.0,9999999.0,9999999.0,9999999.0,'-1','0','481',0,0,0),
-(920168,3,-1,2,4,'Gotonurfinalhail',2,1,'Gotonurfinalhail','490061','','',0,-9999999.0,-9999999.0,-9999999.0,9999999.0,9999999.0,9999999.0,'-1','0','490',0,0,0),
+)UF595_1";
+  s += R"UF595_2((920168,3,-1,2,4,'Gotonurfinalhail',2,1,'Gotonurfinalhail','490061','','',0,-9999999.0,-9999999.0,-9999999.0,9999999.0,9999999.0,9999999.0,'-1','0','490',0,0,0),
 (920169,0,-1,0,3,'LootoneShardCoherenceFungal',0,1,'LootoneShardCoherenceFungal','','50750','',0,-9999999.0,-9999999.0,-9999999.0,9999999.0,9999999.0,9999999.0,'-1','0','481',0,0,0),
 (920169,1,-1,0,3,'Loot10SpiritOrbUnderquarry',0,10,'Loot10SpiritOrbUnderquarry','','50751','',0,-9999999.0,-9999999.0,-9999999.0,9999999.0,9999999.0,9999999.0,'-1','0','482',0,0,0),
 (920169,2,-1,1,5,'Create->activateactualTwistedHomunculus->deathBrellTemple',2,1,'Create->activateactualTwistedHomunculus->deathBrellTemple','','','',0,-9999999.0,-9999999.0,-9999999.0,9999999.0,9999999.0,9999999.0,'-1','0','490',0,0,0),
@@ -326,7 +328,8 @@ INSERT INTO `lootdrop` (`id`,`name`,`min_expansion`,`max_expansion`,`content_fla
 (304062007,'fire_hole_drop_cracking_construct',16,-1,NULL,NULL),
 (304062008,'fire_hole_drop_worn_construct',16,-1,NULL,NULL),
 (304062009,'fire_hole_drop_eroding_construct',16,-1,NULL,NULL),
-(304062010,'fire_hole_drop_keymaster',16,-1,NULL,NULL),
+)UF595_2";
+  s += R"UF595_3((304062010,'fire_hole_drop_keymaster',16,-1,NULL,NULL),
 (304062011,'fire_hole_drop_vault_guardian',16,-1,NULL,NULL),
 (304062012,'fire_hole_gear',16,-1,NULL,NULL);
 
@@ -382,7 +385,8 @@ INSERT INTO `npc_types` (`id`,`name`,`lastname`,`level`,`race`,`class`,`bodytype
 (490908,'Worn_Construct','',88,649,1,1,500000,0,0,0,0,0,0.0,0,0,0,304062008,0,0,0,0,0,0,0,0,900,14000,-1,'','',0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,0.0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,30,0,75,75,75,75,80,75,75,0,0,1,0,1,0,0,0,0,1,0,100,0,0,0,1,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,-1,0,100,0,0,1,0,0,0),
 (490909,'Eroding_Construct','',88,649,1,1,500000,0,0,0,0,0,0.0,0,0,0,304062009,0,0,0,0,0,0,0,0,900,14000,-1,'','',0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,0.0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,30,0,75,75,75,75,80,75,75,0,0,1,0,1,0,0,0,0,1,0,100,0,0,0,1,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,-1,0,100,0,0,1,0,0,0),
 (490910,'The_Keymaster','',88,653,1,1,500000,0,0,0,0,0,0.0,0,0,0,304062010,0,0,0,0,0,0,0,0,900,14000,-1,'','',0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,0.0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,30,0,75,75,75,75,80,75,75,0,0,1,0,1,0,0,0,0,1,0,100,0,0,0,1,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,-1,0,100,0,0,1,0,0,0),
-(490911,'The_Vault_Guardian','',88,653,1,1,500000,0,0,0,0,0,0.0,0,0,0,304062011,0,0,0,0,0,0,0,0,900,14000,-1,'','',0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,0.0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,30,0,75,75,75,75,80,75,75,0,0,1,0,1,0,0,0,0,1,0,100,0,0,0,1,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,-1,0,100,0,0,1,0,0,0),
+)UF595_3";
+  s += R"UF595_4((490911,'The_Vault_Guardian','',88,653,1,1,500000,0,0,0,0,0,0.0,0,0,0,304062011,0,0,0,0,0,0,0,0,900,14000,-1,'','',0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,0.0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,30,0,75,75,75,75,80,75,75,0,0,1,0,1,0,0,0,0,1,0,100,0,0,0,1,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,-1,0,100,0,0,1,0,0,0),
 (490912,'Gotonur','',85,653,12,1,300000,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,'','',0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,0.0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,30,0,75,75,75,75,80,75,75,0,0,1,0,1,0,0,0,0,1,0,100,0,0,0,1,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,-1,0,0,0,0,1,0,0,0),
 (490913,'Destructive_Golem','',85,649,1,1,300000,0,0,0,0,0,0.0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,'','',0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,1.25,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,30,0,75,75,75,75,80,75,75,0,0,1,0,1,0,0,0,0,1,0,100,0,0,0,1,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,-1,0,0,0,0,1,0,0,0),
 (490914,'a_stone_chest','',1,378,62,1,1,0,0,0,0,0,0.0,0,0,0,304062012,0,0,0,0,0,0,0,0,0,0,-1,'','19,1^20,1',0,0,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,'IT10',28,28,7,0.0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0,30,0,75,75,75,75,80,75,75,0,0,1,0,1,0,0,0,0,1,0,100,0,0,0,1,0,100.0,100.0,0,0,0,0,0,0,0,0,0.0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,-1,0,0,0,0,1,0,0,0),
@@ -433,7 +437,8 @@ INSERT INTO `spawnentry` (`spawngroupID`,`npcID`,`chance`,`condition_value_filte
 (304062000,490900,100,1,0,0,16,-1,'',''),
 (304062001,490900,100,1,0,0,16,-1,'',''),
 (304062002,490901,100,1,0,0,16,-1,'',''),
-(304062003,490901,100,1,0,0,16,-1,'',''),
+)UF595_4";
+  s += R"UF595_5((304062003,490901,100,1,0,0,16,-1,'',''),
 (304062004,490902,100,1,0,0,16,-1,'',''),
 (304062005,490902,100,1,0,0,16,-1,'',''),
 (304062006,490903,100,1,0,0,16,-1,'',''),
@@ -517,7 +522,8 @@ INSERT INTO `_v595_post` VALUES (((SELECT COUNT(*) FROM tasks WHERE id IN (92016
   AND (SELECT COUNT(*) FROM reward_option_entries WHERE reward_set_id IN (920167,920168,920169,920170)) = 9
   AND (SELECT COUNT(*) FROM loottable WHERE id BETWEEN 304062000 AND 304062012) = 13
   AND (SELECT COUNT(*) FROM lootdrop WHERE id BETWEEN 304062000 AND 304062012) = 13
-  AND (SELECT COUNT(*) FROM loottable_entries WHERE loottable_id BETWEEN 304062000 AND 304062012) = 13
+)UF595_5";
+  s += R"UF595_6(  AND (SELECT COUNT(*) FROM loottable_entries WHERE loottable_id BETWEEN 304062000 AND 304062012) = 13
   AND (SELECT COUNT(*) FROM lootdrop_entries WHERE lootdrop_id BETWEEN 304062000 AND 304062012) = 23
   AND (SELECT COUNT(*) FROM npc_types WHERE id BETWEEN 490900 AND 490924) = 25
   AND (SELECT COUNT(*) FROM spawn2 WHERE id BETWEEN 304062000 AND 304062029) = 30
@@ -527,6 +533,6 @@ INSERT INTO `_v595_post` VALUES (((SELECT COUNT(*) FROM tasks WHERE id IN (92016
   AND (SELECT COUNT(*) FROM doors WHERE id=35650 AND keyitem=47759 AND nokeyring=1 AND lockpick=32767 AND disable_timer=0 AND close_timer_ms=30000) = 1
   AND (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('rof2_fire_construct_death_receipts','rof2_fire_run_actions','rof2_fire_run_item_origins','fungal_item_operations')) = 4));
 DROP TEMPORARY TABLE `_v595_post`;
-)UF595FIRE0";
+)UF595_6";
   return s;
 }();
