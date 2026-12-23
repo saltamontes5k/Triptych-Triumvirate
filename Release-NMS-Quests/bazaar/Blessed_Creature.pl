@@ -966,7 +966,6 @@ sub EVENT_SAY {
     $t =~ s/^\s+|\s+$//g;
     $t =~ s/[.!?]+$//;
     $t =~ s/\s+/ /g;
-    plugin::BlessingCheckDeity($client);
 
     if ($t =~ /^(?:hail|hi|hello|greetings)\b/) { bc_main_menu(); return; }
     if ($t eq 'my path' || $t eq 'path' || $t eq 'status') { bc_my_path($client); return; }
