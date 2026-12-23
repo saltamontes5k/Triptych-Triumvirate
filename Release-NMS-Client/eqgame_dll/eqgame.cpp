@@ -543,11 +543,14 @@ static void EvoDiag(const char *fmt, ...) {
 #define EvoDiag(...) ((void)0)
 #endif
 
-// Rows built from socketed augments carry tag 0x40000000 | slot; the item
-// accessor is hooked to map that back to the augment CONTENTS so the client's
-// "Toggle Selected" acts on the augment instead of resolving the tag as an
-// array index and acting on its parent.
-static unsigned __int64 g_childRowUids[256];
+// Rows built from socketed augments carry tag 0x40000000 | tagSlot, where
+// tagSlot is 1-based: the stock paint loop (sub_856D10) special-cases a row
+// whose tag is EXACTLY 0x40000000, so slot 0 is never used and at most 255
+// children fit. The item accessor is hooked to map that tag back to the
+// augment CONTENTS so the client's "Toggle Selected" acts on the augment
+// instead of resolving the tag as an array index and acting on its parent.
+static const int kMaxChildRows = 255;
+static unsigned __int64 g_childRowUids[kMaxChildRows + 1];
 static int g_childRowCount = 0;
 static void *g_childArrThis = nullptr;
 static int g_childBound = 0;
@@ -959,6 +962,17 @@ void __fastcall EvoAccess_Detour(void *arrThis, void *unusedEdx, void **out,
   EvoAccess_Trampoline(arrThis, unusedEdx, out, index);
 }
 
+// Rows added from pushed uids (rather than an augment slot or array index)
+// still need a unique tag: EvolveAppendRow re-locates its row by tag after
+// the insert, so the old shared -1 made every such row write into the first
+// one. Keep 0x40000000 set with a slot far above g_childRowCount so the
+// accessor hook answers null for them exactly as it did for -1 (they stay
+// non-toggleable), and avoid the exact 0x40000000 the paint loop special-
+// cases. n is the uid's index in g_evolveUids, unique within a populate pass.
+static int UidRowTag(int n) {
+  return (int)(0x40000000u | (0x10000u + (unsigned)n));
+}
+
 static void EvolveTabAppendPass() {
   __try {
     // The child walk does not need any packet: socketed augments must list the
@@ -1049,7 +1063,7 @@ static void EvolveTabAppendPass() {
       if (sacrificialRow >= 0) {
         appended = true;
       }
-      for (int i = 0; i <= bound && childAppended < 256; i++) {
+      for (int i = 0; i <= bound && childAppended < kMaxChildRows; i++) {
         void *parent = nullptr;
         accessor(arrThis, &parent, i);
         if (!parent) {
@@ -1057,7 +1071,7 @@ static void EvolveTabAppendPass() {
         }
         void *arr = *(void **)((char *)parent + 0xA8);
         int n = EvoChildCount(parent);
-        for (int s = 0; arr && s < n && childAppended < 256; s++) {
+        for (int s = 0; arr && s < n && childAppended < kMaxChildRows; s++) {
           void *child = *(void **)((char *)arr + s * 4);
           if (!child || !*(BYTE *)((char *)child + 268)) {
             continue;
@@ -1175,7 +1189,7 @@ static void EvolveTabAppendPass() {
           child = EvolveFindChild(accessor, arrThis, bound, 0, t.itemId, false);
         }
         if (child) {
-          EvolveAppendRow(ctrl, child, -1, (int)t.pct, (int)t.act);
+          EvolveAppendRow(ctrl, child, UidRowTag(n), (int)t.pct, (int)t.act);
           appended = true;
           if (g_evolveLogged[n] != 3) {
             g_evolveLogged[n] = 3;
@@ -1212,7 +1226,7 @@ static void EvolveTabAppendPass() {
         }
       }
       if (!dup) {
-        EvolveAppendRow(ctrl, item, idx, -1, -1);
+        EvolveAppendRow(ctrl, item, UidRowTag(n), -1, -1);
         appended = true;
         if (g_evolveLogged[n] != 2) {
           g_evolveLogged[n] = 2;
@@ -1306,8 +1320,10 @@ __declspec(naked) void EvolvePopulate_Shim() {
 //   694f0b  push 0FF00FF00h / push 0FF009600h   (activated: green)
 //   694f17  push 0FFFF0000h / push 0FF960000h   (deactivated: red)
 //   694f21  call sub_69A680                     (store the pair on the button)
-// Give the deactivated branch the same neutral pair a non-evolving item gets,
-// so "switched off" no longer paints the inventory red. Active stays green.
+// The non-evolving path calls sub_69A680(0xFFC0C0C0, 0xFFFFFFFF) (neutral grey
+// + white). Give the deactivated branch that same pair - in its push order the
+// bytes are push -1 (0xFFFFFFFF) then push 0xFFC0C0C0 - so "switched off" no
+// longer paints the inventory red. Active stays green.
 static void PatchEvolvingTint() {
   __try {
     const unsigned char want[10] = {0x68, 0x00, 0x00, 0xFF, 0xFF,
@@ -1319,8 +1335,8 @@ static void PatchEvolvingTint() {
       EvoDiag("tint patch: signature mismatch, left stock");
       return;
     }
-    const unsigned char neutral[10] = {0x68, 0x00, 0xFF, 0xFF, 0xFF,
-                                       0x68, 0x00, 0xFF, 0xFF, 0xFF};
+    const unsigned char neutral[10] = {0x68, 0xFF, 0xFF, 0xFF, 0xFF,
+                                       0x68, 0xC0, 0xC0, 0xC0, 0xFF};
     PatchA((LPVOID)at, neutral, sizeof(neutral));
     EvoDiag("tint patch: deactivated evolving items render neutral");
   }
