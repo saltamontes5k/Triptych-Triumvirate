@@ -587,6 +587,13 @@ sub _BlessingR2Done {
     return int($c->GetBucket("bless-r2done-$i") || 0);
 }
 
+# Read-only accessor for guide/status consumers: has this god's Rank II favor
+# been credited for an Agnostic? Followers use BlessingRank() >= 2 instead.
+sub BlessingFavorDone {
+    my ($c, $deity) = @_;
+    return _BlessingR2Done($c, $deity) ? 1 : 0;
+}
+
 # Agnostic Rank II: complete all 16 god favors. Each completed favor pays its
 # Fireworks Focus immediately; the 16th grants Rank II and the potion.
 sub _BlessingGrantRank2Agnostic {

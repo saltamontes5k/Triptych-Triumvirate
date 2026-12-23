@@ -47,6 +47,51 @@ VALUES
 	(5004506,'bazaar',0,28,-642,25,256,640,0);
 )EPICCREATURE541";
 
+// v601 (2026-12-23) -- the Bazaar's Blessed Creature: a second Aviak guide
+// NPC for the Blessings of the Gods Rank I (the idol) and Rank II (the favor)
+// quests. Static, no aggro/loot; 8u west of Epic_Creature on the upper terrace.
+// Script: Release-NMS-Quests/bazaar/Blessed_Creature.pl.
+// Twin: utils/sql/20261223_bazaar_blessed_creature_v601.sql (keep in sync).
+static const std::string kBlessedCreatureV601 = R"NMS601_A(
+-- v601 (2026-12-23) -- The Bazaar's Blessed Creature: an Aviak guide to
+-- Blessings of the Gods Rank I (Devotion) and Rank II (the Favor).
+-- Quest: Release-NMS-Quests/bazaar/Blessed_Creature.pl (name-keyed script).
+--
+-- Placement: upper (second) terrace at (20,-642,25), heading 256, 8u west of
+-- Epic_Creature (28,-642,25). The collision floor is z=22; upper-terrace
+-- spawns sit 3-4u above it. Min clearance 8.61u over z=22.5-27.5; 8u off
+-- the x=28 stair-to-Epic lane, 33u to the nearest same-floor NPC.
+-- No zone_state_spawns row is inserted: LoadZoneState's missing-spawn2
+-- branch adds a new spawn2 that is absent from saved state on next boot.
+--
+-- Idempotent: fixed ids are deleted before re-insertion.
+-- Rollback: 20261223_bazaar_blessed_creature_v601_rollback.sql
+-- Twin of common/database/database_update_manifest_custom.cpp v601.
+
+DELETE FROM spawn2 WHERE spawngroupID = 5004507;
+DELETE FROM spawnentry WHERE spawngroupID = 5004507;
+DELETE FROM spawngroup WHERE id = 5004507;
+DELETE FROM npc_types WHERE id = 12000213;
+
+INSERT INTO npc_types
+	(id,Name,lastname,level,race,class,bodytype,hp,gender,texture,helmtexture,size,runspeed,mindmg,maxdmg,attack_delay,AC,npc_aggro,aggroradius,npc_faction_id,npc_spells_id,merchant_id,loottable_id,see_invis_undead,see_invis,findable,show_name)
+VALUES
+	(12000213,'Blessed_Creature','Keeper of the Blessings',70,13,1,1,1000000,2,1,0,7,0,0,0,30,0,0,0,0,0,0,0,0,1,1,1);
+
+INSERT INTO spawngroup (id,name) VALUES (5004507,'blessed_creature_bazaar');
+INSERT INTO spawnentry (spawngroupID,npcID,chance) VALUES (5004507,12000213,100);
+INSERT INTO spawn2
+	(spawngroupID,zone,version,x,y,z,heading,respawntime,variance)
+VALUES
+	(5004507,'bazaar',0,20,-642,25,256,640,0);
+
+SELECT 'blessed_npc' AS k, COUNT(*) AS c FROM npc_types WHERE id = 12000213
+UNION ALL SELECT 'blessed_group', COUNT(*) FROM spawngroup WHERE id = 5004507
+UNION ALL SELECT 'blessed_entry', COUNT(*) FROM spawnentry WHERE spawngroupID = 5004507 AND npcID = 12000213
+UNION ALL SELECT 'blessed_spawn', COUNT(*) FROM spawn2 WHERE spawngroupID = 5004507 AND zone = 'bazaar' AND version = 0;
+)NMS601_A";
+
+
 // v542 (2026-12-11) -- Seeds of Destruction capstone / Underfoot and
 // post-Underfoot gates. Lord Brekt is the fourth Korafax raid (task 303069,
 // zone discord v54); his memory writes UF "lord brekt". The Convorteum First
@@ -76052,6 +76097,23 @@ ManifestEntry{
 		.match = "",
 		.sql = kUnderfootConvorteumV600,
 		.content_schema_update = true,
+	},
+
+	// ------------------------------------------------------------------
+	// v601 (2026-12-23) -- the Bazaar's Blessed Creature: an Aviak guide
+	// for Blessings of the Gods Rank I (the idol) and Rank II (the favor).
+	// Static quest NPC (npc 12000213), 8u west of Epic_Creature on the
+	// upper terrace; no aggro/loot. Twin:
+	// utils/sql/20261223_bazaar_blessed_creature_v601.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 601,
+		.description = "20261223_bazaar_blessed_creature_v601",
+		.check = "SELECT 1 FROM npc_types WHERE id = 12000213 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kBlessedCreatureV601,
+		.content_schema_update = false,
 	},
 
 };

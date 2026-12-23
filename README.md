@@ -485,6 +485,8 @@ Choosing a cause routes all procs through that god's row above from Rank I onwar
 ### Rank 2 — the Deity Favors
 Rank I = idol hand-in as before (god-followers at the Bazaar keeper; agnostics: cause + blank idol at the PoT keeper only). Rank II = that god's favor quest (agnostics must do all 16 — no royal road; progress shows in the devotion window). Reward per favor: that god's Fireworks Focus; Rank II also grants a Potion of Adventure II.
 
+On the Bazaar's upper terrace, beside Epic Creature, the **Blessed Creature** ("Keeper of the Blessings") answers questions about both quested ranks for all 16 gods and Agnostics. It is a read-only guide: it gives step-by-step instructions, /loc anchors, wander and click notes, and marks [done]/[next] while a task is active; it never assigns tasks or hands out items.
+
 | God | Favor quest | Giver — zone |
 | --- | --- | --- |
 | Bertoxxulous | Culling Fever | Avatar — East Karana gnoll reaver camp |
