@@ -4,23 +4,28 @@
 -- planting sites below, a click now credits that site's explore activity
 -- (while it is still active) and wakes a tiny treant. The bag is not
 -- consumed -- the same bag has to plant all ten sites.
+--
+-- The boxes are the live task_activities 700226 boxes (activitytype 5) after
+-- v583. They are server X,Y,Z; the client's /loc prints Y,X,Z. Use the area
+-- check against those server coordinates, never the client /loc order.
 
 local TASK_ID = 700226
 local TINY_TREANT = 344317
 
--- The ten planting areas, mirroring task_activities 700226 (activitytype 5).
+-- The ten planting areas, mirroring task_activities 700226 (activitytype 5),
+-- by activity id. v583 corrected the live boxes; this table must match them.
 -- { activity, zone, min_x, min_y, min_z, max_x, max_y, max_z }
 local PLANT_SITES = {
-    {  1, 116, -7679,  -120, -14, -7559,    0,  66 }, -- Eastern Wastes, behind Sleeper's Tomb
-    {  2, 100, -3303,  1199,  90, -3183, 1319, 170 }, -- Stonebrunt Mountains, among the Kolbok
-    {  3, 165, -1120, -1160,-281, -1000,-1040,-201 }, -- Shadeweaver's Thicket, brigand camp
-    {  4,  93, -3374,  3555, 215, -3254, 3675, 295 }, -- The Overthere, safe corner
-    {  5,  56, -1136,  1431, -99, -1016, 1551, -19 }, -- Steamfont Mountains, druid valley
-    {  6,  27,   390, -1360,-131,   490,-1240, -51 }, -- Lavastorm Mountains, near Najena
-    {  7,  85,  1850,  -180,  67,  1950,  -80, 147 }, -- Lake of Ill Omen, explorer tower
-    {  8,  25,   405,  -820,  -3,   505, -700,  77 }, -- Nektulos Forest, wizard spires
-    {  9,  20,   -65,  -450, -64,    55, -330,  16 }, -- Kithicor Forest, by the lake
-    { 10,  50,  5350,   700, -17,  5470,  820,  63 }, -- Rathe Mountains, druid rings
+    {  1, 116,  -120, -7679, 145,     0, -7559, 180 }, -- Eastern Wastes, behind Sleeper's Tomb
+    {  2, 100,  1199, -3303,  60,  1319, -3183, 170 }, -- Stonebrunt Mountains, among the Kolbok
+    {  3, 165, -1160, -1120,-235, -1040, -1000,-185 }, -- Shadeweaver's Thicket, brigand camp
+    {  4,  93,  3555, -3374, 215,  3675, -3254, 310 }, -- The Overthere, safe corner
+    {  5,  56,  1431, -1136,-200,  1551, -1016,-125 }, -- Steamfont Mountains, druid valley
+    {  6,  27,  -993, -1020,   5,  -953,  -980,  25 }, -- Lavastorm Mountains, near Najena
+    {  7,  85,  -190,  1840, 105,   -70,  1960, 165 }, -- Lake of Ill Omen, explorer tower
+    {  8,  25,  -820,   395, -15,  -700,   515,   0 }, -- Nektulos Forest, wizard spires
+    {  9,  20,  -450,   -65, -45,  -330,    55,   0 }, -- Kithicor Forest, by the lake
+    { 10,  50,   700,  5350, -10,   820,  5470,  25 }, -- Rathe Mountains, druid rings
 }
 
 local function site_at(zone_id, x, y, z)
