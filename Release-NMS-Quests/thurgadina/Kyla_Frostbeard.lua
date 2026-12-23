@@ -14,7 +14,7 @@ local QUEST_ITEMS = {
 	quest_helper:silk_legs(THURG_ARMOR.Silk_Pantaloons,		31075),	-- Items: Arch Mage's Pantaloons
 	quest_helper:silk_gloves(THURG_ARMOR.Silk_Gloves,		31074),	-- Items: Arch Mage's Gloves
 	quest_helper:silk_bracer(THURG_ARMOR.Silk_Wristband,	31073),	-- Items: Arch Mage's Warband
-	quest_helper:silk_arms(THURG_ARMOR.Silk_Sleeves,		31072),	-- Items: Arch Mage's Sleeves
+	quest_helper:silk_arms(THURG_ARMOR.Silk_Arms,		31072),	-- Items: Arch Mage's Sleeves
 	quest_helper:silk_chest(THURG_ARMOR.Silk_Robe,			31071),	-- Items: Arch Mage's Robe
 	quest_helper:silk_helmet(THURG_ARMOR.Silk_Turban,		31070)	-- Items: Arch Mage's Crown
 };

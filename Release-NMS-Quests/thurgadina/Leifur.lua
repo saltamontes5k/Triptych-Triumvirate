@@ -8,7 +8,7 @@ local QUEST_ITEMS = {
     quest_helper:melee_gloves(THURG_ARMOR.Plate_Gauntlets,	31039),	-- Items: Resonant Gauntlets
     quest_helper:melee_bracer(THURG_ARMOR.Plate_Bracer,		31038),	-- Items: Resonant Bracer
     quest_helper:melee_arms(THURG_ARMOR.Plate_Vambraces,	31037),	-- Items: Resonant Vambraces
-    quest_helper:melee_chest(THURG_ARMOR.Plate_Breastplate,	31036),	-- Items: Resonant Breastplate
+    quest_helper:melee_chest(THURG_ARMOR.Breastplate,	31036),	-- Items: Resonant Breastplate
     quest_helper:melee_helmet(THURG_ARMOR.Plate_Helmet,		31035)	-- Items: Resonant Helm
 };
 

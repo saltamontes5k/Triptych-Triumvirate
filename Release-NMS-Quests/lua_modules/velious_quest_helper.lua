@@ -226,7 +226,7 @@ function helper:quest_turn_in(event, faction_req, items, callback)
 
 	if faction <= faction_req then
 		for i, quest in ipairs(items) do
-			if item_lib.check_turn_in(event.trade, quest.turn_in) then
+			if not quest.invalid and item_lib.check_turn_in(event.trade, quest.turn_in) then
 				event.other:SummonItem(quest.reward);
 				event.other:QuestReward(event.self,{exp = 1000});
 				callback(self, event);
@@ -292,6 +292,12 @@ function helper:kael_armor_success(e)
 end
 
 function helper:quest_turn_in_item(gem, armor, reward)
+	-- A nil id is dropped from the turn-in table, so check_turn_in would accept the
+	-- remaining items alone. Mark the entry invalid so quest_turn_in skips it.
+	if gem == nil or armor == nil or reward == nil then
+		eq.debug("[velious_quest_helper] invalid turn-in entry: gem=" .. tostring(gem) .. " armor=" .. tostring(armor) .. " reward=" .. tostring(reward));
+		return {invalid = true}
+	end
 	return {turn_in = {item1 = gem, item2 = gem, item3 = gem, item4 = armor}, reward = reward}
 end
 

@@ -15,7 +15,7 @@ local QUEST_ITEMS = {
 	quest_helper:silk_legs(THURG_ARMOR.Silk_Pantaloons,		31068),	-- Items: Warlock's Pantaloons
 	quest_helper:silk_gloves(THURG_ARMOR.Silk_Gloves,		31067),	-- Items: Warlock's Gloves
 	quest_helper:silk_bracer(THURG_ARMOR.Silk_Wristband,	31066),	-- Items: Warlock's Wristguard
-	quest_helper:silk_arms(THURG_ARMOR.Silk_Sleeves,		31065),	-- Items: Warlock's Sleeves
+	quest_helper:silk_arms(THURG_ARMOR.Silk_Arms,		31065),	-- Items: Warlock's Sleeves
 	quest_helper:silk_chest(THURG_ARMOR.Silk_Robe,			31064),	-- Items: Warlock's Robe
 	quest_helper:silk_helmet(THURG_ARMOR.Silk_Turban,		31063)	-- Items: Warlock's Crown
 };

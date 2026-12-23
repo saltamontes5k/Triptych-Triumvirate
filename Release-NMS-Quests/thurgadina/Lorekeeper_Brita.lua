@@ -14,7 +14,7 @@ local QUEST_ITEMS = {
 	quest_helper:silk_legs(THURG_ARMOR.Silk_Pantaloons,		31082),	-- Items: Beguiler's Trousers
 	quest_helper:silk_gloves(THURG_ARMOR.Silk_Gloves,		31081),	-- Items: Beguiler's Gloves
 	quest_helper:silk_bracer(THURG_ARMOR.Silk_Wristband,	31080),	-- Items: Beguiler's Wristguard
-	quest_helper:silk_arms(THURG_ARMOR.Silk_Sleeves,		31079),	-- Items: Beguiler's Sleeves
+	quest_helper:silk_arms(THURG_ARMOR.Silk_Arms,		31079),	-- Items: Beguiler's Sleeves
 	quest_helper:silk_chest(THURG_ARMOR.Silk_Robe,			31078),	-- Items: Beguiler's Robe
 	quest_helper:silk_helmet(THURG_ARMOR.Silk_Turban,		31077)	-- Items: Beguiler's Crown
 };

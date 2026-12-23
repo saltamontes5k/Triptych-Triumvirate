@@ -14,7 +14,7 @@ local QUEST_ITEMS = {
 	quest_helper:silk_legs(THURG_ARMOR.Silk_Pantaloons,		31061),	-- Items: Sage's Pantaloons
 	quest_helper:silk_gloves(THURG_ARMOR.Silk_Gloves,		31060),	-- Items: Sage's Gloves
 	quest_helper:silk_bracer(THURG_ARMOR.Silk_Wristband,	31059),	-- Items: Sage's Bracelet
-	quest_helper:silk_arms(THURG_ARMOR.Silk_Sleeves,		31058),	-- Items: Sage's Sleeves
+	quest_helper:silk_arms(THURG_ARMOR.Silk_Arms,		31058),	-- Items: Sage's Sleeves
 	quest_helper:silk_chest(THURG_ARMOR.Silk_Robe,			31057),	-- Items: Sage's Robe
 	quest_helper:silk_helmet(THURG_ARMOR.Silk_Turban,		31056)	-- Items: Sage's Crown
 };

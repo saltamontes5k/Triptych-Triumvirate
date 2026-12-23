@@ -15,7 +15,7 @@ local QUEST_ITEMS = {
 	quest_helper:melee_gloves(THURG_ARMOR.Plate_Gauntlets,	31088),	-- Items: Champion's Gauntlets
 	quest_helper:melee_bracer(THURG_ARMOR.Plate_Bracer,		31087),	-- Items: Champion's Bracer
 	quest_helper:melee_arms(THURG_ARMOR.Plate_Vambraces,	31086),	-- Items: Champion's Vambraces
-	quest_helper:melee_chest(THURG_ARMOR.Plate_Breastplate,	31085),	-- Items: Champion's Breastplate
+	quest_helper:melee_chest(THURG_ARMOR.Breastplate,	31085),	-- Items: Champion's Breastplate
 	quest_helper:melee_helmet(THURG_ARMOR.Plate_Helmet,		31084)	-- Items: Champion's Crown
 };
 
