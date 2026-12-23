@@ -21,6 +21,7 @@
 #include "sod_kithicor_chain.inc"
 #include "underfoot_tier67.inc"
 #include "underfoot_solo.inc"
+#include "underfoot_fire170.inc"
 
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
@@ -75981,6 +75982,24 @@ ManifestEntry{
 		.condition = "not_empty",
 		.match = "",
 		.sql = kEvolveOrphanClonesV594,
+		.content_schema_update = true,
+	},
+	// ------------------------------------------------------------------
+	// v595 (2026-12-23) -- Underfoot Fire in the Hole baseline (Fire170):
+	// the 254-row/17-table Fire170 data block, the three rof2_fire_* receipt
+	// tables, fungal_item_operations, the Font door activation, and the
+	// 1-6 solo min_players tailoring for Fire in the Hole (920170).
+	// Ported from upstream migrations/underfoot/fire170 actual-release +
+	// foundation DDL. Twin:
+	// utils/sql/20261223_underfoot_fire170_v595.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 595,
+		.description = "20261223_underfoot_fire170_v595",
+		.check = "SELECT 1 FROM DUAL WHERE (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('rof2_fire_construct_death_receipts','rof2_fire_run_actions','rof2_fire_run_item_origins','fungal_item_operations'))=4 AND (SELECT COUNT(*) FROM tasks WHERE id IN (920167,920168,920169,920170) AND enabled=1)=4 AND (SELECT COUNT(*) FROM npc_types WHERE id BETWEEN 490900 AND 490924)=25 AND (SELECT keyitem FROM doors WHERE id=35650)=47759 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kUnderfootFire170V595,
 		.content_schema_update = true,
 	},
 
