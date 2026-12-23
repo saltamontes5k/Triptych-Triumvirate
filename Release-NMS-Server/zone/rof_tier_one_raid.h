@@ -21,6 +21,15 @@ struct Cache {
 
 	constexpr const char *EventTable() const
 	{
+		if (tier == 8) {
+			return "underfoot_amulet_raid_events";
+		}
+		if (tier == 7) {
+			return "underfoot_emblem_raid_events";
+		}
+		if (tier == 6) {
+			return "underfoot_brell_raid_events";
+		}
 		if (sod_void_g) {
 			return "sod_void_g_raid_events";
 		}
@@ -32,6 +41,15 @@ struct Cache {
 
 	constexpr const char *VictoryTable() const
 	{
+		if (tier == 8) {
+			return "underfoot_amulet_raid_victories";
+		}
+		if (tier == 7) {
+			return "underfoot_emblem_raid_victories";
+		}
+		if (tier == 6) {
+			return "underfoot_brell_raid_victories";
+		}
 		if (sod_void_g) {
 			return "sod_void_g_raid_victories";
 		}
@@ -65,7 +83,8 @@ struct ScopedCacheOpen {
 	ScopedCacheOpen(const ScopedCacheOpen &) = delete;
 	ScopedCacheOpen &operator=(const ScopedCacheOpen &) = delete;
 };
-inline constexpr std::array<Cache, 38> Caches{{
+
+inline constexpr std::array<Cache, 49> Caches{{
 	{304121103, 921100, 752, "High Priest Syltetzalvek"},
 	{304121123, 921101, 754, "The Madness of King Tormax"},
 	{304121143, 921102, 756, "Danela's Stand"},
@@ -104,6 +123,17 @@ inline constexpr std::array<Cache, 38> Caches{{
 	{304126178, 921197, 471, "Citadel of the Worldslayer", 41, 304127027, "Sacrifice Victory", 0, false, false, true},
 	{304126183, 921197, 471, "Citadel of the Worldslayer", 41, 304127028, "Overlord Muram Victory", 0, false, false, true},
 	{304126188, 921197, 471, "Citadel of the Worldslayer", 41, 304127029, "Edge of Destruction Victory", 0, false, false, true},
+	{304131104, 921210, 480, "Fippy's Revenge", 31, 304131001, "Victory", 6},
+	{304131118, 921211, 488, "The Unburrowing", 31, 304131002, "Victory", 6},
+	{304131123, 921212, 483, "The Beast Below", 31, 304131003, "Victory", 6},
+	{304132119, 921213, 486, "Masked Invaders", 31, 304132001, "Masked Invaders Victory", 7},
+	{304132139, 921214, 482, "The Wrath of Brath", 31, 304132002, "The Wrath of Brath Victory", 7},
+	{304132159, 921215, 485, "Cliknar Hive Guardians", 31, 304132003, "Cliknar Hive Guardians Victory", 7},
+	{304132179, 921215, 485, "Cliknar Hive Guardians", 31, 304132004, "The Cliknar Queen Victory", 7},
+	{304133119, 921216, 487, "A Cunning Plan", 31, 304133001, "A Cunning Plan Victory", 8},
+	{304133139, 921217, 481, "The Fungal Corruption", 31, 304133002, "The Fungal Corruption Victory", 8},
+	{304133159, 921218, 490, "Brell's Trials", 31, 304133003, "Trial of Deconstruction Victory", 8},
+	{304133179, 921218, 490, "Brell's Trials", 31, 304133004, "Trial of Creation Victory", 8},
 }};
 
 inline const Cache *FindHigherTierEvent(uint32_t event_id, uint8_t tier)

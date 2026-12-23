@@ -93,6 +93,7 @@ extern volatile bool RunLoops;
 #include "client.h"
 #include "../common/shared_task_admission.h"
 #include "rof_tier_one_raid.h"
+#include "underfoot_brell_raid.h"
 #include "nms_vault.h"
 #include "nms_craft_hoard.h"
 #include "nms_window.h"
@@ -16083,3 +16084,131 @@ bool Client::RemoveItemByItemUniqueId(const std::string &item_unique_id, uint32 
 	return removed_count >= quantity;
 }
 
+
+bool Client::MarkUnderfootBrellKey(const Corpse &corpse, EQ::ItemInstance &key)
+{
+	using namespace UnderfootBrellRaid;
+	const auto *cache = RofTierOneRaid::FindCache(corpse.GetNPCTypeID());
+	const bool emblem = key.GetID() == Emblem;
+	const bool amulet = key.GetID() == Amulet;
+	if (!cache || cache->tier != (amulet ? 8 : emblem ? 7 : 6)) {
+		// Only this batch's caches issue our provenance marker.
+		return true;
+	}
+	auto *dz = zone ? zone->GetDynamicZone() : nullptr;
+	if (!corpse.IsNPCCorpse() || !dz || dz->GetType() != DynamicZoneType::Expedition ||
+		dz->GetInstanceID() != zone->GetInstanceID() || dz->GetZoneID() != cache->zone_id ||
+		dz->GetZoneVersion() != cache->version || dz->GetName() != cache->name ||
+		dz->IsExpired() || !dz->HasMember(CharacterID()) || GetGM()) {
+		return false;
+	}
+	const auto result = database.QueryDatabase(fmt::format(
+		"SELECT 1 FROM {} e "
+		"JOIN {} v USING(dz_uuid,template_id,event_id,instance_id) "
+		"WHERE e.dz_uuid='{}' AND e.template_id={} AND e.event_id={} AND e.instance_id={} "
+		"AND e.cache_opened=1 AND v.character_id={}",
+		cache->EventTable(), cache->VictoryTable(), Strings::Escape(dz->GetUUID()),
+		cache->template_id, cache->event_id, dz->GetInstanceID(), CharacterID()));
+	if (!result.Success() || result.RowCount() != 1) {
+		return false;
+	}
+	const auto origin = (emblem || amulet) ? fmt::format("{}:{}", dz->GetUUID(), cache->event_id) : dz->GetUUID();
+	const char *marker = amulet ? AmuletMarker : emblem ? EmblemMarker : Marker;
+	key.SetCustomData(marker, origin);
+	return key.GetCustomData(marker) == origin;
+}
+
+bool Client::RedeemUnderfootBrellKey(int32 slot, int effect)
+{
+	using namespace UnderfootBrellRaid;
+	if (slot < EQ::invslot::GENERAL_BEGIN || slot > EQ::invbag::GENERAL_BAGS_END ||
+		!m_inv.SupportsClickCasting(slot)) {
+		return false;
+	}
+	auto *coin = m_inv.GetItem(slot);
+	const bool emblem = effect == EmblemEffect;
+	const bool amulet = effect == AmuletEffect;
+	if (!IsKeyEffect(effect) || !coin || coin->GetID() != (amulet ? Amulet : emblem ? Emblem : Coin)) {
+		return false;
+	}
+	SendSpellBarEnable(effect);
+	// EQS: the upstream Fire inventory fence is not ported; slot range and click-casting eligibility are checked above.
+	if (GetGM() || !ClientDataLoaded() || IsDead() || IsZoning() || IsStunned() ||
+		IsMezzed() || IsFeared() || IsCasting() || coin->GetCharges() != 1) {
+		return true;
+	}
+	const char *name = amulet ? "Amulet of Brell" : emblem ? "Emblem of Brell" : "Coin of Brell";
+	const auto origin = coin->GetCustomData(amulet ? AmuletMarker : emblem ? EmblemMarker : Marker);
+	if (origin.size() != ((emblem || amulet) ? 46 : 36)) {
+		Message(Chat::Red, "This %s has no earned raid cache receipt.", name);
+		return true;
+	}
+	if (!database.TransactionBeginStrict().Success()) {
+		Message(Chat::Red, "%s could not be used. Try again.", name);
+		return true;
+	}
+	const auto claim = database.QueryDatabase(fmt::format(
+		"INSERT INTO {}(character_id,dz_uuid,template_id,event_id,clicked_at) "
+		"SELECT character_id,dz_uuid,template_id,event_id,UNIX_TIMESTAMP() "
+		"FROM {} WHERE character_id={} AND {}='{}'",
+		amulet ? "underfoot_brell_amulet_flags" : emblem ? "underfoot_brell_emblem_flags" : "underfoot_brell_coin_flags",
+		amulet ? "underfoot_amulet_raid_victories" : emblem ? "underfoot_emblem_raid_victories" : "underfoot_brell_raid_victories",
+		CharacterID(), (emblem || amulet) ? "CONCAT(dz_uuid,':',event_id)" : "dz_uuid", Strings::Escape(origin)), false);
+	if (!claim.Success() || claim.RowsAffected() != 1) {
+		database.TransactionRollbackStrict();
+		Message(Chat::Red, "You already have the %s flag, or this item cannot be verified.", name);
+		return true;
+	}
+	const auto consumed = database.QueryDatabase(fmt::format(
+		"DELETE FROM inventory WHERE character_id={} AND slot_id={} AND item_id={} AND charges=1 "
+		"AND BINARY custom_data=BINARY '{}'",
+		CharacterID(), slot, coin->GetID(), Strings::Escape(coin->GetCustomDataString())), false);
+	if (!consumed.Success() || consumed.RowsAffected() != 1) {
+		database.TransactionRollbackStrict();
+		Message(Chat::Red, "%s could not be used. Move it to a main inventory slot and try again.", name);
+		return true;
+	}
+	if (!database.TransactionCommitStrict().Success()) {
+		// EQS: no inventory-session admission helper; kick so the client reloads a consistent inventory.
+		Kick("Underfoot raid key commit requires inventory reload");
+		return true;
+	}
+	DeleteItemInInventory(slot, 0, true, false);
+	Message(Chat::Yellow, "You are now marked by the %s.", name);
+	return true;
+}
+
+bool Client::CanEnterUnderfootBrellRaid(uint32 destination, uint32 instance, int version)
+{
+	using namespace UnderfootBrellRaid;
+	const auto *name = KeyedRaid(destination, version);
+	if (!instance || !name) {
+		return false;
+	}
+	if (destination == Convorteum && version == ConvorteumRaidVersion) {
+		const auto result = database.QueryDatabase(fmt::format(
+			"SELECT 1 FROM dynamic_zone_members m "
+			"JOIN dynamic_zones d ON d.id=m.dynamic_zone_id "
+			"JOIN instance_list i ON i.id=d.instance_id "
+			"WHERE m.character_id={} AND i.id={} AND d.type=1 AND BINARY d.name=BINARY '{}' "
+			"AND i.zone={} AND i.version={} AND (i.never_expires=1 OR i.expire_at>UNIX_TIMESTAMP()) "
+			"AND EXISTS (SELECT 1 FROM underfoot_audience_victories v WHERE v.character_id=m.character_id)",
+			CharacterID(), instance, Strings::Escape(name), destination, version));
+		return result.Success() && result.RowCount() == 1;
+	}
+	const bool audience = destination == Temple && version == AudienceVersion;
+	const bool requires_emblem = destination == LichenCreep || destination == FungalForest || destination == Temple;
+	const auto result = database.QueryDatabase(fmt::format(
+		"SELECT 1 FROM {} f "
+		"JOIN dynamic_zone_members m ON m.character_id=f.character_id "
+		"JOIN dynamic_zones d ON d.id=m.dynamic_zone_id "
+		"JOIN instance_list i ON i.id=d.instance_id "
+		"WHERE f.character_id={} AND d.instance_id={} AND d.type=1 AND BINARY d.name=BINARY '{}' "
+		"AND i.zone={} AND i.version={} AND (i.never_expires=1 OR i.expire_at>UNIX_TIMESTAMP()) {}",
+		audience ? "underfoot_brell_amulet_flags" :
+			requires_emblem ? "underfoot_brell_emblem_flags" : "underfoot_brell_coin_flags",
+		CharacterID(), instance, Strings::Escape(name), destination, version,
+		audience ? "AND (SELECT COUNT(DISTINCT v.event_id) FROM underfoot_amulet_raid_victories v "
+			"WHERE v.character_id=f.character_id AND v.template_id=921218 AND v.event_id IN (304133003,304133004))=2" : ""));
+	return result.Success() && result.RowCount() == 1;
+}

@@ -73,6 +73,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 #include "gm_commands/door_manipulation.h"
 #include "gm_commands/object_manipulation.h"
 #include "client.h"
+#include "underfoot_brell_raid.h"
 #include "dodh_brovil_gate.inc"
 #include "nms_vault.h"
 #include "nms_loot_offers.h"
@@ -5391,6 +5392,10 @@ void Client::Handle_OP_CastSpell(const EQApplicationPacket *app)
 
 	LogSpells("OP CastSpell: slot [{}] spell [{}] target [{}] inv [{}]", castspell->slot, castspell->spell_id, castspell->target_id, (unsigned long)castspell->inventoryslot);
 	CastingSlot slot = static_cast<CastingSlot>(castspell->slot);
+	if (slot == CastingSlot::Item && UnderfootBrellRaid::IsKeyEffect(castspell->spell_id) &&
+		RedeemUnderfootBrellKey(castspell->inventoryslot, castspell->spell_id)) {
+		return;
+	}
 
 	if (RuleB(Spells, RequireMnemonicRetention)) {
 		if (EQ::ValueWithin(castspell->slot, 8, 11) && GetAA(aaMnemonicRetention) < (castspell->slot - 7)) {
@@ -10818,6 +10823,9 @@ void Client::Handle_OP_ItemVerifyRequest(const EQApplicationPacket *app)
 	}
 
 	spell_id = item->Click.Effect;
+	if (UnderfootBrellRaid::IsKey(item->ID) && RedeemUnderfootBrellKey(slot_id, spell_id)) {
+		return;
+	}
 	bool is_casting_bard_song = false;
 
 	if (spell_id > 0) {

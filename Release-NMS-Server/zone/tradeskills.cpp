@@ -34,6 +34,8 @@
 #include "string_ids.h"
 #include "titles.h"
 #include "zonedb.h"
+#include "underfoot_brell_raid.h"
+#include <array>
 #include "worldserver.h"
 #include "../common/repositories/char_recipe_list_repository.h"
 #include "../common/repositories/criteria/content_filter_criteria.h"
@@ -43,6 +45,20 @@
 
 extern QueryServ* QServ;
 extern WorldServer worldserver;
+
+namespace {
+
+constexpr uint32_t FirstCreationRecipe = 304133720;
+constexpr std::array<uint32_t, 6> CreationStations{
+	304133450, 304133450, 304133451, 304133450, 304133452, 304133453
+};
+
+constexpr bool IsCreationRecipe(uint32_t recipe_id)
+{
+	return recipe_id >= FirstCreationRecipe && recipe_id < FirstCreationRecipe + CreationStations.size();
+}
+
+} // namespace
 
 static const EQ::skills::SkillType TradeskillUnknown = EQ::skills::Skill1HBlunt; /* an arbitrary non-tradeskill */
 
@@ -668,6 +684,20 @@ void Object::HandleCombine(Client* user, const NewCombine_Struct* in_combine, Ob
 	}
 
 	// final check for any additional quest requirements .. "check_zone" in this case - exported as variable [validate_type]
+	// EQS: only the placed Trial of Creation stations can run these six designs.
+	if (IsCreationRecipe(spec.recipe_id)) {
+		auto *station = user->GetTradeskillObject();
+		if (!zone || zone->GetZoneID() != 490 || zone->GetInstanceVersion() != UnderfootBrellRaid::Version ||
+			!zone->GetInstanceID() || !worldcontainer || !station || station != worldo ||
+			station->user != user || station->GetDBID() != CreationStations[spec.recipe_id - FirstCreationRecipe]) {
+			user->Message(Chat::Red, "Use a matching station inside the Trial of Creation.");
+			auto outapp = new EQApplicationPacket(OP_TradeSkillCombine, 0);
+			user->QueuePacket(outapp);
+			safe_delete(outapp);
+			return;
+		}
+	}
+
 	if (parse->PlayerHasQuestSub(EVENT_COMBINE_VALIDATE)) {
 		if (parse->EventPlayer(EVENT_COMBINE_VALIDATE, user, fmt::format("check_zone {}", zone->GetZoneID()), spec.recipe_id) != 0) {
 			user->Message(
@@ -771,7 +801,12 @@ void Object::HandleAutoCombine(Client* user, const RecipeAutoCombine_Struct* rac
 	outp->unknown1 = rac->unknown1;
 	outp->recipe_id = rac->recipe_id;
 	outp->reply_code = 0xFFFFFFF5;	//default fail.
-
+	if (IsCreationRecipe(rac->recipe_id)) {
+		user->Message(Chat::Red, "Use Experiment at the matching station inside the Trial of Creation.");
+		user->QueuePacket(outapp);
+		safe_delete(outapp);
+		return;
+	}
 
 	//ask the database for the recipe to make sure it exists...
 	DBTradeskillRecipe_Struct spec;

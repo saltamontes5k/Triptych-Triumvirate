@@ -2278,6 +2278,10 @@ public:
 	// already exist empty; each call validates the receipt and credits the
 	// alternate currency once inside a single database transaction.
 	bool ClaimRofTierOneRaidVictory(uint32 template_id);
+	// Underfoot Brell raid progression keys and versioned raid admission.
+	bool MarkUnderfootBrellKey(const Corpse &corpse, EQ::ItemInstance &key);
+	bool RedeemUnderfootBrellKey(int32 slot, int effect);
+	bool CanEnterUnderfootBrellRaid(uint32 destination, uint32 instance, int version);
 	bool ClaimRofTierTwoRaidVictory(uint32 event_id);
 	bool ClaimRofTierThreeRaidVictory(uint32 event_id);
 	bool ClaimCorruptedTovRaidVictory(uint32 event_id);

@@ -22,6 +22,7 @@
 #include "../common/strings.h"
 
 #include "dynamic_zone.h"
+#include "underfoot_brell_raid.h"
 #include "tss_ashengate.h"
 #include "queryserv.h"
 #include "quest_parser_collection.h"
@@ -733,6 +734,11 @@ void Client::Handle_OP_ZoneChange(const EQApplicationPacket *app) {
 		target_instance_id == 0 && target_instance_version == 0 &&
 		UnderfootProgression::Tier8(target_zone_id) &&
 		GetUnderfootTier67Mask() != UnderfootProgression::Complete) {
+		zoning_message = ZoningMessage::ZoneNoExperience;
+	}
+
+	if (!GetGM() && UnderfootBrellRaid::KeyedRaid(target_zone_id, target_instance_version) &&
+		!CanEnterUnderfootBrellRaid(target_zone_id, target_instance_id, target_instance_version)) {
 		zoning_message = ZoningMessage::ZoneNoExperience;
 	}
 
@@ -1893,6 +1899,11 @@ bool Client::CanEnterZone(const std::string& zone_short_name, int16 instance_ver
 		(!zone_short_name.empty() || zone->GetInstanceID() == 0);
 	if (!GetGM() && public_zone && UnderfootProgression::Tier8(z->zoneidnumber) &&
 		GetUnderfootTier67Mask() != UnderfootProgression::Complete) {
+		return false;
+	}
+
+	if (!GetGM() && zone_short_name.empty() && UnderfootBrellRaid::KeyedRaid(z->zoneidnumber, requested_version) &&
+		!CanEnterUnderfootBrellRaid(z->zoneidnumber, zone->GetInstanceID(), requested_version)) {
 		return false;
 	}
 

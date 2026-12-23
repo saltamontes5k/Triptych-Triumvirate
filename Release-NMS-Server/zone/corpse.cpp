@@ -17,6 +17,7 @@
 
 #include "corpse.h"
 #include "dynamic_zone.h"
+#include "underfoot_brell_raid.h"
 #include "entity.h"
 #include "groups.h"
 #include "mob.h"
@@ -1621,6 +1622,13 @@ void Corpse::LootCorpseItem(Client *c, const EQApplicationPacket *app)
 	}
 
 	if (c && inst) {
+		if (UnderfootBrellRaid::IsKey(inst->GetID()) && !c->MarkUnderfootBrellKey(*this, *inst)) {
+			lootitem->auto_loot = -1;
+			c->QueuePacket(app);
+			safe_delete(inst);
+			return;
+		}
+
 		if (c->CheckLoreConflict(item)) {
 			c->MessageString(Chat::White, LOOT_LORE_ERROR);
 			c->QueuePacket(app);
