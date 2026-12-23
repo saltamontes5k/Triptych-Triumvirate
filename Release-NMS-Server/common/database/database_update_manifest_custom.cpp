@@ -76007,7 +76007,7 @@ ManifestEntry{
 	ManifestEntry{
 		.version = 596,
 		.description = "20261223_underfoot_coin_v596",
-		.check = "SELECT 1 FROM DUAL WHERE NOT ((SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('underfoot_brell_raid_events','underfoot_brell_raid_victories','underfoot_brell_coin_flags'))=3 AND (SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema=DATABASE() AND routine_name='record_underfoot_brell_raid_event')=1 AND (SELECT COUNT(*) FROM npc_types WHERE id BETWEEN 304131000 AND 304131999)=40 AND (SELECT COUNT(*) FROM dynamic_zone_templates WHERE id BETWEEN 921210 AND 921213)=4 AND (SELECT COUNT(*) FROM zone WHERE id BETWEEN 304131400 AND 304131403)=4)",
+		.check = "SELECT 1 FROM DUAL WHERE ((SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('underfoot_brell_raid_events','underfoot_brell_raid_victories','underfoot_brell_coin_flags'))=3 AND (SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema=DATABASE() AND routine_name='record_underfoot_brell_raid_event')=1 AND (SELECT COUNT(*) FROM npc_types WHERE id BETWEEN 304131000 AND 304131999)=40 AND (SELECT COUNT(*) FROM dynamic_zone_templates WHERE id BETWEEN 921210 AND 921213)=4 AND (SELECT COUNT(*) FROM zone WHERE id BETWEEN 304131400 AND 304131403)=4) LIMIT 1",
 		.condition = "empty",
 		.match = "",
 		.sql = kUnderfootCoinV596,
@@ -76017,7 +76017,7 @@ ManifestEntry{
 	ManifestEntry{
 		.version = 597,
 		.description = "20261223_underfoot_emblem_v597",
-		.check = "SELECT 1 FROM DUAL WHERE NOT ((SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('underfoot_emblem_raid_events','underfoot_emblem_raid_victories','underfoot_brell_emblem_flags'))=3 AND (SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema=DATABASE() AND routine_name='record_underfoot_emblem_raid_event')=1 AND (SELECT COUNT(*) FROM npc_types WHERE id BETWEEN 304132000 AND 304132999)=46 AND (SELECT COUNT(*) FROM dynamic_zone_templates WHERE id BETWEEN 921214 AND 921216)=3 AND (SELECT COUNT(*) FROM zone WHERE id BETWEEN 304132400 AND 304132402)=3)",
+		.check = "SELECT 1 FROM DUAL WHERE ((SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('underfoot_emblem_raid_events','underfoot_emblem_raid_victories','underfoot_brell_emblem_flags'))=3 AND (SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema=DATABASE() AND routine_name='record_underfoot_emblem_raid_event')=1 AND (SELECT COUNT(*) FROM npc_types WHERE id BETWEEN 304132000 AND 304132999)=46 AND (SELECT COUNT(*) FROM dynamic_zone_templates WHERE id BETWEEN 921214 AND 921216)=3 AND (SELECT COUNT(*) FROM zone WHERE id BETWEEN 304132400 AND 304132402)=3) LIMIT 1",
 		.condition = "empty",
 		.match = "",
 		.sql = kUnderfootEmblemV597,
@@ -76027,7 +76027,7 @@ ManifestEntry{
 	ManifestEntry{
 		.version = 598,
 		.description = "20261223_underfoot_amulet_v598",
-		.check = "SELECT 1 FROM DUAL WHERE NOT ((SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('underfoot_amulet_raid_events','underfoot_amulet_raid_victories','underfoot_brell_amulet_flags'))=3 AND (SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema=DATABASE() AND routine_name='record_underfoot_amulet_raid_event')=1 AND (SELECT COUNT(*) FROM npc_types WHERE id BETWEEN 304133000 AND 304133999)=69 AND (SELECT COUNT(*) FROM dynamic_zone_templates WHERE id BETWEEN 921217 AND 921219)=3 AND (SELECT COUNT(*) FROM zone WHERE id BETWEEN 304133400 AND 304133402)=3)",
+		.check = "SELECT 1 FROM DUAL WHERE ((SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('underfoot_amulet_raid_events','underfoot_amulet_raid_victories','underfoot_brell_amulet_flags'))=3 AND (SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema=DATABASE() AND routine_name='record_underfoot_amulet_raid_event')=1 AND (SELECT COUNT(*) FROM npc_types WHERE id BETWEEN 304133000 AND 304133999)=69 AND (SELECT COUNT(*) FROM dynamic_zone_templates WHERE id BETWEEN 921217 AND 921219)=3 AND (SELECT COUNT(*) FROM zone WHERE id BETWEEN 304133400 AND 304133402)=3) LIMIT 1",
 		.condition = "empty",
 		.match = "",
 		.sql = kUnderfootAmuletV598,
@@ -76037,7 +76037,7 @@ ManifestEntry{
 	ManifestEntry{
 		.version = 599,
 		.description = "20261223_underfoot_audience_v599",
-		.check = "SELECT 1 FROM DUAL WHERE NOT ((SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('underfoot_audience_events','underfoot_audience_victories'))=2 AND (SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema=DATABASE() AND routine_name='record_underfoot_audience_victory')=1 AND (SELECT COUNT(*) FROM npc_types WHERE id BETWEEN 304134000 AND 304134999)=6 AND (SELECT COUNT(*) FROM dynamic_zone_templates WHERE id=921220)=1)",
+		.check = "SELECT 1 FROM DUAL WHERE ((SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('underfoot_audience_events','underfoot_audience_victories'))=2 AND (SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema=DATABASE() AND routine_name='record_underfoot_audience_victory')=1 AND (SELECT COUNT(*) FROM npc_types WHERE id BETWEEN 304134000 AND 304134999)=6 AND (SELECT COUNT(*) FROM dynamic_zone_templates WHERE id=921220)=1) LIMIT 1",
 		.condition = "empty",
 		.match = "",
 		.sql = kUnderfootAudienceV599,
@@ -76047,7 +76047,7 @@ ManifestEntry{
 	ManifestEntry{
 		.version = 600,
 		.description = "20261223_underfoot_convorteum_v600",
-		.check = "SELECT 1 FROM DUAL WHERE NOT ((SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('underfoot_convorteum_events','underfoot_convorteum_victories'))=2 AND (SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema=DATABASE() AND routine_name='record_underfoot_convorteum_stage')=1 AND (SELECT COUNT(*) FROM npc_types WHERE id BETWEEN 304135000 AND 304135999)=15)",
+		.check = "SELECT 1 FROM DUAL WHERE ((SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('underfoot_convorteum_events','underfoot_convorteum_victories'))=2 AND (SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema=DATABASE() AND routine_name='record_underfoot_convorteum_stage')=1 AND (SELECT COUNT(*) FROM npc_types WHERE id BETWEEN 304135000 AND 304135999)=15) LIMIT 1",
 		.condition = "empty",
 		.match = "",
 		.sql = kUnderfootConvorteumV600,
