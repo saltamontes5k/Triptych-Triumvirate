@@ -26,6 +26,7 @@
 //#include "rulesys.h"
 //#include "shareddb.h"
 #include "strings.h"
+#include "evolving_items.h"
 
 #include "../common/light_source.h"
 #include "data_verification.h"
@@ -89,6 +90,12 @@ EQ::ItemInstance* ItemInstQueue::pop_back()
 EQ::ItemInstance* ItemInstQueue::peek_front() const
 {
 	return (m_list.empty()) ? nullptr : m_list.front();
+}
+
+// Look at item at back of queue
+EQ::ItemInstance* ItemInstQueue::peek_back() const
+{
+	return (m_list.empty()) ? nullptr : m_list.back();
 }
 
 //
@@ -252,23 +259,41 @@ int16 EQ::InventoryProfile::PutItem(int16 slot_id, const ItemInstance& inst)
 		return slot_id;
 	}
 
-	// Delegate to internal method
-	return _PutItem(slot_id, inst.Clone());
+	// Delegate to internal method, then let the real stored clone take over
+	// any evolve-row ownership held by the caller's instance.
+	const int16 result = _PutItem(slot_id, inst.Clone());
+	if (result != INVALID_INDEX) {
+		if (EQ::ItemInstance *stored = GetItem(slot_id)) {
+			EvolvingItemsManager::Instance()->TransferEvolveRowOwners(inst, *stored);
+		}
+	}
+	return result;
 }
 
 int16 EQ::InventoryProfile::PushCursor(const ItemInstance &inst) {
 	m_cursor.push(inst.Clone());
+	if (EQ::ItemInstance *stored = m_cursor.peek_back()) {
+		EvolvingItemsManager::Instance()->TransferEvolveRowOwners(inst, *stored);
+	}
 	return invslot::slotCursor;
 }
 
 int16 EQ::InventoryProfile::PushCursorFront(const ItemInstance &inst) {
 	m_cursor.push_front(inst.Clone());
+	if (EQ::ItemInstance *stored = m_cursor.peek_front()) {
+		EvolvingItemsManager::Instance()->TransferEvolveRowOwners(inst, *stored);
+	}
 	return invslot::slotCursor;
 }
 
 EQ::ItemInstance* EQ::InventoryProfile::PopCursorBack()
 {
 	return m_cursor.pop_back();
+}
+
+EQ::ItemInstance* EQ::InventoryProfile::GetCursorBackItem()
+{
+	return m_cursor.peek_back();
 }
 
 EQ::ItemInstance* EQ::InventoryProfile::GetCursorItem() {

@@ -47,6 +47,15 @@ public:
 
 	void LoadEvolvingItems() const;
 	void DoLootChecks(uint32 char_id, uint16 slot_id, const EQ::ItemInstance &inst) const;
+	// Runtime ownership of live evolve rows. The row id alone is not unique per
+	// item copy (login/socketing can hand several instances the same row); the
+	// owning instance pointer disambiguates duplicates until a replacement clone
+	// takes ownership. Only valid for the lifetime of this zone process.
+	void RegisterEvolveRowOwner(uint64 row_id, const EQ::ItemInstance *inst) const;
+	void UnregisterEvolveRowOwner(uint64 row_id) const;
+	const EQ::ItemInstance *GetEvolveRowOwner(uint64 row_id) const;
+	void TransferEvolveRowOwners(const EQ::ItemInstance &from, const EQ::ItemInstance &to) const;
+	void UnregisterEvolveRowOwners(const EQ::ItemInstance &inst) const;
 	uint32 GetFinalItemID(const EQ::ItemInstance &inst) const;
 	uint32 GetNextEvolveItemID(const EQ::ItemInstance &inst) const;
 	uint32 GetFirstItemInLoreGroup(uint32 lore_id);

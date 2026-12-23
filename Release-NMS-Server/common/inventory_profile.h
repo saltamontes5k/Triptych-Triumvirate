@@ -68,6 +68,7 @@ public:
 	EQ::ItemInstance* pop();
 	EQ::ItemInstance* pop_back();
 	EQ::ItemInstance* peek_front() const;
+	EQ::ItemInstance* peek_back() const;
 
 protected:
 	/////////////////////////
@@ -130,6 +131,7 @@ namespace EQ
 		int16 PushCursor(const ItemInstance& inst);
 		int16 PushCursorFront(const ItemInstance& inst);
 		ItemInstance* PopCursorBack();
+		ItemInstance* GetCursorBackItem();
 
 		// Get cursor item in front of queue
 		ItemInstance* GetCursorItem();

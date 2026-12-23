@@ -806,25 +806,33 @@ bool SharedDatabase::GetSharedBank(uint32 id, EQ::InventoryProfile *inv, bool is
 		// Bind this character's live evolve rows for the item and its evolving
 		// augments so a same-character withdraw keeps its progress/activation
 		// (the old loader left every shared-bank evolve uid at 0 until relog).
+		bool had_evolve_binding = false;
 		if (is_charid) {
-			auto bind_evolve_row = [&](EQ::ItemInstance *target) {
+			auto bind_evolve_row = [&](EQ::ItemInstance *target) -> bool {
 				if (!target || !target->IsEvolving()) {
-					return;
+					return false;
 				}
 
 				auto rows = CharacterEvolvingItemsRepository::GetWhere(
 					*this,
 					fmt::format(
-						"`character_id` = {} AND `item_id` = {} AND `deleted_at` IS NULL LIMIT 1",
+						"`character_id` = {} AND `item_id` = {} AND `deleted_at` IS NULL ORDER BY `id` ASC",
 						id,
 						target->GetID()
 					)
 				);
 				if (rows.empty()) {
-					return;
+					return false;
 				}
 
-				const auto &row = rows.front();
+				const CharacterEvolvingItemsRepository::CharacterEvolvingItems *chosen = &rows.front();
+				for (const auto &candidate : rows) {
+					if (!EvolvingItemsManager::Instance()->GetEvolveRowOwner(candidate.id)) {
+						chosen = &candidate;
+						break;
+					}
+				}
+				const auto &row = *chosen;
 				target->SetEvolveUniqueID(row.id);
 				target->SetEvolveCharID(row.character_id);
 				target->SetEvolveItemID(row.item_id);
@@ -833,17 +841,27 @@ bool SharedDatabase::GetSharedBank(uint32 id, EQ::InventoryProfile *inv, bool is
 				target->SetEvolveCurrentAmount(row.current_amount > 0 ? static_cast<uint64>(row.current_amount) : 0);
 				target->CalculateEvolveProgression();
 				target->SetEvolveFinalItemID(row.final_item_id);
+				return true;
 			};
 
-			bind_evolve_row(inst);
+			had_evolve_binding = bind_evolve_row(inst);
 			if (item->IsClassCommon()) {
 				for (int i = EQ::invaug::SOCKET_BEGIN; i <= EQ::invaug::SOCKET_END; i++) {
-					bind_evolve_row(inst->GetAugment(static_cast<uint8>(i)));
+					if (bind_evolve_row(inst->GetAugment(static_cast<uint8>(i)))) {
+						had_evolve_binding = true;
+					}
 				}
 			}
 		}
 
 		const int16 put_slot_id = inv->PutItem(e.slot_id, *inst);
+		if (put_slot_id != INVALID_INDEX && had_evolve_binding) {
+			if (EQ::ItemInstance *stored = inv->GetItem(e.slot_id)) {
+				EvolvingItemsManager::Instance()->DoLootChecks(
+					id, static_cast<uint16>(e.slot_id), *stored
+				);
+			}
+		}
 		safe_delete(inst);
 
 		if (put_slot_id != INVALID_INDEX) {
@@ -881,6 +899,13 @@ bool SharedDatabase::GetInventory(Client *c)
 	auto e_results = CharacterEvolvingItemsRepository::GetWhere(
 		*this, fmt::format("`character_id` = '{}' AND `deleted_at` IS NULL", char_id)
 	);
+
+	// Any row-owner pointers from an earlier login of this character are stale
+	// now; start this inventory's binding with no owners so duplicates are
+	// assigned distinct rows below.
+	for (const auto &evolve_row : e_results) {
+		EvolvingItemsManager::Instance()->UnregisterEvolveRowOwner(evolve_row.id);
+	}
 
 	if (results.empty()) {
 		// No rows is a legal state, not a failure: SaveInventory only writes rows for
@@ -1038,9 +1063,18 @@ bool SharedDatabase::GetInventory(Client *c)
 				e_results.cbegin(),
 				e_results.cend(),
 				[&](const CharacterEvolvingItemsRepository::CharacterEvolvingItems &x) {
-					return x.item_id == item_id;
+					return x.item_id == item_id && !EvolvingItemsManager::Instance()->GetEvolveRowOwner(x.id);
 				}
 			);
+			if (t == std::end(e_results)) {
+				t = std::ranges::find_if(
+					e_results.cbegin(),
+					e_results.cend(),
+					[&](const CharacterEvolvingItemsRepository::CharacterEvolvingItems &x) {
+						return x.item_id == item_id;
+					}
+				);
+			}
 
 			if (t == std::end(e_results)) {
 				auto e = CharacterEvolvingItemsRepository::NewEntity();
@@ -1094,9 +1128,18 @@ bool SharedDatabase::GetInventory(Client *c)
 					e_results.cbegin(),
 					e_results.cend(),
 					[&](const CharacterEvolvingItemsRepository::CharacterEvolvingItems &x) {
-						return x.item_id == aug->GetID();
+						return x.item_id == aug->GetID() && !EvolvingItemsManager::Instance()->GetEvolveRowOwner(x.id);
 					}
 				);
+				if (aug_it == std::end(e_results)) {
+					aug_it = std::ranges::find_if(
+						e_results.cbegin(),
+						e_results.cend(),
+						[&](const CharacterEvolvingItemsRepository::CharacterEvolvingItems &x) {
+							return x.item_id == aug->GetID();
+						}
+					);
+				}
 
 				if (aug_it == std::end(e_results)) {
 					auto e = CharacterEvolvingItemsRepository::NewEntity();
@@ -1146,6 +1189,22 @@ bool SharedDatabase::GetInventory(Client *c)
 
 		row.guid = inst->GetSerialNumber();
 		queue.push_back(row);
+
+		if (put_slot_id != INVALID_INDEX) {
+			EQ::ItemInstance *stored = nullptr;
+			if (put_slot_id == EQ::invslot::slotCursor) {
+				stored = (slot_id >= EQ::invbag::CURSOR_BAG_BEGIN && slot_id <= EQ::invbag::CURSOR_BAG_END)
+					? inv.GetCursorBackItem() : inv.GetCursorItem();
+			} else {
+				stored = inv.GetItem(put_slot_id);
+			}
+
+			if (stored) {
+				EvolvingItemsManager::Instance()->DoLootChecks(
+					char_id, static_cast<uint16>(slot_id), *stored
+				);
+			}
+		}
 
 		safe_delete(inst);
 

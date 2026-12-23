@@ -1244,7 +1244,14 @@ void Client::DeleteItemInInventory(int16 slot_id, int16 quantity, bool client_up
 	uint64 evolve_id = m_inv[slot_id]->GetEvolveUniqueID();
 	std::vector<uint64> contained_evolve_ids;
 	CollectContainedEvolveRowIDs(m_inv[slot_id], contained_evolve_ids);
+	EQ::ItemInstance *removed_evolve_inst = m_inv.GetItem(slot_id);
 	bool   isDeleted = m_inv.DeleteItem(slot_id, quantity);
+	if (isDeleted) {
+		// The object is about to be retired (or kept dirty); drop its row-owner
+		// claims so a replacement clone can take over a preserved row, while a
+		// true duplicate cannot be mistaken for that old instance.
+		EvolvingItemsManager::Instance()->UnregisterEvolveRowOwners(*removed_evolve_inst);
+	}
 	if (
 		isDeleted && update_db && !preserve_evolve_rows &&
 		(slot_id > EQ::invslot::TRADE_END || slot_id < EQ::invslot::TRADE_BEGIN)

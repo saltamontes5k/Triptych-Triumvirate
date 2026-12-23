@@ -44,6 +44,90 @@ void EvolvingItemsManager::SetContentDatabase(Database *db)
 	m_content_db = db;
 }
 
+namespace {
+	std::mutex g_evolve_row_owner_mutex;
+	std::unordered_map<uint64, const EQ::ItemInstance *> g_evolve_row_owners;
+}
+
+void EvolvingItemsManager::RegisterEvolveRowOwner(uint64 row_id, const EQ::ItemInstance *inst) const
+{
+	if (!row_id || !inst) {
+		return;
+	}
+	std::scoped_lock lock(g_evolve_row_owner_mutex);
+	g_evolve_row_owners[row_id] = inst;
+}
+
+void EvolvingItemsManager::UnregisterEvolveRowOwner(uint64 row_id) const
+{
+	if (!row_id) {
+		return;
+	}
+	std::scoped_lock lock(g_evolve_row_owner_mutex);
+	g_evolve_row_owners.erase(row_id);
+}
+
+const EQ::ItemInstance *EvolvingItemsManager::GetEvolveRowOwner(uint64 row_id) const
+{
+	std::scoped_lock lock(g_evolve_row_owner_mutex);
+	auto it = g_evolve_row_owners.find(row_id);
+	return it != g_evolve_row_owners.end() ? it->second : nullptr;
+}
+
+void EvolvingItemsManager::UnregisterEvolveRowOwners(const EQ::ItemInstance &inst) const
+{
+	std::function<void(const EQ::ItemInstance &)> visit = [&](const EQ::ItemInstance &node) {
+		if (node.IsEvolving() && node.GetEvolveUniqueID()) {
+			std::scoped_lock lock(g_evolve_row_owner_mutex);
+			auto it = g_evolve_row_owners.find(node.GetEvolveUniqueID());
+			if (it != g_evolve_row_owners.end() && it->second == &node) {
+				g_evolve_row_owners.erase(it);
+			}
+		}
+
+		auto *contents = const_cast<EQ::ItemInstance &>(node).GetContents();
+		if (!contents) {
+			return;
+		}
+		for (auto &[slot, child] : *contents) {
+			if (child) {
+				visit(*child);
+			}
+		}
+	};
+	visit(inst);
+}
+
+void EvolvingItemsManager::TransferEvolveRowOwners(const EQ::ItemInstance &from, const EQ::ItemInstance &to) const
+{
+	std::function<void(const EQ::ItemInstance &, const EQ::ItemInstance &)> visit =
+		[&](const EQ::ItemInstance &from_node, const EQ::ItemInstance &to_node) {
+			if (from_node.IsEvolving() && from_node.GetEvolveUniqueID()) {
+				std::scoped_lock lock(g_evolve_row_owner_mutex);
+				auto it = g_evolve_row_owners.find(from_node.GetEvolveUniqueID());
+				if (it != g_evolve_row_owners.end() && it->second == &from_node) {
+					it->second = &to_node;
+				}
+			}
+
+			auto *from_contents = const_cast<EQ::ItemInstance &>(from_node).GetContents();
+			auto *to_contents   = const_cast<EQ::ItemInstance &>(to_node).GetContents();
+			if (!from_contents || !to_contents) {
+				return;
+			}
+			for (auto &[slot, from_child] : *from_contents) {
+				if (!from_child) {
+					continue;
+				}
+				auto it = to_contents->find(slot);
+				if (it != to_contents->end() && it->second) {
+					visit(*from_child, *it->second);
+				}
+			}
+		};
+	visit(from, to);
+}
+
 double EvolvingItemsManager::CalculateProgression(const uint64 current_amount, const uint32 item_id)
 {
 	if (!EvolvingItemsManager::Instance()->GetEvolvingItemsCache().contains(item_id)) {
@@ -58,116 +142,164 @@ double EvolvingItemsManager::CalculateProgression(const uint64 current_amount, c
 
 void EvolvingItemsManager::DoLootChecks(const uint32 char_id, const uint16 slot_id, const EQ::ItemInstance &inst) const
 {
-	if (!inst) {
+	if (!inst || !m_db) {
 		return;
 	}
 
-	const bool should_be_equipped =
-		inst.IsEvolving() && slot_id <= EQ::invslot::EQUIPMENT_END && slot_id >= EQ::invslot::EQUIPMENT_BEGIN;
-	if (inst.GetEvolveEquipped() != should_be_equipped) {
-		inst.SetEvolveEquipped(should_be_equipped);
-	}
+	const bool slot_is_equipment =
+		slot_id >= EQ::invslot::EQUIPMENT_BEGIN && slot_id <= EQ::invslot::EQUIPMENT_END;
 
-	if (!inst.IsEvolving()) {
-		return;
-	}
+	auto create_row = [&](EQ::ItemInstance &target, const bool equipped) -> bool {
+		auto e = CharacterEvolvingItemsRepository::NewEntity();
 
-	const bool equipped = inst.GetEvolveEquipped();
+		e.character_id   = char_id;
+		e.item_id        = target.GetID();
+		e.activated      = target.GetEvolveActivated() ? 1 : 0;
+		e.equipped       = equipped ? 1 : 0;
+		e.final_item_id  = GetFinalItemID(target);
+		e.current_amount = target.GetEvolveCurrentAmount() > 0
+			? static_cast<int64_t>(target.GetEvolveCurrentAmount()) : 0;
+		target.CalculateEvolveProgression();
+		e.progression = target.GetEvolveProgression();
 
-	// Re-sync from an existing row. An instance that was re-socketed or moved
-	// while the player had the item toggled on keeps whatever activated byte it
-	// was born with, and ProcessEvolvingInstance then skips it for the whole
-	// session - the zone log shows a live item stuck at act [0] while its row
-	// says 1. A deleted or foreign row is treated as stale: we fall through and
-	// bind/create a live row for this character instead of resurrecting it.
-	if (inst.GetEvolveUniqueID()) {
-		auto row = CharacterEvolvingItemsRepository::FindOne(*m_db, inst.GetEvolveUniqueID());
-		if (row.id && row.character_id == char_id && row.deleted_at == 0) {
-			inst.SetEvolveUniqueID(row.id);
-			inst.SetEvolveCharID(row.character_id);
-			inst.SetEvolveItemID(row.item_id);
-			inst.SetEvolveActivated(row.activated != 0);
-			inst.SetEvolveCurrentAmount(row.current_amount > 0 ? static_cast<uint64>(row.current_amount) : 0);
-			inst.CalculateEvolveProgression();
-			const uint32 final_item_id = row.final_item_id ? row.final_item_id : GetFinalItemID(inst);
-			inst.SetEvolveFinalItemID(final_item_id);
+		auto r = CharacterEvolvingItemsRepository::InsertOne(*m_db, e);
+		if (!r.id) {
+			return false;
+		}
+		e.id = r.id;
 
-			row.equipped     = equipped ? 1 : 0;
-			row.progression  = inst.GetEvolveProgression();
-			row.final_item_id = final_item_id;
-			CharacterEvolvingItemsRepository::UpdateOne(*m_db, row);
+		target.SetEvolveUniqueID(e.id);
+		target.SetEvolveCharID(e.character_id);
+		target.SetEvolveItemID(e.item_id);
+		target.SetEvolveActivated(e.activated != 0);
+		target.SetEvolveEquipped(equipped);
+		target.SetEvolveFinalItemID(e.final_item_id);
+		if (target.GetSerialNumber()) {
+			RegisterEvolveRowOwner(e.id, &target);
+		}
+		return true;
+	};
+
+	auto sync_from_row = [&](EQ::ItemInstance &target,
+		const CharacterEvolvingItemsRepository::CharacterEvolvingItems &row, const bool equipped) -> bool {
+		target.SetEvolveUniqueID(row.id);
+		target.SetEvolveCharID(row.character_id);
+		target.SetEvolveItemID(row.item_id);
+		target.SetEvolveActivated(row.activated != 0);
+		target.SetEvolveCurrentAmount(row.current_amount > 0 ? static_cast<uint64>(row.current_amount) : 0);
+		target.CalculateEvolveProgression();
+		const uint32 final_item_id = row.final_item_id ? row.final_item_id : GetFinalItemID(target);
+		target.SetEvolveFinalItemID(final_item_id);
+		target.SetEvolveEquipped(equipped);
+
+		auto updated          = row;
+		updated.equipped      = equipped ? 1 : 0;
+		updated.progression   = target.GetEvolveProgression();
+		updated.final_item_id = final_item_id;
+		CharacterEvolvingItemsRepository::UpdateOne(*m_db, updated);
+		if (target.GetSerialNumber()) {
+			RegisterEvolveRowOwner(row.id, &target);
+		}
+		return true;
+	};
+
+	// Visit an item, its socketed augments and its carried contents. Rows are
+	// owned by the live ItemInstance pointer: two copies may carry the same uid
+	// (login duplication, Clone() without clearing evolve state), so a row that
+	// is already owned by another instance must never be shared - the newcomer
+	// gets its own row cloned from its in-hand state instead.
+	std::function<void(EQ::ItemInstance &, bool)> bind_tree = [&](EQ::ItemInstance &target, const bool parent_equipped) {
+		if (!target) {
 			return;
 		}
 
-		// Stale/deleted/foreign row: do not carry its old progress onto the new
-		// binding below. (Items with uid 0 may carry real in-memory progress,
-		// e.g. a freshly created transfer result; only reset when a uid existed.)
-		inst.SetEvolveUniqueID(0);
-		inst.SetEvolveCharID(0);
-		inst.SetEvolveItemID(0);
-		inst.SetEvolveActivated(false);
-		inst.SetEvolveCurrentAmount(0);
-		inst.SetEvolveProgression(0);
-		inst.SetEvolveFinalItemID(0);
-	}
+		if (target.IsEvolving()) {
+			const bool should_be_equipped = parent_equipped;
+			if (target.GetEvolveEquipped() != should_be_equipped) {
+				target.SetEvolveEquipped(should_be_equipped);
+			}
 
-	// Duplicate-row guard: the login load and runtime socketing can each
-	// create a row for the same (character, item), and the client's Evolution
-	// tab binds against whichever row it finds first - a second row splits the
-	// state (toggle writes one, accrual reads the other). Bind to the existing
-	// live row when one is present.
-	auto existing = CharacterEvolvingItemsRepository::GetWhere(
-		*m_db,
-		fmt::format(
-			"`character_id` = '{}' AND `item_id` = '{}' AND `deleted_at` IS NULL",
-			char_id,
-			inst.GetID()
-		)
-	);
+			const bool equipped = target.GetEvolveEquipped();
+			bool       bound    = false;
 
-	if (!existing.empty()) {
-		auto e = existing.front();
+			if (target.GetEvolveUniqueID()) {
+				auto row = CharacterEvolvingItemsRepository::FindOne(*m_db, target.GetEvolveUniqueID());
+				if (row.id && row.character_id == char_id && row.deleted_at == 0) {
+					const EQ::ItemInstance *owner = GetEvolveRowOwner(row.id);
+					if (!owner || owner == &target) {
+						sync_from_row(target, row, equipped);
+						bound = true;
+					} else {
+						// Duplicate copy that inherited the uid: keep the original
+						// row/progress for its live owner and give this copy its
+						// own row carrying its copied progress/activation.
+						bound = create_row(target, equipped);
+					}
+				}
 
-		inst.SetEvolveUniqueID(e.id);
-		inst.SetEvolveCharID(e.character_id);
-		inst.SetEvolveItemID(e.item_id);
-		inst.SetEvolveActivated(e.activated != 0);
-		inst.SetEvolveCurrentAmount(e.current_amount > 0 ? static_cast<uint64>(e.current_amount) : 0);
-		inst.CalculateEvolveProgression();
-		const uint32 final_item_id = e.final_item_id ? e.final_item_id : GetFinalItemID(inst);
-		inst.SetEvolveFinalItemID(final_item_id);
-		inst.SetEvolveEquipped(equipped);
+				if (!bound) {
+					// Stale/deleted/foreign row: do not carry old progress.
+					target.SetEvolveUniqueID(0);
+					target.SetEvolveCharID(0);
+					target.SetEvolveItemID(0);
+					target.SetEvolveActivated(false);
+					target.SetEvolveCurrentAmount(0);
+					target.SetEvolveProgression(0);
+					target.SetEvolveFinalItemID(0);
+				}
+			}
 
-		e.equipped      = equipped ? 1 : 0;
-		e.progression   = inst.GetEvolveProgression();
-		e.final_item_id = final_item_id;
-		CharacterEvolvingItemsRepository::UpdateOne(*m_db, e);
-		return;
-	}
+			if (!bound && !target.GetEvolveUniqueID()) {
+				// No usable uid: adopt a live row no other loaded instance owns
+				// (storage returns, re-puts after unregister), or create a fresh
+				// row. Never bind to a row owned by another live copy.
+				auto existing = CharacterEvolvingItemsRepository::GetWhere(
+					*m_db,
+					fmt::format(
+						"`character_id` = '{}' AND `item_id` = '{}' AND `deleted_at` IS NULL ORDER BY `id` ASC",
+						char_id,
+						target.GetID()
+					)
+				);
 
-	auto e = CharacterEvolvingItemsRepository::NewEntity();
+				for (const auto &existing_row : existing) {
+					if (!GetEvolveRowOwner(existing_row.id)) {
+						sync_from_row(target, existing_row, equipped);
+						bound = true;
+						break;
+					}
+				}
 
-	e.character_id  = char_id;
-	e.item_id       = inst.GetID();
-	e.activated     = inst.GetEvolveActivated() ? 1 : 0;
-	e.equipped      = equipped ? 1 : 0;
-	e.final_item_id = GetFinalItemID(inst);
-	e.current_amount = inst.GetEvolveCurrentAmount() > 0 ? static_cast<int64_t>(inst.GetEvolveCurrentAmount()) : 0;
-	inst.CalculateEvolveProgression();
-	e.progression   = inst.GetEvolveProgression();
+				if (!bound) {
+					bound = create_row(target, equipped);
+				}
+			}
+		}
 
-	auto r = CharacterEvolvingItemsRepository::InsertOne(*m_db, e);
-	if (!r.id) {
-		return;
-	}
-	e.id = r.id;
+		auto *contents = const_cast<EQ::ItemInstance &>(target).GetContents();
+		if (!contents) {
+			return;
+		}
 
-	inst.SetEvolveUniqueID(e.id);
-	inst.SetEvolveCharID(e.character_id);
-	inst.SetEvolveItemID(e.item_id);
-	inst.SetEvolveActivated(e.activated != 0);
-	inst.SetEvolveEquipped(e.equipped);
-	inst.SetEvolveFinalItemID(e.final_item_id);
+		if (target.GetItem() && target.GetItem()->IsClassCommon()) {
+			for (uint8 s = EQ::invaug::SOCKET_BEGIN; s <= EQ::invaug::SOCKET_END; ++s) {
+				auto it = contents->find(s);
+				if (it != contents->end() && it->second) {
+					bind_tree(*it->second, parent_equipped);
+				}
+			}
+		}
+
+		if (target.IsClassBag()) {
+			for (auto &[bag_slot, child] : *contents) {
+				if (child) {
+					bind_tree(*child, false);
+				}
+			}
+		}
+	};
+
+	bind_tree(const_cast<EQ::ItemInstance &>(inst), slot_is_equipment);
 }
 
 uint32 EvolvingItemsManager::GetFinalItemID(const EQ::ItemInstance &inst) const

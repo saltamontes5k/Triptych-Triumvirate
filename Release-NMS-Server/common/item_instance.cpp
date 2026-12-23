@@ -212,6 +212,9 @@ EQ::ItemInstance::ItemInstance(const ItemInstance& copy)
 // Clean up container contents
 EQ::ItemInstance::~ItemInstance()
 {
+	// Drop any live evolve-row ownership held by this instance (pointer-checked,
+	// so a temporary/source clone never clears the row its stored clone owns).
+	EvolvingItemsManager::Instance()->UnregisterEvolveRowOwners(*this);
 	Clear();
 	safe_delete(m_item);
 	safe_delete(m_scaledItem);
@@ -417,6 +420,9 @@ void EQ::ItemInstance::PutItem(uint8 index, const ItemInstance& inst)
 
 	// Delegate to internal method
 	_PutItem(index, inst.Clone());
+	if (EQ::ItemInstance *stored = GetItem(index)) {
+		EvolvingItemsManager::Instance()->TransferEvolveRowOwners(inst, *stored);
+	}
 }
 
 // Remove item inside container
@@ -758,7 +764,11 @@ EQ::ItemInstance* EQ::ItemInstance::RemoveAugment(uint8 index)
 	if (!m_item || !m_item->IsClassCommon())
 		return nullptr;
 
-	return PopItem(index);
+	EQ::ItemInstance *aug = PopItem(index);
+	if (aug && aug->IsEvolving() && aug->GetEvolveUniqueID()) {
+		EvolvingItemsManager::Instance()->UnregisterEvolveRowOwner(aug->GetEvolveUniqueID());
+	}
+	return aug;
 }
 
 bool EQ::ItemInstance::IsAugmented()
