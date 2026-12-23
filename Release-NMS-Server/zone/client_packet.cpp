@@ -4241,8 +4241,10 @@ void Client::Handle_OP_AugmentItem(const EQApplicationPacket *app)
 						}
 
 						if (item_one_to_push) { // Must push items after the items in inventory are deleted - necessary due to lore items...
-							DeleteItemInInventory(item_slot, 0, true);
-							DeleteItemInInventory(EQ::invslot::slotCursor, new_aug->IsStackable() ? 1 : 0, true);
+							// The augmented item and the socketed augment are both re-put
+							// below; keep their evolve rows alive across the refresh.
+							DeleteItemInInventory(item_slot, 0, true, true, true);
+							DeleteItemInInventory(EQ::invslot::slotCursor, new_aug->IsStackable() ? 1 : 0, true, true, true);
 
 							if (solvent) { // Consume the augment distiller
 								DeleteItemInInventory(solvent_slot, solvent->IsStackable() ? 1 : 0, true);
@@ -4325,7 +4327,8 @@ void Client::Handle_OP_AugmentItem(const EQApplicationPacket *app)
 						DeleteItemInInventory(solvent_slot, solvent->IsStackable() ? 1 : 0, true); // Consume the augment distiller
 					}
 
-					DeleteItemInInventory(item_slot, 0, true); // Remove the augmented item
+					// Re-put below; preserve the parent and its remaining augments' rows.
+					DeleteItemInInventory(item_slot, 0, true, true, true); // Remove the augmented item
 
 					if (!PutItemInInventory(item_slot, *item_one_to_push, true)) { // Replace it with the unaugmented item
 						LogError("Problem returning equipment item to player's inventory after safe augment removal");
@@ -4390,12 +4393,19 @@ void Client::Handle_OP_AugmentItem(const EQApplicationPacket *app)
 					break;
 				}
 
+				{
+					EQ::ItemInstance *destroyed_aug = tobe_auged->GetAugment(in_augment->augment_index);
+					if (destroyed_aug && destroyed_aug->IsEvolving() && destroyed_aug->GetEvolveUniqueID()) {
+						CharacterEvolvingItemsRepository::SoftDelete(database, destroyed_aug->GetEvolveUniqueID());
+					}
+				}
 				tobe_auged->DeleteAugment(in_augment->augment_index);
 				tobe_auged->UpdateOrnamentationInfo();
 
 				item_one_to_push = tobe_auged->Clone();
 				if (item_one_to_push) {
-					DeleteItemInInventory(item_slot, 0, true);
+					// Re-put below; preserve the parent and its other augments' rows.
+					DeleteItemInInventory(item_slot, 0, true, true, true);
 
 					if (!PutItemInInventory(item_slot, *item_one_to_push, true)) {
 						LogError("Problem returning equipment item to player's inventory after augment deletion");
@@ -9144,7 +9154,9 @@ void Client::Handle_OP_GuildBank(const EQApplicationPacket *app)
 
 			if (GuildBanks->AddItem(item, this)) {
 				GuildBankDepositAck(false, sentAction);
-				DeleteItemInInventory(EQ::invslot::slotCursor, 0, false);
+				// The guild bank does not store evolve details; keep the row live
+				// so a same-character withdraw can bind back to it via DoLootChecks.
+				DeleteItemInInventory(EQ::invslot::slotCursor, 0, false, true, true);
 
 				if (PlayerEventLogs::Instance()->IsEventEnabled(PlayerEvent::GUILD_BANK_DEPOSIT)) {
 					PlayerEvent::GuildBankTransaction log{};
@@ -12489,7 +12501,10 @@ void Client::Handle_OP_MoveItem(const EQApplicationPacket *app)
 	for (int slot : {mi->to_slot, mi->from_slot}) {
 		auto item = GetInv().GetItem(slot);
 		if (item && item->IsEvolving()) {
-			CharacterEvolvingItemsRepository::UpdateOne(database, item->GetEvolvingDetails());
+			// Sync/refresh through the guarded binding path instead of writing the
+			// instance's cached details blindly: the old UpdateOne could resurrect a
+			// soft-deleted row or carry stale state across a slot change.
+			EvolvingItemsManager::Instance()->DoLootChecks(CharacterID(), static_cast<uint16>(slot), *item);
 		}
 	}
 
@@ -19338,4 +19353,3 @@ void Client::Handle_OP_Offline(const EQApplicationPacket *app)
 		CharacterID()
 	);
 }
-

@@ -136,7 +136,7 @@ void Trade::AddEntity(uint16 trade_slot_id, uint32 stack_size) {
 		if (_stack_size > 0)
 			inst->SetCharges(_stack_size);
 		else
-			client->DeleteItemInInventory(EQ::invslot::slotCursor);
+			client->DeleteItemInInventory(EQ::invslot::slotCursor, 0, false, true, true);
 
 		SendItemData(inst2, trade_slot_id);
 	}

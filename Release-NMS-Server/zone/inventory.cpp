@@ -1178,8 +1178,47 @@ void Client::SendCursorBuffer()
 	}
 }
 
+namespace {
+	void CollectContainedEvolveRowIDs(const EQ::ItemInstance *inst, std::vector<uint64> &rows)
+	{
+		if (!inst) {
+			return;
+		}
+
+		auto add_id = [&](uint64 id) {
+			if (id && std::find(rows.begin(), rows.end(), id) == rows.end()) {
+				rows.push_back(id);
+			}
+		};
+
+		for (uint8 s = EQ::invaug::SOCKET_BEGIN; s <= EQ::invaug::SOCKET_END; ++s) {
+			EQ::ItemInstance *aug = inst->GetAugment(s);
+			if (!aug) {
+				continue;
+			}
+			if (aug->IsEvolving()) {
+				add_id(aug->GetEvolveUniqueID());
+			}
+			CollectContainedEvolveRowIDs(aug, rows);
+		}
+
+		auto *contents = const_cast<EQ::ItemInstance *>(inst)->GetContents();
+		if (contents) {
+			for (auto &[slot, child] : *contents) {
+				if (!child) {
+					continue;
+				}
+				if (child->IsEvolving()) {
+					add_id(child->GetEvolveUniqueID());
+				}
+				CollectContainedEvolveRowIDs(child, rows);
+			}
+		}
+	}
+}
+
 // Remove item from inventory
-void Client::DeleteItemInInventory(int16 slot_id, int16 quantity, bool client_update, bool update_db) {
+void Client::DeleteItemInInventory(int16 slot_id, int16 quantity, bool client_update, bool update_db, bool preserve_evolve_rows) {
 	#if (EQDEBUG >= 5)
 		LogDebug("DeleteItemInInventory([{}], [{}], [{}])", slot_id, quantity, (client_update) ? "true":"false");
 	#endif
@@ -1203,9 +1242,19 @@ void Client::DeleteItemInInventory(int16 slot_id, int16 quantity, bool client_up
 
 	const auto achievement_item_id = m_inv[slot_id]->GetID();
 	uint64 evolve_id = m_inv[slot_id]->GetEvolveUniqueID();
+	std::vector<uint64> contained_evolve_ids;
+	CollectContainedEvolveRowIDs(m_inv[slot_id], contained_evolve_ids);
 	bool   isDeleted = m_inv.DeleteItem(slot_id, quantity);
-	if (isDeleted && evolve_id && (slot_id > EQ::invslot::TRADE_END || slot_id < EQ::invslot::TRADE_BEGIN)) {
-		CharacterEvolvingItemsRepository::SoftDelete(database, evolve_id);
+	if (
+		isDeleted && update_db && !preserve_evolve_rows &&
+		(slot_id > EQ::invslot::TRADE_END || slot_id < EQ::invslot::TRADE_BEGIN)
+	) {
+		if (evolve_id) {
+			CharacterEvolvingItemsRepository::SoftDelete(database, evolve_id);
+		}
+		for (uint64 contained_id : contained_evolve_ids) {
+			CharacterEvolvingItemsRepository::SoftDelete(database, contained_id);
+		}
 	}
 
 	const EQ::ItemInstance* inst = nullptr;

@@ -2,6 +2,31 @@
 #include "../command.h"
 #include "../../common/evolving_items.h"
 
+namespace {
+	void ShowEvolveTimer(Client *c, const EQ::ItemInstance *value)
+	{
+		if (!c || !value) {
+			return;
+		}
+
+		auto &timers = value->GetTimers();
+		auto timer_it = timers.find("evolve");
+		if (timer_it == timers.end()) {
+			c->Message(Chat::Yellow, "Timer | none");
+			return;
+		}
+
+		c->Message(
+			Chat::Yellow,
+			fmt::format("Timer | {}", timer_it->second.Enabled()).c_str()
+		);
+		c->Message(
+			Chat::Yellow,
+			fmt::format("Timer Remaining | {}", timer_it->second.GetRemainingTime()).c_str()
+		);
+	}
+}
+
 void command_evolvingitems(Client *c, const Seperator *sep)
 {
 	const uint16 arguments = sep->argnum;
@@ -28,12 +53,18 @@ void command_evolvingitems(Client *c, const Seperator *sep)
 			c->Message(Chat::White, "Usage: #evolve target");
 		} else {
 			c->Message(Chat::Red, "Worn Items");
+			const auto &evolve_cache = EvolvingItemsManager::Instance()->GetEvolvingItemsCache();
 			for (auto const &[key, value]: t->GetInv().GetWorn()) {
-				if (!value->IsEvolving()) {
+				if (!value || !value->IsEvolving()) {
 					continue;
 				}
 
-				auto item = EvolvingItemsManager::Instance()->GetEvolvingItemsCache().at(value->GetID());
+				auto cache_it = evolve_cache.find(value->GetID());
+				if (cache_it == evolve_cache.end()) {
+					c->Message(Chat::Yellow, fmt::format("Evolving Items | {:0d} (no items_evolving_details row)", value->GetID()).c_str());
+					continue;
+				}
+				const auto &item = cache_it->second;
 				c->Message(
 					Chat::Yellow,
 					fmt::format(
@@ -104,20 +135,7 @@ void command_evolvingitems(Client *c, const Seperator *sep)
 						item.sub_type
 					).c_str()
 				);
-				c->Message(
-					Chat::Yellow,
-					fmt::format(
-						"Timer | {}",
-						value->GetTimers().at("evolve").Enabled()
-					).c_str()
-				);
-				c->Message(
-					Chat::Yellow,
-					fmt::format(
-						"Timer Remaining | {}",
-						value->GetTimers().at("evolve").GetRemainingTime()
-					).c_str()
-				);
+				ShowEvolveTimer(c, value);
 			}
 
 			c->Message(Chat::Red, "Socketed Augments");
@@ -150,11 +168,16 @@ void command_evolvingitems(Client *c, const Seperator *sep)
 
 			c->Message(Chat::Red, "Personal Items");
 			for (auto const &[key, value]: t->GetInv().GetPersonal()) {
-				if (!value->IsEvolving()) {
+				if (!value || !value->IsEvolving()) {
 					continue;
 				}
 
-				auto item = EvolvingItemsManager::Instance()->GetEvolvingItemsCache().at(value->GetID());
+				auto cache_it = evolve_cache.find(value->GetID());
+				if (cache_it == evolve_cache.end()) {
+					c->Message(Chat::Yellow, fmt::format("Evolving Items | {:0d} (no items_evolving_details row)", value->GetID()).c_str());
+					continue;
+				}
+				const auto &item = cache_it->second;
 				c->Message(
 					Chat::Yellow,
 					fmt::format(
@@ -225,20 +248,7 @@ void command_evolvingitems(Client *c, const Seperator *sep)
 						item.sub_type
 					).c_str()
 				);
-				c->Message(
-					Chat::Yellow,
-					fmt::format(
-						"Timer | {}",
-						value->GetTimers().at("evolve").Enabled()
-					).c_str()
-				);
-				c->Message(
-					Chat::Yellow,
-					fmt::format(
-						"Timer Remaining | {}",
-						value->GetTimers().at("evolve").GetRemainingTime()
-					).c_str()
-				);
+				ShowEvolveTimer(c, value);
 			}
 		}
 	} else if (is_item) {
@@ -296,20 +306,7 @@ void command_evolvingitems(Client *c, const Seperator *sep)
 						item->GetEvolveProgression()
 					).c_str()
 				);
-				c->Message(
-					Chat::Yellow,
-					fmt::format(
-						"Timer | {}",
-						item->GetTimers().at("evolve").Enabled()
-					).c_str()
-				);
-				c->Message(
-					Chat::Yellow,
-					fmt::format(
-						"Timer Remaining | {}",
-						item->GetTimers().at("evolve").GetRemainingTime()
-					).c_str()
-				);
+				ShowEvolveTimer(c, item);
 			} else {
 				c->Message(
 					Chat::Red,

@@ -802,6 +802,47 @@ bool SharedDatabase::GetSharedBank(uint32 id, EQ::InventoryProfile *inv, bool is
 		inst->SetOrnamentationIDFile(e.ornament_idfile);
 		inst->SetOrnamentHeroModel(e.ornament_hero_model);
 
+		// Shared-bank items are loaded outside GetInventory's evolve binding.
+		// Bind this character's live evolve rows for the item and its evolving
+		// augments so a same-character withdraw keeps its progress/activation
+		// (the old loader left every shared-bank evolve uid at 0 until relog).
+		if (is_charid) {
+			auto bind_evolve_row = [&](EQ::ItemInstance *target) {
+				if (!target || !target->IsEvolving()) {
+					return;
+				}
+
+				auto rows = CharacterEvolvingItemsRepository::GetWhere(
+					*this,
+					fmt::format(
+						"`character_id` = {} AND `item_id` = {} AND `deleted_at` IS NULL LIMIT 1",
+						id,
+						target->GetID()
+					)
+				);
+				if (rows.empty()) {
+					return;
+				}
+
+				const auto &row = rows.front();
+				target->SetEvolveUniqueID(row.id);
+				target->SetEvolveCharID(row.character_id);
+				target->SetEvolveItemID(row.item_id);
+				target->SetEvolveActivated(row.activated != 0);
+				target->SetEvolveEquipped(false);
+				target->SetEvolveCurrentAmount(row.current_amount > 0 ? static_cast<uint64>(row.current_amount) : 0);
+				target->CalculateEvolveProgression();
+				target->SetEvolveFinalItemID(row.final_item_id);
+			};
+
+			bind_evolve_row(inst);
+			if (item->IsClassCommon()) {
+				for (int i = EQ::invaug::SOCKET_BEGIN; i <= EQ::invaug::SOCKET_END; i++) {
+					bind_evolve_row(inst->GetAugment(static_cast<uint8>(i)));
+				}
+			}
+		}
+
 		const int16 put_slot_id = inv->PutItem(e.slot_id, *inst);
 		safe_delete(inst);
 

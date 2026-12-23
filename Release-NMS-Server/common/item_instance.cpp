@@ -31,6 +31,7 @@
 //#include "../common/light_source.h"
 
 #include <limits.h>
+#include <functional>
 
 //#include <iostream>
 
@@ -2137,13 +2138,42 @@ void EQ::ItemInstance::ClearGUIDMap()
 
 bool EQ::ItemInstance::TransferOwnership(Database &db, const uint32 to_char_id) const
 {
-	if (!to_char_id || !IsEvolving()) {
+	if (!to_char_id || !m_item) {
 		return false;
 	}
 
-	SetEvolveCharID(to_char_id);
-	CharacterEvolvingItemsRepository::UpdateCharID(db, GetEvolveUniqueID(), to_char_id);
-	return true;
+	// Ownership moves with the whole item tree: the parent, its socketed
+	// augments (which can evolve on their own) and any items in carried bags.
+	// Previously only the top-level evolving item's row was updated, so a
+	// traded evolving augment stayed bound to the seller's row.
+	bool updated = false;
+	std::function<void(const EQ::ItemInstance *)> transfer = [&](const EQ::ItemInstance *inst) {
+		if (!inst) {
+			return;
+		}
+
+		if (inst->IsEvolving()) {
+			inst->SetEvolveCharID(to_char_id);
+			const uint64 uid = inst->GetEvolveUniqueID();
+			if (uid && CharacterEvolvingItemsRepository::UpdateCharID(db, uid, to_char_id)) {
+				updated = true;
+			}
+		}
+
+		for (uint8 s = EQ::invaug::SOCKET_BEGIN; s <= EQ::invaug::SOCKET_END; ++s) {
+			transfer(inst->GetAugment(s));
+		}
+
+		auto *contents = const_cast<EQ::ItemInstance *>(inst)->GetContents();
+		if (contents) {
+			for (auto &[slot, child] : *contents) {
+				transfer(child);
+			}
+		}
+	};
+
+	transfer(this);
+	return updated;
 }
 
 uint32 EQ::ItemInstance::GetAugmentEvolveUniqueID(uint8 augment_index) const

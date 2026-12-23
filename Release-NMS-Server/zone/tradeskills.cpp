@@ -39,6 +39,7 @@
 #include "../common/repositories/criteria/content_filter_criteria.h"
 #include "../common/repositories/tradeskill_recipe_repository.h"
 #include "../common/repositories/tradeskill_recipe_entries_repository.h"
+#include "../common/repositories/character_evolving_items_repository.h"
 
 extern QueryServ* QServ;
 extern WorldServer worldserver;
@@ -215,6 +216,9 @@ void Object::HandleAugmentation(Client* user, const AugmentItem_Struct* in_augme
 		}
 
 		if (is_solvent) {
+			if (aug && aug->IsEvolving() && aug->GetEvolveUniqueID()) {
+				CharacterEvolvingItemsRepository::SoftDelete(database, aug->GetEvolveUniqueID());
+			}
 			tobe_auged->DeleteAugment(in_augment->augment_slot);
 		} else {
 			old_aug = tobe_auged->RemoveAugment(in_augment->augment_slot);
@@ -241,7 +245,12 @@ void Object::HandleAugmentation(Client* user, const AugmentItem_Struct* in_augme
 			for (uint8 i = EQ::invbag::SLOT_BEGIN; i < EQ::invtype::WORLD_SIZE; i++) {
 				const EQ::ItemInstance* inst = container->GetItem(i);
 				if (inst) {
-					user->DeleteItemInInventory(EQ::InventoryProfile::CalcSlotId(in_augment->container_slot, i), 0, true);
+					// The modified container item is returned to the cursor below;
+					// preserve its evolve row (and its augments' rows).
+					// tobe_auged is returned (clone) and auged_with may be cloned into
+					// it on insert; keep both items' evolve rows alive with the clones.
+					const bool preserve = (inst == tobe_auged || inst == auged_with);
+					user->DeleteItemInInventory(EQ::InventoryProfile::CalcSlotId(in_augment->container_slot, i), 0, true, true, preserve);
 				}
 			}
 
@@ -375,7 +384,9 @@ void Object::HandleCombine(Client* user, const NewCombine_Struct* in_combine, Ob
 		const EQ::ItemInstance* inst = container->GetItem(0);
 		if (inst && inst->GetOrnamentationIcon()) {
 			const EQ::ItemData* new_weapon = inst->GetItem();
-			user->DeleteItemInInventory(EQ::InventoryProfile::CalcSlotId(in_combine->container_slot, 0), 0, true);
+			// The same item id is summoned straight back below; preserve its
+			// evolve row so DoLootChecks binds the replacement to it.
+			user->DeleteItemInInventory(EQ::InventoryProfile::CalcSlotId(in_combine->container_slot, 0), 0, true, true, true);
 			container->Clear();
 			user->SummonItem(new_weapon->ID, inst->GetCharges(), inst->GetAugmentItemID(0), inst->GetAugmentItemID(1), inst->GetAugmentItemID(2), inst->GetAugmentItemID(3), inst->GetAugmentItemID(4), inst->GetAugmentItemID(5), inst->IsAttuned(), EQ::invslot::slotCursor, 0, 0);
 			user->MessageString(Chat::LightBlue, TRANSFORM_COMPLETE, inst->GetItem()->Name);

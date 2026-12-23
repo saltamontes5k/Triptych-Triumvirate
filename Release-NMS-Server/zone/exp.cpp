@@ -567,53 +567,67 @@ bool Client::ConsumeUnspentAA() {
 	}
 
 	// Evolving path (decoupling option D): infuse the worn, activated evolving
-	// items that still have a stage to fill. Energy units are x100-scaled
-	// (10000 = a full stage); per-AA rates mirror the legacy infusion
-	// (33.33/base at tier 0, 6.65/base at tier 1). The AA spent is limited by
-	// the first target's remaining fill and the spend is spread across every
-	// worn activated item of tiers 0-1.
+	// items that still have a stage to fill. Per-AA rates mirror the legacy
+	// infusion (33.33/base at the first stage, 6.65/base at later stages),
+	// scaled by the target stage's required_amount so preserved stock chains
+	// (required_amount != 10000) are not over/under-filled.
 	std::vector<EQ::ItemInstance *> evolving_targets;
+	const auto &evolve_cache = EvolvingItemsManager::Instance()->GetEvolvingItemsCache();
 	for (auto &[worn_slot, worn_inst]: m_inv.GetWorn()) {
 		if (!worn_inst || !worn_inst->IsEvolving() || !worn_inst->GetEvolveActivated() ||
 			worn_inst->GetEvolveLvl() >= worn_inst->GetMaxEvolveLvl() ||
-			!EvolvingItemsManager::Instance()->GetEvolvingItemsCache().contains(worn_inst->GetID())) {
+			!evolve_cache.contains(worn_inst->GetID())) {
 			continue;
 		}
-		const int worn_tier = static_cast<int>(worn_inst->GetID() / 1000000);
-		if (worn_tier <= 1) {
-			evolving_targets.push_back(worn_inst);
-		}
+		evolving_targets.push_back(worn_inst);
 	}
 
-	if (!evolving_targets.empty()) {
-		auto *primary = evolving_targets.front();
-		const int primary_tier = static_cast<int>(primary->GetID() / 1000000);
-		const float primary_per_aa_units =
-			((primary_tier == 0 ? 33.33f : 6.65f) / static_cast<float>(base_value)) * 100.0f;
-		const uint64 primary_current = primary->GetEvolveCurrentAmount();
-		const uint64 primary_required =
-			EvolvingItemsManager::Instance()->GetEvolvingItemsCache().at(primary->GetID()).required_amount;
-		const uint64 primary_remaining = (primary_required > primary_current) ? (primary_required - primary_current) : 0;
+	auto per_aa_units_for = [&](const EQ::ItemInstance *inst, const uint64 required) -> float {
+		const float tier_rate = (inst->GetEvolveLvl() <= 1) ? 33.33f : 6.65f;
+		return (tier_rate / static_cast<float>(base_value)) / 100.0f * static_cast<float>(required);
+	};
 
-		if (primary_remaining == 0) {
+	if (!evolving_targets.empty()) {
+		// Use the first target with room as the reference for the AA spend; a
+		// fully charged first item must not block the later ones.
+		EQ::ItemInstance *primary = nullptr;
+		uint64 primary_remaining = 0;
+		uint64 primary_required  = 0;
+		for (auto *inst : evolving_targets) {
+			const uint64 required = evolve_cache.at(inst->GetID()).required_amount;
+			const uint64 current  = inst->GetEvolveCurrentAmount();
+			if (required > current) {
+				primary           = inst;
+				primary_remaining = required - current;
+				primary_required  = required;
+				break;
+			}
+		}
+
+		if (!primary || !primary_required) {
 			Message(Chat::SpellFailure, "Your evolving items are already fully charged for their current stages.");
+			return false;
+		}
+
+		const float primary_per_aa_units = per_aa_units_for(primary, primary_required);
+		if (primary_per_aa_units <= 0.0f) {
+			Message(Chat::SpellFailure, "Your evolving items cannot be infused.");
 			return false;
 		}
 
 		const uint32 used_aa = static_cast<uint32>(std::min<uint64>(
 			static_cast<uint64>(m_pp.aapoints),
-			static_cast<uint64>(std::ceil(static_cast<float>(primary_remaining) / primary_per_aa_units))));
+			static_cast<uint64>(std::ceil(
+				static_cast<double>(primary_remaining) / static_cast<double>(primary_per_aa_units)
+			))));
 
-		for (auto *inst: evolving_targets) {
-			const int item_tier = static_cast<int>(inst->GetID() / 1000000);
-			const float per_aa_units =
-				((item_tier == 0 ? 33.33f : 6.65f) / static_cast<float>(base_value)) * 100.0f;
+		for (auto *inst : evolving_targets) {
+			const uint64 required = evolve_cache.at(inst->GetID()).required_amount;
+			const float per_aa_units = per_aa_units_for(inst, required);
 			const uint64 current = inst->GetEvolveCurrentAmount();
-			const uint64 required =
-				EvolvingItemsManager::Instance()->GetEvolvingItemsCache().at(inst->GetID()).required_amount;
 			const uint64 remaining = (required > current) ? (required - current) : 0;
 			const uint64 add_units = std::min<uint64>(
-				static_cast<uint64>(static_cast<float>(used_aa) * per_aa_units + 0.5f), remaining);
+				static_cast<uint64>(static_cast<double>(used_aa) * per_aa_units + 0.5), remaining);
 			if (add_units == 0) {
 				continue;
 			}
@@ -690,7 +704,7 @@ bool Client::ConsumeUnspentAA() {
 
 bool Client::ConsumeItemOnCursor() {
 	auto cur_item = m_inv.GetCursorItem();
-	if (!cur_item || cur_item->GetID() >= 2000000) {
+	if (!cur_item) {
 		Message(Chat::SpellFailure, "You can only Consume items which are similar to what you are improving.");
 		return false;
 	}
@@ -700,39 +714,42 @@ bool Client::ConsumeItemOnCursor() {
 		return false;
 	}
 
+	const auto &evolve_cache = EvolvingItemsManager::Instance()->GetEvolvingItemsCache();
+	const bool   cursor_is_evolving = cur_item->IsEvolving();
+	const uint32 cursor_family = cursor_is_evolving ? cur_item->GetEvolveLoreID() : 0;
+
 	// Evolving path (decoupling option D): feed a duplicate to a worn,
 	// activated evolving item of the same family. A higher-tier duplicate
-	// fills the stage outright, same tier adds 33.33%, lower tier 6.65%
-	// (x100 energy units), capped at the stage's remaining fill.
-	const uint32 cur_base = cur_item->GetID() % 1000000;
+	// fills the stage outright, same tier adds 33.33%, lower tier 6.65% of
+	// that stage's required_amount, capped at the remaining fill. Family and
+	// tier come from the evolve chain/level, not the +1M item-id scheme, so
+	// preserved stock chains and Legendary duplicates work too.
 	for (auto &[worn_slot, worn_inst]: m_inv.GetWorn()) {
 		if (!worn_inst || !worn_inst->IsEvolving() || !worn_inst->GetEvolveActivated() ||
 			worn_inst->GetEvolveLvl() >= worn_inst->GetMaxEvolveLvl() ||
-			worn_inst->GetID() % 1000000 != cur_base ||
-			!EvolvingItemsManager::Instance()->GetEvolvingItemsCache().contains(worn_inst->GetID())) {
+			!cursor_is_evolving || !cursor_family ||
+			worn_inst->GetEvolveLoreID() != cursor_family ||
+			!evolve_cache.contains(worn_inst->GetID())) {
 			continue;
 		}
 
-		const int cur_item_tier = cur_item->GetItemTier();
-		const int worn_item_tier = static_cast<int>(worn_inst->GetID() / 1000000);
+		const int cur_item_tier = cur_item->GetEvolveLvl();
+		const int worn_item_tier = worn_inst->GetEvolveLvl();
 		float added_percent = 0.0f;
 		if (cur_item_tier > worn_item_tier) {
-			// If the cursor item is of a higher tier, fill the stage outright
 			added_percent = 100.0f;
 		} else if (cur_item_tier == worn_item_tier) {
-			// Same tier, add 33.33% of a stage
 			added_percent = 33.33f;
 		} else {
-			// Lower tier, add 6.65% of a stage
 			added_percent = 6.65f;
 		}
 
 		const uint64 current = worn_inst->GetEvolveCurrentAmount();
-		const uint64 required =
-			EvolvingItemsManager::Instance()->GetEvolvingItemsCache().at(worn_inst->GetID()).required_amount;
+		const uint64 required = evolve_cache.at(worn_inst->GetID()).required_amount;
 		const uint64 remaining = (required > current) ? (required - current) : 0;
 		const uint64 add_units = std::min<uint64>(
-			static_cast<uint64>(added_percent * 100.0f + 0.5f), remaining);
+			static_cast<uint64>(static_cast<double>(added_percent) / 100.0 * static_cast<double>(required) + 0.5),
+			remaining);
 		if (add_units == 0) {
 			Message(Chat::SpellFailure, "This item is already fully charged for its current stage.");
 			return false;
@@ -755,6 +772,12 @@ bool Client::ConsumeItemOnCursor() {
 		}
 
 		return true;
+	}
+
+	// The legacy power-source path below only understands ids below 2,000,000.
+	if (cur_item->GetID() >= 2000000) {
+		Message(Chat::SpellFailure, "You can only Consume items which are similar to what you are improving.");
+		return false;
 	}
 
 	auto pow_item = m_inv.GetItem(EQ::invslot::slotPowerSource);
@@ -801,7 +824,8 @@ bool Client::ConsumeItemOnCursor() {
 	auto save_item = m_inv.GetItem(EQ::invslot::slotCursor);
 
 	// Delete the item from the cursor
-	DeleteItemInInventory(EQ::invslot::slotCursor, 0, true, true);
+	// (preserve evolve rows: the cursor item is pushed back on failure)
+	DeleteItemInInventory(EQ::invslot::slotCursor, 0, true, true, true);
 
 	if (AddItemExperience(pow_item, ConsiderColor::Green)) {
 		return true;
@@ -816,7 +840,8 @@ void Client::EjectItemFromSlot(int16 slot_id) {
 	const EQ::ItemInstance* pop_item = m_inv.PopItem(slot_id);
 	if (pop_item) {
 		database.SaveInventory(CharacterID(), NULL, slot_id);
-		DeleteItemInInventory(slot_id, 0, true, true);
+		// The same instance is moved to the cursor immediately after.
+		DeleteItemInInventory(slot_id, 0, true, true, true);
 		PushItemOnCursor(*pop_item, true);
 	}
 }

@@ -1,5 +1,6 @@
 #include "../common/evolving_items.h"
 
+#include <cmath>
 #include <unordered_set>
 
 #include "../common/events/player_event_logs.h"
@@ -42,27 +43,34 @@ EQ::ItemInstance* Client::FindEvolvingItemInstance(uint32 item_id)
 		return nullptr;
 	};
 
+	// An item plus its sockets and (when it is a bag) its carried contents.
+	auto scan_bag = [&](EQ::ItemInstance *container) -> EQ::ItemInstance * {
+		if (EQ::ItemInstance *hit = scan_container(container)) {
+			return hit;
+		}
+
+		if (!container || !container->IsClassBag()) {
+			return nullptr;
+		}
+
+		for (uint8 bag_slot = EQ::invbag::SLOT_BEGIN; bag_slot <= EQ::invbag::SLOT_END; bag_slot++) {
+			if (EQ::ItemInstance *hit = scan_container(container->GetItem(bag_slot))) {
+				return hit;
+			}
+		}
+
+		return nullptr;
+	};
+
 	auto scan_bucket = [&](auto &bucket) -> EQ::ItemInstance * {
 		for (auto &[bucket_slot, inst] : bucket) {
 			if (!inst) {
 				continue;
 			}
-
-			if (EQ::ItemInstance *hit = scan_container(inst)) {
+			if (EQ::ItemInstance *hit = scan_bag(inst)) {
 				return hit;
 			}
-
-			if (!inst->IsClassBag()) {
-				continue;
-			}
-
-			for (uint8 bag_slot = EQ::invbag::SLOT_BEGIN; bag_slot <= EQ::invbag::SLOT_END; bag_slot++) {
-				if (EQ::ItemInstance *hit = scan_container(inst->GetItem(bag_slot))) {
-					return hit;
-				}
-			}
 		}
-
 		return nullptr;
 	};
 
@@ -70,7 +78,21 @@ EQ::ItemInstance* Client::FindEvolvingItemInstance(uint32 item_id)
 		return hit;
 	}
 
-	return scan_bucket(GetInv().GetPersonal());
+	if (EQ::ItemInstance *hit = scan_bucket(GetInv().GetPersonal())) {
+		return hit;
+	}
+
+	if (EQ::ItemInstance *hit = scan_bucket(GetInv().GetBank())) {
+		return hit;
+	}
+
+	for (auto it = GetInv().cursor_cbegin(); it != GetInv().cursor_cend(); ++it) {
+		if (EQ::ItemInstance *hit = scan_bag(*it)) {
+			return hit;
+		}
+	}
+
+	return nullptr;
 }
 
 void Client::DoEvolveItemToggle(const EQApplicationPacket *app)
@@ -93,9 +115,10 @@ void Client::DoEvolveItemToggle(const EQApplicationPacket *app)
 		in->activated
 	);
 
-	if (!item.id) {
+	if (!item.id || item.character_id != CharacterID() || item.deleted_at != 0) {
 		LogEvolveItemDetail(
-			"Character ID <green>[{}] toggle evolve item unique id <yellow>[{}] failed", CharacterID(), in->unique_id);
+			"Character ID <green>[{}] toggle evolve item unique id <yellow>[{}] failed (missing, deleted or not owned)",
+			CharacterID(), in->unique_id);
 		return;
 	}
 
@@ -106,7 +129,9 @@ void Client::DoEvolveItemToggle(const EQApplicationPacket *app)
 	// one on while at the cap makes room by deactivating the least-progressed
 	// active item (never the one being turned on, never a final-tier item).
 	const int active_cap = RuleI(EvolvingItems, MaxActiveEvolvingItems);
-	if (item.activated && !was_active && active_cap > 0) {
+	const auto *target_def = database.GetItem(item.item_id);
+	const bool target_counts_toward_cap = target_def && target_def->EvolvingLevel < target_def->EvolvingMax;
+	if (item.activated && !was_active && active_cap > 0 && target_counts_toward_cap) {
 		for (int guard = 0; guard < 64 && CountActiveEvolvingItems(item.id) >= active_cap; ++guard) {
 			auto victim = FindLeastProgressedActiveEvolvingItem(item.id);
 			if (!victim.id) {
@@ -232,6 +257,7 @@ Client::FindLeastProgressedActiveEvolvingItem(uint64 exclude_id)
 
 	auto victim = CharacterEvolvingItemsRepository::NewEntity();
 	bool found  = false;
+	double victim_progression = 0.0;
 
 	for (const auto &row : rows) {
 		if (exclude_id && row.id == exclude_id) {
@@ -243,8 +269,11 @@ Client::FindLeastProgressedActiveEvolvingItem(uint64 exclude_id)
 			continue;
 		}
 
-		if (!found || row.progression < victim.progression) {
+		const uint64 amount = row.current_amount > 0 ? static_cast<uint64>(row.current_amount) : 0;
+		const double progression = EvolvingItemsManager::Instance()->CalculateProgression(amount, row.item_id);
+		if (!found || progression < victim_progression) {
 			victim = row;
+			victim_progression = progression;
 			found  = true;
 		}
 	}
@@ -319,6 +348,17 @@ void Client::NormalizeEvolvingItemActivation()
 	// "1" makes an inactive item read "Active: yes" (and stay tinted) until
 	// something pushes the truth.
 	for (auto &row : rows) {
+		// Keep the stored percentage in step with current_amount; older rows
+		// (notably transfer-created ones) can carry a stale 0 here, which would
+		// also make them the first eviction/trim victim.
+		const uint64 amount = row.current_amount > 0 ? static_cast<uint64>(row.current_amount) : 0;
+		const double progression = std::round(
+			EvolvingItemsManager::Instance()->CalculateProgression(amount, row.item_id)
+		);
+		if (row.progression != progression) {
+			row.progression = progression;
+			CharacterEvolvingItemsRepository::ReplaceOne(database, row);
+		}
 		SendEvolvingPacket(EvolvingItems::Actions::UPDATE_ITEMS, row);
 	}
 
@@ -409,20 +449,33 @@ void Client::ProcessEvolvingInstance(
 			case EvolvingItems::Types::AMOUNT_OF_EXP: {
 				LogEvolveItemDetail("Type <green>[{}] Processing sub_type", type);
 
-				// Determine the evolve amount based on sub_type conditions
-				int evolve_amount = 0;
+				// Determine the evolve amount based on sub_type conditions. Specific
+				// subtypes win over ALL_EXP (the old chain put ALL_EXP in every
+				// branch, so ALL_EXP always took the group rate).
+				uint64 evolve_amount = 0;
+				auto add_rate = [&](double rate) {
+					evolve_amount = static_cast<uint64>(static_cast<double>(exp) * rate / 100.0);
+				};
 
-				if (has_sub_type(EvolvingItems::SubTypes::ALL_EXP) ||
-					(has_sub_type(EvolvingItems::SubTypes::GROUP_EXP) && IsGrouped())) {
-					evolve_amount = exp * RuleR(EvolvingItems, PercentOfGroupExperience) / 100;
+				if (has_sub_type(EvolvingItems::SubTypes::GROUP_EXP) && IsGrouped()) {
+					add_rate(RuleR(EvolvingItems, PercentOfGroupExperience));
 				}
-				else if (has_sub_type(EvolvingItems::SubTypes::ALL_EXP) ||
-						 (has_sub_type(EvolvingItems::SubTypes::RAID_EXP) && IsRaidGrouped())) {
-					evolve_amount = exp * RuleR(EvolvingItems, PercentOfRaidExperience) / 100;
+				else if (has_sub_type(EvolvingItems::SubTypes::RAID_EXP) && IsRaidGrouped()) {
+					add_rate(RuleR(EvolvingItems, PercentOfRaidExperience));
 				}
-				else if (has_sub_type(EvolvingItems::SubTypes::ALL_EXP) ||
-						 has_sub_type(EvolvingItems::SubTypes::SOLO_EXP)) {
-					evolve_amount = exp * RuleR(EvolvingItems, PercentOfSoloExperience) / 100;
+				else if (has_sub_type(EvolvingItems::SubTypes::SOLO_EXP)) {
+					add_rate(RuleR(EvolvingItems, PercentOfSoloExperience));
+				}
+				else if (has_sub_type(EvolvingItems::SubTypes::ALL_EXP)) {
+					if (IsRaidGrouped()) {
+						add_rate(RuleR(EvolvingItems, PercentOfRaidExperience));
+					}
+					else if (IsGrouped()) {
+						add_rate(RuleR(EvolvingItems, PercentOfGroupExperience));
+					}
+					else {
+						add_rate(RuleR(EvolvingItems, PercentOfSoloExperience));
+					}
 				}
 
 				inst->SetEvolveAddToCurrentAmount(evolve_amount);
@@ -609,7 +662,18 @@ void Client::ProcessEvolvingInstance(
 				// v444 3:1 ratio) instead of the orb rule.
 				const int item_tier = static_cast<int>(inst->GetID() / 1000000) + 1;
 
-				EQ::ItemInstance *max_upgrade = inst->GetMaxUpgrade(database);
+				// Use the evolve chain's final tier, not GetMaxUpgrade's blind
+				//+1,000,000 walk: 14 converted chains (base ids 1001-1014) have
+				// unrelated, non-evolving items at +3,000,000, which made the
+				// energy divisor use the wrong item's stat score.
+				EQ::ItemInstance *max_upgrade = nullptr;
+				const uint32 final_item_id = EvolvingItemsManager::Instance()->GetFinalItemID(*inst);
+				if (final_item_id && final_item_id != inst->GetID()) {
+					max_upgrade = database.CreateItem(final_item_id);
+				}
+				if (!max_upgrade) {
+					max_upgrade = inst->GetMaxUpgrade(database);
+				}
 				const float energy = GetBaseExpValueForKill(
 					conlevel, item_tier, max_upgrade ? max_upgrade : inst,
 					RuleR(EvolvingItems, EnergyRateFloorTier2)
@@ -740,6 +804,106 @@ void Client::DoEvolveItemDisplayFinalResult(const EQApplicationPacket *app)
 	SendItemPacket(0, inst.get(), ItemPacketViewLink);
 }
 
+namespace {
+	// Carry the parts of an item that are not stored in the per-tier item data:
+	// dye, attunement, script state, ornaments and charges.
+	void CopyEvolveItemState(const EQ::ItemInstance &from, EQ::ItemInstance &to)
+	{
+		if (!from || !to) {
+			return;
+		}
+
+		to.SetColor(from.GetColor());
+		to.SetAttuned(from.IsAttuned());
+		to.SetCustomDataString(from.GetCustomDataString());
+		to.SetOrnamentIcon(from.GetOrnamentationIcon());
+		to.SetOrnamentationIDFile(from.GetOrnamentationIDFile());
+		to.SetOrnamentHeroModel(from.GetOrnamentHeroModel());
+		to.SetCharges(from.GetCharges());
+	}
+}
+
+void Client::CarryAugmentsOnEvolve(EQ::ItemInstance &old_inst, EQ::ItemInstance &new_inst)
+{
+	if (!old_inst || !new_inst) {
+		return;
+	}
+
+	// The array is captured before carried augments are detached from the old
+	// item: the parcel loop below must still know every socket's original id.
+	auto const augs = old_inst.GetAugmentIDs();
+	std::vector<bool> aug_carried(static_cast<size_t>(EQ::invaug::SOCKET_END) + 1, false);
+
+	if (old_inst.IsAugmented()) {
+		for (uint8 r = EQ::invaug::SOCKET_BEGIN; r <= EQ::invaug::SOCKET_END; r++) {
+			EQ::ItemInstance *aug = old_inst.GetAugment(r);
+			if (!aug) {
+				continue;
+			}
+
+			new_inst.PutAugment(r, *aug);
+			EQ::ItemInstance *carried = new_inst.GetAugment(r);
+			aug_carried[r] = (carried && carried->GetID() == aug->GetID());
+			if (aug_carried[r]) {
+				// Detach the original from the old item. Its clone in the new
+				// item keeps the same evolve uid/row, so the row must stay live
+				// when the old item is deleted below; the old item no longer
+				// contains it, so DeleteItemInInventory will not retire it.
+				old_inst.DeleteAugment(r);
+			}
+		}
+	}
+
+	if (RuleB(EvolvingItems, EnableParcelMerchants) &&
+		!RuleB(EvolvingItems, DestroyAugmentsOnEvolve) &&
+		old_inst.IsAugmented()) {
+		std::vector<CharacterParcelsRepository::CharacterParcels> parcels;
+		int32 next_slot = FindNextFreeParcelSlotUsingMemory();
+		for (uint8 r = EQ::invaug::SOCKET_BEGIN; r <= EQ::invaug::SOCKET_END; r++) {
+			const uint32 item_id = (r < augs.size()) ? augs[r] : 0;
+			if (!item_id || (r < aug_carried.size() && aug_carried[r])) {
+				continue;
+			}
+
+			if (next_slot == INVALID_INDEX) {
+				break;
+			}
+
+			CharacterParcelsRepository::CharacterParcels p{};
+			p.char_id   = CharacterID();
+			p.from_name = "Evolving Item Sub-System";
+			p.note      = fmt::format(
+				"System automatically removed from {} which recently evolved.",
+				old_inst.GetItem() ? old_inst.GetItem()->Name : "an evolving item"
+			);
+			p.slot_id   = next_slot;
+			p.sent_date = time(nullptr);
+			p.item_id   = item_id;
+			p.quantity  = 1;
+
+			if (PlayerEventLogs::Instance()->IsEventEnabled(PlayerEvent::PARCEL_SEND)) {
+				PlayerEvent::ParcelSend e{};
+				e.from_player_name = p.from_name;
+				e.to_player_name   = GetCleanName();
+				e.item_id          = p.item_id;
+				e.quantity         = 1;
+				e.sent_date        = p.sent_date;
+				RecordPlayerEventLog(PlayerEvent::PARCEL_SEND, e);
+			}
+
+			parcels.push_back(p);
+			m_parcels.emplace(p.slot_id, p);
+			next_slot = FindNextFreeParcelSlotUsingMemory();
+		}
+
+		if (!parcels.empty()) {
+			CharacterParcelsRepository::InsertMany(database, parcels);
+			SendParcelStatus();
+			SendParcelIconStatus();
+		}
+	}
+}
+
 bool Client::DoEvolveCheckProgression(EQ::ItemInstance &inst)
 {
 	if (!inst) {
@@ -755,184 +919,123 @@ bool Client::DoEvolveCheckProgression(EQ::ItemInstance &inst)
 		return false;
 	}
 
-	std::unique_ptr<EQ::ItemInstance> const new_inst(database.CreateItem(new_item_id));
-
+	std::unique_ptr<EQ::ItemInstance> new_inst(database.CreateItem(new_item_id));
 	if (!new_inst) {
 		return false;
 	}
+
+	const bool        old_active  = inst.GetEvolveActivated();
+	const uint64      old_uid     = inst.GetEvolveUniqueID();
+	const uint32      old_item_id = inst.GetID();
+	const std::string old_name    = inst.GetItem() ? inst.GetItem()->Name : std::string();
+	PlayerEvent::EvolveItem old_event{};
+	EvolvingItemsManager::Instance()->LoadPlayerEvent(inst, old_event);
 
 	// Socketed-augment evolution: the completed item may be an augment inside
 	// a worn parent. RemoveItemBySerialNumber cannot unsocket, so handle it
 	// here - unsocket the old tier, re-socket the evolved tier in place
 	// (same family = same augtype fit), and push the updated parent.
-	{
-		EQ::ItemInstance *sock_parent = nullptr;
-		int16 sock_parent_slot = INVALID_INDEX;
-		uint8 sock_index = 0;
+	// Locate the parent by pointer identity: the queued `inst` is the exact
+	// object RemoveAugment will hand back, and it must not be used after free.
+	EQ::ItemInstance *sock_parent      = nullptr;
+	int16             sock_parent_slot = INVALID_INDEX;
+	uint8             sock_index       = 0;
 
-		for (auto &[worn_slot, worn_inst]: GetInv().GetWorn()) {
-			if (!worn_inst) {
-				continue;
-			}
+	for (auto &[worn_slot, worn_inst] : GetInv().GetWorn()) {
+		if (!worn_inst) {
+			continue;
+		}
 
-			for (uint8 s = EQ::invaug::SOCKET_BEGIN; s <= EQ::invaug::SOCKET_END; s++) {
-				EQ::ItemInstance *aug = worn_inst->GetAugment(s);
-				if (aug && aug->GetSerialNumber() == inst.GetSerialNumber()) {
-					sock_parent      = worn_inst;
-					sock_parent_slot = worn_slot;
-					sock_index       = s;
-					break;
-				}
-			}
-
-			if (sock_parent) {
+		for (uint8 s = EQ::invaug::SOCKET_BEGIN; s <= EQ::invaug::SOCKET_END; s++) {
+			if (worn_inst->GetAugment(s) == &inst) {
+				sock_parent      = worn_inst;
+				sock_parent_slot = worn_slot;
+				sock_index       = s;
 				break;
 			}
 		}
 
 		if (sock_parent) {
-			CheckItemDiscoverability(new_inst->GetID());
-
-			PlayerEvent::EvolveItem e{};
-
-			EQ::ItemInstance *old_aug = sock_parent->RemoveAugment(sock_index);
-			safe_delete(old_aug);
-
-			sock_parent->PutAugment(sock_index, *new_inst);
-
-			// Bind the evolved tier's evolve row (the fresh instance starts
-			// unbound) and arm its equip timer.
-			if (EQ::ItemInstance *socketed = sock_parent->GetAugment(sock_index)) {
-				EvolvingItemsManager::Instance()->DoLootChecks(
-					CharacterID(), static_cast<uint16>(sock_parent_slot), *socketed
-				);
-
-				EvolvingItemsManager::Instance()->LoadPlayerEvent(*socketed, e);
-				e.status = "Evolved Item due to obtaining progression - New augment tier socketed in place.";
-				RecordPlayerEventLog(PlayerEvent::EVOLVE_ITEM, e);
-			}
-
-			database.SaveInventory(CharacterID(), sock_parent, sock_parent_slot);
-			SendItemPacket(sock_parent_slot, sock_parent, ItemPacketTrade);
-
-			EvolvingItemsManager::Instance()->LoadPlayerEvent(inst, e);
-			e.status = "Evolved Item due to obtaining progression - Old augment tier removed from its socket.";
-			RecordPlayerEventLog(PlayerEvent::EVOLVE_ITEM, e);
-
-			MessageString(Chat::Yellow, EVOLVE_ITEM_EVOLVED, inst.GetItem()->Name);
-
-			LogEvolveItem(
-				"Evolved socketed augment id <red>[{}] into item id <green>[{}] in place for Character ID <green>[{}]",
-				inst.GetID(),
-				new_inst->GetID(),
-				CharacterID());
-
-			return true;
+			break;
 		}
 	}
 
-	// Legacy slot-21 parity: carry socketed augments onto the evolved item
-	// (same-family tiers share aug sockets; blind per-slot copy, like the
-	// retired slot-21 upgrade path). The parcel system remains the fallback
-	// for any socket that did not carry.
-	std::vector<bool> aug_carried(static_cast<size_t>(EQ::invaug::SOCKET_END) + 1, false);
-	if (inst.IsAugmented()) {
-		for (uint8 r = EQ::invaug::SOCKET_BEGIN; r <= EQ::invaug::SOCKET_END; r++) {
-			EQ::ItemInstance *aug = inst.GetAugment(r);
-			if (!aug) {
-				continue;
-			}
+	if (sock_parent) {
+		CheckItemDiscoverability(new_item_id);
 
-			new_inst->PutAugment(r, *aug);
-			EQ::ItemInstance *carried = new_inst->GetAugment(r);
-			aug_carried[r] = (carried && carried->GetID() == aug->GetID());
+		CopyEvolveItemState(inst, *new_inst);
+		new_inst->SetEvolveActivated(old_active);
+
+		EQ::ItemInstance *old_aug = sock_parent->RemoveAugment(sock_index);
+		sock_parent->PutAugment(sock_index, *new_inst);
+
+		// The old tier's row must not survive the in-place replacement.
+		if (old_uid) {
+			CharacterEvolvingItemsRepository::SoftDelete(database, old_uid);
 		}
+
+		// Bind the evolved tier's row (the fresh instance starts unbound) and
+		// arm its equip timer.
+		PlayerEvent::EvolveItem new_event{};
+		if (EQ::ItemInstance *socketed = sock_parent->GetAugment(sock_index)) {
+			socketed->SetEvolveActivated(old_active);
+			EvolvingItemsManager::Instance()->DoLootChecks(
+				CharacterID(), static_cast<uint16>(sock_parent_slot), *socketed
+			);
+
+			EvolvingItemsManager::Instance()->LoadPlayerEvent(*socketed, new_event);
+			new_event.status = "Evolved Item due to obtaining progression - New augment tier socketed in place.";
+			RecordPlayerEventLog(PlayerEvent::EVOLVE_ITEM, new_event);
+		}
+
+		database.SaveInventory(CharacterID(), sock_parent, sock_parent_slot);
+		SendItemPacket(sock_parent_slot, sock_parent, ItemPacketTrade);
+
+		old_event.status = "Evolved Item due to obtaining progression - Old augment tier removed from its socket.";
+		RecordPlayerEventLog(PlayerEvent::EVOLVE_ITEM, old_event);
+
+		MessageString(Chat::Yellow, EVOLVE_ITEM_EVOLVED, old_name.c_str());
+
+		LogEvolveItem(
+			"Evolved socketed augment id <red>[{}] into item id <green>[{}] in place for Character ID <green>[{}]",
+			old_item_id,
+			new_item_id,
+			CharacterID());
+
+		CalcBonuses();
+		safe_delete(old_aug);
+		return true;
 	}
 
-	if (RuleB(EvolvingItems, EnableParcelMerchants) &&
-		!RuleB(EvolvingItems, DestroyAugmentsOnEvolve) &&
-		inst.IsAugmented()
-		) {
-                auto const                                                augs = inst.GetAugmentIDs();
-                std::vector<CharacterParcelsRepository::CharacterParcels> parcels;
-                int32 next_slot = FindNextFreeParcelSlotUsingMemory();
-                for (uint8 r = EQ::invaug::SOCKET_BEGIN; r <= EQ::invaug::SOCKET_END; r++) {
-                        const uint32 item_id = (r < augs.size()) ? augs[r] : 0;
-                        if (!item_id) {
-                                continue;
-                        }
-
-                        if (r < aug_carried.size() && aug_carried[r]) {
-                                continue;
-                        }
-
-                        if (next_slot == INVALID_INDEX) {
-                                break;
-                        }
-
-                        CharacterParcelsRepository::CharacterParcels p{};
-                        p.char_id   = CharacterID();
-                        p.from_name = "Evolving Item Sub-System";
-                        p.note      = fmt::format(
-                                      "System automatically removed from {} which recently evolved.",
-                                      inst.GetItem()->Name
-                                      );
-                        p.slot_id   = next_slot;
-                        p.sent_date = time(nullptr);
-                        p.item_id   = item_id;
-                        p.quantity  = 1;
-
-			if (PlayerEventLogs::Instance()->IsEventEnabled(PlayerEvent::PARCEL_SEND)) {
-				PlayerEvent::ParcelSend e{};
-				e.from_player_name = p.from_name;
-				e.to_player_name   = GetCleanName();
-				e.item_id          = p.item_id;
-				e.quantity         = 1;
-				e.sent_date        = p.sent_date;
-
-				RecordPlayerEventLog(PlayerEvent::PARCEL_SEND, e);
-			}
-
-                        parcels.push_back(p);
-                        m_parcels.emplace(p.slot_id, p);
-                        next_slot = FindNextFreeParcelSlotUsingMemory();
-                }
-
-		// InsertMany formats "INSERT INTO character_parcels (...) VALUES " when the list is
-		// empty, which the server rejects with a 1064 syntax error. Every socket that
-		// carried its augment to the new item is skipped above, so a fully-carried
-		// evolution -- the common case -- leaves nothing to send.
-		if (!parcels.empty()) {
-			CharacterParcelsRepository::InsertMany(database, parcels);
-			SendParcelStatus();
-			SendParcelIconStatus();
-		}
-	}
-
-	CheckItemDiscoverability(new_inst->GetID());
-
-	PlayerEvent::EvolveItem e{};
+	// Worn-item evolution: carry item state and socketed augments onto the
+	// next tier before removing the old item.
+	CopyEvolveItemState(inst, *new_inst);
+	new_inst->SetEvolveActivated(old_active);
+	CarryAugmentsOnEvolve(inst, *new_inst);
+	CheckItemDiscoverability(new_item_id);
 
 	RemoveItemBySerialNumber(inst.GetSerialNumber());
-	EvolvingItemsManager::Instance()->LoadPlayerEvent(inst, e);
-	e.status = "Evolved Item due to obtaining progression - Old Evolve Item removed from inventory.";
-	RecordPlayerEventLog(PlayerEvent::EVOLVE_ITEM, e);
+	old_event.status = "Evolved Item due to obtaining progression - Old Evolve Item removed from inventory.";
+	RecordPlayerEventLog(PlayerEvent::EVOLVE_ITEM, old_event);
 
 	PushItemOnCursor(*new_inst, true);
-	EvolvingItemsManager::Instance()->LoadPlayerEvent(*new_inst, e);
-	e.status = "Evolved Item due to obtaining progression - New Evolve Item placed in inventory.";
-	RecordPlayerEventLog(PlayerEvent::EVOLVE_ITEM, e);
+	PlayerEvent::EvolveItem new_event{};
+	EvolvingItemsManager::Instance()->LoadPlayerEvent(*new_inst, new_event);
+	new_event.status = "Evolved Item due to obtaining progression - New Evolve Item placed in inventory.";
+	RecordPlayerEventLog(PlayerEvent::EVOLVE_ITEM, new_event);
 
-	MessageString(Chat::Yellow, EVOLVE_ITEM_EVOLVED, inst.GetItem()->Name);
+	MessageString(Chat::Yellow, EVOLVE_ITEM_EVOLVED, old_name.c_str());
 
 	LogEvolveItem(
 		"Evolved item id <red>[{}] into item id <green>[{}] for Character ID <green>[{}]",
-		inst.GetID(),
-		new_inst->GetID(),
+		old_item_id,
+		new_item_id,
 		CharacterID());
 
+	CalcBonuses();
 	return true;
 }
+
 
 void Client::SendEvolveXPTransferWindow()
 {
@@ -944,23 +1047,75 @@ void Client::SendEvolveXPTransferWindow()
 	QueuePacket(out.get());
 }
 
+bool Client::ResolveEvolveTransferItems(
+	uint64            item1_unique_id,
+	uint64            item2_unique_id,
+	EQ::ItemInstance *&inst_from,
+	EQ::ItemInstance *&inst_to
+)
+{
+	inst_from = nullptr;
+	inst_to   = nullptr;
+
+	if (!item1_unique_id || !item2_unique_id || item1_unique_id == item2_unique_id) {
+		return false;
+	}
+
+	const auto slot_1 = GetInv().HasEvolvingItem(
+		item1_unique_id, 1, invWherePersonal | invWhereWorn | invWhereCursor
+	);
+	const auto slot_2 = GetInv().HasEvolvingItem(
+		item2_unique_id, 1, invWherePersonal | invWhereWorn | invWhereCursor
+	);
+
+	if (
+		slot_1 == INVALID_INDEX || slot_2 == INVALID_INDEX || slot_1 == slot_2 ||
+		slot_1 == EQ::invslot::SLOT_AUGMENT_GENERIC_RETURN ||
+		slot_2 == EQ::invslot::SLOT_AUGMENT_GENERIC_RETURN
+	) {
+		return false;
+	}
+
+	inst_from = GetInv().GetItem(slot_1);
+	inst_to   = GetInv().GetItem(slot_2);
+	if (!inst_from || !inst_to || inst_from == inst_to) {
+		inst_from = nullptr;
+		inst_to   = nullptr;
+		return false;
+	}
+
+	if (inst_from->GetEvolveUniqueID() != item1_unique_id || inst_to->GetEvolveUniqueID() != item2_unique_id) {
+		inst_from = nullptr;
+		inst_to   = nullptr;
+		return false;
+	}
+
+	// Verify both rows are live, belong to this character and match the
+	// resolved item. HasEvolvingItem can also answer uid 0 for any item with
+	// default details, so the row identity is the authoritative check.
+	const auto row_from = CharacterEvolvingItemsRepository::FindOne(database, item1_unique_id);
+	const auto row_to   = CharacterEvolvingItemsRepository::FindOne(database, item2_unique_id);
+	if (
+		!row_from.id || row_from.deleted_at != 0 || row_from.character_id != CharacterID() ||
+		row_from.item_id != inst_from->GetID() ||
+		!row_to.id || row_to.deleted_at != 0 || row_to.character_id != CharacterID() ||
+		row_to.item_id != inst_to->GetID()
+	) {
+		inst_from = nullptr;
+		inst_to   = nullptr;
+		return false;
+	}
+
+	return true;
+}
+
 void Client::SendEvolveXPWindowDetails(const EQApplicationPacket *app)
 {
 	const auto in = reinterpret_cast<EvolveXPWindowReceive *>(app->pBuffer);
 
-	const auto item_1_slot =
-		GetInv().HasEvolvingItem(in->item1_unique_id, 1, invWherePersonal | invWhereWorn | invWhereCursor);
-	const auto item_2_slot =
-		GetInv().HasEvolvingItem(in->item2_unique_id, 1, invWherePersonal | invWhereWorn | invWhereCursor);
-
-	if (item_1_slot == INVALID_INDEX || item_2_slot == INVALID_INDEX) {
-		return;
-	}
-
-	const auto inst_from = GetInv().GetItem(item_1_slot);
-	const auto inst_to   = GetInv().GetItem(item_2_slot);
-
-	if (!inst_from || !inst_to) {
+	EQ::ItemInstance *inst_from = nullptr;
+	EQ::ItemInstance *inst_to   = nullptr;
+	if (!ResolveEvolveTransferItems(in->item1_unique_id, in->item2_unique_id, inst_from, inst_to)) {
 		return;
 	}
 
@@ -971,13 +1126,17 @@ void Client::SendEvolveXPWindowDetails(const EQApplicationPacket *app)
 		return;
 	}
 
-	std::unique_ptr<EQ::ItemInstance> const inst_from_new(database.CreateItem(results.item_from_id));
-	std::unique_ptr<EQ::ItemInstance> const inst_to_new(database.CreateItem(results.item_to_id));
+	std::unique_ptr<EQ::ItemInstance> inst_from_new(database.CreateItem(results.item_from_id));
+	std::unique_ptr<EQ::ItemInstance> inst_to_new(database.CreateItem(results.item_to_id));
 	if (!inst_from_new || !inst_to_new) {
 		SendEvolveTransferResults(*inst_from, *inst_to, *inst_from, *inst_to, 0, 0);
 		return;
 	}
 
+	CopyEvolveItemState(*inst_from, *inst_from_new);
+	CopyEvolveItemState(*inst_to, *inst_to_new);
+	inst_from_new->SetEvolveActivated(inst_from->GetEvolveActivated());
+	inst_to_new->SetEvolveActivated(inst_to->GetEvolveActivated());
 	inst_from_new->SetEvolveCurrentAmount(results.item_from_current_amount);
 	inst_from_new->CalculateEvolveProgression();
 	inst_to_new->SetEvolveCurrentAmount(results.item_to_current_amount);
@@ -991,21 +1150,11 @@ void Client::DoEvolveTransferXP(const EQApplicationPacket *app)
 {
 	const auto in = reinterpret_cast<EvolveXPWindowReceive *>(app->pBuffer);
 
-	const auto item_1_slot =
-		GetInv().HasEvolvingItem(in->item1_unique_id, 1, invWherePersonal | invWhereWorn | invWhereCursor);
-	const auto item_2_slot =
-		GetInv().HasEvolvingItem(in->item2_unique_id, 1, invWherePersonal | invWhereWorn | invWhereCursor);
-
-	if (item_1_slot == INVALID_INDEX || item_2_slot == INVALID_INDEX) {
-		return;
-	}
-
-	const auto inst_from = GetInv().GetItem(item_1_slot);
-	const auto inst_to   = GetInv().GetItem(item_2_slot);
-
-	if (!inst_from || !inst_to) {
+	EQ::ItemInstance *inst_from = nullptr;
+	EQ::ItemInstance *inst_to   = nullptr;
+	if (!ResolveEvolveTransferItems(in->item1_unique_id, in->item2_unique_id, inst_from, inst_to)) {
 		Message(Chat::Red, "Transfer Failed.  Incompatible Items.");
-		LogEvolveItem("Transfer Failed for Character ID <green>[{}]", CharacterID());
+		LogEvolveItem("Transfer Failed for Character ID <green>[{}] (resolve)", CharacterID());
 		return;
 	}
 
@@ -1017,49 +1166,68 @@ void Client::DoEvolveTransferXP(const EQApplicationPacket *app)
 		return;
 	}
 
-	std::unique_ptr<const EQ::ItemInstance> const inst_from_new(database.CreateItem(results.item_from_id));
-	std::unique_ptr<const EQ::ItemInstance> const inst_to_new(database.CreateItem(results.item_to_id));
-
+	std::unique_ptr<EQ::ItemInstance> inst_from_new(database.CreateItem(results.item_from_id));
+	std::unique_ptr<EQ::ItemInstance> inst_to_new(database.CreateItem(results.item_to_id));
 	if (!inst_from_new || !inst_to_new) {
 		Message(Chat::Red, "Transfer Failed.  Incompatible Items.");
 		LogEvolveItem("Transfer Failed for Character ID <green>[{}]", CharacterID());
 		return;
 	}
 
+	const uint32 to_old_id   = inst_to->GetID();
+	const bool   from_active = inst_from->GetEvolveActivated();
+	const bool   to_active   = inst_to->GetEvolveActivated();
+
+	PlayerEvent::EvolveItem from_old_event{};
+	PlayerEvent::EvolveItem to_old_event{};
+	EvolvingItemsManager::Instance()->LoadPlayerEvent(*inst_from, from_old_event);
+	EvolvingItemsManager::Instance()->LoadPlayerEvent(*inst_to, to_old_event);
+
+	CopyEvolveItemState(*inst_from, *inst_from_new);
+	CopyEvolveItemState(*inst_to, *inst_to_new);
+	inst_from_new->SetEvolveActivated(from_active);
+	inst_to_new->SetEvolveActivated(to_active);
 	inst_from_new->SetEvolveCurrentAmount(results.item_from_current_amount);
 	inst_from_new->CalculateEvolveProgression();
 	inst_to_new->SetEvolveCurrentAmount(results.item_to_current_amount);
 	inst_to_new->CalculateEvolveProgression();
 
-	PlayerEvent::EvolveItem e{};
+	// Move socketed augments onto the replacement items before the old items
+	// are deleted: carried augments keep their rows, extras are parceled.
+	CarryAugmentsOnEvolve(*inst_from, *inst_from_new);
+	CarryAugmentsOnEvolve(*inst_to, *inst_to_new);
 
+	// Remove both originals before placing either replacement so a new item
+	// whose id matches the other original cannot bind to its doomed row.
 	RemoveItemBySerialNumber(inst_from->GetSerialNumber());
-	EvolvingItemsManager::Instance()->LoadPlayerEvent(*inst_from, e);
-	e.status = "Transfer XP - Original FROM Evolve Item removed from inventory.";
-	RecordPlayerEventLog(PlayerEvent::EVOLVE_ITEM, e);
-
-	PushItemOnCursor(*inst_from_new, true);
-	EvolvingItemsManager::Instance()->LoadPlayerEvent(*inst_from_new, e);
-	e.status = "Transfer XP - Updated FROM item placed in inventory.";
-	RecordPlayerEventLog(PlayerEvent::EVOLVE_ITEM, e);
+	from_old_event.status = "Transfer XP - Original FROM Evolve Item removed from inventory.";
+	RecordPlayerEventLog(PlayerEvent::EVOLVE_ITEM, from_old_event);
 
 	RemoveItemBySerialNumber(inst_to->GetSerialNumber());
-	EvolvingItemsManager::Instance()->LoadPlayerEvent(*inst_to, e);
-	e.status = "Transfer XP - Original TO Evolve Item removed from inventory.";
-	RecordPlayerEventLog(PlayerEvent::EVOLVE_ITEM, e);
+	to_old_event.status = "Transfer XP - Original TO Evolve Item removed from inventory.";
+	RecordPlayerEventLog(PlayerEvent::EVOLVE_ITEM, to_old_event);
+
+	PushItemOnCursor(*inst_from_new, true);
+	PlayerEvent::EvolveItem from_new_event{};
+	EvolvingItemsManager::Instance()->LoadPlayerEvent(*inst_from_new, from_new_event);
+	from_new_event.status = "Transfer XP - Updated FROM item placed in inventory.";
+	RecordPlayerEventLog(PlayerEvent::EVOLVE_ITEM, from_new_event);
 
 	PushItemOnCursor(*inst_to_new, true);
-	EvolvingItemsManager::Instance()->LoadPlayerEvent(*inst_to_new, e);
-	e.status = "Transfer XP - Updated TO Evolve item placed in inventory.";
-	RecordPlayerEventLog(PlayerEvent::EVOLVE_ITEM, e);
+	PlayerEvent::EvolveItem to_new_event{};
+	EvolvingItemsManager::Instance()->LoadPlayerEvent(*inst_to_new, to_new_event);
+	to_new_event.status = "Transfer XP - Updated TO Evolve item placed in inventory.";
+	RecordPlayerEventLog(PlayerEvent::EVOLVE_ITEM, to_new_event);
 
 	LogEvolveItem(
 		"Evolve Transfer XP resulted in evolved item id <red>[{}] into item id <green>[{}] for Character ID "
 		"<green>[{}]",
-		inst_to->GetID(),
+		to_old_id,
 		inst_to_new->GetID(),
 		CharacterID()
 	);
+
+	CalcBonuses();
 }
 
 void Client::SendEvolveTransferResults(

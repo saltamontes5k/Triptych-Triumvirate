@@ -7133,9 +7133,9 @@ struct EvolveXPWindowSend {
 
 struct EvolveTransfer {
 	uint32 item_from_id;
-	uint32 item_from_current_amount;
+	uint64 item_from_current_amount;
 	uint32 item_to_id;
-	uint32 item_to_current_amount;
+	uint64 item_to_current_amount;
 	uint32 compatibility;
 	uint32 max_transfer_level;
 };

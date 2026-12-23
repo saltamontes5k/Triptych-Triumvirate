@@ -1590,7 +1590,9 @@ public:
 	bool FindNumberOfFreeInventorySlotsWithSizeCheck(std::vector<BuyerLineTradeItems_Struct> items);
 	bool PushItemOnCursor(const EQ::ItemInstance& inst, bool client_update = false);
 	void SendCursorBuffer();
-	void DeleteItemInInventory(int16 slot_id, int16 quantity = 0, bool client_update = false, bool update_db = true);
+	// preserve_evolve_rows: keep character_evolving_items rows live when this is
+	// part of a remove-and-re-put refresh of the same item/augments.
+	void DeleteItemInInventory(int16 slot_id, int16 quantity = 0, bool client_update = false, bool update_db = true, bool preserve_evolve_rows = false);
 	uint32 CountItem(uint32 item_id);
 	void ResetItemCooldown(uint32 item_id);
 	void SetItemCooldown(uint32 item_id, bool use_saved_timer = false, uint32 in_seconds = 1);
@@ -2505,6 +2507,15 @@ public:
 	void DoEvolveTransferXP(const EQApplicationPacket* app);
 	void SendEvolveXPTransferWindow();
 	void SendEvolveTransferResults(const EQ::ItemInstance &inst_from, const EQ::ItemInstance &inst_to, const EQ::ItemInstance &inst_from_new, const EQ::ItemInstance &inst_to_new, const uint32 compatibility, const uint32 max_transfer_level);
+	// Resolve the two transfer-window row ids to distinct, owned, live top-level
+	// items. Rejects zero/equal/sentinel ids, duplicate pointers and rows that
+	// do not belong to this character.
+	bool ResolveEvolveTransferItems(uint64 item1_unique_id, uint64 item2_unique_id, EQ::ItemInstance *&inst_from, EQ::ItemInstance *&inst_to);
+	// Move socketed augments/socket state from an evolving item onto its
+	// replacement: carried augments are cloned and detached from the old item so
+	// their evolve rows stay live; any that cannot be carried are parceled (when
+	// the parcel rules allow) and will be retired with the old item.
+	void CarryAugmentsOnEvolve(EQ::ItemInstance &old_inst, EQ::ItemInstance &new_inst);
 
 	// Account buckets
 	std::string GetAccountBucket(std::string bucket_name);

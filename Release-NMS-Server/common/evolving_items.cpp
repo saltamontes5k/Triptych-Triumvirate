@@ -4,6 +4,8 @@
 #include "repositories/character_evolving_items_repository.h"
 
 #include <fmt/format.h>
+#include <cmath>
+#include <limits>
 
 EvolvingItemsManager::EvolvingItemsManager()
 {
@@ -60,80 +62,112 @@ void EvolvingItemsManager::DoLootChecks(const uint32 char_id, const uint16 slot_
 		return;
 	}
 
-	inst.SetEvolveEquipped(false);
-	if (inst.IsEvolving() && slot_id <= EQ::invslot::EQUIPMENT_END && slot_id >= EQ::invslot::EQUIPMENT_BEGIN) {
-		inst.SetEvolveEquipped(true);
+	const bool should_be_equipped =
+		inst.IsEvolving() && slot_id <= EQ::invslot::EQUIPMENT_END && slot_id >= EQ::invslot::EQUIPMENT_BEGIN;
+	if (inst.GetEvolveEquipped() != should_be_equipped) {
+		inst.SetEvolveEquipped(should_be_equipped);
 	}
 
 	if (!inst.IsEvolving()) {
 		return;
 	}
 
-	if (!inst.GetEvolveUniqueID()) {
-		// Duplicate-row guard: the login load and runtime socketing can each
-		// create a row for the same (character, item), and the client's
-		// Evolution tab binds against whichever row it finds first - a second
-		// row splits the state (toggle writes one, accrual reads the other).
-		// Bind to the existing row when one is present.
-		auto existing = CharacterEvolvingItemsRepository::GetWhere(
-			*m_db,
-			fmt::format(
-				"`character_id` = '{}' AND `item_id` = '{}' AND `deleted_at` IS NULL",
-				char_id,
-				inst.GetID()
-			)
-		);
+	const bool equipped = inst.GetEvolveEquipped();
 
-		if (!existing.empty()) {
-			const auto &e = existing.front();
-
-			inst.SetEvolveUniqueID(e.id);
-			inst.SetEvolveCharID(e.character_id);
-			inst.SetEvolveItemID(e.item_id);
-			inst.SetEvolveActivated(e.activated);
-			inst.SetEvolveCurrentAmount(e.current_amount);
+	// Re-sync from an existing row. An instance that was re-socketed or moved
+	// while the player had the item toggled on keeps whatever activated byte it
+	// was born with, and ProcessEvolvingInstance then skips it for the whole
+	// session - the zone log shows a live item stuck at act [0] while its row
+	// says 1. A deleted or foreign row is treated as stale: we fall through and
+	// bind/create a live row for this character instead of resurrecting it.
+	if (inst.GetEvolveUniqueID()) {
+		auto row = CharacterEvolvingItemsRepository::FindOne(*m_db, inst.GetEvolveUniqueID());
+		if (row.id && row.character_id == char_id && row.deleted_at == 0) {
+			inst.SetEvolveUniqueID(row.id);
+			inst.SetEvolveCharID(row.character_id);
+			inst.SetEvolveItemID(row.item_id);
+			inst.SetEvolveActivated(row.activated != 0);
+			inst.SetEvolveCurrentAmount(row.current_amount > 0 ? static_cast<uint64>(row.current_amount) : 0);
 			inst.CalculateEvolveProgression();
-			inst.SetEvolveFinalItemID(e.final_item_id);
-			CharacterEvolvingItemsRepository::SetEquipped(*m_db, e.id, inst.GetEvolveEquipped());
+			const uint32 final_item_id = row.final_item_id ? row.final_item_id : GetFinalItemID(inst);
+			inst.SetEvolveFinalItemID(final_item_id);
 
+			row.equipped     = equipped ? 1 : 0;
+			row.progression  = inst.GetEvolveProgression();
+			row.final_item_id = final_item_id;
+			CharacterEvolvingItemsRepository::UpdateOne(*m_db, row);
 			return;
 		}
 
-		auto e = CharacterEvolvingItemsRepository::NewEntity();
+		// Stale/deleted/foreign row: do not carry its old progress onto the new
+		// binding below. (Items with uid 0 may carry real in-memory progress,
+		// e.g. a freshly created transfer result; only reset when a uid existed.)
+		inst.SetEvolveUniqueID(0);
+		inst.SetEvolveCharID(0);
+		inst.SetEvolveItemID(0);
+		inst.SetEvolveActivated(false);
+		inst.SetEvolveCurrentAmount(0);
+		inst.SetEvolveProgression(0);
+		inst.SetEvolveFinalItemID(0);
+	}
 
-		e.character_id  = char_id;
-		e.item_id       = inst.GetID();
-		e.equipped      = inst.GetEvolveEquipped();
-		e.final_item_id = EvolvingItemsManager::Instance()->GetFinalItemID(inst);
-		if (inst.GetEvolveCurrentAmount() > 0) {
-			e.current_amount = inst.GetEvolveCurrentAmount();
-			inst.CalculateEvolveProgression();
-		}
+	// Duplicate-row guard: the login load and runtime socketing can each
+	// create a row for the same (character, item), and the client's Evolution
+	// tab binds against whichever row it finds first - a second row splits the
+	// state (toggle writes one, accrual reads the other). Bind to the existing
+	// live row when one is present.
+	auto existing = CharacterEvolvingItemsRepository::GetWhere(
+		*m_db,
+		fmt::format(
+			"`character_id` = '{}' AND `item_id` = '{}' AND `deleted_at` IS NULL",
+			char_id,
+			inst.GetID()
+		)
+	);
 
-		auto r = CharacterEvolvingItemsRepository::InsertOne(*m_db, e);
-		e.id   = r.id;
+	if (!existing.empty()) {
+		auto e = existing.front();
 
 		inst.SetEvolveUniqueID(e.id);
 		inst.SetEvolveCharID(e.character_id);
 		inst.SetEvolveItemID(e.item_id);
-		inst.SetEvolveFinalItemID(e.final_item_id);
+		inst.SetEvolveActivated(e.activated != 0);
+		inst.SetEvolveCurrentAmount(e.current_amount > 0 ? static_cast<uint64>(e.current_amount) : 0);
+		inst.CalculateEvolveProgression();
+		const uint32 final_item_id = e.final_item_id ? e.final_item_id : GetFinalItemID(inst);
+		inst.SetEvolveFinalItemID(final_item_id);
+		inst.SetEvolveEquipped(equipped);
 
+		e.equipped      = equipped ? 1 : 0;
+		e.progression   = inst.GetEvolveProgression();
+		e.final_item_id = final_item_id;
+		CharacterEvolvingItemsRepository::UpdateOne(*m_db, e);
 		return;
 	}
 
-	// Re-sync from the row. An instance that was re-socketed or moved while the
-	// player had the item toggled on keeps whatever activated byte it was born
-	// with, and ProcessEvolvingInstance then skips it for the whole session -
-	// the zone log shows a live item stuck at act [0] while its row says 1.
-	auto existing = CharacterEvolvingItemsRepository::FindOne(*m_db, inst.GetEvolveUniqueID());
-	if (existing.id) {
-		inst.SetEvolveActivated(existing.activated);
-		inst.SetEvolveCurrentAmount(existing.current_amount);
-		inst.CalculateEvolveProgression();
-		inst.SetEvolveFinalItemID(existing.final_item_id);
-	}
+	auto e = CharacterEvolvingItemsRepository::NewEntity();
 
-	CharacterEvolvingItemsRepository::SetEquipped(*m_db, inst.GetEvolveUniqueID(), inst.GetEvolveEquipped());
+	e.character_id  = char_id;
+	e.item_id       = inst.GetID();
+	e.activated     = inst.GetEvolveActivated() ? 1 : 0;
+	e.equipped      = equipped ? 1 : 0;
+	e.final_item_id = GetFinalItemID(inst);
+	e.current_amount = inst.GetEvolveCurrentAmount() > 0 ? static_cast<int64_t>(inst.GetEvolveCurrentAmount()) : 0;
+	inst.CalculateEvolveProgression();
+	e.progression   = inst.GetEvolveProgression();
+
+	auto r = CharacterEvolvingItemsRepository::InsertOne(*m_db, e);
+	if (!r.id) {
+		return;
+	}
+	e.id = r.id;
+
+	inst.SetEvolveUniqueID(e.id);
+	inst.SetEvolveCharID(e.character_id);
+	inst.SetEvolveItemID(e.item_id);
+	inst.SetEvolveActivated(e.activated != 0);
+	inst.SetEvolveEquipped(e.equipped);
+	inst.SetEvolveFinalItemID(e.final_item_id);
 }
 
 uint32 EvolvingItemsManager::GetFinalItemID(const EQ::ItemInstance &inst) const
@@ -142,31 +176,23 @@ uint32 EvolvingItemsManager::GetFinalItemID(const EQ::ItemInstance &inst) const
 		return 0;
 	}
 
-	const auto start_iterator = std::ranges::find_if(
-		EvolvingItemsManager::Instance()->GetEvolvingItemsCache().cbegin(),
-		EvolvingItemsManager::Instance()->GetEvolvingItemsCache().cend(),
-		[&](const std::pair<uint32, ItemsEvolvingDetailsRepository::ItemsEvolvingDetails> &a) {
-			return a.second.item_evo_id == inst.GetEvolveLoreID();
+	// The map is keyed by item id, not by chain/level. Use an explicit
+	// highest-level search so unrelated chains interleaved by item id cannot
+	// affect the result and the comparator is never a non-strict ordering.
+	uint32 final_item_id = 0;
+	int    final_level   = -1;
+	for (const auto &[item_id, details] : EvolvingItemsManager::Instance()->GetEvolvingItemsCache()) {
+		if (details.item_evo_id != inst.GetEvolveLoreID()) {
+			continue;
 		}
-	);
 
-	if (start_iterator == std::end(EvolvingItemsManager::Instance()->GetEvolvingItemsCache())) {
-		return 0;
+		if (!final_item_id || details.item_evolve_level > final_level) {
+			final_item_id = item_id;
+			final_level   = details.item_evolve_level;
+		}
 	}
 
-	const auto final_id = std::ranges::max_element(
-		start_iterator,
-		EvolvingItemsManager::Instance()->GetEvolvingItemsCache().cend(),
-		[&](
-		const std::pair<uint32, ItemsEvolvingDetailsRepository::ItemsEvolvingDetails> &a,
-		const std::pair<uint32, ItemsEvolvingDetailsRepository::ItemsEvolvingDetails> &b
-	) {
-			return a.second.item_evo_id == b.second.item_evo_id &&
-			       a.second.item_evolve_level < b.second.item_evolve_level;
-		}
-	);
-
-	return final_id->first;
+	return final_item_id;
 }
 
 uint32 EvolvingItemsManager::GetNextEvolveItemID(const EQ::ItemInstance &inst) const
@@ -254,42 +280,91 @@ EvolveGetNextItem EvolvingItemsManager::GetNextItemByXP(const EQ::ItemInstance &
 		return ets;
 	}
 
-	const auto        evolve_items   = GetEvolveIDItems(inst_in.GetEvolveLoreID());
-	uint32            max_transfer_level = 0;
-	int64             xp                  = in_xp;
+	const auto evolve_items = GetEvolveIDItems(inst_in.GetEvolveLoreID());
+	if (evolve_items.empty()) {
+		return ets;
+	}
 
-	for (auto const &e: evolve_items) {
-		if (e.item_evolve_level < inst_in.GetEvolveLvl()) {
+	const int8  current_level  = inst_in.GetEvolveLvl();
+	const uint64 current_amount = inst_in.GetEvolveCurrentAmount();
+
+	// The instance must be represented by the chain at its own level; otherwise
+	// the transfer would rewrite the item from an unrelated tier.
+	bool chain_matches_item = false;
+	for (const auto &e : evolve_items) {
+		if (e.item_evolve_level == current_level && e.item_id == inst_in.GetID()) {
+			chain_matches_item = true;
+			break;
+		}
+	}
+	if (!chain_matches_item) {
+		return ets;
+	}
+
+	int64  xp                 = in_xp > 0 ? in_xp : 0;
+	uint32 max_transfer_level = 0;
+
+	for (size_t i = 0; i < evolve_items.size(); ++i) {
+		const auto &e = evolve_items[i];
+		if (e.item_evolve_level < current_level) {
 			continue;
 		}
 
-		int64 have = 0;
-		if (e.item_evolve_level == inst_in.GetEvolveLvl()) {
-			have = inst_in.GetEvolveCurrentAmount();
+		const uint64 have = (e.item_evolve_level == current_level) ? current_amount : 0;
+		const uint64 required = e.required_amount;
+		if (!required) {
+			// Chains without a positive requirement (preserved stock type-99
+			// rows have required_amount=0) cannot accept transferred XP.
+			return EvolveGetNextItem{};
 		}
 
-		const auto required = e.required_amount;
-		const int64 need    = required - have;
-		const int64 balance = xp - need;
+		const bool  has_next = (i + 1 < evolve_items.size());
+		const int64 need     = (have >= required) ? 0 : static_cast<int64>(required - have);
 
-		if (balance <= 0) {
-			ets.new_current_amount  = have + xp;
+		// No XP to apply to an already-current tier: leave it alone.
+		if (xp == 0 && e.item_evolve_level == current_level) {
 			ets.new_item_id         = e.item_id;
+			ets.new_current_amount  = have;
 			ets.from_current_amount = 0;
 			ets.max_transfer_level  = max_transfer_level;
 			return ets;
 		}
 
-		xp = balance;
+		if (xp < need) {
+			ets.new_item_id         = e.item_id;
+			ets.new_current_amount  = have + static_cast<uint64>(xp);
+			ets.from_current_amount = 0;
+			ets.max_transfer_level  = max_transfer_level;
+			return ets;
+		}
+
+		// Consume this tier's remaining requirement.
+		xp -= need;
 		max_transfer_level += 1;
 
-		ets.new_current_amount  = required;
-		ets.new_item_id         = e.item_id;
-		ets.from_current_amount = balance - required;
-		ets.max_transfer_level  = max_transfer_level;
+		if (!has_next) {
+			// Final tier: cap at 100% and return every leftover unit to FROM.
+			ets.new_item_id         = e.item_id;
+			ets.new_current_amount  = required;
+			ets.from_current_amount = static_cast<uint64>(xp);
+			ets.max_transfer_level  = max_transfer_level;
+			return ets;
+		}
+
+		if (xp == 0) {
+			// Exactly filled this tier. Advance the target to the next tier at 0%
+			// instead of leaving it stalled at 100% of the old tier.
+			ets.new_item_id         = evolve_items[i + 1].item_id;
+			ets.new_current_amount  = 0;
+			ets.from_current_amount = 0;
+			ets.max_transfer_level  = max_transfer_level;
+			return ets;
+		}
 	}
 
-	return ets;
+	// The loop can only exit through the returns above once a current chain is
+	// found; return empty here for safety.
+	return EvolveGetNextItem{};
 }
 
 EvolveTransfer EvolvingItemsManager::DetermineTransferResults(
@@ -299,6 +374,12 @@ EvolveTransfer EvolvingItemsManager::DetermineTransferResults(
 {
 	EvolveTransfer ets{};
 	if (!inst_from || !inst_to) {
+		return ets;
+	}
+	if (&inst_from == &inst_to) {
+		return ets;
+	}
+	if (inst_from.GetEvolveUniqueID() && inst_from.GetEvolveUniqueID() == inst_to.GetEvolveUniqueID()) {
 		return ets;
 	}
 
@@ -320,9 +401,18 @@ EvolveTransfer EvolvingItemsManager::DetermineTransferResults(
 		}
 
 		xp           = EvolvingItemsManager::Instance()->GetTotalEarnedXP(inst_from) * compatibility / 100;
+		if (xp > static_cast<uint64>(std::numeric_limits<int64>::max())) {
+			xp = static_cast<uint64>(std::numeric_limits<int64>::max());
+		}
 		auto results = EvolvingItemsManager::Instance()->GetNextItemByXP(inst_to, xp);
+		if (!results.new_item_id) {
+			return ets;
+		}
 
 		ets.item_from_id             = EvolvingItemsManager::Instance()->GetFirstItemInLoreGroup(inst_from.GetEvolveLoreID());
+		if (!ets.item_from_id) {
+			return ets;
+		}
 		ets.item_from_current_amount = results.from_current_amount;
 		ets.item_to_id               = results.new_item_id;
 		ets.item_to_current_amount   = results.new_current_amount;

@@ -131,7 +131,7 @@ public:
 
 	static CharacterEvolvingItems FindOne(
 		Database& db,
-		int character_evolving_items_id
+		uint64 character_evolving_items_id
 	)
 	{
 		auto results = db.QueryDatabase(

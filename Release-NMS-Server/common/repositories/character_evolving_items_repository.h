@@ -14,13 +14,12 @@ public:
 	static CharacterEvolvingItems SetCurrentAmountAndProgression(Database& db, const uint64 id, const uint64 amount, const double progression)
 	{
 		auto e = FindOne(db, id);
-		if (e.id == 0) {
+		if (e.id == 0 || e.deleted_at != 0) {
 			return NewEntity();
 		}
 
 		e.current_amount = amount;
 		e.progression    = progression;
-		e.deleted_at     = 0;
 		UpdateOne(db, e);
 		return e;
 	}
@@ -28,12 +27,11 @@ public:
 	static CharacterEvolvingItems SetEquipped(Database& db, const uint64 id, const bool equipped)
 	{
 		auto e = FindOne(db, id);
-		if (e.id == 0) {
+		if (e.id == 0 || e.deleted_at != 0) {
 			return NewEntity();
 		}
 
-		e.equipped   = equipped;
-		e.deleted_at = 0;
+		e.equipped = equipped;
 		UpdateOne(db, e);
 		return e;
 	}
@@ -53,12 +51,11 @@ public:
 	static bool UpdateCharID(Database &db, const uint64 id, const uint32 to_char_id)
 	{
 		auto e = FindOne(db, id);
-		if (e.id == 0) {
+		if (e.id == 0 || e.deleted_at != 0) {
 			return false;
 		}
 
 		e.character_id = to_char_id;
-		e.deleted_at   = 0;
 		return UpdateOne(db, e);
 	}
 };

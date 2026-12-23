@@ -347,7 +347,6 @@ bool EQ::InventoryProfile::SwapItem(
 			return false;
 		}
 
-		source_item_instance->SetEvolveEquipped(false);
 		if (EQ::ValueWithin(destination_slot, invslot::EQUIPMENT_BEGIN, invslot::EQUIPMENT_END)) {
 			auto source_item = source_item_instance->GetItem();
 			if (!source_item) {
@@ -369,9 +368,6 @@ bool EQ::InventoryProfile::SwapItem(
 				fail_state = swapLevel;
 				return false;
 			}
-			if (source_item_instance->IsEvolving() > 0) {
-				source_item_instance->SetEvolveEquipped(true);
-			}
 		}
 	}
 
@@ -381,7 +377,6 @@ bool EQ::InventoryProfile::SwapItem(
 			return false;
 		}
 
-		destination_item_instance->SetEvolveEquipped(false);
 		if (EQ::ValueWithin(source_slot, invslot::EQUIPMENT_BEGIN, invslot::EQUIPMENT_END)) {
 			auto destination_item = destination_item_instance->GetItem();
 			if (!destination_item) {
@@ -403,10 +398,21 @@ bool EQ::InventoryProfile::SwapItem(
 				fail_state = swapLevel;
 				return false;
 			}
-			if (destination_item_instance->IsEvolving()) {
-				destination_item_instance->SetEvolveEquipped(true);
-			}
 		}
+	}
+
+	// Only touch the evolve equip state once the swap has passed every
+	// validation. Clearing it up front left a failed swap (wrong class, level,
+	// slot, ...) with equipped=false and a disabled timer, stalling accrual.
+	if (source_item_instance) {
+		source_item_instance->SetEvolveEquipped(
+			EQ::ValueWithin(destination_slot, invslot::EQUIPMENT_BEGIN, invslot::EQUIPMENT_END)
+		);
+	}
+	if (destination_item_instance) {
+		destination_item_instance->SetEvolveEquipped(
+			EQ::ValueWithin(source_slot, invslot::EQUIPMENT_BEGIN, invslot::EQUIPMENT_END)
+		);
 	}
 
 	_PutItem(source_slot, destination_item_instance); // Assign destination -> source
