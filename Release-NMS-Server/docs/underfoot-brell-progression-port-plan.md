@@ -797,3 +797,28 @@ Direction applied: the upstream Brell raid chain (r68-r72) is being landed first
 - Tier 8/9/Fire C++ + scripts from the full plan (v595 DB only); low-pop solo proof extension (`IsProofMission`); the low-pop/multiclass loot class audit and T9 `GetClassesBits()` reward filter.
 - Guarded/upstream-fidelity migration guards and rollback twins/receipts for v596-v600 (catalogs were applied as tailored INSERT batches without preimage SIGNAL guards because Tier 8/9 baselines are deferred); r71/r72 preflight never ran.
 - Live boot and gameplay QA: `start-servers.bat` / zone boot, NPC/quest load errors, solo Coin -> Emblem -> Amulet -> Audience -> Convorteum clear, lockout/gate checks with `gm_flag:false`, multiclass reward/loot usability; world/zone processes were not started and no live character was touched this pass.
+
+---
+
+## 12. Cutover landed (2026-12-23 ~23:25 ET)
+
+**Direction status:** the local custom `uf_progression` chain is retired and the tailored upstream r68-r72 Brell raid chain is the Underfoot raid progression on `main` / live `peq`. No Tier 8/9/Fire native port is required for this chain: its gates use the live Tier 6/7 group attendance plus Coin/Emblem/Amulet victory and flag requirements.
+
+| Commit | Content |
+|---|---|
+| `b73d6a06` | v602 retirement migration + rollback twin + inc/manifest/version 602; deletes the 37 retired `uf_progression` scripts from staging (runtime tree cleaned separately) |
+| `2b069911` | restores missing `lua_modules/achievement_native_delivery_handin.lua` (upstream r72, 43 lines) |
+
+**Retirement applied to live `peq` (v602):** old tasks 304000-304004 set `enabled=0`; old `dynamic_zone_templates` 6200-6204 deleted; 28 custom old-chain `spawn2` rows (givers/instance actors) deleted while stock `brellstemple` v0 spawn 149707 (`#Brell_Serilis`) is preserved; 19 Coin/Emblem/Amulet entries removed from the old `UF_*` chest loot drops. Verified post-state: 5 disabled tasks, 0 old templates, 0 old key loot entries; 0 `uf_progression` references remain in staging or runtime quests. Pre-cutover player state on the old chain was empty (0 completions/in-progress, 0 `uf.*` buckets in `data_buckets`, 0 held key items), so no player-state migration was necessary. Rollback twin: `utils/sql/20261223_retire_uf_custom_raid_chain_v602_rollback.sql`.
+
+**Migration verification:** `rebuild_server.bat` exit 0 (build7, world.exe/zone.exe linked); `world.exe database:updates` reports `20261223_retire_uf_custom_raid_chain_v602 [ok]` and advances `db_version.custom_version` 601 -> **602**; gate is 602.
+
+**Missing handin module fix:** `rof2_arthicrex_sporali.lua` (and later T8/hatchling scripts) require `achievement_native_delivery_handin`; it was absent from local `lua_modules`, which would fail the module load for the T6/7 Arthicrex mission (task 920140) that Amulet/Emblem gating needs. Restored upstream r72 `achievement_native_delivery_handin.lua`; local native bindings already expose `Lua_ItemInst:GetTaskDeliveredCount`, `Lua_NPC:CheckHandin` and `Lua_NPC:ReturnHandinItems`. Residual risk: upstream's native-delivery custody/reconciliation fix (`94e5f727`) is not in this tree and `m_task_delivered_count` is never populated in C++, so complex partial hand-ins may still need a native follow-up; the module loads and simple mission hand-ins are expected to work.
+
+**Multiclass loot audit (raid chain):** new Underfoot raid loot is class/race locked in `items` (e.g. 111000-111222 bitmasks; `ReqLevel=85`, matching the cap 85) but EQS equip validation calls `ItemData::IsEquipable(race, class_bits)` with `Classes & class_bits` where callers pass `GetClassesBits()` (the union of the character's up-to-3 classes). A multiclass character can therefore equip any raid drop if at least one of its classes matches the mask; no class relaxation migration is needed for this chain. Race is checked against the base race. The T9 `RewardTask` `GetClassesBits()` filter is only relevant if Tier 9 is ported later. No class checks exist in the new Coin/Emblem/Amulet/Audience/Convorteum Lua scripts (static scan: 0).
+
+**Post-cutover boot:** `start-servers.bat` launched loginserver, world, UCS, QueryServ, eqlaunch and 35 zone processes (30 dynamic pool + ecommons/bazaar/guildlobby/nexus/poknowledge static boot set) at 23:23 ET. Fresh logs since boot show 0 quest/Lua/module errors. Other static zones (including the Underfoot zones and the v31/v32 raid instances) boot on demand via the dynamic pool.
+
+**QA still owed (not claimed as verified):** no live character login or `questprobe` run was performed this pass (AGENTS live-probe rule requires an explicit in-chat go-ahead first). Still needed: solo/group clear of Coin -> Emblem -> Amulet -> Audience -> Convorteum; confirm T6/7 attendance gating and 72 h lockouts with real characters; Creation station/recipe gate; Audience 1-member start; cache key mark/redemption and inventory fencing; multiclass looting/equipping a raid drop; confirm no old chain NPC/mission/key source is reachable.
+
+**Still out of scope / future:** Tier 8/9/Fire C++ + quests and solo proof extension (`v595` is only the Fire170 DB baseline from the concurrent session); T9 920166 multiclass reward filter; r71/r72 preimage guards and rollback twins for v596-v600; full native hand-in reconciliation if complex deliveries are exercised; optional old NPC/loot-table cleanup (actors are unspawned and inert, so harmless).
