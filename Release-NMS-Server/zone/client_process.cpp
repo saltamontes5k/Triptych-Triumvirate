@@ -1,3 +1,4 @@
+#include "housing_guild_portal.h"
 /*	EQEMu: Everquest Server Emulator
 	Copyright (C) 2001-2003 EQEMu Development Team (http://eqemulator.net)
 
@@ -61,8 +62,6 @@ extern volatile bool is_zone_loaded;
 extern WorldServer worldserver;
 extern EntityList entity_list;
 
-void HousingClientProcess(Client *c); // delayed housing burst after zone settle (zone/nms_housing.cpp)
-
 bool Client::Process() {
 	bool ret = true;
 
@@ -98,7 +97,6 @@ bool Client::Process() {
 			SendAllPackets();
 		}
 
-		HousingClientProcess(this);
 
 		// /nmsloot: send pending offers only after the client UI has settled. The old
 		// CompleteConnect send ran before MacroQuest's window tree was ready.
@@ -739,6 +737,9 @@ bool Client::Process() {
 			ShieldAbilityFinish();
 		}
 
+		ProcessHousingTrophyBenefits();
+        ProcessHousingGuildTrophyBenefits();
+        Housing::GuildPortalRuntime::Process(*this);
 		if (endupkeep_timer.Check() && !dead) {
 			DoEnduranceUpkeep();
 		}
@@ -930,7 +931,8 @@ bool Client::Process() {
 
 		OnDisconnect(true);
 		std::cout << "Client disconnected (cs=d): " << GetName() << std::endl;
-		RecordPlayerEventLog(PlayerEvent::POSSIBLE_HACK, PlayerEvent::PossibleHackEvent{.message = "/MQInstantCamp: Possible instant camp disconnect"});
+		if (!m_inventory_session_rejected && (!RuleB(Housing, EnablePlayerHousing) || ClientDataLoaded()))
+			RecordPlayerEventLog(PlayerEvent::POSSIBLE_HACK, PlayerEvent::PossibleHackEvent{.message = "/MQInstantCamp: Possible instant camp disconnect"});
 		return false;
 	}
 

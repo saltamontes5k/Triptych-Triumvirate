@@ -1,3 +1,5 @@
+#include "../housing/plot_find_wire.h"
+#include "../housing/npc_item_metadata.h"
 /*	EQEMu: Everquest Server Emulator
 
 	Copyright (C) 2001-2016 EQEMu Development Team (http://eqemulator.net)
@@ -22,6 +24,10 @@
 #include "../eqemu_config.h"
 #include "../eqemu_logsys.h"
 #include "rof2.h"
+#include "../housing/trophy_stat_item.h"
+#include "../housing/item_wire.h"
+#include <cmath>
+#include <cstddef>
 #include "../opcodemgr.h"
 
 #include "../eq_stream_ident.h"
@@ -60,6 +66,53 @@ namespace RoF2
 	static Strategy struct_strategy;
 
 	void SerializeItem(EQ::OutBuffer& ob, const EQ::ItemInstance *inst, int16 slot_id, uint8 depth, ItemPacketType packet_type);
+
+	namespace {
+		bool HousingItemTreeValid(const EQ::ItemInstance &instance, size_t depth, size_t &nodes)
+		{
+			if (depth > HousingItemMaximumDepth || ++nodes > HousingItemMaximumNodes ||
+				!instance.GetUnscaledItem() || instance.GetMerchantSlot()) return false;
+			for (uint8_t index = EQ::invbag::SLOT_BEGIN; index <= EQ::invbag::SLOT_END; ++index) {
+				const auto *child = instance.GetItem(index);
+				if (child && !HousingItemTreeValid(*child, depth + 1, nodes)) return false;
+			}
+			return true;
+		}
+	}
+
+	std::optional<std::vector<uint8_t>> SerializeHousingItem(
+		const EQ::ItemInstance &instance, int16_t server_slot)
+	{
+		if (!RuleB(Housing, EnablePlayerHousing) || server_slot == EQ::invslot::SLOT_INVALID)
+			return std::nullopt;
+		size_t nodes = 0;
+		if (!HousingItemTreeValid(instance, 0, nodes)) return std::nullopt;
+		EQ::OutBuffer buffer;
+		SerializeItem(buffer, &instance, server_slot, 0, ItemPacketTrade);
+		if (!buffer.good() || buffer.size() == 0 || buffer.size() > HousingItemMaximumInventoryBytes)
+			return std::nullopt;
+		const auto bytes = buffer.str();
+		return std::vector<uint8_t>(bytes.begin(), bytes.end());
+	}
+
+
+	std::optional<std::vector<uint8_t>> SerializeHousingItemListEntry(
+		const EQ::ItemInstance &instance, int16_t server_slot)
+	{
+		size_t nodes = 0;
+		if (!HousingItemTreeValid(instance, 0, nodes)) return std::nullopt;
+		std::unique_ptr<EQ::ItemInstance> root;
+		const auto* view = &instance;
+		if (instance.IsClassBag()) {
+			root.reset(instance.Clone());
+			if (!root) return std::nullopt;
+			root->Clear();
+			view = root.get();
+		}
+		auto bytes = SerializeHousingItem(*view, server_slot);
+		if (!bytes || bytes->size() > HousingItemMaximumBytes) return std::nullopt;
+		return bytes;
+	}
 
 	// server to client inventory location converters
 	static inline structs::InventorySlot_Struct ServerToRoF2Slot(uint32 server_slot);
@@ -1803,8 +1856,8 @@ namespace RoF2
 		*buffer = '\0';
 		buffer++;
 
-		// Guild ID
-		//*((uint32*)buffer) = htonl(2);
+		// Native guild identity drives trophy eligibility and guild permissions.
+		*((uint32*)buffer) = htonl(emu->guild_id);
 		buffer += sizeof(uint32);
 
 		//add member count.
@@ -1846,7 +1899,7 @@ namespace RoF2
 				PutFieldN(rank);
 				PutFieldN(time_last_on);
 				PutFieldN(tribute_enable);
-				e->unknown01 = 0;
+				e->unknown01 = htonl(emu_e->trophy_enable); // Native persisted trophy opt-in.
 				PutFieldN(total_tribute);
 				PutFieldN(last_tribute);
 				e->unknown_one = htonl(1);
@@ -6161,6 +6214,10 @@ namespace RoF2
 
 	DECODE(OP_FindPersonRequest)
 	{
+		// Native housing Find mode4 carries an estate at8, not an NPC at4.
+		// Preserve this exact existing wire body for the RoF2-only zone adapter;
+		// every other Find mode retains the existing NPC translation below.
+		if (Housing::PlotFindWire::IsPlot(__packet->pBuffer,__packet->size)) return;
 		DECODE_LENGTH_EXACT(structs::FindPersonRequest_Struct);
 		SETUP_DIRECT_DECODE(FindPersonRequest_Struct, structs::FindPersonRequest_Struct);
 
@@ -7160,7 +7217,9 @@ namespace RoF2
 		hdrf.ornamentHeroModel = hero_model;
 		hdrf.unknown063 = 0;
 		hdrf.Copied = 0;
-		hdrf.unknowna4 = 0xffffffff;
+		// Original reader 0x555703 stores this in ItemInstance+0x7c.
+		// House template/placed-item IDs cannot substitute for this identity.
+		hdrf.unknowna4 = RuleB(Housing, EnablePlayerHousing) ? inst->GetHousingEstateID() : 0xffffffff;
 		hdrf.unknowna5 = 0;
 		hdrf.ItemClass = item->ItemClass;
 
@@ -7541,8 +7600,32 @@ namespace RoF2
 		// common/nms_housing_item_tail.h for why the shape is "96 + tail" and not "171 + tail".
 		// Every other item keeps the historic body so this cannot touch ordinary gear.
 		uint32_t trophy_benefit = 0;
+		const bool nms_trophy = NmsHousingItemTail::TrophyBenefit(item->ID, trophy_benefit);
 
-		if (NmsHousingItemTail::TrophyBenefit(item->ID, trophy_benefit)) {
+		if (RuleB(Housing, EnablePlayerHousing)) {
+			// Native r70 housing item metadata tail: 96-byte quaternary head plus
+			// the variable Housing::ItemWire tail. NpcItemMetadata owns the
+			// reviewed NPC/service actor fields; unreviewed metadata throws.
+			static_assert(offsetof(RoF2::structs::ItemQuaternaryBodyStruct, Placeable) == 96,
+				"Native quaternary metadata begins at byte 96");
+			Housing::ItemWire::Metadata metadata;
+			metadata.placeable = item->Placeable;
+			metadata.ignore_collisions = item->HousingIgnoreCollisions != 0;
+			metadata.placement_type = item->HousingPlacementType;
+			metadata.disable_rotation = item->HousingDisableRotation != 0;
+			metadata.disable_free_placement = item->HousingDisableFreePlacement != 0;
+			metadata.definition_id = item->HousingDefinitionID;
+			metadata.scale_min = std::isfinite(item->HousingMinimumScale) ? item->HousingMinimumScale : 0;
+			metadata.scale_max = std::isfinite(item->HousingMaximumScale) ? item->HousingMaximumScale : 0;
+			metadata.upkeep_id = item->HousingUpkeepID;
+			metadata.max_per_estate = item->HousingMaxPerEstate;
+			Housing::NpcItemMetadata::ToWire(metadata, *item);
+			metadata.trophy_benefit_id = item->HousingTrophyBenefitID;
+			metadata.instance_placeable = packet_type != ItemPacketInvalid;
+			auto tail = Housing::ItemWire::EncodeTail(metadata);
+			ob.write(reinterpret_cast<const char*>(&iqbs), 96);
+			ob.write(reinterpret_cast<const char*>(tail.data()), tail.size());
+		} else if (nms_trophy) {
 			const auto tail = NmsHousingItemTail::EncodeTrophy(trophy_benefit);
 			ob.write((const char*)&iqbs, 96);
 			ob.write((const char*)tail.data(), tail.size());

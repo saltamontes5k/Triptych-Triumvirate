@@ -1,0 +1,15 @@
+# EQS: static common does not propagate its database/TLS/fmt deps; reuse the same server link set as world/zone.
+ADD_EXECUTABLE(housing_install content_install.cpp)
+TARGET_LINK_LIBRARIES(housing_install ${SERVER_LIBS})
+INSTALL(TARGETS housing_install RUNTIME DESTINATION ${CMAKE_INSTALL_PREFIX}/bin)
+SET(EXECUTABLE_OUTPUT_PATH ${PROJECT_BINARY_DIR}/bin)
+
+ADD_EXECUTABLE(housing_capacity capacity_install.cpp)
+TARGET_LINK_LIBRARIES(housing_capacity ${SERVER_LIBS})
+INSTALL(TARGETS housing_capacity RUNTIME DESTINATION ${CMAKE_INSTALL_PREFIX}/bin)
+ADD_EXECUTABLE(housing_recovery ../inventory_recovery_cli.cpp)
+TARGET_LINK_LIBRARIES(housing_recovery ${SERVER_LIBS})
+INSTALL(TARGETS housing_recovery RUNTIME DESTINATION ${CMAKE_INSTALL_PREFIX}/bin)
+ADD_EXECUTABLE(housing_profile_upgrade ../interior_profile_upgrade_cli.cpp)
+TARGET_LINK_LIBRARIES(housing_profile_upgrade ${SERVER_LIBS})
+INSTALL(TARGETS housing_profile_upgrade RUNTIME DESTINATION ${CMAKE_INSTALL_PREFIX}/bin)

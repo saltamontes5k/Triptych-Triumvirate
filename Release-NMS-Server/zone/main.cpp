@@ -65,6 +65,8 @@
 
 #include <signal.h>
 #include <atomic>
+#include "housing_inventory_bridge.h"
+#include "housing_house_runtime.h"
 #include <chrono>
 #include <functional>
 #include <thread>
@@ -124,6 +126,7 @@ double frame_time = 0.0;
 void Shutdown();
 void UpdateWindowTitle(char *iNewTitle);
 void CatchSignal(int sig_num);
+namespace { volatile sig_atomic_t housing_shutdown_requested = 0; }
 
 extern void MapOpcodes();
 
@@ -567,11 +570,24 @@ int main(int argc, char **argv)
 		5000
 	);
 
+	if (!Housing::HouseRuntime::LoadPersonalTestAtSafeStartup()) {
+		LogError("Invalid isolated personal-house test manifest or resource witness");
+		return 1;
+	}
+	// Original RoF2 LEFT click verified 2026-10-16 in lobby344/v0/i0:
+	// Door40 at +48.4/624.75; legacy same-position2 is not this native door.
+	// The dedicated runtime hook rechecks actual source, range and fresh guild
+	// authority. Other doors/versions keep their existing quest behavior.
+	if (!Housing::HouseRuntime::ConfigureVerifiedGuildLobbyDoorAtSafeStartup({344, 0, 0}, 40)) {
+		LogError("Unable to register the verified RoF2 Guild Lobby left door");
+		return 1;
+	}
 	auto loop_fn = [&](EQ::Timer *t) {
 		// One main-loop tick. If the loop ever fails to reach this point again, the
 		// watchdog reports the stall instead of leaving a log that just stops.
 		EQ::FreezeWatchdog::Get().Heartbeat();
 
+		if (housing_shutdown_requested) { Shutdown(); return; }
 		//Advance the timer to our current point in time
 		Timer::SetCurrentTime();
 

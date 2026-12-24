@@ -1,3 +1,4 @@
+#include <chrono>
 /* EQEMu: Everquest Server Emulator
 	Copyright (C) 2001-2003 EQEMu Development Team (http://eqemulator.org)
 
@@ -21,8 +22,10 @@
 #include <cstdint>
 #include "fungal_item_operation_source.h"
 
-#define MAXPETS 2
+namespace Housing::Pets { struct Binding; }
+namespace HousingRecipe301 {struct Binding;}
 
+#define MAXPETS 2
 class Client;
 class EQApplicationPacket;
 class DynamicZone;
@@ -62,6 +65,10 @@ namespace FireRunActionSource {class RunUseWitness;class NativeRunDoorSource;cla
 namespace FirePersonalOccurrenceSource { struct SharedSuccessorPending; class SharedSuccessorNative; class OriginalConstructAttempt; class PublishedNativeUseSink; class OriginalConstructNativeDeath; class OriginalConstructNativeHail; class OriginalGotonurSayLifetime; class OriginalGotonurSayQueue;  class PreparedConstructPlan; class NativeConstructParticipants; class OriginalConstructDeathQueue; }
 namespace FirePersonalOccurrenceSource { class NativeItemCustody; }
 
+namespace Housing::InventoryBridge { class Bridge; }
+namespace Housing::NativePlacement { struct Session; }
+namespace Housing::AnchorTransport {struct Pending;}
+namespace Housing::TransferConsent {struct Pending;}
 namespace EQ
 {
 	struct ItemData;
@@ -301,6 +308,9 @@ public:
 
 	Client(EQStreamInterface * ieqs);
 	Client(); // mocking / testing
+	bool m_housing_gate_open = false;
+	Housing::InventoryBridge::Bridge* GetHousingInventoryBridge();
+
 	~Client();
 
 	// RoF2 fellowship (see docs/rof2-fellowship.md)
@@ -456,6 +466,11 @@ void BuyTraderItemFromBazaarWindow(const EQApplicationPacket* app);
 		std::list<void *> *event_details = nullptr
 	);
 	void SendZonePoints();
+	void SendHousingZoneCatalog();
+	bool SendHousingZoneCatalogChecked();
+	void RememberHousingAclRevision(uint32_t native_id,uint64_t revision) { m_housing_acl_revisions[native_id]=revision; }
+	std::optional<uint64_t> HousingAclRevision(uint32_t native_id) const { auto i=m_housing_acl_revisions.find(native_id);return i==m_housing_acl_revisions.end()?std::nullopt:std::optional<uint64_t>(i->second); }
+	void ClearHousingAclRevisions() { m_housing_acl_revisions.clear(); }
 	void SendBulkParcels();
 	void DoParcelCancel();
 	void DoParcelSend(const Parcel_Struct *parcel_in);
@@ -1422,6 +1437,7 @@ public:
 
 	void Disarm(Client* disarmer, int chance);
 	bool BindWound(Mob* bindmob, bool start, bool fail = false);
+	bool ValidateHousingRecipe301(const HousingRecipe301::Binding&);
 	void SetTradeskillObject(Object* object) { m_tradeskill_object = object; }
 	Object* GetTradeskillObject() { return m_tradeskill_object; }
 	void SendTributes();
@@ -1789,6 +1805,36 @@ public:
 	uint16 sacrifice_caster_id;
 	PendingTranslocate_Struct PendingTranslocateData;
 	void SendOPTranslocateConfirm(Mob *Caster, uint16 SpellID);
+	void ProcessHousingTrophyBenefits();
+ void ProcessHousingGuildTrophyBenefits();
+ void InvalidateHousingGuildTrophyBenefits(bool request_world=false);
+ void RefreshHousingGuildTrophyBenefits(bool request_world=false);
+ void SendHousingGuildTrophyRequest(uint32 action=0,uint32 target=0);
+ uint32 HousingGuildTrophyRemaining()const;
+ const std::vector<uint32>& HousingGuildTrophyStatItems()const{return m_housing_guild_trophy_stat_items;}
+ void Handle_OP_GuildTrophyToggle(const EQApplicationPacket*);
+ void Handle_OP_GuildTrophySave(const EQApplicationPacket*);
+ void Handle_OP_GuildTrophyModify(const EQApplicationPacket*);
+ void Handle_OP_GuildTrophyOptIn(const EQApplicationPacket*);
+ std::vector<uint32> m_housing_guild_trophy_stat_items;
+ bool m_housing_guild_trophy_dirty=true,m_housing_guild_trophy_ready=false,m_housing_guild_trophy_world_request=false;
+ uint32 m_housing_guild_trophy_guild=0,m_housing_guild_trophy_level=0;
+ std::chrono::steady_clock::time_point m_housing_guild_trophy_deadline{};
+
+	void InvalidateHousingTrophyBenefits();
+	static void HousingTrophySourcesChanged() noexcept;
+	static void HousingUpkeepChanged() noexcept;
+	bool m_housing_trophy_dirty=true;
+	bool m_housing_trophy_ready=false;
+	uint32_t m_housing_trophy_capacity=0xffffffff;
+	void RefreshHousingTrophyBenefits(bool notify=true,bool recalculate=true,bool renew=false,bool force_publish=false);
+	std::chrono::steady_clock::time_point m_housing_trophy_deadline{};
+	const std::vector<uint32_t>& HousingTrophyStatItems()const{return m_housing_trophy_stat_items;}
+	std::vector<uint32_t> m_housing_trophy_stat_items;
+	bool m_housing_trophy_sent=false;
+	std::chrono::steady_clock::time_point m_housing_trophy_open_last{};
+	uint32_t HousingTrophyCapacity()const;
+	void ApplyHousingAnchorSpell(Client* caster,uint32_t item_id,bool confirmation);
 
 	// Help Window
 	std::string SendBotCommandHelpWindow(const BotCommandHelpParams& params);
@@ -2687,6 +2733,11 @@ private:
 
 	uint8 playeraction;
 
+	std::unique_ptr<Housing::InventoryBridge::Bridge> m_housing_inventory_bridge;
+	std::shared_ptr<Housing::NativePlacement::Session> m_housing_placement_session;
+	std::map<uint32_t,uint64_t> m_housing_acl_revisions;
+	std::shared_ptr<Housing::AnchorTransport::Pending> m_housing_anchor_pending;
+ std::shared_ptr<Housing::TransferConsent::Pending> m_housing_transfer_incoming,m_housing_transfer_outgoing;
 	EQStreamInterface* eqs;
 
 	uint32 ip;
@@ -2804,18 +2855,13 @@ private:
 	uint32 m_nms_vault_merchant_id = 0;
 	bool m_nms_personal_loot_window = false; // said Hello in this zone: Hailstone's loot window, not OP_NmsLootOffer
 
-	// RoF2 personal housing trophies (zone/nms_housing_trophies.cpp): the applied hidden
-	// stat items (CalcItemBonuses applies them), a dirty flag for the post-zone-in pull,
-	// and whether this client holds a live trophy snapshot to clear on invalidate.
-	std::vector<uint32_t> m_housing_trophy_stat_items;
-	bool m_housing_trophy_dirty = true;
-	bool m_housing_trophy_sent  = false;
-	bool m_guild_trophy_sent    = false;
-	std::chrono::steady_clock::time_point m_housing_trophy_open_last{};
+	// RoF2 guild trophies (zone/nms_guild_trophies.cpp): whether this client holds a live
+	// guild trophy snapshot to clear on invalidate. The personal trophy state is the
+	// upstream Housing declaration block above.
+	bool m_guild_trophy_sent = false;
 public:
 	bool IsLockSavePosition() const;
 	void SetLockSavePosition(bool lock_save_position);
-
 	PetInfo m_petinfoextra[MAXPETS]; // Hacky.
 
 	int m_fancy_models = -1;
@@ -2825,8 +2871,11 @@ public:
 
 	bool GetSavedPetCommand(uint8 class_id, uint8 command_id);
 	void SetSavedPetCommand(uint8 class_id, uint8 command_id, bool new_state);
-
+	void RestoreRejectedZonePosition();
 private:
+	// Source position captured before a solicited transfer can overwrite it.
+	glm::vec4 m_zone_transfer_origin{};
+	bool m_zone_transfer_origin_valid = false;
 
 	std::unordered_map<uint8, CharacterPetCommandStatesRepository::PetCommandStates> m_pet_command_cache;
 

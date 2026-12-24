@@ -171,8 +171,6 @@ int command_init(void)
 		command_add("lootsim", "[npc_type_id] [loottable_id] [iterations] - Runs benchmark simulations using real loot logic to report numbers and data", AccountStatus::GMImpossible, command_lootsim) ||
 		command_add("load_shared_memory", "[shared_memory_name] - Reloads shared memory and uses the input as output", AccountStatus::GMImpossible, command_load_shared_memory) ||
 		command_add("loc", "Print out your or your target's current location and heading", AccountStatus::Player, command_loc) ||
-		command_add("housing", "Inspect and manage player housing plots", AccountStatus::GMAdmin, command_housing) ||
-		command_add("leaverealestate", "Leave a house interior and return to the neighborhood", AccountStatus::Player, command_leaverealestate) ||
 		command_add("logs", "Manage anything to do with logs", AccountStatus::GMImpossible, command_logs) ||
 		command_add("map", "[add|remove] [Zone Short Name|Expansion|all] - Unlock or remove waypoints for you or your target", AccountStatus::GMAdmin, command_map) ||
 		command_add("makepet", "[Pet Name] - Make a pet", AccountStatus::Guide, command_makepet) ||

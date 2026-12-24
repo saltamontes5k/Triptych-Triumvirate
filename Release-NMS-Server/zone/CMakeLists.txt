@@ -156,13 +156,6 @@ fungal_native_inventory_custody.cpp
     nms_lon_session.cpp
     nms_friendship.cpp
     nms_marriage.cpp
-    nms_housing.cpp
-    nms_housing_actors.cpp
-    nms_housing_service.cpp
-    nms_housing_portal.cpp
-    nms_housing_trophies.cpp
-    nms_guild_trophies.cpp
-    nms_housing_pets.cpp
     nms_window.cpp
     tradeskills.cpp
     trading.cpp
@@ -565,6 +558,10 @@ set_target_properties(gm_commands_zone PROPERTIES UNITY_BUILD ON UNITY_BUILD_BAT
 
 # zone combine sources and headers
 ADD_EXECUTABLE(zone ${zone_sources} ${zone_headers})
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    set_property(SOURCE housing_height_scene.cpp housing_inventory_bridge.cpp
+        APPEND PROPERTY COMPILE_OPTIONS -fno-fast-math -frounding-math -ffp-contract=off)
+endif()
 
 # binary output directory
 INSTALL(TARGETS zone RUNTIME DESTINATION ${CMAKE_INSTALL_PREFIX}/bin)

@@ -19,6 +19,7 @@
 #define CLIENT_H
 
 #include <memory>
+#include <chrono>
 #include <string>
 
 #include "../common/linked_list.h"
@@ -158,16 +159,15 @@ private:
 	std::unique_ptr<EQApplicationPacket> offline_reclaim_packet;
 	bool WaitForOfflineTraderRelease(uint32 character_id, const EQApplicationPacket *packet, uint32 request_id);
 
-	// H1: queue EnterWorld until an old zone releases its inventory session.
-	bool inventory_wait_pending = false;
+	// A durable release, never elapsed time, permits this queued admission.
+	std::unique_ptr<EQApplicationPacket> inventory_wait_packet;
 	uint32 inventory_wait_character = 0;
 	uint32 inventory_wait_account = 0;
 	bool inventory_wait_route = false;
 	bool inventory_wait_try_bootup = true;
 	uint32 inventory_wait_poll_ms = 250;
-	Timer inventory_wait_timer;
-	std::unique_ptr<EQApplicationPacket> inventory_wait_packet;
-	void WaitForInventoryRelease(uint32 character_id, const EQApplicationPacket *packet, bool try_bootup);
+	std::chrono::steady_clock::time_point inventory_wait_next_poll{};
+	void WaitForInventoryRelease(uint32 character, const EQApplicationPacket* packet, bool try_bootup);
 	void PollInventoryRelease();
 
 	bool HandlePacket(const EQApplicationPacket *app);

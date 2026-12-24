@@ -342,6 +342,21 @@ decay_timer(decay_time)
 	safe_delete(inst);
 }
 
+bool Object::OpenHousingRecipe301(Client& actor,const HousingRecipe301::Binding& binding,const EQ::ItemInstance& actual) {
+ if(actual.GetID()!=54250 || !actual.IsClassBag() || !actual.GetContents()->empty() ||
+  !actual.GetItem() || actual.GetItem()->BagType!=20 || actual.GetItem()->BagSlots!=10 || actual.GetItem()->BagSize!=4 ||
+  !actor.ValidateHousingRecipe301(binding))return false;
+ if(auto* previous=actor.GetTradeskillObject())previous->Close();
+ Object_Struct data{};data.x=actor.GetX();data.y=actor.GetY();data.z=actor.GetZ();data.zone_id=zone->GetZoneID();
+ auto station=std::make_unique<Object>(0,20,actual.GetItem()->Icon,data,&actual,false);
+ station->m_recipe301=std::make_unique<HousingRecipe301::Binding>(binding);
+ strn0cpy(station->m_display_name,actual.GetItem()->Name,sizeof(station->m_display_name));
+ auto* live=station.release();entity_list.AddObject(live,false);
+ ClickObject_Struct click{};click.drop_id=live->GetID();click.player_id=actor.GetID();
+ live->HandleClick(&actor,&click);
+ return actor.GetTradeskillObject()==live;
+}
+
 Object::~Object()
 {
 	safe_delete(m_inst);
@@ -376,6 +391,7 @@ void Object::ResetState()
 
 bool Object::Save()
 {
+	if (IsHousingRecipe301()) { return false; }
 	if (m_id) { // Update existing
 		content_db.UpdateObject(m_id, m_type, m_icon, m_data, m_inst);
 	} else { // Doesn't yet exist, add now
@@ -387,6 +403,7 @@ bool Object::Save()
 
 uint16 Object::VarSave()
 {
+	if (IsHousingRecipe301()) { return 0; }
 	if (m_id) { // Update existing
 		content_db.UpdateObject(m_id, m_type, m_icon, m_data, m_inst);
 	} else { // Doesn't yet exist, add now
@@ -399,6 +416,7 @@ uint16 Object::VarSave()
 // Remove object from database
 void Object::Delete(bool reset_state)
 {
+	if (IsHousingRecipe301()) { Close(); Depop(); return; }
 	if (m_id != 0) {
 		content_db.DeleteObject(m_id);
 	}
@@ -419,6 +437,7 @@ const EQ::ItemInstance* Object::GetItem(uint8 index) {
 // Add item to object (only logical for world tradeskill containers
 void Object::PutItem(uint8 index, const EQ::ItemInstance* inst)
 {
+	if(IsHousingRecipe301())return;
 	if (index > 9) {
 		LogError("Invalid index specified ([{}])", index);
 		return;
@@ -467,6 +486,7 @@ void Object::Close() {
 // Remove item from container
 void Object::DeleteItem(uint8 index)
 {
+	if(IsHousingRecipe301())return;
 	if (m_inst && m_inst->IsType(EQ::item::ItemClassBag)) {
 		m_inst->DeleteItem(index);
 
@@ -478,6 +498,7 @@ void Object::DeleteItem(uint8 index)
 // Pop item out of container
 EQ::ItemInstance* Object::PopItem(uint8 index)
 {
+	if(IsHousingRecipe301())return nullptr;
 	EQ::ItemInstance* inst = nullptr;
 
 	if (m_inst && m_inst->IsType(EQ::item::ItemClassBag)) {
@@ -520,6 +541,13 @@ void Object::CreateDeSpawnPacket(EQApplicationPacket* app)
 }
 
 bool Object::Process(){
+	if(IsHousingRecipe301()) {
+		auto* owner=entity_list.GetClientByCharID(m_recipe301->actor);
+		if(!owner || owner!=user || owner->GetTradeskillObject()!=this) {user=nullptr;return false;}
+		if(m_recipe301_timer.Check()&&!owner->ValidateHousingRecipe301(*m_recipe301)){Close();return false;}
+		return true;
+	}
+
 	if (m_type == ObjectTypes::Temporary && decay_timer.Enabled() && decay_timer.Check()) {
 		// Send click to all clients (removes entity on client)
 		auto outapp = new EQApplicationPacket(OP_ClickObject, sizeof(ClickObject_Struct));
@@ -584,6 +612,7 @@ void Object::RandomSpawn(bool send_packet) {
 
 bool Object::HandleClick(Client* sender, const ClickObject_Struct* click_object)
 {
+	if(IsHousingRecipe301() && (!sender || sender->CharacterID()!=m_recipe301->actor || !sender->ValidateHousingRecipe301(*m_recipe301)))return false;
 	// NMS: curio triggers are click-only. Do not open a world-container/tradeskill
 	// window; Handle_OP_ClickObject still raises EVENT_CLICK_OBJECT afterwards.
 	if (m_type == ObjectTypes::CurioTrigger) {

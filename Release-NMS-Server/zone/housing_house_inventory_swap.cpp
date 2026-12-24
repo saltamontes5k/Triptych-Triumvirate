@@ -35,7 +35,7 @@ LiveItems::InventoryRow Raw(const InventoryRepository::LoadRow& row){
  if(!row.fields[2])out.null_fields|=LiveItems::NullItemId;
  if(!row.fields[3])out.null_fields|=LiveItems::NullCharges;
  if(!row.fields[12])out.null_fields|=LiveItems::NullCustomData;
- if(!row.fields[16])out.null_fields|=LiveItems::NullGuid;
+ if(!row.fields[17])out.null_fields|=LiveItems::NullGuid;
  return out;
 }
 uint64_t Revision(Database& db,uint64_t house,uint32_t character,uint32_t slot,uint32_t item){

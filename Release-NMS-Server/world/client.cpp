@@ -1,3 +1,4 @@
+#include "../common/housing/guild_trophy_member_flag.h"
 /*	EQEMu: Everquest Server Emulator
 	Copyright (C) 2001-2016 EQEMu Development Team (http://eqemulator.org)
 
@@ -826,8 +827,12 @@ bool Client::HandleCharacterCreatePacket(const EQApplicationPacket *app) {
 }
 
 bool Client::HandleEnterWorldPacket(const EQApplicationPacket *app) {
-	if (inventory_wait_pending) {
+	// The first authenticated request remains immutable while teardown finishes.
+	if (inventory_wait_character) {
 		return true;
+	}
+	if (app->size != sizeof(EnterWorld_Struct)) {
+		return false;
 	}
 	auto account_id = GetAccountID();
 	if (!account_id) {
@@ -967,9 +972,8 @@ bool Client::HandleEnterWorldPacket(const EQApplicationPacket *app) {
 		}
 	}
 
-	// H1: a persisted inventory session may belong to the zone that is still
-	// finishing this character's previous client. Queue the request and let the
-	// old zone release the ticket before routing; never take over a live lease.
+	// Persisted active/pending custody leases survive CLE expiry/world restart.
+	// This quarantines unresolved sessions; it is not global admission fencing.
 	const bool inventory_enabled = RuleB(Housing, EnablePlayerHousing) || RuleB(Mercs, AllowMercs);
 	const auto inventory_admission = Housing::CheckInventoryAdmission(database, charid, inventory_enabled);
 	if (inventory_admission == Housing::InventoryAdmission::ActiveLease) {
@@ -1220,8 +1224,11 @@ bool Client::HandleDeleteCharacterPacket(const EQApplicationPacket *app) {
 	}
 	if (char_acct_id == GetAccountID())	{
 		LogInfo("Delete character: [{}]", (const char *)app->pBuffer);
-		database.DeleteCharacter((char *)app->pBuffer);
-		DeleteCharacterByNameFromCache((char *)app->pBuffer);
+		if (!database.DeleteCharacter((char *)app->pBuffer)) {
+			LogWarning("Character deletion was refused; retained character list will be sent");
+		} else {
+			DeleteCharacterByNameFromCache((char *)app->pBuffer);
+		}
 		SendCharInfo(m_selected_character_set);
 	}
 
@@ -1623,7 +1630,7 @@ void Client::NotifyOfflineReclaimResponse(int8 response)
 
 void Client::WaitForInventoryRelease(uint32 character, const EQApplicationPacket *packet, bool try_bootup)
 {
-	if (inventory_wait_pending) {
+	if (inventory_wait_character) {
 		return;
 	}
 	if (!GetLSID()) {
@@ -1632,14 +1639,15 @@ void Client::WaitForInventoryRelease(uint32 character, const EQApplicationPacket
 		TellClientZoneUnavailable();
 		return;
 	}
-	inventory_wait_pending = true;
+	// Called only after account/character authentication. Include the destination
+	// zone: an existing client there must also finish its final save/destruction.
+	inventory_wait_packet.reset(packet ? packet->Copy() : nullptr);
 	inventory_wait_character = character;
 	inventory_wait_account = GetAccountID();
 	inventory_wait_route = !packet;
 	inventory_wait_try_bootup = try_bootup;
 	inventory_wait_poll_ms = 250;
-	inventory_wait_packet.reset(packet ? packet->Copy() : nullptr);
-	inventory_wait_timer.Start(inventory_wait_poll_ms);
+	inventory_wait_next_poll = std::chrono::steady_clock::now() + std::chrono::milliseconds(inventory_wait_poll_ms);
 	autobootup_timeout.Disable();
 	ZSList::Instance()->DropClient(GetLSID(), nullptr);
 	LogInfo("Character [{}] waiting for durable inventory writer teardown", character);
@@ -1647,11 +1655,11 @@ void Client::WaitForInventoryRelease(uint32 character, const EQApplicationPacket
 
 void Client::PollInventoryRelease()
 {
-	if (!inventory_wait_pending || !inventory_wait_timer.Check()) {
+	if (!inventory_wait_character || std::chrono::steady_clock::now() < inventory_wait_next_poll) {
 		return;
 	}
 	inventory_wait_poll_ms = inventory_wait_poll_ms < 2000 ? inventory_wait_poll_ms * 2 : 2000;
-	inventory_wait_timer.Start(inventory_wait_poll_ms);
+	inventory_wait_next_poll = std::chrono::steady_clock::now() + std::chrono::milliseconds(inventory_wait_poll_ms);
 	// CLE replacement, account revocation and character ownership changes cannot
 	// turn a queued admission into another actor's request.
 	const auto actor = Housing::CheckHandoffActor(database, inventory_wait_character, inventory_wait_account);
@@ -1659,23 +1667,14 @@ void Client::PollInventoryRelease()
 		return; // Query failure is not proof of teardown or actor revocation.
 	}
 	if (!(RuleB(Housing, EnablePlayerHousing) || RuleB(Mercs, AllowMercs))) {
-		inventory_wait_pending = false;
-		inventory_wait_character = 0;
-		inventory_wait_account = 0;
-		inventory_wait_route = false;
-		inventory_wait_timer.Disable();
 		inventory_wait_packet.reset();
+		inventory_wait_character = 0;
 		TellClientZoneUnavailable(); // Never bypass a queued writer by toggling rules.
 		return;
 	}
-	if (!GetAccountID() || GetAccountID() != inventory_wait_account || GetAdmin() < 0 ||
-		actor.state != Housing::HandoffActorState::Authenticated) {
-		inventory_wait_pending = false;
-		inventory_wait_character = 0;
-		inventory_wait_account = 0;
-		inventory_wait_route = false;
-		inventory_wait_timer.Disable();
+	if (!GetAccountID() || GetAccountID() != inventory_wait_account || GetAdmin() < 0 || actor.state != Housing::HandoffActorState::Authenticated) {
 		inventory_wait_packet.reset();
+		inventory_wait_character = 0;
 		eqs->Close();
 		return;
 	}
@@ -1688,20 +1687,16 @@ void Client::PollInventoryRelease()
 	auto packet = std::move(inventory_wait_packet);
 	const bool route = inventory_wait_route;
 	const bool try_bootup = inventory_wait_try_bootup;
-	inventory_wait_pending = false;
 	inventory_wait_character = 0;
 	inventory_wait_account = 0;
 	inventory_wait_route = false;
-	inventory_wait_timer.Disable();
 	if (route) {
 		strn0cpy(char_name, actor.name.c_str(), sizeof(char_name));
 		EnterWorld(try_bootup);
-	}
-	else if (packet && !HandleEnterWorldPacket(packet.get())) {
+	} else if (packet && !HandleEnterWorldPacket(packet.get())) {
 		eqs->Close();
 	}
 }
-
 bool Client::Process() {
 	bool ret = true;
 	//bool sendguilds = true;
@@ -1926,10 +1921,10 @@ bool Client::ChecksumVerificationCRCBaseData(uint64 checksum)
 }
 
 void Client::EnterWorld(bool TryBootup) {
-
-	if (inventory_wait_pending)
+	if (inventory_wait_character) {
 		return;
-
+	}
+	// Recheck delayed/autoboot routing immediately before any IncomingClient.
 	const bool inventory_enabled = RuleB(Housing, EnablePlayerHousing) || RuleB(Mercs, AllowMercs);
 	const auto inventory_admission = Housing::CheckInventoryAdmission(database, GetCharID(), inventory_enabled);
 	if (inventory_admission == Housing::InventoryAdmission::ActiveLease) {
@@ -3055,7 +3050,7 @@ void Client::SendGuildTributeFavorAndTimer(uint32 favor, uint32 time_remaining)
 		gtsa->guild_id      = GetCLE()->GuildID();
 		gtsa->guild_favor   = guild->tribute.favor;
 		gtsa->tribute_timer = guild->tribute.time_remaining;
-		gtsa->trophy_timer  = 0; //not yet implemented
+		gtsa->trophy_timer  = guild_mgr.GuildTrophyRemaining(GetCLE()->GuildID());
 
 		QueuePacket(outapp);
 		safe_delete(outapp);
@@ -3070,7 +3065,7 @@ void Client::SendGuildTributeOptInToggle(const GuildTributeMemberToggle *in)
 	data->guild_id              = in->guild_id;
 	data->no_donations          = in->no_donations;
 	data->tribute_toggle        = in->tribute_toggle;
-	data->tribute_trophy_toggle = 0; //not yet implemented
+	data->tribute_trophy_toggle = Housing::GuildTrophyMemberFlag(database, in->guild_id, in->char_id);
 	data->time                  = time(nullptr);
 	data->command               = in->command;
 	strn0cpy(data->player_name, in->player_name, sizeof(data->player_name));

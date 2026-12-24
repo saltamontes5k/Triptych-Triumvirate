@@ -286,6 +286,13 @@
 #define ServerOP_FellowshipChat        0x5126 // zone -> world: FellowshipChatRequest
 #define ServerOP_FellowshipChatDeliver 0x5127 // world -> zone: FellowshipChatDelivery
 
+// NMS: r70 native housing internal world/zone messages (not claimed original client opcodes).
+#define ServerOP_HousingTrophyRefresh 0x5120 // zone -> world -> zone: zero payload invalidation
+#define ServerOP_HousingGuildTrophyRequest 0x5121 // zone -> world: HousingGuildTrophyRequest
+#define ServerOP_HousingGuildTrophyRefresh 0x5122 // world -> zone: zero payload invalidation
+#define ServerOP_HousingGuildTrophyMember 0x5123 // world -> zone: GuildTributeOptInOutReply_Struct
+#define ServerOP_HousingUpkeepRefresh 0x5124 // zone -> world -> zone: zero payload invalidation
+
 // player events
 #define ServerOP_QSSendQuery 0x5000
 #define ServerOP_PlayerEvent 0x5100
@@ -1889,6 +1896,9 @@ struct FellowshipChatDelivery {
 	char   sender[64];
 	char   message[1024];
 };
+
+// Internal server messages, not claimed original client opcodes.
+struct HousingGuildTrophyRequest {uint32 character_id;uint32 action;uint32 target_id;};
 
 #pragma pack()
 

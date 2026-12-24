@@ -84,7 +84,9 @@ public:
  // Exact load snapshot. custom_data is selected as HEX so embedded NULs are
  // retained and SQL NULL stays distinct from an empty value. No generated base
  // repository code is changed.
- using LoadFields = std::array<std::optional<std::string>,17>;
+ // EQS schema carries item_unique_id between ornament_hero_model and guid:
+ // 0..15 are the upstream 17-column prefix minus guid; 16=item_unique_id, 17=guid.
+ using LoadFields = std::array<std::optional<std::string>,18>;
  struct LoadRow { Inventory values{}; LoadFields fields{}; };
  struct LoadSnapshot { bool success=false; std::vector<LoadRow> rows; };
  enum class GuidLoadResult { Applied, Conflict, DatabaseFailure, CommitUncertain };
@@ -92,15 +94,15 @@ public:
  static bool DecodeLoadRow(const LoadFields& fields,LoadRow& output) {
   LoadRow row;row.fields=fields;
   auto unsigned_value=[&](size_t i,uint64_t maximum,uint64_t& value) {
-   if(!fields[i]){value=0;return i==2||i==3||i==16;}
+   if(!fields[i]){value=0;return i==2||i==3||i==17;}
    const auto& s=*fields[i];value=0;
    auto parsed=std::from_chars(s.data(),s.data()+s.size(),value);
    return !s.empty()&&parsed.ec==std::errc{}&&parsed.ptr==s.data()+s.size()&&value<=maximum;
   };
-  uint64_t values[17]{};
-  for(size_t i=0;i<17;++i){
-   if(i==12||i==15)continue;
-   const auto maximum=i==16?UINT64_MAX:(i==3?UINT16_MAX:(i==11?UINT8_MAX:UINT32_MAX));
+  uint64_t values[18]{};
+  for(size_t i=0;i<18;++i){
+   if(i==12||i==15||i==16)continue;
+   const auto maximum=i==17?UINT64_MAX:(i==3?UINT16_MAX:(i==11?UINT8_MAX:UINT32_MAX));
    if(!unsigned_value(i,maximum,values[i]))return false;
   }
   if(!fields[15])return false;
@@ -115,7 +117,7 @@ public:
   auto& v=row.values;
   v.character_id=values[0];v.slot_id=values[1];v.item_id=values[2];v.charges=values[3];v.color=values[4];
   v.augment_one=values[5];v.augment_two=values[6];v.augment_three=values[7];v.augment_four=values[8];v.augment_five=values[9];v.augment_six=values[10];
-  v.instnodrop=values[11];v.ornament_icon=values[13];v.ornament_idfile=values[14];v.ornament_hero_model=signed_hero;v.guid=values[16];
+  v.instnodrop=values[11];v.ornament_icon=values[13];v.ornament_idfile=values[14];v.ornament_hero_model=signed_hero;v.item_unique_id=fields[16]?*fields[16]:std::string();v.guid=values[17];
   output=std::move(row);return true;
  }
 
@@ -123,10 +125,10 @@ public:
   LoadSnapshot out;if(!character)return out;
   auto columns=SelectColumns();columns[12]="HEX(custom_data)";
   auto result=db.QueryDatabase("SELECT "+Strings::Implode(",",columns)+" FROM inventory WHERE character_id="+std::to_string(character)+" ORDER BY slot_id"+(lock?" FOR UPDATE":""),false);
-  if(!result.Success()||result.ColumnCount()!=17)return out;
+  if(!result.Success()||result.ColumnCount()!=18)return out;
   std::set<uint32_t> slots;
   for(auto r=result.begin();r!=result.end();++r){
-   LoadFields fields;for(size_t i=0;i<17;++i)if(r[i])fields[i]=std::string(r[i]);
+   LoadFields fields;for(size_t i=0;i<18;++i)if(r[i])fields[i]=std::string(r[i]);
    LoadRow row;if(!DecodeLoadRow(fields,row)||row.values.character_id!=character||!slots.insert(row.values.slot_id).second)return {};
    out.rows.push_back(std::move(row));
   }
@@ -156,7 +158,7 @@ public:
    for(const auto& v:loaded){
     const auto found=std::find_if(current.rows.begin(),current.rows.end(),[&](const LoadRow& r){return r.values.slot_id==v.slot_id;});
     if(found==current.rows.end()||found->values.item_id!=v.item_id)return rollback(GuidLoadResult::Conflict);
-    if(found->fields[16]&&found->values.guid==v.guid)continue;
+    if(found->fields[17]&&found->values.guid==v.guid)continue;
     auto changed=db.QueryDatabase("UPDATE inventory SET guid="+std::to_string(v.guid)+" WHERE character_id="+std::to_string(character)+" AND slot_id="+std::to_string(v.slot_id),false);
     if(!changed.Success()||changed.RowsAffected()!=1)return rollback(GuidLoadResult::DatabaseFailure);
     const auto source = longshadow_sources.find(found->values.guid);

@@ -169,7 +169,7 @@ inline RawRow Raw(const InventoryRepository::LoadRow& source) {
  if(!source.fields[2])row.null_fields|=EQEmu::SharedCore::NullItemId;
  if(!source.fields[3])row.null_fields|=EQEmu::SharedCore::NullCharges;
  if(!source.fields[12])row.null_fields|=EQEmu::SharedCore::NullCustomData;
- if(!source.fields[16])row.null_fields|=EQEmu::SharedCore::NullGuid;
+ if(!source.fields[17])row.null_fields|=EQEmu::SharedCore::NullGuid;
  return row;
 }
 struct ReturnPlan {

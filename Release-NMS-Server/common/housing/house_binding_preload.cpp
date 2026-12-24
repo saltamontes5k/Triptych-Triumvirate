@@ -335,7 +335,7 @@ namespace Housing::HousePreload {
             if(!input.fields[2])source.null_fields|=LiveItems::NullItemId;
             if(!input.fields[3])source.null_fields|=LiveItems::NullCharges;
             if(!input.fields[12])source.null_fields|=LiveItems::NullCustomData;
-            if(!input.fields[16])source.null_fields|=LiveItems::NullGuid;
+            if(!input.fields[17])source.null_fields|=LiveItems::NullGuid;
             auto typed=source;typed.values=input.values;
             if(!CustodyCodec::Valid(typed)||CustodyCodec::Encode(typed)!=CustodyCodec::Encode(source))return {{},Error::Conflict};
             source.values.guid=uint64_t(serial);

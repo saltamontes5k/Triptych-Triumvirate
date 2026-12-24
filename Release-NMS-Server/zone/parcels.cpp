@@ -25,9 +25,47 @@
 #include "string_ids.h"
 #include "client.h"
 #include "../common/ruletypes.h"
+#include "../common/eqemu_config.h"
+#include "../common/housing/return_parcel_db.h"
+#include "housing_inventory_bridge.h"
+#include "housing_item_reconstruction.h"
+#include <stdexcept>
 
 extern WorldServer worldserver;
 extern QueryServ  *QServ;
+
+namespace {
+struct HousingParcelView {
+    bool typed=false;
+    bool rejected=false;
+    std::unique_ptr<EQ::ItemInstance> item;
+};
+HousingParcelView ReadHousingParcel(Client& client,uint32_t parcel_id,uint32_t native_slot,uint32_t item_id,bool reconstruct){
+    HousingParcelView view;
+    try{
+        const auto* c=EQEmuConfig::get();if(!c)throw std::runtime_error("Housing parcel configuration unavailable");
+        Database db;if(!db.Connect(c->DatabaseHost,c->DatabaseUsername,c->DatabasePassword,c->DatabaseDB,c->DatabasePort,"housing-parcel-view"))throw std::runtime_error("Housing parcel connection failed");
+        if(!db.QueryDatabase(std::string("START TRANSACTION"),false).Success())throw std::runtime_error("Housing parcel transaction failed");
+        auto record=Housing::ReturnParcels::Lookup(db,parcel_id,client.CharacterID(),client.AccountID());
+        if(record){
+            view.typed=true;
+            if(record->claimed||record->native_slot!=native_slot||record->row.values.item_id!=item_id)view.rejected=true;
+            else if(reconstruct){
+                auto rebuilt=Housing::InventoryBridge::Reconstruct(database,record->row);
+                if(!rebuilt)view.rejected=true;
+                else{
+                    view.item=std::move(rebuilt.value.item);
+                    if(record->allocation){const auto& b=record->allocation->binding;
+                        if(!view.item->SetHousingCrateID(b.crate_id)||!view.item->SetHousingEstateID(b.native_estate_id))view.rejected=true;
+                    }
+                }
+            }
+        }
+        if(!db.QueryDatabase(std::string("ROLLBACK"),false).Success())throw std::runtime_error("Housing parcel read close failed");
+    }catch(...){view.rejected=true;}
+    return view;
+}
+}
 
 void Client::SendBulkParcels()
 {
@@ -47,22 +85,16 @@ void Client::SendBulkParcels()
 	for (auto &p: m_parcels) {
 		auto item = database.GetItem(p.second.item_id);
 		if (item) {
-			std::unique_ptr<EQ::ItemInstance> inst(database.CreateItem(
-				item,
-				p.second.quantity,
-				p.second.aug_slot_1,
-				p.second.aug_slot_2,
-				p.second.aug_slot_3,
-				p.second.aug_slot_4,
-				p.second.aug_slot_5,
-				p.second.aug_slot_6
-			));
+            auto housing=ReadHousingParcel(*this,p.second.id,p.second.slot_id,p.second.item_id,true);
+            if(housing.rejected)continue;
+            std::unique_ptr<EQ::ItemInstance> inst=std::move(housing.item);
+            if(!housing.typed)inst.reset(database.CreateItem(item,p.second.quantity,p.second.aug_slot_1,p.second.aug_slot_2,p.second.aug_slot_3,p.second.aug_slot_4,p.second.aug_slot_5,p.second.aug_slot_6));
 			if (inst) {
-				inst->SetCharges(p.second.quantity);
+                if(!housing.typed)inst->SetCharges(p.second.quantity);
 				inst->SetMerchantCount(1);
 				inst->SetMerchantSlot(p.second.slot_id);
-				inst->SetEvolveCurrentAmount(p.second.evolve_amount);
-				if (inst->IsStackable()) {
+                if(!housing.typed)inst->SetEvolveCurrentAmount(p.second.evolve_amount);
+				if (!housing.typed && inst->IsStackable()) {
 					inst->SetCharges(p.second.quantity);
 				}
 
@@ -151,22 +183,16 @@ void Client::SendParcel(Parcel_Struct &parcel_in)
 
 	auto item = database.GetItem(p.item_id);
 	if (item) {
-		std::unique_ptr<EQ::ItemInstance> inst(database.CreateItem(
-			item,
-			p.quantity,
-			p.aug_slot_1,
-			p.aug_slot_2,
-			p.aug_slot_3,
-			p.aug_slot_4,
-			p.aug_slot_5,
-			p.aug_slot_6
-		));
+        auto housing=ReadHousingParcel(*this,p.id,p.slot_id,p.item_id,true);
+        if(housing.rejected)return;
+        std::unique_ptr<EQ::ItemInstance> inst=std::move(housing.item);
+        if(!housing.typed)inst.reset(database.CreateItem(item,p.quantity,p.aug_slot_1,p.aug_slot_2,p.aug_slot_3,p.aug_slot_4,p.aug_slot_5,p.aug_slot_6));
 		if (inst) {
-			inst->SetCharges(p.quantity);
+            if(!housing.typed)inst->SetCharges(p.quantity);
 			inst->SetMerchantCount(1);
 			inst->SetMerchantSlot(p.slot_id);
-			inst->SetEvolveCurrentAmount(p.evolve_amount);
-			if (inst->IsStackable()) {
+            if(!housing.typed)inst->SetEvolveCurrentAmount(p.evolve_amount);
+			if (!housing.typed && inst->IsStackable()) {
 				inst->SetCharges(p.quantity);
 			}
 
@@ -646,7 +672,9 @@ void Client::SendParcelAck()
 
 void Client::SendParcelRetrieveAck()
 {
-	std::unique_ptr<EQApplicationPacket> outapp(new EQApplicationPacket(OP_ShopRetrieveParcel));
+	// A nonnull original RoF2 ACK consumes through body byte15 before
+    // releasing its pending operation; send a deterministic zero postimage.
+    std::unique_ptr<EQApplicationPacket> outapp(new EQApplicationPacket(OP_ShopRetrieveParcel,ClientVersion()==EQ::versions::ClientVersion::RoF2?sizeof(ParcelRetrieve_Struct):0));
 	QueuePacket(outapp.get());
 }
 
@@ -676,6 +704,20 @@ void Client::DoParcelRetrieve(const ParcelRetrieve_Struct &parcel_in)
 			return x.first == parcel_in.parcel_slot_id && x.second.item_id == parcel_in.parcel_item_id;
 		}
 	);
+    if(p!=m_parcels.end()){
+        auto housing=ReadHousingParcel(*this,p->second.id,p->second.slot_id,p->second.item_id,false);
+        if(housing.rejected){SendParcelRetrieveAck();return;}
+        if(housing.typed){
+            auto* bridge=GetHousingInventoryBridge();
+            if(!bridge){SendParcelRetrieveAck();return;}
+            auto claimed=bridge->ClaimHousingParcel(p->second.id,p->second.slot_id,p->second.item_id);
+            if(claimed){
+                QueuePacket(claimed.value.inventory_packet.get());
+                SendParcelDelete(parcel_in);m_parcels.erase(p);
+            }
+            SendParcelRetrieveAck();SendParcelIconStatus();return;
+        }
+    }
 	if (p != m_parcels.end()) {
 		uint32 item_id       = parcel_in.parcel_item_id;
 		uint32 item_quantity = p->second.quantity;

@@ -39,6 +39,7 @@
 #include "fire_gotonur_say_queue.h"
 #include "entity.h"
 #include "inventory_session_owner.h"
+#include "housing_service_npcs.h"
 #include "dynamic_zone.h"
 #include "guild_mgr.h"
 #include "petitions.h"
@@ -5589,7 +5590,7 @@ NPC *EntityList::GetClosestBanker(Mob *sender, uint32 &distance)
 
 	auto it = npc_list.begin();
 	while (it != npc_list.end()) {
-		if (it->second->GetClass() == Class::Banker) {
+		if (it->second->GetClass() == Class::Banker && (!Housing::ServiceNpcs::Managed(it->second) || (sender->IsClient() && Housing::ServiceNpcs::Allows(*sender->CastToClient(),it->second,Housing::ServiceNpcs::Service::Banker)))) {
 			uint32 nd = ((it->second->GetY() - sender->GetY()) * (it->second->GetY() - sender->GetY())) +
 				((it->second->GetX() - sender->GetX()) * (it->second->GetX() - sender->GetX()));
 			if (nd < distance){

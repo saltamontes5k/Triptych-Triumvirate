@@ -26,6 +26,7 @@
 #include "../common/types.h"
 
 #include "entity.h"
+#include "housing_recipe301.h"
 
 class Client;
 class EQApplicationPacket;
@@ -136,6 +137,9 @@ enum ObjectTypes {
 class Object: public Entity
 {
 public:
+	static bool OpenHousingRecipe301(Client&,const HousingRecipe301::Binding&,const EQ::ItemInstance&);
+	bool IsHousingRecipe301()const {return bool(m_recipe301);}
+	const HousingRecipe301::Binding* HousingRecipe301Origin()const {return m_recipe301.get();}
 	// Loading object from database
 	Object(uint32 id, uint32 type, uint32 icon, const Object_Struct& data, const EQ::ItemInstance* inst = nullptr, bool fix_z = true);
 	Object(const EQ::ItemInstance* inst, const std::string& name, float max_x, float min_x, float max_y, float min_y, float z, float heading, uint32 respawn_timer, bool fix_z);
@@ -224,6 +228,8 @@ public:
 	bool EntityVariableExists(std::string variable_name);
 
 protected:
+	std::unique_ptr<HousingRecipe301::Binding> m_recipe301;
+	Timer m_recipe301_timer{1000};
 	void	ResetState();	// Set state back to original
 	void	RandomSpawn(bool send_packet = false);		//spawn this ground spawn at a random place
 

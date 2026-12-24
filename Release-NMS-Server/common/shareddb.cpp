@@ -40,6 +40,11 @@
 #include "mysql.h"
 #include "rulesys.h"
 #include "shareddb.h"
+#include "housing/legacy_scaling_state.h"
+#include "housing/trophy_benefits.h"
+#include "housing/evolving_item_custody_db.h"
+#include "housing/npc_item_metadata_db.h"
+#include "housing/house_binding_preload.h"
 #include "strings.h"
 #include "spdat.h"
 #include "eqemu_config.h"
@@ -322,8 +327,10 @@ bool SharedDatabase::SaveCursor(
 {
 	if (!FirePersonalOccurrenceSource::NativeInventoryFence::SaveAllowed(this, char_id, EQ::invslot::slotCursor, true)) return false;
 	// Validate the complete queue before its old SQL rows are removed.
-	for (auto it = start; it != end; ++it)
+	for (auto it = start; it != end; ++it) {
 		if (*it && !FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(*it)) return false;
+		if (*it && !Housing::LegacyScaling::Persistable(**it)) return false;
+	}
 
 	if (!InventoryRepository::TryDeleteWhere(
 		*this,
@@ -392,6 +399,10 @@ bool SharedDatabase::SaveInventory(uint32 char_id, const EQ::ItemInstance* inst,
 {
 	if (!FirePersonalOccurrenceSource::NativeInventoryFence::SaveAllowed(this, char_id, slot_id)) return false;
 	if (inst && !FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(inst)) return false;
+	if (inst && !Housing::LegacyScaling::Persistable(*inst)) return false;
+	// Reject stale held identities before container clearing can delete any rows.
+	try { if (inst && !Housing::EvolvingItemCustody::InventorySaveAllowed(*this, char_id, *inst)) return false; }
+	catch (...) { return false; }
 	// Don't save any Tribute slots
 	if (
 		EQ::ValueWithin(slot_id, EQ::invslot::GUILD_TRIBUTE_BEGIN, EQ::invslot::GUILD_TRIBUTE_END) ||
@@ -440,6 +451,8 @@ bool SharedDatabase::UpdateInventorySlot(uint32 char_id, const EQ::ItemInstance*
 		return false;
 	}
 
+	if (!Housing::LegacyScaling::Persistable(*inst)) return false;
+
 	std::vector<uint32> augment_ids = inst->GetAugmentIDs();
 
 	uint16 charges = inst->GetCharges() >= 0 ? inst->GetCharges() : std::numeric_limits<int16>::max();
@@ -468,7 +481,13 @@ bool SharedDatabase::UpdateInventorySlot(uint32 char_id, const EQ::ItemInstance*
 	}
 	e.item_unique_id      = inst->GetUniqueID();
 
+	try { if (!Housing::EvolvingItemCustody::InventorySaveAllowed(*this, char_id, *inst)) return false; }
+	catch (...) { return false; }
 	const int replaced = InventoryRepository::ReplaceOne(*this, e);
+	if (replaced && Housing::EvolvingItemCustody::Has(*inst)) {
+		try { Housing::EvolvingItemCustody::BindInventory(*this, char_id, slot_id, *inst); }
+		catch (...) { return false; }
+	}
 
 	// Save bag contents, if slot supports bag contents
 	if (inst->IsClassBag() && EQ::InventoryProfile::SupportsContainers(slot_id)) {
@@ -501,6 +520,8 @@ bool SharedDatabase::UpdateSharedBankSlot(uint32 char_id, const EQ::ItemInstance
 	if (!inst || !inst->GetItem()) {
 		return false;
 	}
+
+	if (!Housing::LegacyScaling::Persistable(*inst)) return false;
 
 	std::vector<uint32> augment_ids = inst->GetAugmentIDs();
 
@@ -799,6 +820,11 @@ bool SharedDatabase::GetSharedBank(uint32 id, EQ::InventoryProfile *inv, bool is
 			inst->SetCustomDataString(e.custom_data);
 		}
 
+		if (!Housing::LegacyScaling::Restore(*inst, e.custom_data)) {
+			safe_delete(inst);
+			return false;
+		}
+
 		// The shared bank SAVED these and then threw them away on load. UpdateSharedBankSlot writes
 		// color/ornament_icon/ornament_idfile/ornament_hero_model (see :481, :489-491) and this loader
 		// restored only augments and custom_data -- so the columns were faithfully populated and never
@@ -893,17 +919,34 @@ bool SharedDatabase::GetSharedBank(uint32 id, EQ::InventoryProfile *inv, bool is
 }
 // Overloaded: Retrieve character inventory based on character id (zone entry)
 //bool SharedDatabase::GetInventory(uint32 char_id, EQ::InventoryProfile *inv)
-bool SharedDatabase::GetInventory(Client *c)
+bool SharedDatabase::GetInventory(Client *c, const std::function<bool()>& session_fence,
+	std::vector<Housing::HousePreload::Loaded>* loaded_witnesses)
 {
+	if (loaded_witnesses) loaded_witnesses->clear();
 	if (!c) {
 		return false;
 	}
 
 	uint32                char_id = c->CharacterID();
 	EQ::InventoryProfile &inv     = c->GetInv();
+	struct ClearLoadGuids { ~ClearLoadGuids() { EQ::ItemInstance::ClearGUIDMap(); } } clear_load_guids;
+	const bool checked_load = RuleB(Housing, EnablePlayerHousing);
+	if (loaded_witnesses && !checked_load) return false;
+	InventoryRepository::LoadSnapshot load_snapshot;
+	std::vector<Housing::HousePreload::Loaded> prepared_witnesses;
 
 	// Retrieve character inventory
-	auto results   = InventoryRepository::GetWhere(*this, fmt::format("`character_id` = '{}' ORDER BY `slot_id`", char_id));
+	std::vector<InventoryRepository::Inventory> results;
+	if (checked_load) {
+		if (!session_fence || !session_fence()) return false;
+		try {
+			load_snapshot = InventoryRepository::GetLoadSnapshot(*this, char_id);
+			if (!load_snapshot.success) return false;
+			for (const auto& row : load_snapshot.rows) results.push_back(row.values);
+		} catch (...) { return false; }
+	} else {
+		results = InventoryRepository::GetWhere(*this, fmt::format("`character_id` = '{}' ORDER BY `slot_id`", char_id));
+	}
 	auto e_results = CharacterEvolvingItemsRepository::GetWhere(
 		*this, fmt::format("`character_id` = '{}' AND `deleted_at` IS NULL", char_id)
 	);
@@ -916,6 +959,7 @@ bool SharedDatabase::GetInventory(Client *c)
 	}
 
 	if (results.empty()) {
+		if (checked_load) return session_fence && session_fence() && GetSharedBank(char_id, &inv, true);
 		// No rows is a legal state, not a failure: SaveInventory only writes rows for
 		// items that exist, so a character with an empty inventory has none at all.
 		// GetWhere also comes back empty when the query itself fails, so the two cases
@@ -1001,11 +1045,13 @@ bool SharedDatabase::GetInventory(Client *c)
 				item_id,
 				slot_id
 			);
+			if (checked_load) return false;
 			continue;
 		}
 
 		auto* inst = CreateBaseItem(item, charges);
 		if (!inst) {
+			if (checked_load) return false;
 			continue;
 		}
 
@@ -1019,7 +1065,7 @@ bool SharedDatabase::GetInventory(Client *c)
 
 		inst->SetOrnamentIcon(ornament_icon);
 		inst->SetOrnamentationIDFile(ornament_idfile);
-		inst->SetOrnamentHeroModel(item->HerosForgeModel);
+		inst->SetOrnamentHeroModel(checked_load && item->HousingDefinitionID ? ornament_hero_model : item->HerosForgeModel);
 
 		if (
 			instnodrop ||
@@ -1062,129 +1108,166 @@ bool SharedDatabase::GetInventory(Client *c)
 			}
 		}
 
-		if (item->EvolvingItem) {
-			if (slot_id >= EQ::invslot::EQUIPMENT_BEGIN && slot_id <= EQ::invslot::EQUIPMENT_END) {
-				inst->SetEvolveEquipped(true);
-			}
+		if (!Housing::LegacyScaling::Restore(*inst, row.custom_data)) { safe_delete(inst); return false; }
 
-			auto t = std::ranges::find_if(
-				e_results.cbegin(),
-				e_results.cend(),
-				[&](const CharacterEvolvingItemsRepository::CharacterEvolvingItems &x) {
-					return x.item_id == item_id && !EvolvingItemsManager::Instance()->GetEvolveRowOwner(x.id);
-				}
-			);
-			if (t == std::end(e_results)) {
-				t = std::ranges::find_if(
-					e_results.cbegin(),
-					e_results.cend(),
-					[&](const CharacterEvolvingItemsRepository::CharacterEvolvingItems &x) {
-						return x.item_id == item_id;
+		if (checked_load) {
+			try {
+				for (uint8 component = 0; component <= 6; ++component) {
+					auto* evolving = Housing::EvolvingItemCustody::Component(*inst, component);
+					if (!evolving || !evolving->IsEvolving()) continue;
+					const auto id = Housing::EvolvingItemCustody::InventoryIdentity(*this, char_id, slot_id, component, evolving->GetID(), row.guid);
+					auto candidate = e_results.end();
+					if (id) candidate = std::find_if(e_results.begin(), e_results.end(), [&](const auto& e) { return e.id == id; });
+					else {
+						size_t physical = 0, identities = 0;
+						for (const auto& source : results) {
+							for (auto template_id : {source.item_id, source.augment_one, source.augment_two, source.augment_three, source.augment_four, source.augment_five, source.augment_six})
+								if (template_id == evolving->GetID()) ++physical;
+						}
+						for (auto e = e_results.begin(); e != e_results.end(); ++e) if (e->item_id == evolving->GetID()) { ++identities; candidate = e; }
+						if (physical != 1 || identities > 1) throw std::invalid_argument("Ambiguous unbound evolving inventory identity");
+						if (!identities) {
+							auto e = CharacterEvolvingItemsRepository::NewEntity();
+							e.character_id = char_id; e.item_id = evolving->GetID();
+							e.equipped = component == 0 && slot_id >= EQ::invslot::EQUIPMENT_BEGIN && slot_id <= EQ::invslot::EQUIPMENT_END;
+							e.final_item_id = EvolvingItemsManager::Instance()->GetFinalItemID(*evolving);
+							e = CharacterEvolvingItemsRepository::InsertOne(*this, e);
+							if (!e.id) throw std::invalid_argument("Cannot allocate evolving inventory identity");
+							e_results.push_back(e); candidate = std::prev(e_results.end());
+						}
 					}
-				);
-			}
-
-			if (t == std::end(e_results)) {
-				auto e = CharacterEvolvingItemsRepository::NewEntity();
-
-				e.character_id  = char_id;
-				e.item_id       = item_id;
-				e.equipped      = inst->GetEvolveEquipped();
-				e.final_item_id = EvolvingItemsManager::Instance()->GetFinalItemID(*inst);
-
-				auto r = CharacterEvolvingItemsRepository::InsertOne(*this, e);
-				e.id = r.id;
-				e_results.push_back(e);
-
-				inst->SetEvolveUniqueID(e.id);
-				inst->SetEvolveCharID(e.character_id);
-				inst->SetEvolveItemID(e.item_id);
-				inst->SetEvolveActivated(e.activated);
-				inst->SetEvolveEquipped(e.equipped);
-				inst->SetEvolveCurrentAmount(e.current_amount);
-				inst->CalculateEvolveProgression();
-				inst->SetEvolveFinalItemID(e.final_item_id);
-			}
-			else {
-				inst->SetEvolveUniqueID(t->id);
-				inst->SetEvolveCharID(t->character_id);
-				inst->SetEvolveItemID(t->item_id);
-				inst->SetEvolveActivated(t->activated);
-				inst->SetEvolveEquipped(t->equipped);
-				inst->SetEvolveCurrentAmount(t->current_amount);
-				inst->CalculateEvolveProgression();
-				inst->SetEvolveFinalItemID(t->final_item_id);
-			}
-		}
-
-		// Socketed augments evolve as first-class items; bind their rows the
-		// same way the parent was just bound (fresh socketed instances from
-		// PutAugment above start with default evolve details, and the parent
-		// binding above only touches the parent instance).
-		if (item->IsClassCommon()) {
-			for (int i = EQ::invaug::SOCKET_BEGIN; i <= EQ::invaug::SOCKET_END; i++) {
-				EQ::ItemInstance *aug = inst->GetAugment(i);
-				if (!aug || !aug->IsEvolving()) {
-					continue;
+					if (candidate == e_results.end() || candidate->character_id != char_id || candidate->item_id != evolving->GetID() || Housing::EvolvingItemCustody::Held(*this, candidate->id))
+						throw std::invalid_argument("Tracked evolving inventory identity missing");
+					if (!evolving->SetEvolvingDetails(*candidate)) throw std::invalid_argument("Evolving inventory details blocked");
+					evolving->CalculateEvolveProgression();
 				}
-
+			} catch (...) { safe_delete(inst); return false; }
+		} else {
+			if (item->EvolvingItem) {
 				if (slot_id >= EQ::invslot::EQUIPMENT_BEGIN && slot_id <= EQ::invslot::EQUIPMENT_END) {
-					aug->SetEvolveEquipped(true);
+					inst->SetEvolveEquipped(true);
 				}
 
-				auto aug_it = std::ranges::find_if(
+				auto t = std::ranges::find_if(
 					e_results.cbegin(),
 					e_results.cend(),
 					[&](const CharacterEvolvingItemsRepository::CharacterEvolvingItems &x) {
-						return x.item_id == aug->GetID() && !EvolvingItemsManager::Instance()->GetEvolveRowOwner(x.id);
+						return x.item_id == item_id && !EvolvingItemsManager::Instance()->GetEvolveRowOwner(x.id);
 					}
 				);
-				if (aug_it == std::end(e_results)) {
-					aug_it = std::ranges::find_if(
+				if (t == std::end(e_results)) {
+					t = std::ranges::find_if(
 						e_results.cbegin(),
 						e_results.cend(),
 						[&](const CharacterEvolvingItemsRepository::CharacterEvolvingItems &x) {
-							return x.item_id == aug->GetID();
+							return x.item_id == item_id;
 						}
 					);
 				}
 
-				if (aug_it == std::end(e_results)) {
+				if (t == std::end(e_results)) {
 					auto e = CharacterEvolvingItemsRepository::NewEntity();
 
 					e.character_id  = char_id;
-					e.item_id       = aug->GetID();
-					e.equipped      = aug->GetEvolveEquipped();
-					e.final_item_id = EvolvingItemsManager::Instance()->GetFinalItemID(*aug);
+					e.item_id       = item_id;
+					e.equipped      = inst->GetEvolveEquipped();
+					e.final_item_id = EvolvingItemsManager::Instance()->GetFinalItemID(*inst);
 
 					auto r = CharacterEvolvingItemsRepository::InsertOne(*this, e);
-					e.id   = r.id;
+					e.id = r.id;
 					e_results.push_back(e);
 
-					aug->SetEvolveUniqueID(e.id);
-					aug->SetEvolveCharID(e.character_id);
-					aug->SetEvolveItemID(e.item_id);
-					aug->SetEvolveActivated(e.activated);
-					aug->SetEvolveEquipped(e.equipped);
-					aug->SetEvolveCurrentAmount(e.current_amount);
-					aug->CalculateEvolveProgression();
-					aug->SetEvolveFinalItemID(e.final_item_id);
+					inst->SetEvolveUniqueID(e.id);
+					inst->SetEvolveCharID(e.character_id);
+					inst->SetEvolveItemID(e.item_id);
+					inst->SetEvolveActivated(e.activated);
+					inst->SetEvolveEquipped(e.equipped);
+					inst->SetEvolveCurrentAmount(e.current_amount);
+					inst->CalculateEvolveProgression();
+					inst->SetEvolveFinalItemID(e.final_item_id);
 				}
 				else {
-					aug->SetEvolveUniqueID(aug_it->id);
-					aug->SetEvolveCharID(aug_it->character_id);
-					aug->SetEvolveItemID(aug_it->item_id);
-					aug->SetEvolveActivated(aug_it->activated);
-					aug->SetEvolveEquipped(aug_it->equipped);
-					aug->SetEvolveCurrentAmount(aug_it->current_amount);
-					aug->CalculateEvolveProgression();
-					aug->SetEvolveFinalItemID(aug_it->final_item_id);
+					inst->SetEvolveUniqueID(t->id);
+					inst->SetEvolveCharID(t->character_id);
+					inst->SetEvolveItemID(t->item_id);
+					inst->SetEvolveActivated(t->activated);
+					inst->SetEvolveEquipped(t->equipped);
+					inst->SetEvolveCurrentAmount(t->current_amount);
+					inst->CalculateEvolveProgression();
+					inst->SetEvolveFinalItemID(t->final_item_id);
 				}
-
-				// Socketed augs are now listed in the client's Evolution tab, so
-				// activation is the player's choice there - auto-activating here
-				// would also bypass EvolvingItems:MaxActiveEvolvingItems.
 			}
+
+			// Socketed augments evolve as first-class items; bind their rows the
+			// same way the parent was just bound (fresh socketed instances from
+			// PutAugment above start with default evolve details, and the parent
+			// binding above only touches the parent instance).
+			if (item->IsClassCommon()) {
+				for (int i = EQ::invaug::SOCKET_BEGIN; i <= EQ::invaug::SOCKET_END; i++) {
+					EQ::ItemInstance *aug = inst->GetAugment(i);
+					if (!aug || !aug->IsEvolving()) {
+						continue;
+					}
+
+					if (slot_id >= EQ::invslot::EQUIPMENT_BEGIN && slot_id <= EQ::invslot::EQUIPMENT_END) {
+						aug->SetEvolveEquipped(true);
+					}
+
+					auto aug_it = std::ranges::find_if(
+						e_results.cbegin(),
+						e_results.cend(),
+						[&](const CharacterEvolvingItemsRepository::CharacterEvolvingItems &x) {
+							return x.item_id == aug->GetID() && !EvolvingItemsManager::Instance()->GetEvolveRowOwner(x.id);
+						}
+					);
+					if (aug_it == std::end(e_results)) {
+						aug_it = std::ranges::find_if(
+							e_results.cbegin(),
+							e_results.cend(),
+							[&](const CharacterEvolvingItemsRepository::CharacterEvolvingItems &x) {
+								return x.item_id == aug->GetID();
+							}
+						);
+					}
+
+					if (aug_it == std::end(e_results)) {
+						auto e = CharacterEvolvingItemsRepository::NewEntity();
+
+						e.character_id  = char_id;
+						e.item_id       = aug->GetID();
+						e.equipped      = aug->GetEvolveEquipped();
+						e.final_item_id = EvolvingItemsManager::Instance()->GetFinalItemID(*aug);
+
+						auto r = CharacterEvolvingItemsRepository::InsertOne(*this, e);
+						e.id   = r.id;
+						e_results.push_back(e);
+
+						aug->SetEvolveUniqueID(e.id);
+						aug->SetEvolveCharID(e.character_id);
+						aug->SetEvolveItemID(e.item_id);
+						aug->SetEvolveActivated(e.activated);
+						aug->SetEvolveEquipped(e.equipped);
+						aug->SetEvolveCurrentAmount(e.current_amount);
+						aug->CalculateEvolveProgression();
+						aug->SetEvolveFinalItemID(e.final_item_id);
+					}
+					else {
+						aug->SetEvolveUniqueID(aug_it->id);
+						aug->SetEvolveCharID(aug_it->character_id);
+						aug->SetEvolveItemID(aug_it->item_id);
+						aug->SetEvolveActivated(aug_it->activated);
+						aug->SetEvolveEquipped(aug_it->equipped);
+						aug->SetEvolveCurrentAmount(aug_it->current_amount);
+						aug->CalculateEvolveProgression();
+						aug->SetEvolveFinalItemID(aug_it->final_item_id);
+					}
+
+					// Socketed augs are now listed in the client's Evolution tab, so
+					// activation is the player's choice there - auto-activating here
+					// would also bypass EvolvingItems:MaxActiveEvolvingItems.
+				}
+			}
+
 		}
 
 		int16 put_slot_id;
@@ -1224,6 +1307,7 @@ bool SharedDatabase::GetInventory(Client *c)
 				item_id,
 				slot_id
 			);
+			if (checked_load) return false;
 		}
 	}
 
@@ -1238,14 +1322,35 @@ bool SharedDatabase::GetInventory(Client *c)
 		);
 	}
 
+	if (checked_load && (cv_conflict || !session_fence || !session_fence())) return false;
 	if (!queue.empty()) {
-		InventoryRepository::ReplaceMany(*this, queue);
+		if (checked_load) {
+			try {
+				if (loaded_witnesses) {
+					prepared_witnesses.reserve(queue.size());
+					for (const auto& loaded : queue) {
+						const auto source = std::find_if(load_snapshot.rows.begin(), load_snapshot.rows.end(),
+							[&](const auto& row) { return row.values.slot_id == loaded.slot_id; });
+						if (source == load_snapshot.rows.end() || loaded.guid > INT32_MAX) return false;
+						auto witness = Housing::HousePreload::ProjectGuidUpdate(*source, int32_t(loaded.guid));
+						if (!witness || witness.value.persisted.values.item_id != loaded.item_id) return false;
+						prepared_witnesses.push_back(std::move(witness.value));
+					}
+				}
+				if (InventoryRepository::UpdateLoadGuids(*this, char_id, load_snapshot, queue) !=
+					InventoryRepository::GuidLoadResult::Applied) return false;
+			} catch (...) { return false; }
+		} else {
+			InventoryRepository::ReplaceMany(*this, queue);
+		}
 	}
 
 	EQ::ItemInstance::ClearGUIDMap();
 
 	// Retrieve shared inventory
-	return GetSharedBank(char_id, &inv, true);
+	const bool shared_bank_loaded = GetSharedBank(char_id, &inv, true);
+	if (shared_bank_loaded && loaded_witnesses) loaded_witnesses->swap(prepared_witnesses);
+	return shared_bank_loaded;
 }
 std::map<uint32, uint32> SharedDatabase::GetItemRecastTimestamps(uint32 char_id)
 {
@@ -1381,6 +1486,48 @@ void SharedDatabase::LoadItems(void *data, uint32 size, int32 items, uint32 max_
 		}
 	}
 
+	// Optional housing schema. Both personal and guild sources need the native
+	// benefit ID. Domain permissions remain in their separate gameplay services.
+	// An ambiguous cross-domain ID or missing/unreviewed source advertises none.
+	std::map<uint32_t,uint32_t> trophy_sources;
+	auto trophy_rows=QueryDatabase(std::string("SELECT s.placed_item_id,s.benefit_id,s.source_sha256,s.source_description FROM housing_trophy_benefit_sources s JOIN tributes t ON t.id=s.benefit_id WHERE t.isguild IN (0,1) AND NOT EXISTS (SELECT 1 FROM tributes other WHERE other.id=t.id AND other.isguild<>t.isguild)"),false);
+	if(trophy_rows.Success())for(auto row=trophy_rows.begin();row.operator!=(trophy_rows.end());++row){
+		if(row[0]&&row[1]&&row[2]&&row[3]&&row[3][0]&&Housing::TrophyBenefits::SourceDigest(row[2]))trophy_sources[Strings::ToUnsignedInt(row[0])]=Strings::ToUnsignedInt(row[1]);
+	}
+	const auto housing_npc_sources = Housing::NpcItemMetadata::LoadAll(*this);
+
+	// r70 housing placement metadata lives in the UNK224..UNK231 collector columns
+	// plus the two named housing_disable_* columns. Load it through one keyed
+	// projection so the legacy item_fieldlist query layout stays untouched.
+	struct HousingTemplateRow {
+		uint32_t placeable = 0, ignore_collisions = 0, placement_type = 0, definition_id = 0, upkeep_id = 0;
+		int32_t  scale_min_bits = 0, scale_max_bits = 0, max_per_estate = 0;
+		int32_t  disable_rotation = -1, disable_free_placement = -1;
+	};
+	std::unordered_map<uint32_t, HousingTemplateRow> housing_template_rows;
+	{
+		auto rows = QueryDatabase(std::string("SELECT id,UNK224,UNK225,UNK226,UNK227,UNK228,UNK229,UNK230,UNK231,housing_disable_rotation,housing_disable_free_placement FROM items"),false);
+		if (rows.Success()) {
+			for (auto row = rows.begin(); row != rows.end(); ++row) {
+				if (!row[0]) continue;
+				HousingTemplateRow h;
+				h.placeable = row[1] ? static_cast<uint32_t>(Strings::ToInt(row[1])) : 0;
+				h.ignore_collisions = row[2] ? static_cast<uint32_t>(Strings::ToInt(row[2])) : 0;
+				h.placement_type = row[3] ? static_cast<uint32_t>(Strings::ToInt(row[3])) : 0;
+				h.definition_id = row[4] ? static_cast<uint32_t>(Strings::ToInt(row[4])) : 0;
+				h.scale_min_bits = row[5] ? Strings::ToInt(row[5]) : 0;
+				h.scale_max_bits = row[6] ? Strings::ToInt(row[6]) : 0;
+				h.upkeep_id = row[7] ? static_cast<uint32_t>(Strings::ToInt(row[7])) : 0;
+				h.max_per_estate = row[8] ? Strings::ToInt(row[8]) : 0;
+				h.disable_rotation = row[9] ? Strings::ToInt(row[9]) : -1;
+				h.disable_free_placement = row[10] ? Strings::ToInt(row[10]) : -1;
+				housing_template_rows[Strings::ToUnsignedInt(row[0])] = h;
+			}
+		} else {
+			LogError("LoadItems: optional native housing item metadata columns unavailable; housing metadata not loaded");
+		}
+	}
+
 	EQ::ItemData item;
 
 	const std::string query = "SELECT source,"
@@ -1419,6 +1566,29 @@ void SharedDatabase::LoadItems(void *data, uint32 size, int32 items, uint32 max_
 		item.NoPet = !disable_no_pet && Strings::ToBool(row[ItemField::nopet]);
 		item.NoRent = disable_no_rent ? static_cast<uint8>(255) : static_cast<uint8>(Strings::ToUnsignedInt(row[ItemField::norent]));
 		item.NoTransfer = !disable_no_transfer && Strings::ToBool(row[ItemField::notransfer]);
+		Housing::NpcItemMetadata::Clear(item);
+		if (auto source = housing_npc_sources.find(static_cast<uint32_t>(item.ID)); source != housing_npc_sources.end())
+			Housing::NpcItemMetadata::Apply(item, source->second);
+		if (const auto housing_it = housing_template_rows.find(item.ID); housing_it != housing_template_rows.end()) {
+			const auto &h = housing_it->second;
+			item.Placeable = h.placeable;
+			item.HousingIgnoreCollisions = static_cast<uint8>(h.ignore_collisions);
+			item.HousingPlacementType = h.placement_type;
+			// These named columns are populated only from reviewed native metadata.
+			// Do not reinterpret packed historical UNK232..238 as these bytes.
+			item.HousingPlacementFlagsKnown =
+				(h.disable_rotation == 0 || h.disable_rotation == 1) &&
+				(h.disable_free_placement == 0 || h.disable_free_placement == 1);
+			item.HousingDisableRotation = item.HousingPlacementFlagsKnown ? static_cast<uint8>(h.disable_rotation) : 0;
+			item.HousingDisableFreePlacement = item.HousingPlacementFlagsKnown ? static_cast<uint8>(h.disable_free_placement) : 0;
+			item.HousingDefinitionID = h.definition_id;
+			// Collector columns retain IEEE-754 bits, not numeric float values.
+			std::memcpy(&item.HousingMinimumScale, &h.scale_min_bits, sizeof(float));
+			std::memcpy(&item.HousingMaximumScale, &h.scale_max_bits, sizeof(float));
+			item.HousingUpkeepID = h.upkeep_id;
+			item.HousingMaxPerEstate = h.max_per_estate;
+		}
+		item.HousingTrophyBenefitID = trophy_sources.count(item.ID) ? trophy_sources.at(item.ID) : 0xffffffff;
 		item.PendingLoreFlag = Strings::ToBool(row[ItemField::pendingloreflag]);
 		item.QuestItemFlag = Strings::ToBool(row[ItemField::questitemflag]);
 		item.Stackable = Strings::ToBool(row[ItemField::stackable]);
@@ -1867,6 +2037,7 @@ EQ::ItemInstance* SharedDatabase::CreateItem(
 		inst->PutAugment(this, 5, aug6);
 		inst->SetAttuned(attuned);
 		inst->SetCustomDataString(custom_data);
+		if (!Housing::LegacyScaling::Restore(*inst, custom_data)) { safe_delete(inst); return nullptr; }
 		inst->SetOrnamentIcon(ornamenticon);
 		inst->SetOrnamentationIDFile(ornamentidfile);
 		inst->SetOrnamentHeroModel(ornament_hero_model);
@@ -1912,6 +2083,7 @@ EQ::ItemInstance* SharedDatabase::CreateItem(
 		inst->PutAugment(this, 5, aug6);
 		inst->SetAttuned(attuned);
 		inst->SetCustomDataString(custom_data);
+		if (!Housing::LegacyScaling::Restore(*inst, custom_data)) { safe_delete(inst); return nullptr; }
 		inst->SetOrnamentIcon(ornamenticon);
 		inst->SetOrnamentationIDFile(ornamentidfile);
 		inst->SetOrnamentHeroModel(ornament_hero_model);

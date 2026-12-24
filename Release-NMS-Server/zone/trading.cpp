@@ -18,7 +18,6 @@
 #include "client.h"
 #include "fire_run_terminal_scene.h"
 
-#include "nms_housing_portal.h"
 
 #include "../common/bazaar.h"
 #include "../common/eq_packet_structs.h"
@@ -34,6 +33,8 @@
 #include "../common/strings.h"
 #include "entity.h"
 #include "mob.h"
+#include "housing_guild_portal.h"
+
 #include "quest_parser_collection.h"
 #include "string_ids.h"
 #include "worldserver.h"
@@ -330,7 +331,6 @@ void Client::FinishTrade(Mob* tradingWith, bool finalizer, void* event_entry, st
 	// estate's pad alignment. The stone is consumed here; everything else falls through to the
 	// ordinary NPC hand-in path below, which returns whatever this did not take.
 	if (tradingWith->IsNPC()) {
-		NmsHousingPortal::TryStoneHandIn(this, tradingWith->CastToNPC());
 	}
 
 	// A native Spirit Shroud form's temporary supplies cannot leave the
@@ -531,6 +531,7 @@ void Client::FinishTrade(Mob* tradingWith, bool finalizer, void* event_entry, st
 	}
 	else if(tradingWith->IsNPC()) {
 		if(FireRunActionSource::NativeRunTerminalSource::RejectUnissuedFinishTrade(*this,*tradingWith->CastToNPC()))return;
+		if (Housing::GuildPortalRuntime::HandIn(*this, tradingWith)) return;
 
 		bool quest_npc = false;
 		if (parse->HasQuestSub(tradingWith->GetNPCTypeID(), EVENT_TRADE)) {

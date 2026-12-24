@@ -1,3 +1,4 @@
+#include "../common/housing/evolving_item_custody_db.h"
 #include "../common/evolving_items.h"
 
 #include <cmath>
@@ -164,6 +165,17 @@ void Client::DoEvolveItemToggle(const EQApplicationPacket *app)
 		);
 	}
 
+	// Housing custody owns the row while it is held elsewhere: the zone thread may
+	// not mutate activation state for an item that is held outside the inventory.
+	try {
+		if (Housing::EvolvingItemCustody::Held(database, item.id)) {
+			return;
+		}
+	}
+	catch (...) {
+		return;
+	}
+
 	const bool was_active = item.activated != 0;
 	item.activated        = requested_active ? 1 : 0;
 
@@ -206,6 +218,9 @@ void Client::DoEvolveItemToggle(const EQApplicationPacket *app)
 	// HasItem answers a socketed augment with a sentinel, not a slot, so the
 	// live instance comes from the socket-aware walk (a stale row must not crash).
 	EQ::ItemInstance *inst = FindEvolvingItemInstance(item.item_id);
+	if (inst && inst->IsEvolving() && inst->GetEvolveUniqueID() && inst->GetEvolveUniqueID() != item.id) {
+		inst = nullptr;
+	}
 
 	if (inst) {
 		inst->SetEvolveActivated(item.activated ? true : false);

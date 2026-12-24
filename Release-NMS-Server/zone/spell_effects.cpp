@@ -517,6 +517,16 @@ bool Mob::SpellEffect(Mob* caster, uint16 spell_id, float partial, int level_ove
 				break;
 			}
 
+            case SE_TeleporttoAnchor:
+            case SE_TranslocatetoAnchor:
+            {
+                // Target/group selection is already performed by the normal
+                // spell engine. SPA437 uses caster anchors; SPA438 uses each
+                // recipient's own anchor (pinned original spell descriptions).
+                if(IsClient()&&caster&&caster->IsClient()&&spell.base_value[i]>0)
+                    CastToClient()->ApplyHousingAnchorSpell(caster->CastToClient(),uint32_t(spell.base_value[i]),effect==SE_TranslocatetoAnchor);
+                break;
+            }
 			case SE_Translocate:
 			{
 #ifdef SPELL_EFFECT_SPAM
