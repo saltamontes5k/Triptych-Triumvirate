@@ -23,6 +23,7 @@
 #include "underfoot_solo.inc"
 #include "underfoot_fire170.inc"
 #include "underfoot_brell_raids.inc"
+#include "underfoot_retire_uf.inc"
 
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
@@ -76113,6 +76114,23 @@ ManifestEntry{
 		.condition = "empty",
 		.match = "",
 		.sql = kBlessedCreatureV601,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v602 (2026-12-23) -- Retire the local custom Underfoot uf_progression
+	// raid chain (old missions 304000-304004, templates 6200-6204, custom
+	// givers/instance actors, and UF_ chest key drops) now that the upstream
+	// r68-r72 Brell raid chain is the Underfoot progression. Twin:
+	// utils/sql/20261223_retire_uf_custom_raid_chain_v602.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 602,
+		.description = "20261223_retire_uf_custom_raid_chain_v602",
+		.check = "SELECT 1 FROM DUAL WHERE (SELECT COUNT(*) FROM tasks WHERE id IN (304000,304001,304002,304003,304004) AND enabled=0)=5 AND (SELECT COUNT(*) FROM dynamic_zone_templates WHERE id IN (6200,6201,6202,6203,6204))=0 AND (SELECT COUNT(*) FROM spawn2 s2 JOIN spawnentry se ON se.spawngroupID=s2.spawngroupID WHERE se.npcID IN (480200,480210,480250,480260,481200,481220,481260,482400,482420,482460,483110,483150,485210,485230,485260,485261,485290,486200,486230,486260,487100,487120,487160,488210,488250,490041,490100,490120,490130,490160,490161,490162,491200,491210,491220,491230,491240,491250,491251,491252,491260,491270,491271,491272,491273,491274,491275,491276,491290) AND s2.id<>149707)=0 AND (SELECT COUNT(*) FROM lootdrop_entries lde JOIN lootdrop ld ON ld.id=lde.lootdrop_id WHERE LEFT(ld.name,3)='UF_' AND lde.item_id IN (88391,88392,88393))=0 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kUnderfootRetireUfV602,
 		.content_schema_update = false,
 	},
 
