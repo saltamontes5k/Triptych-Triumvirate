@@ -213,6 +213,15 @@ EQ::ItemInstance::ItemInstance(const ItemInstance& copy)
 }
 
 // Clean up container contents
+EQ::ItemInstance* EQ::ItemInstance::CloneWithNewSerial() const
+{
+	auto* copy = Clone();
+	if (copy) {
+		copy->m_SerialNumber = GetNextItemInstSerialNumber();
+	}
+	return copy;
+}
+
 EQ::ItemInstance::~ItemInstance()
 {
 	// Drop any live evolve-row ownership held by this instance (pointer-checked,

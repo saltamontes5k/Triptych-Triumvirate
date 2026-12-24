@@ -256,6 +256,7 @@ namespace EQ
 		void Serialize(OutBuffer& ob, int16 slot_id) const { InternalSerializedItem_Struct isi; isi.slot_id = slot_id; isi.inst = (const void*)this; ob.write((const char*)&isi, sizeof(isi)); }
 
 	inline int32 GetSerialNumber() const { return m_SerialNumber; }
+		ItemInstance* CloneWithNewSerial() const;
 	inline void SetSerialNumber(int32 id) { if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return;  m_SerialNumber = id; }
 
 		// Independent server ledger identity, including houses with no interior

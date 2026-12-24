@@ -21,9 +21,9 @@ struct Event {
     uint32_t seconds;
 };
 inline constexpr std::array Events{
-    Event{"Nurtha Frazzlesprocket", 64800},
-    Event{"Goru Uldrock", 64800},
-    Event{"Vergalid", 64800},
+    Event{"Nurtha Frazzlesprocket", 302400},
+    Event{"Goru Uldrock", 216000},
+    Event{"Vergalid", 302400},
 };
 inline const Event* FindEvent(std::string_view name)
 {

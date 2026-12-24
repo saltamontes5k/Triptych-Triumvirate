@@ -1,18 +1,12 @@
 #ifndef EQEMU_HOUSING_GUILD_PORTAL_DB_H
 #define EQEMU_HOUSING_GUILD_PORTAL_DB_H
 #include "guild_portal_service.h"
-#include "../database.h"
+#include "house_item_scope_db.h"
 #include <limits>
-#include <stdexcept>
 namespace Housing::GuildPortal {
 inline uint64_t Number(const char* text){if(!text||!*text)throw std::invalid_argument("Missing guild portal number");std::string s(text);if(s[0]<'0'||s[0]>'9')throw std::invalid_argument("Invalid guild portal number");size_t used=0;auto value=std::stoull(s,&used);if(used!=s.size())throw std::invalid_argument("Invalid guild portal number");return value;}
 inline uint32_t Number32(const char* text){auto n=Number(text);if(n>UINT32_MAX)throw std::invalid_argument("Guild portal number overflow");return uint32_t(n);}
-inline MySQLRequestResult Query(Database& db,const std::string& sql){
- if(db.GetStatus()!=DBcore::Connected)throw std::invalid_argument("Guild portal connection lost");
- auto result=db.QueryDatabase(sql,false);
- if(!result.Success())throw std::invalid_argument("Guild portal query failed");
- return result;
-}
+inline MySQLRequestResult Query(Database& db,const std::string& sql){return HouseItemScope::Query(db,sql);}
 // A scope proves a currently placed supported guild hall and actual owning
 // estate. Caller additionally proves entry/interaction permission and exact
 // committed service item/pad identity; neither client GuildID nor a native
