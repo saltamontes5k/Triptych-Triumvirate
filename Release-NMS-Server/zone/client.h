@@ -31,7 +31,7 @@ class Group;
 class ClientAchievementState;
 class NPC;
 class Corpse;
-class InventorySessionLease;
+namespace EQEmu::SharedCore::InventorySessions { class ZoneReservation; }
 class Object;
 class Raid;
 class Seperator;
@@ -64,6 +64,7 @@ namespace EQ
 
 #include "../common/timer.h"
 #include "../common/ptimer.h"
+#include "../common/shared_core/inventory_session_service.h"
 #include "../common/emu_opcodes.h"
 #include "../common/eq_packet_structs.h"
 #include "../common/emu_constants.h"
@@ -742,9 +743,10 @@ bool RemoveItemByItemUniqueId(const std::string &item_unique_id, uint32 quantity
 	bool ApplyFallEscrow(uint64_t run, uint32_t template_id);
 	// Inventory admission lease (housing_inventory_sessions). Claimed before the
 	// character profile loads; released only after full Client teardown.
-	bool ClaimInventorySession(uint32 character_id, uint32 account_id, uint32 zone_id, uint16 instance_id);
+	bool ClaimInventorySessionReservation();
+	void RejectInventorySessionAdmission() { m_inventory_session_rejected = true; }
 	bool HasInventorySessionReservation() const;
-	void ReleaseInventorySession();
+	std::shared_ptr<Housing::InventorySessions::ZoneReservation> InventorySessionReleaseTicket() const;
 
 	void SetPetCommandState(int button, int state);
 
@@ -2964,7 +2966,8 @@ private:
 	bool                 m_fall_shrouded = false;
 	uint64_t             m_fall_run = 0;
 	uint32_t             m_fall_instance = 0;
-	std::shared_ptr<InventorySessionLease> m_inventory_session_lease;
+	bool m_inventory_session_rejected = false;
+	std::shared_ptr<Housing::InventorySessions::ZoneReservation> m_inventory_session_reservation;
 	uint32               m_shroud_points_spent       = 0;
 	// Lower-cased /friend list names (friends table, type 1); loaded at zone-in
 	// and refreshed on OP_FriendsWho. Empty when the rule is off.

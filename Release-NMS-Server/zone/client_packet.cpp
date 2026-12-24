@@ -73,7 +73,9 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 #include "gm_commands/door_manipulation.h"
 #include "gm_commands/object_manipulation.h"
 #include "client.h"
+#include "inventory_session_owner.h"
 #include "underfoot_brell_raid.h"
+#include "../common/housing/admission_guard.h"
 #include "dodh_brovil_gate.inc"
 #include "nms_vault.h"
 #include "nms_loot_offers.h"
@@ -1643,6 +1645,7 @@ void Client::Handle_Connect_OP_ZoneComplete(const EQApplicationPacket *app)
 
 void Client::Handle_Connect_OP_ZoneEntry(const EQApplicationPacket *app)
 {
+	if (m_inventory_session_rejected) { Disconnect(); return; }
 	if (app->size != sizeof(ClientZoneEntry_Struct))
 		return;
 	ClientZoneEntry_Struct *cze = (ClientZoneEntry_Struct *)app->pBuffer;
@@ -1664,10 +1667,32 @@ void Client::Handle_Connect_OP_ZoneEntry(const EQApplicationPacket *app)
 	Client* client = entity_list.GetClientByName(cze->char_name);
 	if (!zone->GetAuth(ip, cze->char_name, &WID, &account_id, &character_id, &admin, lskey, &tellsoff)) {
 		LogClientLogin("[{}] failed zone auth check", cze->char_name);
+		if (RuleB(Housing, EnablePlayerHousing) || RuleB(Mercs, AllowMercs)) {
+			RejectInventorySessionAdmission();
+			Disconnect();
+			return;
+		}
 		if (nullptr != client) {
 			client->Save();
 			client->Kick("Failed auth check");
 		}
+		return;
+	}
+
+	if (Housing::CheckInventoryAdmission(database, CharacterID(),
+		RuleB(Housing, EnablePlayerHousing) || RuleB(Mercs, AllowMercs)) !=
+		Housing::InventoryAdmission::Allowed) {
+		LogWarning("Character [{}] zone admission blocked by unresolved/unavailable housing custody state", CharacterID());
+		RejectInventorySessionAdmission();
+		Disconnect();
+		return;
+	}
+	// Mercenary coin payments share this ownership fence even when housing
+	// gameplay is disabled. Claim before antighost callbacks or profile loading.
+	if ((RuleB(Housing, EnablePlayerHousing) || RuleB(Mercs, AllowMercs)) && !ClaimInventorySessionReservation()) {
+		LogWarning("Character [{}] inventory-session admission unavailable or already owned", CharacterID());
+		RejectInventorySessionAdmission();
+		Disconnect();
 		return;
 	}
 
@@ -1690,13 +1715,6 @@ void Client::Handle_Connect_OP_ZoneEntry(const EQApplicationPacket *app)
 
 	uint32 cid = CharacterID();
 	character_id = cid; /* Global character_id reference */
-
-	if (!ClaimInventorySession(cid, AccountID(), zone ? zone->GetZoneID() : 0,
-		zone ? zone->GetInstanceID() : 0)) {
-		LogError("Inventory session lease refused for character [{}] account [{}]", cid, AccountID());
-		Disconnect();
-		return;
-	}
 
 	/* Flush and reload factions */
 	database.RemoveTempFactions(this);
@@ -1762,7 +1780,25 @@ void Client::Handle_Connect_OP_ZoneEntry(const EQApplicationPacket *app)
 	// set to full support in case they're a gm with items in disabled expansion slots...but, have their gm flag off...
 	// item loss will occur when they use the 'empty' slots, if this is not done
 	m_inv.SetGMInventory(true);
+	// Recheck the already-issued ingress authorization before GetInventory.
+	if (Housing::CheckCustodyAdmission(database, CharacterID(),
+		RuleB(Housing, EnablePlayerHousing) || RuleB(Mercs, AllowMercs) || bool(InventorySessionReleaseTicket())) !=
+		Housing::InventoryAdmission::Allowed) {
+		RejectInventorySessionAdmission();
+		Disconnect();
+		return;
+	}
+	if ((RuleB(Housing, EnablePlayerHousing) || RuleB(Mercs, AllowMercs) || bool(InventorySessionReleaseTicket())) && !HasInventorySessionReservation()) {
+		RejectInventorySessionAdmission();
+		Disconnect();
+		return;
+	}
 	loaditems = database.GetInventory(this); /* Load Character Inventory */
+	if ((RuleB(Housing, EnablePlayerHousing) || RuleB(Mercs, AllowMercs) || bool(InventorySessionReleaseTicket())) && !loaditems) {
+		RejectInventorySessionAdmission();
+		Disconnect();
+		return;
+	}
 	database.LoadCharacterBandolier(cid, &m_pp); /* Load Character Bandolier */
 	database.LoadCharacterBindPoint(cid, &m_pp); /* Load Character Bind */
 	database.LoadCharacterMaterialColor(cid, &m_pp); /* Load Character Material */

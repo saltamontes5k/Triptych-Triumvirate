@@ -339,6 +339,7 @@ namespace EQ
 
 		// evolving items stuff
 		CharacterEvolvingItemsRepository::CharacterEvolvingItems &GetEvolvingDetails() const { return m_evolving_details; }
+		bool SetEvolvingDetails(const CharacterEvolvingItemsRepository::CharacterEvolvingItems& value) { m_evolving_details=value; return true; }
 
 		int8             GetEvolveLvl() const { if (GetItem()) { return GetItem()->EvolvingLevel; } return false; }
 		bool             IsEvolving() const { if (GetItem()) { return GetItem()->EvolvingItem; } return false; }

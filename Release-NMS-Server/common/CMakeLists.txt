@@ -25,6 +25,8 @@ SET(common_sources
     # copy from database_update.obj (LNK4006) -- new migration entries then
     # never reach the binary. Never list them as compiled sources.
     database/database_update.cpp
+    shared_core/inventory_session_service.cpp
+    shared_core/inventory_snapshot.cpp
     dbcore.cpp
     deity.cpp
     dynamic_zone_base.cpp

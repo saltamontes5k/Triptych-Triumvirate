@@ -25,6 +25,7 @@
 #include "underfoot_brell_raids.inc"
 #include "underfoot_retire_uf.inc"
 #include "underfoot_raid_clone_npcs.inc"
+#include "housing_inventory_sessions.inc"
 
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
@@ -76151,6 +76152,23 @@ ManifestEntry{
 		.condition = "empty",
 		.match = "",
 		.sql = kUnderfootRaidCloneNpcsV603,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v604 (2026-12-24) -- H1 inventory-session cutover. Add the two session
+	// tables to the manifest (v500 was applied live but had no manifest entry),
+	// then clear stale v500 leases at this maintenance boot. The new
+	// ZoneReservation service starts a fresh epoch; history rows remain audit.
+	// Twin: utils/sql/20261224_housing_inventory_sessions_v604.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 604,
+		.description = "20261224_housing_inventory_sessions_v604",
+		.check = "SELECT 1 FROM DUAL WHERE (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('housing_inventory_sessions','housing_inventory_session_history'))=2 AND (SELECT COUNT(*) FROM housing_inventory_sessions WHERE active=1)=0 AND (SELECT COUNT(*) FROM housing_inventory_session_history WHERE released=0)=0 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kHousingInventorySessionsV604,
 		.content_schema_update = false,
 	},
 

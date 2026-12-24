@@ -1063,6 +1063,14 @@ bool Client::Process() {
 
 /* Just a set of actions preformed all over in Client::Process */
 void Client::OnDisconnect(bool hard_disconnect) {
+	if (m_inventory_session_rejected ||
+		(RuleB(Housing, EnablePlayerHousing) && (!ClientDataLoaded() || !HasInventorySessionReservation()))) {
+		// No empty-profile saves, real-actor trade resets, quest callbacks or
+		// ingame/presence writes from a losing/unloaded ingress object.
+		Disconnect();
+		return;
+	}
+
 	if (hard_disconnect) {
 		// NMS: no LeaveGroup() here anymore - crash-reconnect group grace. This fires on the
 		// FIRST tick a dead connection is noticed, which used to sever the group instantly

@@ -45,6 +45,7 @@
 #include "zone_config.h"
 #include "masterentity.h"
 #include "worldserver.h"
+#include "housing_inventory_bridge.h"
 #include "zone.h"
 #include "queryserv.h"
 #include "command.h"
@@ -547,6 +548,10 @@ int main(int argc, char **argv)
 	std::unique_ptr<EQ::Net::EQStreamManager>          eqsm;
 	std::chrono::time_point<std::chrono::system_clock> frame_prev = std::chrono::system_clock::now();
 	std::unique_ptr<EQ::Net::WebsocketServer>          ws_server;
+
+	// Inventory reconciliation relies on this serial simulation thread. Signals
+	// request shutdown; they must never run lifecycle saves inside a transaction.
+	Housing::InventoryBridge::RegisterZoneThreadAtSafeStartup();
 
 	// Watch the main loop. If it stops returning, the process stays up but stops
 	// answering clients -- a lag spike, then a falling connection bar, then an

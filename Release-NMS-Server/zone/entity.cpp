@@ -32,6 +32,7 @@
 #include "../common/guilds.h"
 
 #include "entity.h"
+#include "inventory_session_owner.h"
 #include "dynamic_zone.h"
 #include "guild_mgr.h"
 #include "petitions.h"
@@ -2641,7 +2642,10 @@ void EntityList::RemoveAllMobs()
 			++it;
 			continue;
 		}
+		auto *client = it->second->IsClient() ? it->second->CastToClient() : nullptr;
+		const auto inventory_ticket = client ? client->InventorySessionReleaseTicket() : nullptr;
 		safe_delete(it->second);
+		if (inventory_ticket) inventory_ticket->ReleaseAfterCompleteDelete();
 		free_ids.push(it->first);
 		it = mob_list.erase(it);
 	}
@@ -2781,6 +2785,8 @@ bool EntityList::RemoveMob(uint16 delete_id)
 		if (!it->second) {
 			return false;
 		}
+		Client *client = it->second->IsClient() ? it->second->CastToClient() : nullptr;
+		const auto inventory_ticket = client ? client->InventorySessionReleaseTicket() : nullptr;
 		if (npc_list.count(delete_id)) {
 			entity_list.RemoveNPC(delete_id);
 		}
@@ -2801,6 +2807,7 @@ bool EntityList::RemoveMob(uint16 delete_id)
 			entity_list.RemoveClient(delete_id);
 		}
 		safe_delete(it->second);
+		if (inventory_ticket) inventory_ticket->ReleaseAfterCompleteDelete();
 		if (!corpse_list.count(delete_id)) {
 			free_ids.push(it->first);
 		}

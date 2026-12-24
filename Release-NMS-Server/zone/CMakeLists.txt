@@ -76,6 +76,8 @@ SET(zone_sources
     inventory.cpp
     loot.cpp
     main.cpp
+    inventory_session_owner.cpp
+    housing_inventory_bridge.cpp
     map.cpp
     merc.cpp
     mob.cpp
