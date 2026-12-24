@@ -27,6 +27,7 @@
 #include "underfoot_raid_clone_npcs.inc"
 #include "underfoot_tier8.inc"
 #include "underfoot_tier9.inc"
+#include "housing_schema_v607.inc"
 #include "housing_inventory_sessions.inc"
 
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
@@ -76209,6 +76210,25 @@ ManifestEntry{
 		.condition = "empty",
 		.match = "",
 		.sql = kUnderfootTier9V606,
+		.content_schema_update = true,
+	},
+
+	// ------------------------------------------------------------------
+	// v607 (2026-12-24) -- Upstream housing schema + seed family (H3).
+	// 89 migrations in installer order from nightstalker6669/EQEmu r70
+	// extensions/rof2/housing/installer-migrations.json (sha256 verified).
+	// 127 housing tables + housing_current_estates view, items housing columns,
+	// guild_members.trophy_enable, 15 seed migrations. No runtime activation row.
+	// 13 guarded-procedure migrations rely on QueryDatabaseMulti DELIMITER folding.
+	// Twin: utils/sql/20261224_housing_schema_v607.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 607,
+		.description = "20261224_housing_schema_v607",
+		.check = "SELECT 1 FROM DUAL WHERE ((SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name LIKE 'housing%' AND table_type='BASE TABLE') = 127 AND (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='housing_current_estates' AND table_type='VIEW') = 1 AND (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='items' AND column_name IN ('housing_disable_rotation','housing_disable_free_placement')) = 2 AND (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='guild_members' AND column_name='trophy_enable') = 1) LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kHousingSchemaV607,
 		.content_schema_update = true,
 	},
 
