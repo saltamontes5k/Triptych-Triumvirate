@@ -1,6 +1,7 @@
 #pragma once
 
 #include "database.h"
+#include "rulesys.h"
 #include "shared_task_admission.h"
 
 #include <array>
@@ -16,7 +17,7 @@ struct Mission {
 	uint32_t version;
 	uint32_t giver;
 	uint32_t spawn;
-	std::array<uint32_t, 4> prerequisites;
+	std::array<uint32_t, 5> prerequisites;
 	const char *title;
 };
 
@@ -30,7 +31,37 @@ inline constexpr std::array<Mission, 6> Missions{{
 }};
 inline constexpr uint32_t Complete = (1u << Missions.size()) - 1;
 
-constexpr const Mission *Find(uint32_t task)
+struct Victory {
+	uint32_t task;
+	uint32_t zone;
+	uint32_t version;
+	const char *title;
+};
+
+inline constexpr std::array<Victory, 4> Tier8Victories{{
+	{920162, 484, 1, "The Silent Schism"},
+	{920144, 481, 1, "The Fungal Bloom"},
+	{920174, 487, 1, "Bonfire of the Adherents"},
+	{920170, 490, 1, "Fire in the Hole"},
+}};
+inline constexpr uint32_t CompleteTier8 = (1u << Tier8Victories.size()) - 1;
+
+constexpr const Victory *FindTier8Victory(uint32_t task)
+{
+	for (const auto &victory : Tier8Victories) {
+		if (task == victory.task) {
+			return &victory;
+		}
+	}
+	return nullptr;
+}
+
+inline constexpr uint32_t VolskasHusk = 489;
+inline constexpr uint32_t Convorteum = 491;
+inline constexpr uint32_t BrellsArena = 492;
+inline constexpr uint32_t KillTheHatchlings = 920166;
+
+constexpr const Mission *FindTier67(uint32_t task)
 {
 	for (const auto &mission : Missions) {
 		if (task == mission.task) {
@@ -38,6 +69,43 @@ constexpr const Mission *Find(uint32_t task)
 		}
 	}
 	return nullptr;
+}
+
+// Fire retains its own native Gotonur acceptance and correlated request packet.
+inline constexpr std::array<Mission, 3> Tier8Requests{{
+	{920162, 484, 1, 484102, 150931, {920158, 920159, 920160, 920161}, "The Silent Schism"},
+	{920144, 481, 1, 481071, 149976, {304129010, 304129011, 304129012, 304129013}, "The Fungal Bloom"},
+	{920174, 487, 1, 487046, 150492, {920171, 920172, 920173, 0}, "Bonfire of the Adherents"},
+}};
+
+inline constexpr Mission HatchlingsRequest{
+	KillTheHatchlings, VolskasHusk, 1, 489007, 136120,
+	{304130001, 304130002, 304130003, 304130004, 304130005}, "Kill the Hatchlings"
+};
+inline constexpr Victory HatchlingsVictory{KillTheHatchlings, VolskasHusk, 1, "Kill the Hatchlings"};
+
+inline const Mission *RequestRequiringProof(uint32_t task)
+{
+	if (task == KillTheHatchlings) {
+		return &HatchlingsRequest;
+	}
+	if (RuleB(Underfoot, EnableTier9Progression)) {
+		for (const auto &mission : Tier8Requests) {
+			if (task == mission.task) {
+				return &mission;
+			}
+		}
+	}
+	return RuleB(Underfoot, EnableTier8Progression) ? FindTier67(task) : nullptr;
+}
+
+// EQS low-population fork: missions that carry the native request/proof path
+// (or Fire's own native acceptance path) and therefore accept 1-6 members.
+// World uses this to bypass a stale stock min_players value on solo requests.
+constexpr bool IsProofMission(uint32_t task)
+{
+	return FindTier67(task) != nullptr || FindTier8Victory(task) != nullptr ||
+		task == KillTheHatchlings;
 }
 
 // This trailer exists only on the authenticated Zone-to-World route. The
@@ -84,7 +152,8 @@ inline bool EarnedTask(Database &db, uint32_t character, uint32_t task, bool sha
 
 constexpr bool SharedPrerequisite(uint32_t task)
 {
-	return task == 920139 || (task >= 920145 && task <= 920147) || task == 920154 || task == 920156;
+	return task == 920139 || (task >= 920145 && task <= 920147) || task == 920154 || task == 920156 ||
+		(task >= 920171 && task <= 920173) || task == 304129012;
 }
 
 inline bool MayRequest(Database &db, uint32_t character, const Mission &mission)
@@ -99,16 +168,19 @@ inline bool MayRequest(Database &db, uint32_t character, const Mission &mission)
 
 // Gate credit uses the native archive plus the World-side physical witness
 // captured atomically with it, never task offers or request prerequisites.
-inline std::optional<uint32_t> Mask(Database &db, uint32_t character)
+template <typename MissionList>
+inline std::optional<uint32_t> ReadMask(
+	Database &db, uint32_t character, const MissionList &missions, bool tier8)
 {
 	if (!character) {
 		return {};
 	}
 	auto rows = db.QueryDatabase(fmt::format(
-		"SELECT DISTINCT s.task_id FROM underfoot_tier67_attendance a "
+		"SELECT DISTINCT s.task_id FROM {} a "
 		"JOIN completed_shared_tasks s ON s.id=a.shared_task_id AND s.task_id=a.task_id "
 		"JOIN completed_shared_task_members m ON m.shared_task_id=s.id AND m.character_id=a.character_id "
-		"WHERE a.character_id={} AND s.completion_time>0", character));
+		"WHERE a.character_id={} AND s.completion_time>0",
+		tier8 ? "underfoot_tier8_attendance" : "underfoot_tier67_attendance", character));
 	if (!rows.Success()) {
 		return {};
 	}
@@ -118,13 +190,36 @@ inline std::optional<uint32_t> Mask(Database &db, uint32_t character)
 		if (!task) {
 			return {};
 		}
-		for (std::size_t i = 0; i < Missions.size(); ++i) {
-			if (*task == Missions[i].task) {
+		for (std::size_t i = 0; i < missions.size(); ++i) {
+			if (*task == missions[i].task) {
 				bits |= 1u << i;
 			}
 		}
 	}
 	return bits;
+}
+
+inline std::optional<uint32_t> Mask(Database &db, uint32_t character)
+{
+	return ReadMask(db, character, Missions, false);
+}
+
+inline std::optional<uint32_t> Tier8Mask(Database &db, uint32_t character)
+{
+	return ReadMask(db, character, Tier8Victories, true);
+}
+
+inline bool HasHatchlingsVictory(Database &db, uint32_t character)
+{
+	if (!character) {
+		return false;
+	}
+	auto rows = db.QueryDatabase(fmt::format(
+		"SELECT EXISTS(SELECT 1 FROM underfoot_hatchlings_attendance a "
+		"JOIN completed_shared_tasks s ON s.id=a.shared_task_id AND s.task_id=a.task_id "
+		"JOIN completed_shared_task_members m ON m.shared_task_id=s.id AND m.character_id=a.character_id "
+		"WHERE a.character_id={} AND a.task_id={} AND s.completion_time>0)", character, KillTheHatchlings));
+	return rows.Success() && rows.RowCount() == 1 && SharedTaskAdmission::Number(rows.begin()[0]) == 1;
 }
 
 } // namespace UnderfootProgression

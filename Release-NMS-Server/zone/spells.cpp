@@ -109,6 +109,7 @@ Copyright (C) 2001-2002 EQEMu Development Team (http://eqemu.org)
 #include "mob_movement_manager.h"
 #include "client.h"
 #include "mob.h"
+#include "dynamic_zone.h"
 #include "nms_vault.h"
 #include "water_map.h"
 
@@ -4614,9 +4615,50 @@ bool Mob::SpellOnTarget(
 		}
 	}
 
+	// Bonfire's stock wand uses a beneficial marker spell. Let its exact
+	// rescue cast reach the task callback without dropping captive invulnerability.
+	const bool bonfire_rescue_cast = [&]() {
+		if (spell_id != 17824 || isproc || !IsClient() || !spelltar->IsNPC() ||
+		    casting_spell_id != spell_id || casting_spell_slot != CastingSlot::Item ||
+		    casting_spell_targetid != spelltar->GetID() || !zone || zone->GetZoneID() != 487 ||
+		    zone->GetInstanceVersion() != 1 || !zone->GetInstanceID() ||
+		    spelltar->GetHP() <= 0 || DistanceSquared(m_Position, spelltar->GetPosition()) > 45 * 45) {
+			return false;
+		}
+
+		const auto npc_type = spelltar->GetNPCTypeID();
+		if (npc_type < 304129135 || npc_type > 304129137 ||
+		    spelltar->CastToNPC()->GetSpawnPointID() != 304129163 + (npc_type - 304129135)) {
+			return false;
+		}
+
+		const auto &spell = spells[spell_id];
+		if (spell.good_effect != BENEFICIAL_EFFECT || spell.target_type != ST_Target ||
+		    spell.pcnpc_only_flag != PCNPCOnlyFlagType::NPC || spell.buff_duration != 0 ||
+		    spell.effect_id[0] != SE_CurrentHP || spell.base_value[0] != 10) {
+			return false;
+		}
+		for (int effect = 1; effect < EFFECT_COUNT; ++effect) {
+			if (spell.effect_id[effect] != SE_Blank) {
+				return false;
+			}
+		}
+
+		constexpr int activities[] = {3, 6, 11};
+		auto *client = CastToClient();
+		const auto *wand = client->GetInv().GetItem(casting_spell_inventory_slot);
+		auto *mission = zone->GetDynamicZone();
+		return wand && wand->GetID() == 111901 && wand->GetItem() &&
+		    wand->GetItem()->Click.Effect == spell_id && client->GetSharedTaskId() > 0 &&
+		    client->IsTaskActivityActive(920174, activities[npc_type - 304129135]) &&
+		    mission && mission->GetType() == DynamicZoneType::Mission && mission->IsValid() &&
+		    !mission->IsExpired() && mission->GetInstanceID() == zone->GetInstanceID() &&
+		    mission->HasMember(client->CharacterID()) && mission->HasDatabaseMember(client->CharacterID());
+	}();
+
 	// invuln mobs can't be affected by any spells, good or bad, except if caster is casting a spell with 'cast_not_standing' on self.
 	if (
-		(spelltar->GetInvul() && !spelltar->DivineAura()) ||
+		(spelltar->GetInvul() && !spelltar->DivineAura() && !bonfire_rescue_cast) ||
 		(spelltar != this && spelltar->DivineAura()) ||
 		(spelltar == this && spelltar->DivineAura() && !IsCastNotStandingSpell(spell_id))
 	) {
@@ -4750,6 +4792,9 @@ bool Mob::SpellOnTarget(
 				// not general buffs. Keep every native cast/target check and exempt only
 				// this beneficial-to-NPC permission decision for the exact quest context.
 				const bool quest_item_target_allowed = [&]() {
+					if (bonfire_rescue_cast) {
+						return true;
+					}
 					if ((spell_id != 33562 && spell_id != 33564 && spell_id != 9255 && spell_id != 9181) ||
 						isproc || casting_spell_id != spell_id || !IsClient() ||
 						(casting_spell_slot != CastingSlot::Item && casting_spell_slot != CastingSlot::PotionBelt)) {

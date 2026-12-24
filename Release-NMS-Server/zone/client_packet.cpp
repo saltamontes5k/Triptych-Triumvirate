@@ -19,6 +19,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 #include "vergalid_mission_lua.h"
 #include "fire_run_terminal_scene.h"
 #include "fire_run_action_scene.h"
+#include "fungal_item_operation_source.h"
 #include "fire_native_item_custody.h"
 #include "../common/eqemu_logsys.h"
 #include "../common/opcodemgr.h"
@@ -16692,6 +16693,7 @@ void Client::Handle_OP_TradeAcceptClick(const EQApplicationPacket *app)
 {
 	Mob* with = trade ? trade->With() : nullptr;
 	if (DodhBrovilGate::HandleTradeAccept(*this, with)) return;
+	if(with&&with->IsNPC()&&FungalItemSource::NativeEvents::OriginalTrade(*this,*with->CastToNPC()))return;
 	if(with&&with->IsNPC()&&FireRunActionSource::NativeRunTerminalSource::HandleOriginalAccept(*this,*with->CastToNPC()))return;
 	trade->state = TradeAccepted;
 

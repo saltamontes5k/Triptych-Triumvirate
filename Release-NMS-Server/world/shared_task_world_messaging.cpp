@@ -16,6 +16,7 @@
 #include "../common/underfoot_progression.h"
 #include "../common/rulesys.h"
 #include "../common/fire_shared_correlation.h"
+#include "fungal_item_world_source.h"
 #include "../common/fire_shared_activity_origin.h"
 
 #include <cstring>
@@ -30,8 +31,8 @@ void SharedTaskWorldMessaging::HandleZoneMessage(ServerPacket *pack, ZoneServer 
 			if (pack->size >= sizeof(ServerSharedTaskRequest_Struct)) {
 				ServerSharedTaskRequest_Struct request{};
 				std::memcpy(&request, pack->pBuffer, sizeof(request));
-				const auto *mission = UnderfootProgression::Find(request.requested_task_id);
-				if (mission && RuleB(Underfoot, EnableTier8Progression)) {
+				const auto *mission = UnderfootProgression::RequestRequiringProof(request.requested_task_id);
+				if (mission) {
 					if (pack->size != sizeof(request) + sizeof(UnderfootProgression::RequestProof)) {
 						break;
 					}
@@ -112,8 +113,10 @@ void SharedTaskWorldMessaging::HandleZoneMessage(ServerPacket *pack, ZoneServer 
 		case ServerOP_SharedTaskUpdate: {
 			if(pack->size<sizeof(ServerSharedTaskActivityUpdate_Struct)) break;
 			auto *r = (ServerSharedTaskActivityUpdate_Struct *) pack->pBuffer;
+			FungalItemWorldSource::PacketScope fungal_packet(*pack);
 			uint64_t original_run=0;
-			if(!FireSharedActivityOrigin::Read(pack->pBuffer,pack->size,r->task_id,original_run)) break;
+			if(!FungalItemWire::Correlated(r->task_id,r->activity_id)&&
+			 !FireSharedActivityOrigin::Read(pack->pBuffer,pack->size,r->task_id,original_run)) break;
 			if(r->task_id==FireSharedActivityOrigin::Task) {
 				auto* actual=SharedTaskManager::Instance()->FindSharedTaskByTaskIdAndCharacterId(r->task_id,r->source_character_id);
 				if(!actual || static_cast<uint64_t>(actual->GetDbSharedTask().id)!=original_run) break;

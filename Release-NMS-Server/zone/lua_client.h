@@ -396,6 +396,8 @@ public:
 	int GetSodGroupThemeState(int theme);
 	int GetSodJourneymanTierState(int tier);
 	int GetUnderfootTier67Mask();
+	int GetUnderfootTier8Mask();
+	bool CanEnterUnderfootPublicZone(uint32 zone_id);
 	bool HasCompletedAchievement(uint32 achievement_id);
 	int GetAchievementStatus(uint32 achievement_id);
 	int64 GetAchievementProgress(

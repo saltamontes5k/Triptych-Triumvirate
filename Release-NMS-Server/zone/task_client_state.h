@@ -1,6 +1,7 @@
 #ifndef EQEMU_TASK_CLIENT_STATE_H
 #define EQEMU_TASK_CLIENT_STATE_H
 
+#include "fungal_item_operation_source.h"
 #include "tasks.h"
 #include "reward_selection.h"
 #include "../common/types.h"
@@ -116,6 +117,7 @@ public:
 	bool HasActiveSharedTask();
 
 private:
+ friend class FungalItemSource::NativeEvents;
  friend class FirePersonalOccurrenceSource::NativeItemCustody;
  friend class FirePersonalOccurrenceSource::PublishedNativeUseSink;
  friend class FirePersonalOccurrenceSource::PreparedConstructPlan;

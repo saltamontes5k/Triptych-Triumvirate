@@ -11,6 +11,7 @@ SET(world_sources
     ../common/data_bucket.cpp
     dynamic_zone.cpp
     fabled_season.cpp
+    fungal_native_world_custody.cpp
     dynamic_zone_manager.cpp
     eql_config.cpp
     eqemu_api_world_data_service.cpp

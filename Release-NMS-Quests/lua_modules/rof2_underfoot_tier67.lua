@@ -179,13 +179,47 @@ function M.timer(e,slot)
     eq.stop_timer(timer,npc)
 end
 
+local tier8_guidance = {
+    {"The Silent Schism", "Dvalger Quickwrench"},
+    {"The Fungal Bloom", "Adeena"},
+    {"Bonfire of the Adherents", "Gweddon Tinkertasker"},
+    {"Fire in the Hole", "Gotonur"},
+}
+
 local function gatekeeper(e)
     local c,npc=e.other,e.self
     if not public(480) or not c or not c.valid or
         npc:GetNPCTypeID()~=480002 or npc:GetSpawnPointID()~=131031 or not close(c,npc,45) then return end
     local phrase = words(e)
     if phrase=="hail" then
-        npc:Say("Say " .. eq.say_link("enter") .. " to check your group progression.")
+        npc:Say("Say " .. eq.say_link("enter") .. " to check your group progression, or "
+            .. eq.say_link("volska") .. " for Volska's Husk, or " .. eq.say_link("convorteum") .. " for the Convorteum.")
+        return
+    end
+    if phrase=="convorteum" then
+        if c:CanEnterUnderfootPublicZone(491) then
+            npc:Say("Use the southern disc in Volska's Husk to enter the Convorteum.")
+        else
+            npc:Say("Earn passage to Volska's Husk, then join a winning Hatchlings mission. Speak with Gihbra Artinguard to learn how to request it.")
+        end
+        return
+    end
+    if phrase=="volska" then
+        local prior, current = c:GetUnderfootTier67Mask(), c:GetUnderfootTier8Mask()
+        if prior < 0 or current < 0 then
+            npc:Say("I cannot verify your mission record right now.")
+        elseif prior ~= 63 then
+            npc:Say("First earn passage into the four Tier 8 zones. Say " .. eq.say_link("enter") .. " for help.")
+        elseif current == 15 then
+            npc:Say("Use the disc in Arthicrex to travel to Volska's Husk.")
+        else
+            for i, mission in ipairs(tier8_guidance) do
+                if math.floor(current / 2^(i-1)) % 2 == 0 then
+                    npc:Say("Your next missing victory is " .. mission[1] .. ". Speak with " .. mission[2] .. ".")
+                    break
+                end
+            end
+        end
         return
     end
     if phrase~="enter" then return end
@@ -200,9 +234,7 @@ local function gatekeeper(e)
             end
         end
     else
-        -- Tier 8/9 group trials are not ported (docs/underfoot-tier89-gap.md); say
-        -- so instead of implying the higher-tier missions exist.
-        npc:Say("The ways are open. The doors here lead to Kernagir and Brell's Temple; the pads in Pellucid and Arthicrex lead to the Fungal Forest and Lichen Creep. Their four trials are not restored.")
+        npc:Say("The ways are open. Use the doors here for Kernagir and Brell's Temple, or the pads in Pellucid and Arthicrex.")
     end
 end
 
@@ -218,6 +250,10 @@ function M.door(e)
         if public(route.origin) and door:GetDoorID()==route.door and door:GetDoorName()==route.label
             and door:GetOpenType()==route.kind and math.abs(door:GetX()-route.x)<0.1
             and math.abs(door:GetY()-route.y)<0.1 and math.abs(door:GetZ()-route.z)<0.1 then
+            if route.require_volska_access and not c:CanEnterUnderfootPublicZone(route.destination) then
+                c:Message(13,"Earn all four Tier 8 group victories before entering Volska's Husk.")
+                return 1
+            end
             if route.gated and c:GetUnderfootTier67Mask()~=63 then
                 c:Message(13,"You need all six group victories. Ask the Gatekeeper to enter.")
                 return 1

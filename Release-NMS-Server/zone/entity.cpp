@@ -15,6 +15,7 @@
 	along with this program; if not, write to the Free Software
 	Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 */
+#include "fungal_item_operation_source.h"
 #include "../common/data_verification.h"
 #include "../common/global_define.h"
 #include <stdio.h>
@@ -592,6 +593,7 @@ void EntityList::MobProcess()
 	}
 	FirePersonalOccurrenceSource::OriginalConstructDeathQueue::Drain();
 	FirePersonalOccurrenceSource::OriginalGotonurSayQueue::Drain();
+	FungalItemSource::NativeEvents::Drain();
 	FireRunActionSource::NativeRunHelperSource::DrainCompletions();
 	FireRunActionSource::NativeRunTerminalSource::DrainCompletions();
 }

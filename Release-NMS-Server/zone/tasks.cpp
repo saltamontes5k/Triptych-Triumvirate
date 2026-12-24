@@ -1,4 +1,5 @@
 #include "../common/global_define.h"
+#include "fungal_item_operation_source.h"
 #include "../common/misc_functions.h"
 #include "../common/rulesys.h"
 #include "../common/strings.h"
@@ -31,6 +32,7 @@ void Client::LoadClientTaskState()
 		}
 		else {
             // Existing accepted occurrence ONLY, before any reload reward callbacks.
+            FungalItemSource::NativeEvents::ReloadAccepted(*this);
             FirePersonalOccurrenceSource::NativeItemCustody::ReloadAccepted(*this);
 			task_state->RetryCompletedSelectableRewards(this, true);
 			TaskManager::Instance()->SendActiveTasksToClient(this);

@@ -19,6 +19,7 @@
 #define NPC_H
 
 #include "../common/rulesys.h"
+#include "fungal_item_operation_source.h"
 
 #include "mob.h"
 #include "fabled.h"
@@ -704,6 +705,10 @@ public:
 		// the server had no idea who anything belonged to, and the items were handed to the loot
 		// system, which gave every eligible looter a COPY of all of them.
 		uint32           handed_in_by       = 0;
+		// Quantity as handed in and how much native task delivery consumed from the
+		// original trade instance (a clone does not retain its delivery tag).
+		uint32           original_count     = 0;
+		uint32           task_delivered_count = 0;
 	};
 
 	struct HandinMoney {
@@ -714,7 +719,7 @@ public:
 	};
 
 	struct Handin {
-		std::vector<HandinEntry> original_items = {}; // this is what the player originally handed in, never modified
+		std::vector<HandinEntry> original_items = {}; // owns cloned items; active entries are aliases
 		std::vector<HandinEntry> items          = {}; // items can be removed from this set as successful handins are made
 		HandinMoney              original_money = {}; // this is what the player originally handed in, never modified
 		HandinMoney              money          = {}; // money can be removed from this set as successful handins are made
@@ -790,6 +795,8 @@ protected:
  friend class FirePersonalOccurrenceSource::OriginalConstructDeathQueue;
  friend class FirePersonalOccurrenceSource::OriginalConstructNativeDeath;
  std::shared_ptr<FirePersonalOccurrenceSource::OriginalConstructAttempt> m_fire_original_construct;
+ friend class FungalItemSource::NativeEvents;
+ std::shared_ptr<FungalItemSource::Lifetime> m_fungal_source_life;
  friend class FirePersonalOccurrenceSource::OriginalGotonurSayQueue;
  friend class FireRunActionSource::RunUseWitness;
  friend class FireRunActionSource::NativeRunTerminalSource;
@@ -974,6 +981,8 @@ public:
 	int m_pet_power;
 
 private:
+	void ReconcileHandinTaskDeliveries();
+
 	uint32              m_loottable_id;
 	bool                m_skip_global_loot;
 	bool                m_skip_auto_scale;

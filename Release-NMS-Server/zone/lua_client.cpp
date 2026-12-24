@@ -1729,6 +1729,16 @@ int Lua_Client::GetUnderfootTier67Mask() {
 	return self->GetUnderfootTier67Mask();
 }
 
+int Lua_Client::GetUnderfootTier8Mask() {
+	Lua_Safe_Call_Int();
+	return self->GetUnderfootTier8Mask();
+}
+
+bool Lua_Client::CanEnterUnderfootPublicZone(uint32 zone_id) {
+	Lua_Safe_Call_Bool();
+	return self->CanEnterUnderfootPublicZone(zone_id);
+}
+
 bool Lua_Client::HasCompletedAchievement(uint32 achievement_id)
 {
 	Lua_Safe_Call_Bool();
@@ -4772,6 +4782,8 @@ luabind::scope lua_register_client() {
 	.def("GetSodGroupThemeState", &Lua_Client::GetSodGroupThemeState)
 	.def("GetSodJourneymanTierState", &Lua_Client::GetSodJourneymanTierState)
 	.def("GetUnderfootTier67Mask", &Lua_Client::GetUnderfootTier67Mask)
+	.def("GetUnderfootTier8Mask", &Lua_Client::GetUnderfootTier8Mask)
+	.def("CanEnterUnderfootPublicZone", &Lua_Client::CanEnterUnderfootPublicZone)
 	.def("IsTaskCompleted", (bool(Lua_Client::*)(int))&Lua_Client::IsTaskCompleted)
 	.def("KeyRingAdd", (bool(Lua_Client::*)(uint32))&Lua_Client::KeyRingAdd)
 	.def("KeyRingCheck", (bool(Lua_Client::*)(uint32))&Lua_Client::KeyRingCheck)

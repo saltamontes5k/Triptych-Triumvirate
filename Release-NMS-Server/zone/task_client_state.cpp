@@ -28,6 +28,8 @@
 #include "fire_shared_successor_native.h"
 #include "../common/fire_shared_activity_origin.h"
 #include "task_shared_reward_identity.h"
+#include "../common/fungal_item_operation_wire.h"
+#include "fungal_item_operation_source.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -1238,6 +1240,8 @@ int ClientTaskState::IncrementDoneCount(
 	if (info == nullptr) {
 		return 0;
 	}
+	if(!FungalItemSource::NativeEvents::AllowPersonalProgress(client,info->task_id,activity_id))return 0;
+	if(!client->m_shared_task_update&&FungalItemWire::Correlated(info->task_id,activity_id))return 0;
 	auto* const fire_construct_death_update = FirePersonalOccurrenceSource::ClaimOriginalConstructDeathUpdate(
 		client, task_data->type, *info, activity_id, count
 	);
@@ -1444,6 +1448,7 @@ int ClientTaskState::IncrementDoneCount(
 	}
 
 	const bool fire_original_completion_saved = TaskManager::Instance()->SaveClientState(client, this);
+	FungalItemSource::NativeEvents::ActualPersonalSave(client,info->task_id,activity_id,fire_original_completion_saved);
 	FirePersonalOccurrenceSource::ObserveOriginalConstructDeathSave(
 		fire_construct_death_update, database, client, task_data->type, *info, fire_original_completion_saved
 	);
@@ -1673,6 +1678,13 @@ bool ClientTaskState::RewardTask(
 			if (item_id > 0) {
 				std::unique_ptr<EQ::ItemInstance> inst(database.CreateItem(item_id, charges));
 				if (inst && inst->GetItem()) {
+					if (ti->type == TaskType::Shared &&
+					    (client_task.task_id == 920166 ||
+					     (client_task.task_id >= 920275 && client_task.task_id <= 920278)) &&
+					    (!(inst->GetItem()->Classes & GetPlayerClassBit(c->GetBaseClass())) ||
+					     c->CheckLoreConflict(inst->GetItem()))) {
+						continue;
+					}
 					c->CheckItemDiscoverability(item_id);
 					bool stacked = c->TryStacking(inst.get());
 					if (!stacked) {
@@ -3299,6 +3311,7 @@ void ClientTaskState::AcceptNewTask(
 	bool enforce_level_requirement
 )
 {
+	uint64_t fungal_actual_reserved_occurrence=0;
 	auto* const fire_acceptance = ClaimFirePersonalAcceptance(client, task_id, npc_entity_id);
 	if (task_id < 0) {
 		client->Message(Chat::Red, "Task system not functioning, or task_id %i out of range.", task_id);
@@ -3350,7 +3363,7 @@ void ClientTaskState::AcceptNewTask(
 			return;
 		}
 	}
-	if (RuleB(Underfoot, EnableTier8Progression) && UnderfootProgression::Find(task_id) &&
+	if (UnderfootProgression::RequestRequiringProof(task_id) &&
 		!client->m_requesting_shared_task &&
 		!client->CanRequestUnderfootMission(task_id, entity_list.GetNPCByID(npc_entity_id))) {
 		return;
@@ -3421,9 +3434,9 @@ void ClientTaskState::AcceptNewTask(
 		request.requested_character_id = client->CharacterID();
 		request.requested_task_id      = task_id;
 		request.requested_npc_entity_id = static_cast<uint32_t>(npc_entity_id);
-		// Underfoot Tier 6/7 missions carry a native request proof the Zone builds
+		// Proof-gated Underfoot missions carry a native request proof the Zone builds
 		// from its own zone, instance and giver state; World revalidates it.
-		if (RuleB(Underfoot, EnableTier8Progression) && UnderfootProgression::Find(task_id)) {
+		if (UnderfootProgression::RequestRequiringProof(task_id)) {
 			const auto *giver = entity_list.GetNPCByID(npc_entity_id);
 			if (npc_entity_id <= 0 || !client->CanRequestUnderfootMission(task_id, giver)) {
 				return;
@@ -3618,6 +3631,7 @@ void ClientTaskState::AcceptNewTask(
 			);
 			return;
 		}
+		if(task_id==920141&&task->type==TaskType::Quest)fungal_actual_reserved_occurrence=*occurrence_id;
 		if(task->type==TaskType::Shared) FirePersonalOccurrenceSource::SharedSuccessorNative::ObserveReservation(
 			*client,task_id,reward_accepted_time,*occurrence_id);
 		if (fire_acceptance && task->type == TaskType::Quest) {
@@ -3680,6 +3694,7 @@ void ClientTaskState::AcceptNewTask(
 	client->MessageString(Chat::DefaultText, YOU_ASSIGNED_TASK, task->title.c_str());
 
 	const bool acceptance_saved = TaskManager::Instance()->SaveClientState(client, this);
+	FungalItemSource::NativeEvents::Accepted(*client,fungal_actual_reserved_occurrence,acceptance_saved,*active_slot);
 	RecordFirePersonalAcceptanceBeforeCallbacks(
 		fire_acceptance, client, task->type, *active_slot, acceptance_saved
 	);
@@ -4024,7 +4039,7 @@ bool ClientTaskState::CanAcceptNewTask(Client* client, int task_id, int npc_enti
 	if (SodProgression::RequiresActivationGate(task_id) &&
 		(!giver->IsNPC() || !client->CanRequestSodTask(task_id, giver->GetNPCTypeID()))) return false;
 
-	if (RuleB(Underfoot, EnableTier8Progression) && UnderfootProgression::Find(task_id) &&
+	if (UnderfootProgression::RequestRequiringProof(task_id) &&
 		(!giver->IsNPC() || !client->CanRequestUnderfootMission(task_id, giver->CastToNPC()))) return false;
 
 	auto dist = giver->CalculateDistance(client->GetX(), client->GetY(), client->GetZ());

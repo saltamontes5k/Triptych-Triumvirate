@@ -1215,6 +1215,7 @@ RULE_CATEGORY_END()
 
 RULE_CATEGORY(Underfoot)
 RULE_BOOL(Underfoot, EnableTier8Progression, false, "Restore Underfoot Tier 8 access from six earned group mission victories")
+RULE_BOOL(Underfoot, EnableTier9Progression, false, "Apply earned Underfoot Tier 9 and private Arena entry requirements")
 RULE_CATEGORY_END()
 
 RULE_CATEGORY(SodProgression)

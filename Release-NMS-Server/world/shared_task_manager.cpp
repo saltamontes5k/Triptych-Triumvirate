@@ -23,6 +23,7 @@
 #include "../common/shared_task_completion.h"
 #include "../common/fire_shared_correlation.h"
 #include "../common/fire_shared_activity_origin.h"
+#include "fungal_item_world_source.h"
 #include <algorithm>
 #include <ctime>
 #include <optional>
@@ -115,8 +116,7 @@ void SharedTaskManager::AttemptSharedTaskCreation(
 	// shared task validation
 	// todo: this should be online group/raid members only (avoid queries)
 	auto request = SharedTask::GetRequestCharacters(*m_database, requested_character_id);
-	if (const auto *mission = UnderfootProgression::Find(requested_task_id);
-		mission && RuleB(Underfoot, EnableTier8Progression)) {
+	if (const auto *mission = UnderfootProgression::RequestRequiringProof(requested_task_id)) {
 		const auto *leader = ClientList::Instance()->FindCLEByCharacterID(requested_character_id);
 		const auto &templates = dynamic_zone_manager.GetTemplates();
 		const auto tpl = templates.find(mission->task);
@@ -132,6 +132,13 @@ void SharedTaskManager::AttemptSharedTaskCreation(
 			request.members.size() < 1 || request.members.size() > 6 ||
 			tpl == templates.end() || tpl->second.zone_id != mission->zone ||
 			tpl->second.zone_version != mission->version ||
+			(UnderfootProgression::Tier8(mission->zone) && RuleB(Underfoot, EnableTier8Progression) &&
+			 UnderfootProgression::Mask(*m_database, requested_character_id) != UnderfootProgression::Complete) ||
+			(mission->task == UnderfootProgression::KillTheHatchlings &&
+			 ((RuleB(Underfoot, EnableTier8Progression) &&
+			   UnderfootProgression::Mask(*m_database, requested_character_id) != UnderfootProgression::Complete) ||
+			  (RuleB(Underfoot, EnableTier9Progression) &&
+			   UnderfootProgression::Tier8Mask(*m_database, requested_character_id) != UnderfootProgression::CompleteTier8))) ||
 			!UnderfootProgression::MayRequest(*m_database, requested_character_id, *mission)) {
 			return;
 		}
@@ -642,6 +649,10 @@ void SharedTaskManager::SharedTaskActivityUpdate(
 )
 {
 	auto shared_task = FindSharedTaskByTaskIdAndCharacterId(task_id, source_character_id);
+	if(shared_task&&!FungalInventory::WorldHold::Allows(shared_task->GetDbSharedTask().id))return;
+	FungalItemWorldSource::NativeStage fungal_stage(*m_database,shared_task,source_character_id,task_id,activity_id,done_count);
+	std::vector<SharedTaskActivityStateEntry> fungal_before;
+	if(fungal_stage.Selected()){if(!fungal_stage.Ready())return;fungal_before=shared_task->m_shared_task_activity_state;}
 	if (shared_task) {
 		LogTasksDetail(
 			"shared_task_id [{}] character_id [{}] task_id [{}] activity_id [{}] done_count [{}]",
@@ -696,6 +707,8 @@ void SharedTaskManager::SharedTaskActivityUpdate(
 						shared_task->GetDbSharedTask().id,
 						shared_task->m_shared_task_activity_state
 					);
+					if(fungal_stage.Selected()&&!fungal_stage.Committed()){
+						shared_task->m_shared_task_activity_state=std::move(fungal_before);return;}
 
 					shared_task->SetSharedTaskActivityState(shared_task->m_shared_task_activity_state);
 
@@ -708,12 +721,16 @@ void SharedTaskManager::SharedTaskActivityUpdate(
 					for (auto &m: shared_task->GetMembers()) {
 
 						// confirm task update to client(s)
+						const bool fungal=FungalItemWire::Correlated(shared_task->GetTaskData().id,activity_id);
+						FungalItemWire::Trailer fungal_ack;
+						if(fungal&&!FungalItemWorldSource::NativeStage::StampActualAck(shared_task->GetDbSharedTask().id,activity_id,fungal_ack))return;
 						const bool fire_activity = task_id == FireSharedActivityOrigin::Task;
 						const uint64_t fire_original_run = shared_task->GetDbSharedTask().id;
 						if(fire_activity && !fire_original_run) return;
 						auto p = std::make_unique<ServerPacket>(
 							ServerOP_SharedTaskUpdate,
-							sizeof(ServerSharedTaskActivityUpdate_Struct) + (fire_activity ? sizeof(FireSharedActivityOrigin::Trailer) : 0)
+							sizeof(ServerSharedTaskActivityUpdate_Struct) + (fire_activity ? sizeof(FireSharedActivityOrigin::Trailer) : 0) +
+							 (fungal ? sizeof(FungalItemWire::Trailer) : 0)
 						);
 
 						auto d = reinterpret_cast<ServerSharedTaskActivityUpdate_Struct *>(p->pBuffer);
@@ -723,6 +740,7 @@ void SharedTaskManager::SharedTaskActivityUpdate(
 						d->done_count          = done_count;
 						d->ignore_quest_update = ignore_quest_update;
 						if(fire_activity) FireSharedActivityOrigin::Write(p->pBuffer,fire_original_run);
+						if(fungal)FungalItemWire::Write(p->pBuffer,sizeof(ServerSharedTaskActivityUpdate_Struct),fungal_ack);
 
 						// get requested character zone server
 						ClientListEntry *c = ClientList::Instance()->FindCLEByCharacterID(m.character_id);
@@ -803,6 +821,8 @@ void SharedTaskManager::SaveSharedTaskActivityState(
 		shared_task_db_activities.emplace_back(e);
 	}
 
+	if(FungalItemWorldSource::NativeStage::SelectedSave(shared_task_id)){
+	 FungalItemWorldSource::NativeStage::CommitActualSave(*m_database,shared_task_id,shared_task_db_activities);return;}
 	SharedTaskActivityStateRepository::DeleteWhere(*m_database, fmt::format("shared_task_id = {}", shared_task_id));
 	SharedTaskActivityStateRepository::InsertMany(*m_database, shared_task_db_activities);
 }
@@ -1545,10 +1565,11 @@ bool SharedTaskManager::CanRequestSharedTask(uint32_t task_id, const SharedTaskR
 	bool is_gm     = (requester && requester->GetGM());
 
 	// check if party member count is below the minimum
-	// EQS low-population fork: the Underfoot Tier 6/7 missions are solo-requestable even
-	// if a stale world task cache still carries the stock 3-player minimum.
+	// EQS low-population fork: the proof-gated Underfoot missions (Tier 6/7, Tier 8
+	// requests, Kill the Hatchlings and Fire) are solo-requestable even if a stale
+	// world task cache still carries the stock 3-player minimum.
 	if (!is_gm && task.min_players > 0 && request.members.size() < task.min_players &&
-		!UnderfootProgression::Find(task_id)) {
+		!UnderfootProgression::IsProofMission(task_id)) {
 		ClientList::Instance()->SendCharacterMessageID(request.leader_id, Chat::Red, TaskStr::MIN_PLAYERS);
 		return false;
 	}
@@ -1767,12 +1788,19 @@ void SharedTaskManager::RecordSharedTaskCompletion(SharedTask *s)
 	// shared task
 	auto& t  = s->GetDbSharedTask();
 
-	// Underfoot Tier 6/7 missions archive the native completion together with the
-	// World-side physical attendance witness the Tier 8 gate reads. The witness is
-	// rebuilt only on the first committed completion; a replay rebuilds the ordinary
-	// archive without inventing attendance.
-	if (const auto *mission = UnderfootProgression::Find(t.task_id);
-		mission && RuleB(Underfoot, EnableTier8Progression)) {
+	// Underfoot missions archive the native completion together with the World-side
+	// physical attendance witness the next gate reads. The witness is rebuilt only
+	// on the first committed completion; a replay rebuilds the ordinary archive
+	// without inventing attendance.
+	const auto *tier67_mission = UnderfootProgression::FindTier67(t.task_id);
+	const auto *tier8_mission = UnderfootProgression::FindTier8Victory(t.task_id);
+	const bool tier8 = tier8_mission && RuleB(Underfoot, EnableTier9Progression);
+	const bool hatchlings = t.task_id == UnderfootProgression::KillTheHatchlings;
+	if (hatchlings || tier8 || (tier67_mission && RuleB(Underfoot, EnableTier8Progression))) {
+		const auto victory = hatchlings ? UnderfootProgression::HatchlingsVictory :
+			tier8 ? *tier8_mission : UnderfootProgression::Victory{
+			tier67_mission->task, tier67_mission->zone, tier67_mission->version, tier67_mission->title
+		};
 		SharedTaskCompletion::Header header{static_cast<uint64_t>(t.id), static_cast<uint32_t>(t.task_id),
 			t.accepted_time, t.expire_time, t.completion_time};
 		std::vector<SharedTaskCompletion::Member> members;
@@ -1805,16 +1833,18 @@ void SharedTaskManager::RecordSharedTaskCompletion(SharedTask *s)
 		}
 		const auto *dz = DynamicZone::FindDynamicZoneByID(s->dynamic_zone_ids.front());
 		if (!dz || !dz->IsValid() || dz->IsExpired() || dz->GetType() != DynamicZoneType::Mission ||
-			dz->GetZoneID() != mission->zone || dz->GetZoneVersion() != mission->version ||
-			dz->GetName() != mission->title) {
+			dz->GetZoneID() != victory.zone || dz->GetZoneVersion() != victory.version ||
+			dz->GetName() != victory.title) {
 			LogError("Unable to verify shared task [{}] mission dynamic zone", t.id);
 			return;
 		}
-		SharedTaskCompletion::UnderfootAttendance attendance{dz->GetInstanceID(), {}};
+		const auto tier = hatchlings ? SharedTaskCompletion::UnderfootTier::Hatchlings :
+			tier8 ? SharedTaskCompletion::UnderfootTier::Tier8 : SharedTaskCompletion::UnderfootTier::Tier67;
+		SharedTaskCompletion::UnderfootAttendance attendance{dz->GetInstanceID(), {}, tier};
 		for (const auto &member : members) {
 			const auto *client = ClientList::Instance()->FindCLEByCharacterID(member.character_id);
 			if (client && client->GetOnline() == CLE_Status::InZone && client->Server() &&
-				client->Server()->GetZoneID() == mission->zone &&
+				client->Server()->GetZoneID() == victory.zone &&
 				client->Server()->GetInstanceID() == attendance.instance_id &&
 				dz->HasMember(member.character_id)) {
 				attendance.characters.push_back(member.character_id);
@@ -1825,7 +1855,6 @@ void SharedTaskManager::RecordSharedTaskCompletion(SharedTask *s)
 		}
 		return;
 	}
-
 	auto ct = CompletedSharedTasksRepository::NewEntity();
 
 	ct.id              = t.id;
@@ -2103,3 +2132,5 @@ void SharedTaskManager::Process()
 		DeleteSharedTask(shared_task_id);
 	}
 }
+
+#include "fungal_item_world_source_impl.inc"

@@ -67,6 +67,7 @@ extern volatile bool RunLoops;
 #include "fire_construct_death_receipt.h"
 #include "fire_initial_admission.h"
 #include "fire_gotonur_say_queue.h"
+#include "fungal_item_operation_source.h"
 #include "inventory_session_owner.h"
 #include "dynamic_zone.h"
 #include "expedition_request.h"
@@ -779,6 +780,7 @@ std::shared_ptr<Housing::InventorySessions::ZoneReservation> Client::InventorySe
 }
 
 Client::~Client() {
+ FungalItemSource::NativeEvents::Revoke(*this);
  if(m_fire_gotonur_say_lifetime) m_fire_gotonur_say_lifetime->active_=false;
 	entity_list.RemoveMobFromCloseLists(this);
 	m_close_mobs.clear();
@@ -2668,6 +2670,7 @@ void Client::ChannelMessageReceived(uint8 chan_num, uint8 language, uint8 lang_s
 			sender = GetPet();
 		}
 
+		if(sender==this) FungalItemSource::NativeEvents::CaptureSay(*this,message);
 		if(sender==this) FirePersonalOccurrenceSource::OriginalGotonurSayQueue::CaptureActual(*this,message);
 		if (!is_silent) {
 			entity_list.ChannelMessage(sender, chan_num, language, lang_skill, message);
@@ -17868,3 +17871,5 @@ bool NativeRunTerminalSource::AuthorizeActualCorpse(Client& c,Corpse& corpse) {
   TerminalMemberStillActual(c,p->chest->original.mission,p->chest->members);
 }
 } // namespace FireRunActionSource
+
+#include "fungal_item_source_impl.inc"

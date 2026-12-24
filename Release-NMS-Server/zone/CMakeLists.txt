@@ -49,6 +49,7 @@ SET(zone_sources
     expedition_request.cpp
     fastmath.cpp
     fire_native_item_custody.cpp
+fungal_native_inventory_custody.cpp
     fellowship_campfire.cpp
     fellowship_campsite_bonuses.cpp
     fellowship_campsite_materials.cpp

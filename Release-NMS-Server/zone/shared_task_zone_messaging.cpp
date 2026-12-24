@@ -3,6 +3,8 @@
 #include "../common/servertalk.h"
 #include "../common/shared_tasks.h"
 #include "../common/shared_task_admission.h"
+#include "../common/fungal_item_operation_wire.h"
+#include "fungal_item_operation_source.h"
 #include "client.h"
 #include "fire_shared_successor_native.h"
 #include "../common/fire_shared_activity_origin.h"
@@ -189,7 +191,8 @@ void SharedTaskZoneMessaging::HandleWorldMessage(ServerPacket *pack)
 			if(pack->size<sizeof(ServerSharedTaskActivityUpdate_Struct)) break;
 			auto p = reinterpret_cast<ServerSharedTaskActivityUpdate_Struct *>(pack->pBuffer);
 			uint64_t original_run=0;
-			if(!FireSharedActivityOrigin::Read(pack->pBuffer,pack->size,p->task_id,original_run)) break;
+			if(!FungalItemWire::Correlated(p->task_id,p->activity_id)&&
+			 !FireSharedActivityOrigin::Read(pack->pBuffer,pack->size,p->task_id,original_run)) break;
 			auto c = entity_list.GetClientByCharID(p->source_character_id);
 			if (c) {
 				LogTasks("[ServerOP_SharedTaskUpdate] We're back in zone and I found [{}]", c->GetCleanName());
@@ -202,6 +205,7 @@ void SharedTaskZoneMessaging::HandleWorldMessage(ServerPacket *pack)
 					if(!actual || actual->id!=original_run || actual->accepted_time!=
 					 static_cast<uint32_t>(state->GetActiveSharedTask().accepted_time)) break;
 				}
+				if(!FungalItemSource::NativeEvents::AcceptWorldEcho(*c,pack->pBuffer,pack->size,p->task_id,p->activity_id,p->done_count))break;
 				c->m_shared_task_update = true;
 				c->GetTaskState()->SharedTaskIncrementDoneCount(
 					c,

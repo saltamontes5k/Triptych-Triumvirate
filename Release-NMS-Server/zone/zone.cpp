@@ -1,3 +1,4 @@
+#include "fungal_item_operation_source.h"
 #include "fellowship_campfire.h"
 #include "guild_banner_visual.h"
 #include "fire_run_terminal_scene.h"
@@ -1158,6 +1159,7 @@ Zone::~Zone() {
 	FirePersonalOccurrenceSource::OriginalConstructDeathQueue::Discard();
 	FireRunActionSource::NativeRunHelperSource::DiscardCompletions();
 	FireRunActionSource::NativeRunTerminalSource::DiscardCompletions();
+	FungalItemSource::NativeEvents::Discard();
 	FirePersonalOccurrenceSource::OriginalGotonurSayQueue::Discard();
 	ClearFellowshipCampfires();
 	ClearGuildBanners();

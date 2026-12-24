@@ -80,6 +80,8 @@ protected:
 	std::list<EQ::ItemInstance*> m_list;
 };
 
+namespace FungalInventory { class NativeCustody; }
+
 // ########################################
 // Class: EQ::InventoryProfile
 //	Character inventory
@@ -89,6 +91,7 @@ namespace EQ
 	{
 		friend class ItemInstance;
 		friend class FirePersonalOccurrenceSource::NativeItemCustody;
+		friend class FungalInventory::NativeCustody;
 	public:
 		///////////////////////////////
 		// Public Methods

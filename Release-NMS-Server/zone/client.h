@@ -19,6 +19,7 @@
 #define CLIENT_H
 
 #include <cstdint>
+#include "fungal_item_operation_source.h"
 
 #define MAXPETS 2
 
@@ -1961,6 +1962,8 @@ public:
 	bool CanEnterSodProgressionZone(uint32 destination, int version, uint32 instance, bool preflight);
 	bool CanRequestSodTask(uint32 task_id, uint32 npc_type_id);
 	int GetUnderfootTier67Mask();
+	int GetUnderfootTier8Mask();
+	bool CanEnterUnderfootPublicZone(uint32 zone_id);
 	bool CanRequestUnderfootMission(uint32 task_id, const NPC *giver);
 	inline void ProcessTaskProximities(float x, float y, float z)
 	{
@@ -2308,6 +2311,9 @@ public:
  friend class FireRunActionSource::PublishedTerminalReturnSink;
  friend class FireRunActionSource::OriginalTerminalDeath;
  std::shared_ptr<FirePersonalOccurrenceSource::OriginalGotonurSayLifetime> m_fire_gotonur_say_lifetime;
+ friend class FungalItemSource::NativeEvents;
+ std::shared_ptr<FungalItemSource::Lifetime> m_fungal_source_life;
+ std::optional<FungalItemSource::AcceptedFate> m_fungal_fate;
 	void OpenLFGuildWindow();
 	void HandleLFGuildResponse(ServerPacket *pack);
 	void SendLFGuildStatus();

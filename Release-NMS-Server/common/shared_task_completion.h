@@ -22,9 +22,12 @@ struct Member {
 	bool is_leader;
 };
 
+enum class UnderfootTier { Tier67, Tier8, Hatchlings };
+
 struct UnderfootAttendance {
 	uint32_t instance_id;
 	std::vector<uint32_t> characters;
+	UnderfootTier tier = UnderfootTier::Tier67;
 };
 
 struct Activity {
@@ -159,15 +162,21 @@ inline std::optional<int64_t> Archive(
 		}
 		// The committed first completion is authoritative. A later archive replay
 		// cannot extend the original physical roster.
+		const char *attendance_table = "underfoot_tier67_attendance";
+		switch (attendance->tier) {
+		case UnderfootTier::Tier67: break;
+		case UnderfootTier::Tier8: attendance_table = "underfoot_tier8_attendance"; break;
+		case UnderfootTier::Hatchlings: attendance_table = "underfoot_hatchlings_attendance"; break;
+		}
 		if (!already_archived &&
 			!db.QueryDatabase(fmt::format(
-				"INSERT INTO underfoot_tier67_attendance (shared_task_id,task_id,character_id,instance_id) VALUES {}",
-				Strings::Join(witnesses, ","))).Success()) {
+				"INSERT INTO {} (shared_task_id,task_id,character_id,instance_id) VALUES {}",
+				attendance_table, Strings::Join(witnesses, ","))).Success()) {
 			return std::nullopt;
 		}
 		auto retained = db.QueryDatabase(fmt::format(
-			"SELECT COUNT(*) FROM underfoot_tier67_attendance WHERE shared_task_id={} AND task_id={} AND instance_id={}",
-			task.id, task.task_id, attendance->instance_id));
+			"SELECT COUNT(*) FROM {} WHERE shared_task_id={} AND task_id={} AND instance_id={}",
+			attendance_table, task.id, task.task_id, attendance->instance_id));
 		if (!retained.Success() || retained.RowCount() != 1 ||
 			SharedTaskAdmission::Number(retained.begin()[0]).value_or(0) == 0) {
 			return std::nullopt;
