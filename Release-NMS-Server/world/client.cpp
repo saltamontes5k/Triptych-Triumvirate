@@ -39,6 +39,8 @@
 #include "../common/opcodemgr.h"
 #include "../common/data_verification.h"
 #include "../common/data_bucket.h"
+#include "../common/housing/admission_guard.h"
+#include "../common/housing/inventory_handoff_auth.h"
 
 #include "client.h"
 #include "worlddb.h"
@@ -824,6 +826,9 @@ bool Client::HandleCharacterCreatePacket(const EQApplicationPacket *app) {
 }
 
 bool Client::HandleEnterWorldPacket(const EQApplicationPacket *app) {
+	if (inventory_wait_pending) {
+		return true;
+	}
 	auto account_id = GetAccountID();
 	if (!account_id) {
 		LogInfo("Enter world with no logged in account.");
@@ -960,6 +965,21 @@ bool Client::HandleEnterWorldPacket(const EQApplicationPacket *app) {
 			}
 			parked_offline_trader->SetOfflineBazaarTrader(false);
 		}
+	}
+
+	// H1: a persisted inventory session may belong to the zone that is still
+	// finishing this character's previous client. Queue the request and let the
+	// old zone release the ticket before routing; never take over a live lease.
+	const bool inventory_enabled = RuleB(Housing, EnablePlayerHousing) || RuleB(Mercs, AllowMercs);
+	const auto inventory_admission = Housing::CheckInventoryAdmission(database, charid, inventory_enabled);
+	if (inventory_admission == Housing::InventoryAdmission::ActiveLease) {
+		WaitForInventoryRelease(charid, app, true);
+		return true;
+	}
+	if (inventory_admission != Housing::InventoryAdmission::Allowed) {
+		LogWarning("Character [{}] admission blocked by unresolved/unavailable housing custody state", charid);
+		TellClientZoneUnavailable();
+		return true;
 	}
 
 	// This can probably be moved outside and have another method return requested info (don't forget to remove the #include "../common/shareddb.h" above)
@@ -1601,6 +1621,87 @@ void Client::NotifyOfflineReclaimResponse(int8 response)
 	}
 }
 
+void Client::WaitForInventoryRelease(uint32 character, const EQApplicationPacket *packet, bool try_bootup)
+{
+	if (inventory_wait_pending) {
+		return;
+	}
+	if (!GetLSID()) {
+		// DropClient addresses the login identity; zero cannot safely identify an
+		// old actor. Keep its durable reservation untouched and reject admission.
+		TellClientZoneUnavailable();
+		return;
+	}
+	inventory_wait_pending = true;
+	inventory_wait_character = character;
+	inventory_wait_account = GetAccountID();
+	inventory_wait_route = !packet;
+	inventory_wait_try_bootup = try_bootup;
+	inventory_wait_poll_ms = 250;
+	inventory_wait_packet.reset(packet ? packet->Copy() : nullptr);
+	inventory_wait_timer.Start(inventory_wait_poll_ms);
+	autobootup_timeout.Disable();
+	ZSList::Instance()->DropClient(GetLSID(), nullptr);
+	LogInfo("Character [{}] waiting for durable inventory writer teardown", character);
+}
+
+void Client::PollInventoryRelease()
+{
+	if (!inventory_wait_pending || !inventory_wait_timer.Check()) {
+		return;
+	}
+	inventory_wait_poll_ms = inventory_wait_poll_ms < 2000 ? inventory_wait_poll_ms * 2 : 2000;
+	inventory_wait_timer.Start(inventory_wait_poll_ms);
+	// CLE replacement, account revocation and character ownership changes cannot
+	// turn a queued admission into another actor's request.
+	const auto actor = Housing::CheckHandoffActor(database, inventory_wait_character, inventory_wait_account);
+	if (actor.state == Housing::HandoffActorState::Unavailable) {
+		return; // Query failure is not proof of teardown or actor revocation.
+	}
+	if (!(RuleB(Housing, EnablePlayerHousing) || RuleB(Mercs, AllowMercs))) {
+		inventory_wait_pending = false;
+		inventory_wait_character = 0;
+		inventory_wait_account = 0;
+		inventory_wait_route = false;
+		inventory_wait_timer.Disable();
+		inventory_wait_packet.reset();
+		TellClientZoneUnavailable(); // Never bypass a queued writer by toggling rules.
+		return;
+	}
+	if (!GetAccountID() || GetAccountID() != inventory_wait_account || GetAdmin() < 0 ||
+		actor.state != Housing::HandoffActorState::Authenticated) {
+		inventory_wait_pending = false;
+		inventory_wait_character = 0;
+		inventory_wait_account = 0;
+		inventory_wait_route = false;
+		inventory_wait_timer.Disable();
+		inventory_wait_packet.reset();
+		eqs->Close();
+		return;
+	}
+	const bool inventory_enabled = RuleB(Housing, EnablePlayerHousing) || RuleB(Mercs, AllowMercs);
+	const auto admission = Housing::CheckInventoryAdmission(database, inventory_wait_character, inventory_enabled);
+	if (admission != Housing::InventoryAdmission::Allowed) {
+		// A DB outage or orphan stays quarantined. Polling never releases a lease.
+		return;
+	}
+	auto packet = std::move(inventory_wait_packet);
+	const bool route = inventory_wait_route;
+	const bool try_bootup = inventory_wait_try_bootup;
+	inventory_wait_pending = false;
+	inventory_wait_character = 0;
+	inventory_wait_account = 0;
+	inventory_wait_route = false;
+	inventory_wait_timer.Disable();
+	if (route) {
+		strn0cpy(char_name, actor.name.c_str(), sizeof(char_name));
+		EnterWorld(try_bootup);
+	}
+	else if (packet && !HandleEnterWorldPacket(packet.get())) {
+		eqs->Close();
+	}
+}
+
 bool Client::Process() {
 	bool ret = true;
 	//bool sendguilds = true;
@@ -1666,6 +1767,10 @@ bool Client::Process() {
 		}
 		LogInfo("Client disconnected (not active in process)");
 		return false;
+	}
+
+	if (ret) {
+		PollInventoryRelease();
 	}
 
 	return ret;
@@ -1821,6 +1926,21 @@ bool Client::ChecksumVerificationCRCBaseData(uint64 checksum)
 }
 
 void Client::EnterWorld(bool TryBootup) {
+
+	if (inventory_wait_pending)
+		return;
+
+	const bool inventory_enabled = RuleB(Housing, EnablePlayerHousing) || RuleB(Mercs, AllowMercs);
+	const auto inventory_admission = Housing::CheckInventoryAdmission(database, GetCharID(), inventory_enabled);
+	if (inventory_admission == Housing::InventoryAdmission::ActiveLease) {
+		WaitForInventoryRelease(GetCharID(), nullptr, TryBootup);
+		return;
+	}
+	if (inventory_admission != Housing::InventoryAdmission::Allowed) {
+		LogWarning("Character [{}] zone routing blocked by unresolved/unavailable housing custody state", GetCharID());
+		TellClientZoneUnavailable();
+		return;
+	}
 
 	if (zone_id == 0)
 		return;
