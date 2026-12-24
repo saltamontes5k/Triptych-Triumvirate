@@ -26,6 +26,7 @@
 #include "underfoot_retire_uf.inc"
 #include "underfoot_raid_clone_npcs.inc"
 #include "underfoot_tier8.inc"
+#include "underfoot_tier9.inc"
 #include "housing_inventory_sessions.inc"
 
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
@@ -76193,5 +76194,22 @@ ManifestEntry{
 		.content_schema_update = true,
 	},
 
-};
 
+	// ------------------------------------------------------------------
+	// v606 (2026-12-24) -- Underfoot Tier 9 (r66): Kill the Hatchlings + its
+	// access tasks, activities, zone 489 v1, DZ 920166, NPCs, spawns, loot,
+	// ground spawns, object and tradeskill recipes. The attendance table already
+	// exists from v605 (IF NOT EXISTS). 920166 task/DZ min_players tailored 3->1.
+	// Twin: utils/sql/20261224_underfoot_tier9_v606.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 606,
+		.description = "20261224_underfoot_tier9_v606",
+		.check = "SELECT 1 FROM DUAL WHERE ((SELECT COUNT(*) FROM tasks WHERE id IN (304130001,304130002,304130003,304130004,304130005,920166) AND enabled=1) = 6 AND (SELECT COUNT(*) FROM task_activities WHERE taskid IN (304130001,304130002,304130003,304130004,304130005,920166)) = 51 AND (SELECT COUNT(*) FROM tasks WHERE id=920166 AND type=1 AND dz_template_id=920166 AND min_players=1 AND max_players=6 AND enabled=1) = 1 AND (SELECT COUNT(*) FROM tasks WHERE id IN (304130001,304130002,304130003,304130004,304130005) AND type=2 AND enabled=1) = 5 AND (SELECT COUNT(*) FROM dynamic_zone_templates WHERE id=920166 AND zone_id=489 AND zone_version=1 AND min_players=1 AND max_players=6) = 1 AND (SELECT COUNT(*) FROM zone WHERE id=304130400 AND zoneidnumber=489 AND version=1 AND short_name='stonesnake') = 1 AND (SELECT COUNT(*) FROM npc_types WHERE id BETWEEN 304130100 AND 304130112) = 13 AND (SELECT COUNT(*) FROM spawngroup WHERE id BETWEEN 304130200 AND 304130222) = 23 AND (SELECT COUNT(*) FROM spawnentry WHERE spawngroupID BETWEEN 304130200 AND 304130222) = 23 AND (SELECT COUNT(*) FROM spawn2 WHERE id BETWEEN 304130300 AND 304130322) = 23 AND (SELECT COUNT(*) FROM loottable WHERE id=304130450) = 1 AND (SELECT COUNT(*) FROM lootdrop WHERE id=304130500) = 1 AND (SELECT COUNT(*) FROM loottable_entries WHERE loottable_id=304130450) = 1 AND (SELECT COUNT(*) FROM lootdrop_entries WHERE lootdrop_id=304130500) = 14 AND (SELECT COUNT(*) FROM ground_spawns WHERE id BETWEEN 304130650 AND 304130661) = 12 AND (SELECT COUNT(*) FROM object WHERE id=304130680) = 1 AND (SELECT COUNT(*) FROM tradeskill_recipe WHERE id IN (304130700,304130701)) = 2 AND (SELECT COUNT(*) FROM tradeskill_recipe_entries WHERE id BETWEEN 304130720 AND 304130729) = 10 AND (SELECT COUNT(*) FROM underfoot_hatchlings_attendance) = 0) LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kUnderfootTier9V606,
+		.content_schema_update = true,
+	},
+
+};

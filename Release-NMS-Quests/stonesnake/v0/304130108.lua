@@ -1,0 +1,4 @@
+local t9 = require("rof2_underfoot_hatchlings")
+function event_spawn(e) t9.public_actor_spawn(e) end
+function event_timer(e) t9.public_actor_timer(e,304130004,12) end
+function event_damage_taken(e) return t9.duel_damage(e) end
