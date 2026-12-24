@@ -14,6 +14,38 @@ extern WorldServer worldserver;
 extern QueryServ*  QServ;
 const std::string  SUB_TYPE_DELIMITER = ".";
 
+namespace {
+	// The RoF2 client only fills the low dword of its outgoing row ids; the
+	// upper half of the 64-bit field can contain stale packet-buffer bytes (the
+	// same reason activated needs its low-byte mask). Look up the exact row id
+	// first, then its low-32-bit alias, but only accept a live row owned by this
+	// character. This keeps real >32-bit row ids working while tolerating the
+	// stock client's 32-bit field.
+	CharacterEvolvingItemsRepository::CharacterEvolvingItems FindOwnedEvolveRowForClient(
+		Database &db, const uint32 char_id, const uint64 raw_uid
+	)
+	{
+		if (!raw_uid) {
+			return CharacterEvolvingItemsRepository::NewEntity();
+		}
+
+		auto row = CharacterEvolvingItemsRepository::FindOne(db, raw_uid);
+		if (row.id && row.character_id == char_id && row.deleted_at == 0) {
+			return row;
+		}
+
+		const uint64 low_uid = static_cast<uint32>(raw_uid);
+		if (low_uid && low_uid != raw_uid) {
+			row = CharacterEvolvingItemsRepository::FindOne(db, low_uid);
+			if (row.id && row.character_id == char_id && row.deleted_at == 0) {
+				return row;
+			}
+		}
+
+		return CharacterEvolvingItemsRepository::NewEntity();
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Live instance lookup for an evolve row's item id.
 //
@@ -98,7 +130,7 @@ EQ::ItemInstance* Client::FindEvolvingItemInstance(uint32 item_id)
 void Client::DoEvolveItemToggle(const EQApplicationPacket *app)
 {
 	const auto in   = reinterpret_cast<EvolveItemToggle *>(app->pBuffer);
-	auto       item = CharacterEvolvingItemsRepository::FindOne(database, in->unique_id);
+	auto       item = FindOwnedEvolveRowForClient(database, CharacterID(), in->unique_id);
 
 	// The RoF2 client fills only the low byte of the activated dword; the
 	// other three bytes are whatever was in its packet buffer (an ON request
@@ -115,11 +147,21 @@ void Client::DoEvolveItemToggle(const EQApplicationPacket *app)
 		in->activated
 	);
 
-	if (!item.id || item.character_id != CharacterID() || item.deleted_at != 0) {
+	if (!item.id) {
+		LogInfo(
+			"EVOTOGGLE reject char [{}] raw_uid [{}] low_uid [{}] action [{}] activated_raw [{}]",
+			CharacterID(), in->unique_id, static_cast<uint32>(in->unique_id), in->action, in->activated
+		);
 		LogEvolveItemDetail(
 			"Character ID <green>[{}] toggle evolve item unique id <yellow>[{}] failed (missing, deleted or not owned)",
 			CharacterID(), in->unique_id);
 		return;
+	}
+	if (item.id != in->unique_id) {
+		LogInfo(
+			"EVOTOGGLE low-dword uid alias char [{}] raw_uid [{}] resolved_uid [{}] item [{}]",
+			CharacterID(), in->unique_id, item.id, item.item_id
+		);
 	}
 
 	const bool was_active = item.activated != 0;
@@ -1057,15 +1099,23 @@ bool Client::ResolveEvolveTransferItems(
 	inst_from = nullptr;
 	inst_to   = nullptr;
 
-	if (!item1_unique_id || !item2_unique_id || item1_unique_id == item2_unique_id) {
+	if (!item1_unique_id || !item2_unique_id) {
+		return false;
+	}
+
+	// Client-supplied ids may carry stale upper dword bits; resolve them to
+	// owned live rows first, then use the canonical row ids for every lookup.
+	const auto row_from = FindOwnedEvolveRowForClient(database, CharacterID(), item1_unique_id);
+	const auto row_to   = FindOwnedEvolveRowForClient(database, CharacterID(), item2_unique_id);
+	if (!row_from.id || !row_to.id || row_from.id == row_to.id) {
 		return false;
 	}
 
 	const auto slot_1 = GetInv().HasEvolvingItem(
-		item1_unique_id, 1, invWherePersonal | invWhereWorn | invWhereCursor
+		row_from.id, 1, invWherePersonal | invWhereWorn | invWhereCursor
 	);
 	const auto slot_2 = GetInv().HasEvolvingItem(
-		item2_unique_id, 1, invWherePersonal | invWhereWorn | invWhereCursor
+		row_to.id, 1, invWherePersonal | invWhereWorn | invWhereCursor
 	);
 
 	if (
@@ -1084,7 +1134,7 @@ bool Client::ResolveEvolveTransferItems(
 		return false;
 	}
 
-	if (inst_from->GetEvolveUniqueID() != item1_unique_id || inst_to->GetEvolveUniqueID() != item2_unique_id) {
+	if (inst_from->GetEvolveUniqueID() != row_from.id || inst_to->GetEvolveUniqueID() != row_to.id) {
 		inst_from = nullptr;
 		inst_to   = nullptr;
 		return false;
@@ -1093,12 +1143,8 @@ bool Client::ResolveEvolveTransferItems(
 	// Verify both rows are live, belong to this character and match the
 	// resolved item. HasEvolvingItem can also answer uid 0 for any item with
 	// default details, so the row identity is the authoritative check.
-	const auto row_from = CharacterEvolvingItemsRepository::FindOne(database, item1_unique_id);
-	const auto row_to   = CharacterEvolvingItemsRepository::FindOne(database, item2_unique_id);
 	if (
-		!row_from.id || row_from.deleted_at != 0 || row_from.character_id != CharacterID() ||
 		row_from.item_id != inst_from->GetID() ||
-		!row_to.id || row_to.deleted_at != 0 || row_to.character_id != CharacterID() ||
 		row_to.item_id != inst_to->GetID()
 	) {
 		inst_from = nullptr;
