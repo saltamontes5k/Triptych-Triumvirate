@@ -24,6 +24,7 @@
 #include "underfoot_fire170.inc"
 #include "underfoot_brell_raids.inc"
 #include "underfoot_retire_uf.inc"
+#include "underfoot_raid_clone_npcs.inc"
 
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
@@ -76131,6 +76132,25 @@ ManifestEntry{
 		.condition = "empty",
 		.match = "",
 		.sql = kUnderfootRetireUfV602,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v603 (2026-12-23) -- Materialize Underfoot raid clone NPCs whose clone
+	// sources live in Tier 9. v596-v600 cloned cache chests / two Emblem actors
+	// from T9 NPCs 304130101 and 304130105, which this tailored baseline does not
+	// install, so those INSERT ... SELECTs silently inserted zero rows. This
+	// batch reconstructs the two T9 templates from stock 485911/491176, inserts
+	// the 12 missing raid NPCs, then removes the temporary T9 rows.
+	// Twin: utils/sql/20261223_underfoot_raid_clone_npcs_v603.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 603,
+		.description = "20261223_underfoot_raid_clone_npcs_v603",
+		.check = "SELECT 1 FROM DUAL WHERE (SELECT COUNT(*) FROM npc_types WHERE id IN (304131104,304131118,304131123,304132108,304132111,304132119,304132139,304132159,304132179,304133139,304133159,304133179))=12 AND (SELECT COUNT(*) FROM npc_types WHERE id BETWEEN 304131000 AND 304131999)=43 AND (SELECT COUNT(*) FROM npc_types WHERE id BETWEEN 304132000 AND 304132999)=52 AND (SELECT COUNT(*) FROM npc_types WHERE id BETWEEN 304133000 AND 304133999)=72 AND (SELECT COUNT(*) FROM npc_types WHERE id IN (304130101,304130105))=0 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kUnderfootRaidCloneNpcsV603,
 		.content_schema_update = false,
 	},
 
