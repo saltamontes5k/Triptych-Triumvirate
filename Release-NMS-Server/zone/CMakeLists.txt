@@ -48,6 +48,7 @@ SET(zone_sources
     exp.cpp
     expedition_request.cpp
     fastmath.cpp
+    fire_native_item_custody.cpp
     fellowship_campfire.cpp
     fellowship_campsite_bonuses.cpp
     fellowship_campsite_materials.cpp
@@ -566,4 +567,3 @@ endif()
 target_link_libraries(zone PRIVATE ${ZONE_LIBS} lua_zone perl_zone gm_commands_zone)
 
 SET(EXECUTABLE_OUTPUT_PATH ${PROJECT_BINARY_DIR}/bin)
-

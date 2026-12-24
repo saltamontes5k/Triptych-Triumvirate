@@ -15,6 +15,8 @@
 #include "../common/strings.h"
 #include "../common/say_link.h"
 
+#include "fire_run_terminal_scene.h"
+#include "fire_material_loot_source.h"
 #include "corpse.h"
 #include "dynamic_zone.h"
 #include "underfoot_brell_raid.h"
@@ -179,6 +181,8 @@ Corpse::Corpse(
 	SetCash(npc->GetCopper(), npc->GetSilver(), npc->GetGold(), npc->GetPlatinum());
 
 	npctype_id = npc_type_id;
+	FireRunActionSource::OriginalMissionMaterialDeath::CaptureActualCorpse(*this,*npc);
+	FireRunActionSource::OriginalTerminalDeath::CaptureActualCorpse(*this,*npc);
 	SetPlayerKillItemID(0);
 	m_character_id        = 0;
 	m_corpse_db_id        = 0;
@@ -676,6 +680,7 @@ Corpse::Corpse(
 
 Corpse::~Corpse()
 {
+ if(m_fire_run_action_lifetime)m_fire_run_action_lifetime->active_=false;
 	if (m_is_player_corpse && !(m_player_corpse_depop && m_corpse_db_id == 0)) {
 		Save();
 	}
@@ -1234,6 +1239,7 @@ void Corpse::MakeLootRequestPackets(Client *c, const EQApplicationPacket *app)
 	if (!c) {
 		return;
 	}
+	if(!FireRunActionSource::NativeRunTerminalSource::AuthorizeActualCorpse(*c,*this)){if(IsBeingLootedBy(c))ResetLooter();SendEndLootErrorPacket(c);return;}
 
 	// Added 12/08. Started compressing loot struct on live.
 	if (m_player_corpse_depop) {
@@ -1514,6 +1520,8 @@ void Corpse::LootCorpseItem(Client *c, const EQApplicationPacket *app)
 	if (!c) {
 		return;
 	}
+	if(!FireRunActionSource::NativeRunTerminalSource::AuthorizeActualCorpse(*c,*this)){if(IsBeingLootedBy(c))ResetLooter();SendEndLootErrorPacket(c);return;}
+	FireRunActionSource::NativeRunLootSource fire_material_loot(*c,*this);
 
 	auto lootitem = (LootingItem_Struct *) app->pBuffer;
 
@@ -1756,6 +1764,10 @@ void Corpse::LootCorpseItem(Client *c, const EQApplicationPacket *app)
 			return;
 		}
 
+		// Genuine current-run material seal before the SAME original native grant.
+		if(!fire_material_loot.PrepareActualItem(*inst,lootitem->slot_id)) {
+			lootitem->auto_loot=-1;c->QueuePacket(app);safe_delete(inst);return;
+		}
 
 		// safe to ACK now
 		c->QueuePacket(app);
@@ -1827,7 +1839,9 @@ void Corpse::LootCorpseItem(Client *c, const EQApplicationPacket *app)
 				item_data->item_id
 			);
 			/* Delete Item Instance */
-			RemoveItem(item_data->lootslot);
+			const auto fire_actual_removed_slot=item_data->lootslot;
+			RemoveItem(fire_actual_removed_slot);
+			fire_material_loot.ObserveActualRemoval(*this,fire_actual_removed_slot);
 		}
 
 		/* Remove Bag Contents */

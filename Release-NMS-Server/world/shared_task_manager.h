@@ -10,6 +10,7 @@
 class DynamicZone;
 
 namespace UnderfootProgression { struct RequestProof; }
+namespace FireSharedCorrelation { struct Trailer; }
 
 namespace EQ {
 	namespace Net {
@@ -41,7 +42,7 @@ public:
 
 	// client attempting to create a shared task
 	void AttemptSharedTaskCreation(uint32 requested_task_id, uint32 requested_character_id, uint32 npc_type_id,
-		const UnderfootProgression::RequestProof *underfoot_origin = nullptr);
+		const FireSharedCorrelation::Trailer *fire_origin = nullptr, const UnderfootProgression::RequestProof *underfoot_origin = nullptr);
 
 	// shared task activity update middleware
 	void SharedTaskActivityUpdate(

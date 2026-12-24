@@ -11,6 +11,8 @@
 
 constexpr float MAX_TASK_SELECT_DISTANCE = 60.0f; // client closes window at this distance
 
+namespace FirePersonalOccurrenceSource { class NativeItemCustody; class PublishedNativeUseSink; class OriginalConstructDeathQueue; class OriginalConstructNativeHail; class PreparedConstructPlan; class NativeConstructParticipants; }
+
 struct TaskOffer
 {
 	int task_id;
@@ -114,6 +116,13 @@ public:
 	bool HasActiveSharedTask();
 
 private:
+ friend class FirePersonalOccurrenceSource::NativeItemCustody;
+ friend class FirePersonalOccurrenceSource::PublishedNativeUseSink;
+ friend class FirePersonalOccurrenceSource::PreparedConstructPlan;
+ friend class FirePersonalOccurrenceSource::NativeConstructParticipants;
+ friend class FirePersonalOccurrenceSource::OriginalConstructDeathQueue;
+ friend class FirePersonalOccurrenceSource::OriginalConstructDeathQueue;
+ friend class FirePersonalOccurrenceSource::OriginalConstructNativeHail;
 	const TaskInformation* GetTaskData(const ClientTaskInformation& client_task) const;
 
 	void AddOffer(int task_id, uint16_t npc_entity_id) { m_last_offers.push_back({task_id, npc_entity_id}); };

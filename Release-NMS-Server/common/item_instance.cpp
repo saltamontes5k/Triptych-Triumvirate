@@ -180,6 +180,9 @@ EQ::ItemInstance::ItemInstance(const ItemInstance& copy)
 	}
 
 	m_SerialNumber = copy.m_SerialNumber;
+	m_housing_estate_id = copy.m_housing_estate_id;
+	m_housing_house_id = copy.m_housing_house_id;
+	m_housing_crate_id = copy.m_housing_crate_id;
 	m_custom_data  = copy.m_custom_data;
 	m_timers       = copy.m_timers;
 

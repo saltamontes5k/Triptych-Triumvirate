@@ -3,14 +3,21 @@
 
 #include "mob.h"
 #include "../common/repositories/doors_repository.h"
+#include <memory>
 
 class Client;
 class Mob;
 class NPC;
 struct Door;
+namespace FireRunActionSource {class RunUseWitness;class NativeRunDoorSource;class PublishedRunActionSink;class NativeRunHelperSource;class RunDoorLifetime;class RunCorpseLifetime;class MissionMaterialCorpseOrigin;class OriginalMissionMaterialDeath;class NativeRunLootSource;}
 
 class Doors : public Entity
 {
+ friend class FireRunActionSource::RunUseWitness;
+ friend class FireRunActionSource::NativeRunDoorSource;
+ friend class FireRunActionSource::PublishedRunActionSink;
+ friend class FireRunActionSource::NativeRunHelperSource;
+ std::shared_ptr<FireRunActionSource::RunDoorLifetime> m_fire_run_action_lifetime;
 public:
 	~Doors();
 

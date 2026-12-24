@@ -56,6 +56,10 @@ void RefreshGuild(uint32_t guild_id);
 } // namespace NmsGuildTrophies
 
 namespace SpiritShroud { struct Template; }
+namespace FireRunActionSource {class NativeRunTerminalSource;class PreparedTerminalChestPlan;class PublishedTerminalReturnSink;class OriginalTerminalDeath;class RunTerminalAttempt;class OriginalTerminalDeathProof;}
+namespace FireRunActionSource {class RunUseWitness;class NativeRunDoorSource;class PublishedRunActionSink;class NativeRunHelperSource;class RunDoorLifetime;class RunCorpseLifetime;class MissionMaterialCorpseOrigin;class OriginalMissionMaterialDeath;class NativeRunLootSource;}
+namespace FirePersonalOccurrenceSource { struct SharedSuccessorPending; class SharedSuccessorNative; class OriginalConstructAttempt; class PublishedNativeUseSink; class OriginalConstructNativeDeath; class OriginalConstructNativeHail; class OriginalGotonurSayLifetime; class OriginalGotonurSayQueue;  class PreparedConstructPlan; class NativeConstructParticipants; class OriginalConstructDeathQueue; }
+namespace FirePersonalOccurrenceSource { class NativeItemCustody; }
 
 namespace EQ
 {
@@ -2288,6 +2292,22 @@ public:
 	bool ClaimRofTierThreeRaidVictory(uint32 event_id);
 	bool ClaimCorruptedTovRaidVictory(uint32 event_id);
 	bool ClaimRofRaidCurrency(uint32 currency_id, const char *table, const char *selector, uint32 id);
+ friend class FirePersonalOccurrenceSource::SharedSuccessorNative;
+ std::unique_ptr<FirePersonalOccurrenceSource::SharedSuccessorPending> m_fire_shared_successor;
+ friend class FirePersonalOccurrenceSource::PublishedNativeUseSink;
+ friend class FirePersonalOccurrenceSource::PreparedConstructPlan;
+ friend class FirePersonalOccurrenceSource::NativeConstructParticipants;
+ friend class FirePersonalOccurrenceSource::OriginalConstructDeathQueue;
+ friend class FirePersonalOccurrenceSource::OriginalConstructNativeDeath;
+ friend class FirePersonalOccurrenceSource::OriginalConstructNativeHail;
+ std::shared_ptr<FirePersonalOccurrenceSource::OriginalConstructAttempt> m_fire_published_construct;
+ friend class FirePersonalOccurrenceSource::OriginalGotonurSayQueue;
+ friend class FireRunActionSource::RunUseWitness;
+ friend class FireRunActionSource::NativeRunTerminalSource;
+ friend class FireRunActionSource::PreparedTerminalChestPlan;
+ friend class FireRunActionSource::PublishedTerminalReturnSink;
+ friend class FireRunActionSource::OriginalTerminalDeath;
+ std::shared_ptr<FirePersonalOccurrenceSource::OriginalGotonurSayLifetime> m_fire_gotonur_say_lifetime;
 	void OpenLFGuildWindow();
 	void HandleLFGuildResponse(ServerPacket *pack);
 	void SendLFGuildStatus();
@@ -2968,6 +2988,8 @@ private:
 	uint32_t             m_fall_instance = 0;
 	bool m_inventory_session_rejected = false;
 	std::shared_ptr<Housing::InventorySessions::ZoneReservation> m_inventory_session_reservation;
+ friend class FirePersonalOccurrenceSource::NativeItemCustody;
+ std::unique_ptr<FirePersonalOccurrenceSource::NativeItemCustody> m_fire_item_custody;
 	uint32               m_shroud_points_spent       = 0;
 	// Lower-cased /friend list names (friends table, type 1); loaded at zone-in
 	// and refreshed on OP_FriendsWho. Empty when the rule is off.

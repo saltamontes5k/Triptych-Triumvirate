@@ -4,6 +4,7 @@
 #include "../common/strings.h"
 #include "../common/fire_native_inventory_fence.h"
 #include "client.h"
+#include "fire_native_item_custody.h"
 #include "queryserv.h"
 #include "quest_parser_collection.h"
 #include "string_ids.h"
@@ -29,6 +30,8 @@ void Client::LoadClientTaskState()
 			safe_delete(task_state);
 		}
 		else {
+            // Existing accepted occurrence ONLY, before any reload reward callbacks.
+            FirePersonalOccurrenceSource::NativeItemCustody::ReloadAccepted(*this);
 			task_state->RetryCompletedSelectableRewards(this, true);
 			TaskManager::Instance()->SendActiveTasksToClient(this);
 			TaskManager::Instance()->SendCompletedTasksToClient(this, task_state);

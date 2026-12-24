@@ -541,6 +541,9 @@ namespace EQ
 		bool	PotionBelt {};
 		bool	Stackable {};
 		bool	NoTransfer {};
+		// Server-resolved housing definition identity (upstream housing item field).
+		// Zero means an ordinary non-housing item; Fire's native custody checks read it.
+		uint32	HousingDefinitionID {};
 		bool	QuestItemFlag {};
 		int16	StackSize {};
 		uint8	PotionBeltSlots {};

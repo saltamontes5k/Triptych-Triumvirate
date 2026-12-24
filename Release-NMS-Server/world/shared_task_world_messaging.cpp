@@ -15,6 +15,8 @@
 #include "dynamic_zone.h"
 #include "../common/underfoot_progression.h"
 #include "../common/rulesys.h"
+#include "../common/fire_shared_correlation.h"
+#include "../common/fire_shared_activity_origin.h"
 
 #include <cstring>
 
@@ -41,12 +43,17 @@ void SharedTaskWorldMessaging::HandleZoneMessage(ServerPacket *pack, ZoneServer 
 						UnderfootProgression::MatchesRequest(proof, *mission, request.requested_character_id,
 							request.requested_npc_entity_id)) {
 						SharedTaskManager::Instance()->AttemptSharedTaskCreation(request.requested_task_id,
-							request.requested_character_id, request.requested_npc_entity_id, &proof);
+							request.requested_character_id, request.requested_npc_entity_id, nullptr, &proof);
 					}
 					break;
 				}
 			}
+			FireSharedCorrelation::Trailer origin;
+			const auto kind=FireSharedCorrelation::Decode(pack->pBuffer,pack->size,origin);
+			if(kind==FireSharedCorrelation::Kind::Invalid ||
+			 (kind==FireSharedCorrelation::Kind::Fire && !FireSharedCorrelation::RequestShape(origin))) break;
 			auto *r = (ServerSharedTaskRequest_Struct *) pack->pBuffer;
+			if(kind==FireSharedCorrelation::Kind::Fire && r->requested_task_id!=920170) break;
 			LogTasksDetail(
 				"[ServerOP_SharedTaskRequest] Received request from character [{}] task_id [{}] npc_entity_id [{}]",
 				r->requested_character_id,
@@ -57,7 +64,8 @@ void SharedTaskWorldMessaging::HandleZoneMessage(ServerPacket *pack, ZoneServer 
 			SharedTaskManager::Instance()->AttemptSharedTaskCreation(
 				r->requested_task_id,
 				r->requested_character_id,
-				r->requested_npc_entity_id
+				r->requested_npc_entity_id,
+				kind==FireSharedCorrelation::Kind::Fire ? &origin : nullptr
 			);
 
 			break;
@@ -102,7 +110,14 @@ void SharedTaskWorldMessaging::HandleZoneMessage(ServerPacket *pack, ZoneServer 
 			break;
 		}
 		case ServerOP_SharedTaskUpdate: {
+			if(pack->size<sizeof(ServerSharedTaskActivityUpdate_Struct)) break;
 			auto *r = (ServerSharedTaskActivityUpdate_Struct *) pack->pBuffer;
+			uint64_t original_run=0;
+			if(!FireSharedActivityOrigin::Read(pack->pBuffer,pack->size,r->task_id,original_run)) break;
+			if(r->task_id==FireSharedActivityOrigin::Task) {
+				auto* actual=SharedTaskManager::Instance()->FindSharedTaskByTaskIdAndCharacterId(r->task_id,r->source_character_id);
+				if(!actual || static_cast<uint64_t>(actual->GetDbSharedTask().id)!=original_run) break;
+			}
 
 			LogTasksDetail(
 				"[ServerOP_SharedTaskUpdate] Received request from character [{}] task_id [{}] activity_id [{}] donecount [{}] ignore_quest_update [{}]",

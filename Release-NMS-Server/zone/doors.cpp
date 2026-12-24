@@ -23,6 +23,7 @@
 #include "../common/repositories/doors_repository.h"
 
 #include "client.h"
+#include "fire_run_action_scene.h"
 #include "doors.h"
 #include "entity.h"
 #include "guild_mgr.h"
@@ -139,6 +140,7 @@ Doors::Doors(const char *model, const glm::vec4 &position, uint8 open_type, uint
 
 Doors::~Doors()
 {
+ if(m_fire_run_action_lifetime)m_fire_run_action_lifetime->active_=false;
 }
 
 bool Doors::Process()
@@ -163,6 +165,7 @@ bool Doors::Process()
 
 void Doors::HandleClick(Client *sender, uint8 trigger)
 {
+ if(!FireRunActionSource::NativeRunDoorSource::AuthorizeActualHandle(sender,*this,trigger))return;
 	Log(Logs::Detail, Logs::Doors,
 		"%s clicked door %s (dbid %d, eqid %d) at %s",
 		sender->GetName(),

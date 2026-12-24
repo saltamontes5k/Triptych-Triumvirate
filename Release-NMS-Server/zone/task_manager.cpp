@@ -7,6 +7,8 @@
 #include "../common/repositories/tasks_repository.h"
 #include "../common/repositories/tasksets_repository.h"
 #include "client.h"
+#include "fire_run_terminal_scene.h"
+#include "fire_construct_participants.h"
 #include "sod_progression.h"
 #include "dynamic_zone.h"
 #include "string_ids.h"
@@ -2050,6 +2052,8 @@ void TaskManager::HandleUpdateTasksOnKill(Client* client, NPC* npc)
 
 		LogTasksDetail("Looping through client [{}]", c->GetCleanName());
 
+		FirePersonalOccurrenceSource::NativeConstructParticipants::ObserveActualTaskKillVisit(*c, *client, *npc);
+		FireRunActionSource::OriginalTerminalDeath::ObserveActualKillVisit(*c,*npc);
 		c->GetTaskState()->UpdateTasksOnKill(c, client, npc);
 	}
 }

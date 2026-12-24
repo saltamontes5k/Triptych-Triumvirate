@@ -138,6 +138,7 @@ namespace EQ
 		uint8 GetTotalItemCount() const;
 		bool IsNoneEmptyContainer();
 		std::map<uint8, ItemInstance*>* GetContents() { return &m_contents; }
+		const std::map<uint8, ItemInstance*>* GetContents() const { return &m_contents; }
 
 		//
 		// Augments
@@ -256,6 +257,45 @@ namespace EQ
 
 	inline int32 GetSerialNumber() const { return m_SerialNumber; }
 	inline void SetSerialNumber(int32 id) { if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return;  m_SerialNumber = id; }
+
+		// Independent server ledger identity, including houses with no interior
+		// allocated yet. This is never a client wire field or a generated GUID.
+		// Only checked ledger reconstruction/acquisition may assign it. Copying
+		// preserves identity for relocation, not permission to mint another row.
+		uint64 GetHousingHouseID() const { return m_housing_house_id; }
+		bool SetHousingHouseID(uint64 id) { if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return false; 
+			if (!id) { m_housing_house_id = 0; return true; }
+			const auto* item = GetItem();
+			if (m_housing_crate_id || !item || !item->HousingDefinitionID || item->HousingDefinitionID == UINT32_MAX)
+				return false;
+			m_housing_house_id = id;
+			return true;
+		}
+		// Independent crate ledger identity. Only checked custody/reload adapters
+		// may assign it; this is not a GUID, HouseID or native wire field.
+		uint64 GetHousingCrateID() const { return m_housing_crate_id; }
+		bool SetHousingCrateID(uint64 id) { if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return false; 
+			if (!id) { m_housing_crate_id = 0; return true; }
+			const auto* item = GetItem();
+			if (m_housing_house_id || !item || !item->HousingDefinitionID || item->HousingDefinitionID == UINT32_MAX)
+				return false;
+			m_housing_crate_id = id;
+			return true;
+		}
+
+		// Server-resolved per-instance child estate, not the item template's
+		// HousingDefinitionID or a transient placed-object/serial identity.
+		// Durable housing admission/reconstruction must assign this explicitly;
+		// never populate it from client fields or unvalidated custom data.
+		uint32 GetHousingEstateID() const { return m_housing_estate_id; }
+		bool SetHousingEstateID(uint32 id) { if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return false; 
+			if (id == UINT32_MAX) { m_housing_estate_id = id; return true; }
+			const auto* item = GetItem();
+			if (!id || !item || !item->HousingDefinitionID || item->HousingDefinitionID == UINT32_MAX)
+				return false;
+			m_housing_estate_id = id;
+			return true;
+		}
 	const std::string &GetUniqueID() const { return m_unique_id; }
 	void               SetUniqueID(std::string sn) { m_unique_id = std::move(sn); }
 	void               CreateUniqueID() const { m_unique_id = GenerateUniqueID(); }
@@ -409,6 +449,9 @@ namespace EQ
 		uint32           m_ornament_hero_model{0};
 		uint32           m_recast_timestamp{0};
 		int              m_task_delivered_count{0};
+		uint32           m_housing_estate_id{UINT32_MAX};
+		uint64           m_housing_house_id{0};
+		uint64           m_housing_crate_id{0};
 		mutable CharacterEvolvingItemsRepository::CharacterEvolvingItems  m_evolving_details{};
 		mutable bool m_evolve_delay_satisfied{false};
 

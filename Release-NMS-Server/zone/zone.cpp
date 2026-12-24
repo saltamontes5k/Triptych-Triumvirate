@@ -1,5 +1,9 @@
 #include "fellowship_campfire.h"
 #include "guild_banner_visual.h"
+#include "fire_run_terminal_scene.h"
+#include "fire_run_action_scene.h"
+#include "fire_original_construct_death.h"
+#include "fire_gotonur_say_queue.h"
 
 /*	EQEMu: Everquest Server Emulator
 	Copyright (C) 2001-2003 EQEMu Development Team (http://eqemulator.net)
@@ -1151,6 +1155,10 @@ Zone::Zone(uint32 in_zoneid, uint32 in_instanceid, const char* in_short_name)
 Zone::~Zone() {
 	LogInfo("Zone destructor called for zone [{}]", short_name);
 
+	FirePersonalOccurrenceSource::OriginalConstructDeathQueue::Discard();
+	FireRunActionSource::NativeRunHelperSource::DiscardCompletions();
+	FireRunActionSource::NativeRunTerminalSource::DiscardCompletions();
+	FirePersonalOccurrenceSource::OriginalGotonurSayQueue::Discard();
 	ClearFellowshipCampfires();
 	ClearGuildBanners();
 

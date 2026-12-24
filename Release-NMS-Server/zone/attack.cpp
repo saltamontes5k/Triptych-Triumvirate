@@ -22,6 +22,12 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 #include "../common/rulesys.h"
 #include "rof_tier_one_raid.h"
 #include "underfoot_brell_raid.h"
+#include "fire_run_terminal_scene.h"
+#include "fire_material_loot_source.h"
+#include "fire_construct_participants.h"
+#include "fire_gotonur_say_queue.h"
+#include "fire_original_construct_death.h"
+#include "fire_construct_death_receipt.h"
 #include "../common/spdat.h"
 #include "../common/strings.h"
 #include "../common/data_verification.h"
@@ -2688,6 +2694,10 @@ bool NPC::Death(Mob* killer_mob, int64 damage, uint16 spell, EQ::skills::SkillTy
 	if (RofTierOneRaid::FindCache(GetNPCTypeID()) && !RofTierOneRaid::CacheOpenAllowed()) {
 		return false;
 	}
+	if(FireRunActionSource::NativeRunTerminalSource::RejectOrdinaryChestDeath(*this))return false;
+	FireRunActionSource::OriginalTerminalDeath fire_terminal_death(*this);
+	FireRunActionSource::OriginalMissionMaterialDeath fire_mission_material_death(*this);
+	FirePersonalOccurrenceSource::OriginalConstructNativeDeath fire_original_death(*this);
 
 	const auto achievement_npc_name_identity =
 		EQ::Achievements::NpcNameIdentityHash(GetOrigName());
@@ -3468,6 +3478,9 @@ bool NPC::Death(Mob* killer_mob, int64 damage, uint16 spell, EQ::skills::SkillTy
 		parse->EventZone(EVENT_DEATH_ZONE, zone, export_string, 0, &args);
 	}
 
+	fire_original_death.SealSuccess(*this, entity_id);
+	fire_mission_material_death.SealActualSuccess(*this, entity_id);
+	fire_terminal_death.SealActualSuccess(*this,entity_id);
 	return true;
 }
 
@@ -8005,3 +8018,292 @@ int64 Mob::GetEnduranceRegen() const
 {
 	return 0; // not implemented
 }
+
+namespace FirePersonalOccurrenceSource {
+OriginalConstructDeathQueue::Pending* OriginalConstructDeathQueue::head_=nullptr;
+OriginalConstructDeathQueue::Pending* OriginalConstructDeathQueue::tail_=nullptr;
+std::shared_ptr<OriginalConstructDeathQueue::Lifetime> OriginalConstructDeathQueue::lifetime_;
+std::shared_ptr<OriginalConstructDeathQueue::Lifetime> OriginalConstructDeathQueue::ForActualZone(const Zone* owner) {
+ if(lifetime_ && lifetime_->owner!=owner) Discard();
+ if(!lifetime_) lifetime_=std::make_shared<Lifetime>(Lifetime{owner});
+ return lifetime_;
+}
+OriginalConstructNativeDeath::OriginalConstructNativeDeath(NPC& actual)
+ :attempt_(actual.m_fire_original_construct),actor_(&actual) {
+ if(!attempt_ || !zone || !attempt_->captured_ ||
+  attempt_->original_object_!=&actual || attempt_->death_entry_active_ ||
+  attempt_->death_success_sealed_ || attempt_->caster_death_submitted_) return;
+ killed_entity_=actual.GetID();zone_=zone->GetZoneID();instance_=zone->GetInstanceID();
+ if(!MatchesActualConstructDeath(*attempt_->captured_,actual,killed_entity_,zone_,instance_)) return;
+ // Allocate before native mutable death callbacks. A failed allocation holds
+ // this feature's delivery; the ordinary NPC death still follows its own path.
+ try {
+  const auto lifetime=OriginalConstructDeathQueue::ForActualZone(zone);
+  pending_.reset(new(std::nothrow) OriginalConstructDeathQueue::Pending{attempt_,lifetime,zone,zone_,instance_});
+ } catch(const std::bad_alloc&) {return;}
+ if(!pending_) return;
+ // Candidates belong to this exact entered Death invocation, never a failed predecessor.
+ for(auto& visit:attempt_->native_visits_)visit=NativeConstructParticipantVisit{};
+ attempt_->death_entry_active_=true;entered_=true;
+}
+void OriginalConstructNativeDeath::SealSuccess(NPC& actual,uint32_t native_killed_entity) {
+ if(!entered_ || completed_ || actor_!=&actual ||
+  actual.m_fire_original_construct.get()!=attempt_.get() ||
+  native_killed_entity!=killed_entity_ || !zone ||
+  zone->GetZoneID()!=zone_ || zone->GetInstanceID()!=instance_) return;
+ completed_=true;attempt_->death_success_sealed_=true;
+ // No task update, SQL or mutable callback inside NPC::Death.
+}
+OriginalConstructNativeDeath::~OriginalConstructNativeDeath() {
+ if(entered_) attempt_->death_entry_active_=false;
+ // This scope was declared FIRST. DeathTransition and every later local have
+ // finished destruction before this allocation-free enqueue. No actor access.
+ if(completed_ && pending_) OriginalConstructDeathQueue::Push(pending_.release());
+}
+void OriginalConstructDeathQueue::Push(Pending* node) noexcept {
+ if(tail_) tail_->next=node;else head_=node;
+ tail_=node;
+}
+void OriginalConstructDeathQueue::Discard() noexcept {
+ if(lifetime_) lifetime_->active=false;
+ lifetime_.reset();
+ auto* pending=head_;head_=tail_=nullptr;
+ while(pending) {auto* next=pending->next;delete pending;pending=next;}
+}
+void OriginalConstructDeathQueue::Drain() {
+ auto* pending=head_;head_=tail_=nullptr;
+ while(pending) {
+  std::unique_ptr<Pending> event(pending);pending=pending->next;
+  const auto attempt=event->attempt;
+  const auto valid_zone=[&]() {return event->lifetime->active && zone && event->zone_owner==zone &&
+   zone->GetZoneID()==event->zone_id && zone->GetInstanceID()==event->instance_id;};
+  if(!valid_zone() || !attempt || !attempt->death_success_sealed_ || attempt->caster_death_submitted_)continue;
+  attempt->caster_death_submitted_=true; // one finite delivery, never automatic retry
+  if(UsesBoundedNativeGroupCredit(attempt->original_.personal.acceptance.task_id)) {
+   for(size_t i=0;i<attempt->activation_count_;++i) {
+    if(!valid_zone())break;
+    auto& visit=attempt->native_visits_[i];
+    if(!visit.observed_ || visit.submitted_)continue;
+    visit.submitted_=true;
+    const auto binding=visit.recipient_;
+    if(!visit.client_lifetime_ || !visit.client_lifetime_->active_)continue;
+    auto* client=entity_list.GetClientByCharID(binding.character_id);
+    if(!client || client!=visit.original_client_ || client->GetID()!=visit.client_entity_ ||
+     client->m_fire_gotonur_say_lifetime!=visit.client_lifetime_ || client->GetRaid() ||
+     !client->ClientDataLoaded() || !client->HasTaskState() || !client->GetTaskState() ||
+     client->GetZoneID()!=int(event->zone_id) || client->GetInstanceID()!=int(event->instance_id) ||
+     (client->GetGroup()?client->GetGroup()->GetID():0)!=visit.group_id_ ||
+     binding.slot<0 || binding.slot>=MAXACTIVEQUESTS)continue;
+    const auto* current=client->GetTaskState()->GetClientTaskInfo(TaskType::Quest,binding.slot);
+    if(!current || current->activity[0].activity_state!=ActivityCompleted ||
+     current->activity[1].activity_state!=ActivityCompleted ||
+     !ForConsumer(database,binding,client->CharacterID(),TaskType::Quest,*current,Consumer::ActualConstructDeath))continue;
+    OriginalConstructDeathFrame frame{binding,client};
+    {OriginalConstructDeathScope scope(frame);client->UpdateTaskActivity(binding.task_id,2,1);}
+    // Mutable native save callbacks have returned. Only attempt/stack data here.
+    visit.saved_=frame.committed;
+    if(frame.committed)visit.persisted_=ConstructDeathReceiptStore::PersistActualParticipant(database,*attempt,visit);
+    if(binding.character_id==attempt->original_.personal.acceptance.character_id) {
+     attempt->caster_death_committed_=frame.committed;
+     attempt->persisted_death_=visit.persisted_;
+    }
+   }
+   continue;
+  }
+  // Original167 remains caster-only; no party/history-derived widening.
+  const auto binding=attempt->original_.personal.acceptance;
+  auto* client=entity_list.GetClientByCharID(binding.character_id);
+  if(!client || !client->GetTaskState() || binding.slot<0 || binding.slot>=MAXACTIVEQUESTS)continue;
+  const auto* current=client->GetTaskState()->GetClientTaskInfo(TaskType::Quest,binding.slot);
+  if(!current || !ForConsumer(database,binding,client->CharacterID(),TaskType::Quest,*current,Consumer::ActualConstructDeath))continue;
+  OriginalConstructDeathFrame frame{binding,client};
+  {OriginalConstructDeathScope scope(frame);client->UpdateTaskActivity(binding.task_id,2,1);}
+  attempt->caster_death_committed_=frame.committed;
+  if(frame.committed)attempt->persisted_death_=ConstructDeathReceiptStore::PersistActualDeath(database,*attempt);
+ }
+}
+
+} // namespace FirePersonalOccurrenceSource
+
+namespace FirePersonalOccurrenceSource {
+namespace {
+uint64_t FireReceiptNumber(const char* value) {
+ if(!value || !*value) throw std::runtime_error("Fire receipt null number");
+ uint64_t n=0;const auto end=value+std::strlen(value);
+ const auto result=std::from_chars(value,end,n);
+ if(result.ec!=std::errc{} || result.ptr!=end) throw std::runtime_error("Fire receipt invalid number");
+ return n;
+}
+int64_t FireReceiptSigned(const char* value) {
+ if(!value || !*value) throw std::runtime_error("Fire receipt null signed field");
+ int64_t n=0;const auto end=value+std::strlen(value);
+ const auto result=std::from_chars(value,end,n);
+ if(result.ec!=std::errc{} || result.ptr!=end) throw std::runtime_error("Fire receipt invalid signed field");
+ return n;
+}
+MySQLRequestResult FireReceiptQuery(Database& db,const std::string& sql) {
+ if(db.GetStatus()!=DBcore::Connected) throw std::runtime_error("Fire receipt disconnected");
+ auto result=db.QueryDatabase(sql,false);
+ if(!result.Success()) throw std::runtime_error("Fire receipt query failed");
+ return result;
+}
+uint64_t FireReceiptFreshSession(Database& db) {
+ auto q=FireReceiptQuery(db,"SELECT CONNECTION_ID(),@@in_transaction,@@autocommit");
+ if(q.RowCount()!=1 || FireReceiptNumber(q.begin()[1])!=0 ||
+  FireReceiptNumber(q.begin()[2])!=1) throw std::runtime_error("Fire receipt nested session");
+ return FireReceiptNumber(q.begin()[0]);
+}
+void FireReceiptFoundation(Database& db) {
+ auto q=FireReceiptQuery(db,"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() "
+  "AND engine='InnoDB' AND table_name IN ('rof2_fire_construct_death_receipts','character_tasks',"
+  "'character_activities','character_task_reward_instances')");
+ if(q.RowCount()!=1 || FireReceiptNumber(q.begin()[0])!=4)
+  throw std::runtime_error("Fire receipt transactional foundation differs");
+}
+void FireReceiptStage(Database& db,const Binding& b) {
+ auto pointer=FireReceiptQuery(db,fmt::format(
+  "SELECT r.occurrence_id FROM character_task_reward_instances r JOIN character_tasks ct "
+  "ON ct.charid=r.character_id AND ct.taskid=r.task_id AND ct.acceptedtime=r.accepted_time "
+  "WHERE r.character_id={} AND r.task_id={} AND r.occurrence_id={} AND r.accepted_time={} "
+  "AND ct.slot={} AND ct.type=2 AND ct.was_rewarded=0 FOR UPDATE",
+  b.character_id,b.task_id,b.occurrence_id,b.accepted_time,b.slot));
+ if(pointer.RowCount()!=1 || FireReceiptNumber(pointer.begin()[0])!=b.occurrence_id)
+  throw std::runtime_error("Fire receipt accepted occurrence differs");
+ auto activity=FireReceiptQuery(db,fmt::format(
+  "SELECT activityid,donecount,completed FROM character_activities WHERE charid={} "
+  "AND taskid={} ORDER BY activityid FOR UPDATE",b.character_id,b.task_id));
+ if(activity.RowCount()!=4) throw std::runtime_error("Fire receipt activity universe differs");
+ unsigned i=0;
+ for(auto row=activity.begin();row!=activity.end();++row,++i) {
+  const uint64_t expected_done=i==1?10:(i==3?0:1);
+  if(FireReceiptNumber(row[0])!=i || FireReceiptNumber(row[1])!=expected_done ||
+   FireReceiptNumber(row[2])!=(i==3?0:1))
+   throw std::runtime_error("Fire receipt exact saved stage differs");
+ }
+}
+void FireReceiptBeforeCommit(Database& db,uint64_t connection) {
+ auto q=FireReceiptQuery(db,"SELECT CONNECTION_ID(),@@in_transaction");
+ if(q.RowCount()!=1 || FireReceiptNumber(q.begin()[0])!=connection ||
+  FireReceiptNumber(q.begin()[1])!=1 || db.TransactionStrictFailed())
+  throw std::runtime_error("Fire receipt strict session changed");
+}
+} // finite feature-local SQL helpers, not a generic persistence service
+
+bool ConstructDeathReceiptStore::PersistActualDeath(Database& db,const OriginalConstructAttempt& actual) {
+ if(actual.original_.personal.acceptance.task_id!=920167 || !actual.caster_death_submitted_ ||
+  !actual.caster_death_committed_)return false;
+ return PersistSavedRecipient(db,actual,actual.original_.personal.acceptance);
+}
+bool ConstructDeathReceiptStore::PersistActualParticipant(Database& db,const OriginalConstructAttempt& actual,
+ const NativeConstructParticipantVisit& visit) {
+ if(!UsesBoundedNativeGroupCredit(actual.original_.personal.acceptance.task_id) ||
+  !visit.observed_ || !visit.submitted_ || !visit.saved_ || visit.persisted_ ||
+  !actual.caster_death_submitted_)return false;
+ bool owned_visit=false;
+ for(size_t i=0;i<actual.activation_count_;++i)
+  if(&actual.native_visits_[i]==&visit &&
+   actual.activation_cohort_[i].original.character_id==visit.recipient_.character_id &&
+   actual.activation_cohort_[i].original.occurrence_id==visit.recipient_.occurrence_id)owned_visit=true;
+ if(!owned_visit)return false;
+ return PersistSavedRecipient(db,actual,visit.recipient_);
+}
+bool ConstructDeathReceiptStore::PersistSavedRecipient(Database& db,const OriginalConstructAttempt& actual,
+ const Binding& b) {
+ if(!actual.captured_ || !actual.death_success_sealed_ || !actual.native_click_sequence_)return false;
+ const auto& identity=*actual.captured_;const auto& use=actual.original_;
+ const auto& creator=use.personal.acceptance;const auto rule=OriginalRule(creator.task_id);
+ if(!rule || b.task_id!=creator.task_id || !b.character_id || !b.occurrence_id ||
+  b.slot<0 || b.slot>=MAXACTIVEQUESTS || b.accepted_time<=0 ||
+  !creator.character_id || !creator.occurrence_id || creator.accepted_time<=0 ||
+  creator.slot<0 || creator.slot>=MAXACTIVEQUESTS ||
+  use.personal.consumer!=Consumer::ActivateConstruct || use.item_id!=rule->inactive_item ||
+  !use.item_serial || use.charges_before<=0 || !use.caster_entity ||
+  identity.npc_type_id!=rule->construct_npc || !identity.entity_id ||
+  identity.zone_id!=rule->encounter_zone || identity.instance_id!=0)return false;
+ bool transaction=false;
+ try {
+  const auto connection=FireReceiptFreshSession(db);
+  if(!db.TransactionBeginStrict().Success())return false;
+  transaction=true;FireReceiptFoundation(db);FireReceiptStage(db,b);
+  const auto inserted=FireReceiptQuery(db,fmt::format(
+   "INSERT INTO rof2_fire_construct_death_receipts (character_id,task_id,occurrence_id,accepted_time,"
+   "accepted_slot,creator_character_id,creator_task_id,creator_occurrence_id,creator_accepted_time,"
+   "creator_accepted_slot,native_click_sequence,original_item_id,original_item_serial,original_item_slot,"
+   "original_charges,original_caster_entity,original_target_entity,construct_npc_id,construct_entity_id,"
+   "construct_spawn_id,construct_zone_id,construct_instance_id,saved_at,claimed_at) "
+   "VALUES ({},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},UNIX_TIMESTAMP(),NULL)",
+   b.character_id,b.task_id,b.occurrence_id,b.accepted_time,b.slot,
+   creator.character_id,creator.task_id,creator.occurrence_id,creator.accepted_time,creator.slot,
+   actual.native_click_sequence_,use.item_id,use.item_serial,use.slot,use.charges_before,
+   use.caster_entity,use.requested_target_entity,identity.npc_type_id,identity.entity_id,
+   identity.spawn_point_id,identity.zone_id,identity.instance_id));
+  if(inserted.RowsAffected()!=1)throw std::runtime_error("Fire recipient receipt insert not exact");
+  FireReceiptBeforeCommit(db,connection);
+  const auto commit=db.TransactionCommitStrict();transaction=false;
+  return commit.Success(); // no unknown-commit readback/replay/upsert/retry
+ } catch(const std::exception&) {if(transaction)db.TransactionRollbackStrict();return false;}
+}
+
+std::shared_ptr<PersistedConstructFinish> ConstructDeathReceiptStore::ClaimForActualHail(
+ Database& db,Client& client,NPC& giver,const ClientTaskInformation& current) {
+ if(!zone || zone->GetZoneID()!=490 || zone->GetInstanceID()!=0 ||
+  giver.GetNPCTypeID()!=490061 || !giver.GetID() || !giver.GetSpawnPointID() ||
+  (current.task_id!=920167 && current.task_id!=920168 && current.task_id!=920169) || current.slot<0 ||
+  current.slot>=MAXACTIVEQUESTS || current.accepted_time<=0 || current.was_rewarded ||
+  current.activity[2].activity_state!=ActivityCompleted ||
+  current.activity[3].activity_state!=ActivityActive) return {};
+ bool transaction=false;
+ try {
+  const auto connection=FireReceiptFreshSession(db);
+  if(!db.TransactionBeginStrict().Success()) return {};
+  transaction=true;FireReceiptFoundation(db);
+  auto q=FireReceiptQuery(db,fmt::format(
+   "SELECT p.occurrence_id,p.native_click_sequence,p.original_item_id,p.original_item_serial,p.construct_npc_id,"
+   "p.construct_entity_id,p.construct_zone_id,p.construct_instance_id,p.original_caster_entity,p.original_charges,p.creator_character_id,p.creator_task_id, "
+   "p.creator_occurrence_id,p.creator_accepted_time,p.creator_accepted_slot "
+   "FROM rof2_fire_construct_death_receipts p JOIN character_task_reward_instances r "
+   "ON r.character_id=p.character_id AND r.task_id=p.task_id AND r.occurrence_id=p.occurrence_id "
+   "AND r.accepted_time=p.accepted_time WHERE p.character_id={} AND p.task_id={} AND p.accepted_time={} "
+   "AND p.accepted_slot={} AND p.claimed_at IS NULL FOR UPDATE",
+   client.CharacterID(),current.task_id,current.accepted_time,current.slot));
+  if(q.RowCount()!=1) throw std::runtime_error("Fire receipt absent or ambiguous");
+  auto row=q.begin();
+  Binding b{client.CharacterID(),static_cast<uint32_t>(current.task_id),current.slot,
+   current.accepted_time,FireReceiptNumber(row[0])};
+  const auto rule=OriginalRule(b.task_id);
+  if(!rule || !MatchesLocal(b,client.CharacterID(),TaskType::Quest,current) ||
+   !FireReceiptNumber(row[1]) || FireReceiptNumber(row[2])!=rule->inactive_item ||
+   !FireReceiptSigned(row[3]) || FireReceiptNumber(row[4])!=rule->construct_npc ||
+   !FireReceiptNumber(row[5]) || FireReceiptNumber(row[6])!=rule->encounter_zone ||
+   FireReceiptNumber(row[7])!=0 || !FireReceiptNumber(row[8]) || FireReceiptSigned(row[9])<=0 ||
+   !FireReceiptNumber(row[10]) || FireReceiptNumber(row[11])!=b.task_id ||
+   !FireReceiptNumber(row[12]) || FireReceiptSigned(row[13])<=0 ||
+   FireReceiptSigned(row[14])<0 || FireReceiptSigned(row[14])>=MAXACTIVEQUESTS)
+   throw std::runtime_error("Fire receipt original event identity differs");
+  FireReceiptStage(db,b);
+  // Allocate the actual opaque handoff before persistence. It becomes authority
+  // only after the exact claim COMMIT response, never from a count/history row.
+  auto finish=std::shared_ptr<PersistedConstructFinish>(new PersistedConstructFinish(b,client,giver));
+  auto claim=FireReceiptQuery(db,fmt::format(
+   "UPDATE rof2_fire_construct_death_receipts SET claimed_at=UNIX_TIMESTAMP() "
+   "WHERE character_id={} AND task_id={} AND occurrence_id={} AND claimed_at IS NULL",
+   b.character_id,b.task_id,b.occurrence_id));
+  if(claim.RowsAffected()!=1) throw std::runtime_error("Fire receipt claim not exact");
+  FireReceiptBeforeCommit(db,connection);
+  const auto commit=db.TransactionCommitStrict();transaction=false;
+  if(!commit.Success()) return {};
+  return finish;
+ } catch(const std::exception&) {
+  if(transaction) db.TransactionRollbackStrict();
+  return {};
+ }
+}
+
+void PersistedConstructFinish::Submit(Client& client,NPC& giver,const ClientTaskInformation& current) {
+ if(used_ || owner_!=&client) return;
+ used_=true; // before any validation query, allocation or native mutable effect
+ if(giver.GetID()!=giver_entity_ || giver.GetSpawnPointID()!=giver_spawn_) return;
+ SubmitActualOriginalFinalHailOnce(database,hail_,client,TaskType::Quest,current,giver,490,0,giver_spawn_);
+ // Only this retained private object may be accessed after mutable callbacks.
+}
+} // namespace FirePersonalOccurrenceSource

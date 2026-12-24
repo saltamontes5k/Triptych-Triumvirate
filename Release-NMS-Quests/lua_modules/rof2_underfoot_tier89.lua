@@ -22,7 +22,6 @@ local lines = {
     [481093] = "The work of the Fungal Forest is not restored.", -- Deagus the Fungrotect, fungalforest
     [487046] = "Bonfire of the Adherents is not restored.",      -- Gweddon Tinkertasker, lichencreep
     [487053] = "The work of Lichen Creep is not restored.",      -- Inventor Biddlebokk, lichencreep
-    [490061] = "Fire in the Hole is not restored.",              -- Gotonur, brellstemple
     [489007] = "Kill the Hatchlings is not restored.",           -- Gihbra Artinguard, stonesnake
 }
 

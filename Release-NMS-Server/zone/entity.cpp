@@ -31,6 +31,11 @@
 #include "../common/features.h"
 #include "../common/guilds.h"
 
+#include "fire_run_terminal_scene.h"
+#include "fire_material_loot_source.h"
+#include "fire_original_construct_producer.h"
+#include "fire_original_construct_death.h"
+#include "fire_gotonur_say_queue.h"
 #include "entity.h"
 #include "inventory_session_owner.h"
 #include "dynamic_zone.h"
@@ -585,6 +590,10 @@ void EntityList::MobProcess()
 			entity_list.RemoveMob(id);
 		}
 	}
+	FirePersonalOccurrenceSource::OriginalConstructDeathQueue::Drain();
+	FirePersonalOccurrenceSource::OriginalGotonurSayQueue::Drain();
+	FireRunActionSource::NativeRunHelperSource::DrainCompletions();
+	FireRunActionSource::NativeRunTerminalSource::DrainCompletions();
 }
 
 void EntityList::BeaconProcess()
@@ -680,6 +689,8 @@ void EntityList::AddCorpse(Corpse *corpse, uint32 in_id)
 	corpse->CalcCorpseName();
 	RemoveFromAutoXTargets(corpse);
 	corpse_list.emplace(std::pair<uint16, Corpse *>(corpse->GetID(), corpse));
+	FireRunActionSource::OriginalMissionMaterialDeath::ObserveActualCorpseRegistered(*corpse);
+	FireRunActionSource::OriginalTerminalDeath::ObserveActualCorpseRegistered(*corpse);
 
 	if (!corpse_timer.Enabled())
 		corpse_timer.Start();
@@ -701,6 +712,9 @@ void EntityList::AddNPC(NPC *npc, bool send_spawn_packet, bool dont_queue)
 	npc_list.emplace(std::pair<uint16, NPC *>(npc->GetID(), npc));
 	mob_list.emplace(std::pair<uint16, Mob *>(npc->GetID(), npc));
 
+	FirePersonalOccurrenceSource::CaptureConstructBeforeOriginalSpawnCallbacks(npc);
+	FireRunActionSource::NativeRunHelperSource::ObserveActualRegistration(npc);
+	FireRunActionSource::NativeRunTerminalSource::ObserveActualRegistration(npc);
 	entity_list.ScanCloseMobs(npc);
 
 	if (parse->HasQuestSub(npc->GetNPCTypeID(), EVENT_SPAWN)) {

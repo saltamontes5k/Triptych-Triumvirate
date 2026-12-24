@@ -29,6 +29,8 @@
 #include "bot.h"
 #include "../common/evolving_items.h"
 #include "../common/fire_native_inventory_fence.h"
+#include "fire_material_loot_source.h"
+#include "fire_native_item_custody.h"
 #include "../common/repositories/character_corpse_items_repository.h"
 #include "queryserv.h"
 
@@ -1220,6 +1222,9 @@ namespace {
 
 // Remove item from inventory
 void Client::DeleteItemInInventory(int16 slot_id, int16 quantity, bool client_update, bool update_db, bool preserve_evolve_rows) {
+ // SAME native invocation: selected Fire writer consumes this call before any
+ // ordinary live mutation, persistence, packet or achievement side effect.
+ if(FirePersonalOccurrenceSource::NativeItemCustody::DeleteSelected(*this,slot_id,quantity,client_update,update_db))return;
 	if(!FirePersonalOccurrenceSource::NativeInventoryFence::SlotAllowed(&m_inv,slot_id))return;
 	#if (EQDEBUG >= 5)
 		LogDebug("DeleteItemInInventory([{}], [{}], [{}])", slot_id, quantity, (client_update) ? "true":"false");
@@ -1425,15 +1430,18 @@ void Client::PutLootInInventory(int16 slot_id, const EQ::ItemInstance &inst, Loo
 
 	EvolvingItemsManager::Instance()->DoLootChecks(CharacterID(), slot_id, inst);
 
+	bool fire_original_loot_saved=false,fire_original_loot_placed=false;
 	if (slot_id == EQ::invslot::slotCursor) {
-		m_inv.PushCursor(inst);
+		fire_original_loot_placed=m_inv.PushCursor(inst)==EQ::invslot::slotCursor;
 		auto s = m_inv.cursor_cbegin(), e = m_inv.cursor_cend();
-		database.SaveCursor(CharacterID(), s, e);
+		fire_original_loot_saved=database.SaveCursor(CharacterID(), s, e);
 	}
 	else {
-		m_inv.PutItem(slot_id, inst);
-		database.SaveInventory(CharacterID(), &inst, slot_id);
+		fire_original_loot_placed=m_inv.PutItem(slot_id, inst)==slot_id;
+		fire_original_loot_saved=database.SaveInventory(CharacterID(), &inst, slot_id);
 	}
+	FireRunActionSource::NativeRunLootSource::ObserveActualInventorySave(
+	 *this,inst,slot_id,fire_original_loot_saved&&fire_original_loot_placed);
 	UpdateAchievementForOwnItem(inst.GetItem()->ID);
 
 	// Subordinate items in cursor buffer must be sent via ItemPacketSummonItem or we just overwrite the visible cursor and desync the client

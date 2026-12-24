@@ -74,6 +74,7 @@ Copyright (C) 2001-2002 EQEMu Development Team (http://eqemu.org)
 #include "../common/eqemu_logsys.h"
 #include "../common/ground_aura_position.h"
 #include "../common/item_instance.h"
+#include "fire_native_item_custody.h"
 #include "../common/rulesys.h"
 #include "../common/spdat.h"
 #include "../common/strings.h"
@@ -485,6 +486,9 @@ bool Mob::DoCastSpell(uint16 spell_id, uint16 target_id, CastingSlot slot,
 	LogSpells("DoCastSpell called for spell [{}] ([{}]) on entity [{}], slot [{}], time [{}], mana [{}], from item [{}]",
 		spell.name, spell_id, target_id, static_cast<int>(slot), cast_time, mana_cost, item_slot==0xFFFFFFFF?999:item_slot);
 
+	if (IsClient() && (slot == CastingSlot::Item || slot == CastingSlot::PotionBelt) &&
+		!FirePersonalOccurrenceSource::NativeItemCustody::Start(*CastToClient(),
+			static_cast<int16>(item_slot),spell_id,target_id)) {InterruptSpell();return false;}
 	casting_spell_id = spell_id;
 	casting_spell_slot = slot;
 	casting_spell_inventory_slot = item_slot;
@@ -1464,6 +1468,7 @@ bool Client::CheckFizzle(uint16 spell_id)
 
 void Mob::ZeroCastingVars()
 {
+	if(IsClient())FirePersonalOccurrenceSource::NativeItemCustody::Cancel(*CastToClient());
 	// zero out the state keeping vars
 	attacked_count = 0;
 	spellend_timer.Disable();
@@ -2013,6 +2018,12 @@ void Mob::CastedSpellFinished(uint16 spell_id, uint32 target_id, CastingSlot slo
 		DeleteChargeFromSlot = GetItemSlotToConsumeCharge(spell_id, inventory_slot);
 	}
 
+	FirePersonalOccurrenceSource::NativeItemCustody::FinishTicket fire_finish;
+	if(IsClient() && IsFromItem && !FirePersonalOccurrenceSource::NativeItemCustody::FinishEntry(
+		*CastToClient(),static_cast<int16>(inventory_slot),spell_id,DeleteChargeFromSlot,fire_finish)) {
+		StopCasting();return;
+	}
+
 	if (RuleB(Custom, MulticlassingEnabled) && IsClient() && !IsBardSong(spell_id)) {
 		DoAnim(spells[spell_id].casting_animation);
 	}
@@ -2022,6 +2033,7 @@ void Mob::CastedSpellFinished(uint16 spell_id, uint32 target_id, CastingSlot slo
 
 	// we're done casting, now try to apply the spell
 	bool spell_success = SpellFinished(spell_id, spell_target, slot, mana_used, inventory_slot, resist_adjust, false,-1, 0xFFFFFFFF, 0, true);
+	if(fire_finish.Selected() && !FirePersonalOccurrenceSource::NativeItemCustody::Finished(fire_finish,spell_success))return;
 	if (slot <= CastingSlot::MaxGems && slot >= CastingSlot::Gem1 || !IsClient()) {
 		if (target && !target->IsMezzed()) {
 			if(IsOfClientBotMerc() && IsEffectInSpell(spell_id, SE_CurrentHP)) {
@@ -2033,6 +2045,7 @@ void Mob::CastedSpellFinished(uint16 spell_id, uint32 target_id, CastingSlot slo
 		}
 
 		TryTriggerOnCastFocusEffect(focusTriggerOnCast, spell_id, false);
+		if(fire_finish.Selected() && !FirePersonalOccurrenceSource::NativeItemCustody::StillLive(fire_finish))return;
 
 	} else {
 		LogDebug("Spell was not eligible for Sympathetic Procs");
@@ -2047,6 +2060,12 @@ void Mob::CastedSpellFinished(uint16 spell_id, uint32 target_id, CastingSlot slo
 		// most of the cases we return false have a message already or are logic errors that shouldn't happen
 		// if there are issues I guess we can do something else, but this should work
 		StopCasting();
+		return;
+	}
+
+	if(fire_finish.Selected()) {
+		FirePersonalOccurrenceSource::NativeItemCustody::DeleteScope fire_debit(fire_finish);
+		CastToClient()->DeleteItemInInventory(DeleteChargeFromSlot,1,true);
 		return;
 	}
 
@@ -8039,7 +8058,23 @@ void Mob::DoBardCastingFromItemClick(bool is_casting_bard_song, uint32 cast_time
 	else if (CheckItemRaceClassDietyRestrictionsOnCast(item_slot) && DoCastingChecksOnCaster(spell_id, CastingSlot::Item)) {
 		uint16 actual_target = GetSpellImpliedTargetID(spell_id, target_id);
 		int16 DeleteChargeFromSlot = GetItemSlotToConsumeCharge(spell_id, item_slot);
-		if (SpellFinished(spell_id, entity_list.GetMob(actual_target), CastingSlot::Item, 0, item_slot)) {
+		FirePersonalOccurrenceSource::NativeItemCustody::FinishTicket fire_finish;
+		if(IsClient() && (!FirePersonalOccurrenceSource::NativeItemCustody::Start(
+			*CastToClient(),static_cast<int16>(item_slot),spell_id,target_id) ||
+			!FirePersonalOccurrenceSource::NativeItemCustody::FinishEntry(
+				*CastToClient(),static_cast<int16>(item_slot),spell_id,DeleteChargeFromSlot,fire_finish))) {
+			CastToClient()->SendSpellBarEnable(spell_id);return;
+		}
+		const bool fire_native_cast_finished = SpellFinished(spell_id, entity_list.GetMob(actual_target), CastingSlot::Item, 0, item_slot);
+		if(fire_finish.Selected()) {
+		 if(!FirePersonalOccurrenceSource::NativeItemCustody::Finished(fire_finish,fire_native_cast_finished))return;
+		 if(fire_native_cast_finished) {
+		  FirePersonalOccurrenceSource::NativeItemCustody::DeleteScope fire_debit(fire_finish);
+		  CastToClient()->DeleteItemInInventory(DeleteChargeFromSlot,1,true);
+		 } else CastToClient()->SendSpellBarEnable(spell_id);
+		 return;
+		}
+		if (fire_native_cast_finished) {
 			if (IsClient() && DeleteChargeFromSlot >= 0) {
 				CastToClient()->DeleteItemInInventory(DeleteChargeFromSlot, 1, true);
 			}

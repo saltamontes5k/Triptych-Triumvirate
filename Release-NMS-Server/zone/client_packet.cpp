@@ -17,6 +17,9 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 
 #include "../common/global_define.h"
 #include "vergalid_mission_lua.h"
+#include "fire_run_terminal_scene.h"
+#include "fire_run_action_scene.h"
+#include "fire_native_item_custody.h"
 #include "../common/eqemu_logsys.h"
 #include "../common/opcodemgr.h"
 #include "../common/raid.h"
@@ -5489,6 +5492,12 @@ void Client::Handle_OP_CastSpell(const EQApplicationPacket *app)
 
 				if ((item->Click.Type == EQ::item::ItemEffectClick) || (item->Click.Type == EQ::item::ItemEffectExpendable) || (item->Click.Type == EQ::item::ItemEffectEquipClick) || (item->Click.Type == EQ::item::ItemEffectClick2))
 				{
+					FirePersonalOccurrenceSource::NativeItemCustody::ClickTicket fire_click;
+					if (!FirePersonalOccurrenceSource::NativeItemCustody::Click(*this,
+						castspell->inventoryslot,inst,castspell->target_id,
+						m_inv.SupportsClickCasting(castspell->inventoryslot),fire_click)) {
+						SendSpellBarEnable(castspell->spell_id);return;
+					}
 					if (item->Click.Level2 > 0)
 					{
 						if (GetLevel() >= item->Click.Level2)
@@ -5507,6 +5516,10 @@ void Client::Handle_OP_CastSpell(const EQApplicationPacket *app)
 							}
 
 							if (i == 0) {
+								if (!FirePersonalOccurrenceSource::NativeItemCustody::Launch(*this,
+									castspell->inventoryslot,castspell->spell_id,castspell->target_id,fire_click)) {
+									SendSpellBarEnable(castspell->spell_id);return;
+								}
 								CastSpell(item->Click.Effect, castspell->target_id, slot, item->CastTime, 0, 0, castspell->inventoryslot);
 							}
 							else {
@@ -5539,6 +5552,10 @@ void Client::Handle_OP_CastSpell(const EQApplicationPacket *app)
 						}
 
 						if (i == 0) {
+							if (!FirePersonalOccurrenceSource::NativeItemCustody::Launch(*this,
+								castspell->inventoryslot,castspell->spell_id,castspell->target_id,fire_click)) {
+								SendSpellBarEnable(castspell->spell_id);return;
+							}
 							CastSpell(item->Click.Effect, castspell->target_id, slot, item->CastTime, 0, 0, castspell->inventoryslot);
 						}
 						else {
@@ -5746,6 +5763,7 @@ void Client::Handle_OP_ClickDoor(const EQApplicationPacket *app)
 		);
 	}
 
+	if(FireRunActionSource::NativeRunDoorSource::HandleOriginalPacket(*this,*currentdoor,cd->doorid))return;
 	// don't spam scripts with client controlled doors if not within distance
 	if (within_distance) {
 		int quest_return = 0;
@@ -10921,6 +10939,11 @@ void Client::Handle_OP_ItemVerifyRequest(const EQApplicationPacket *app)
 
 	if (m_inv.SupportsClickCasting(slot_id) || ((item->ItemType == EQ::item::ItemTypePotion || item->PotionBelt) && m_inv.SupportsPotionBeltCasting(slot_id))) // sanity check
 	{
+		FirePersonalOccurrenceSource::NativeItemCustody::ClickTicket fire_click;
+		if (!FirePersonalOccurrenceSource::NativeItemCustody::Click(*this,slot_id,inst,
+			target_id,m_inv.SupportsClickCasting(slot_id),fire_click)) {
+			SendSpellBarEnable(spell_id);return;
+		}
 		auto* p_inst = (EQ::ItemInstance*) inst;
 
 		if (parse->ItemHasQuestSub(p_inst, EVENT_ITEM_CLICK)) {
@@ -11066,6 +11089,8 @@ void Client::Handle_OP_ItemVerifyRequest(const EQApplicationPacket *app)
 						return;
 					}
 					if (i == 0) {
+						if (!FirePersonalOccurrenceSource::NativeItemCustody::Launch(*this,slot_id,
+							spell_id,target_id,fire_click)) {SendSpellBarEnable(spell_id);return;}
 						if (!IsCastWhileInvisibleSpell(item->Click.Effect)) {
 							CommonBreakInvisible(); // client can't do this for us :(
 						}
@@ -11289,6 +11314,7 @@ void Client::Handle_OP_LDoNOpen(const EQApplicationPacket *app)
 {
 	Mob * target = GetTarget();
 	if (target && target->IsNPC() && !target->IsAura()) {
+		if(FireRunActionSource::NativeRunTerminalSource::HandleOriginalChestOpen(*this,*target->CastToNPC()))return;
 		HandleLDoNOpen(target->CastToNPC());
 	}
 }
@@ -16666,6 +16692,7 @@ void Client::Handle_OP_TradeAcceptClick(const EQApplicationPacket *app)
 {
 	Mob* with = trade ? trade->With() : nullptr;
 	if (DodhBrovilGate::HandleTradeAccept(*this, with)) return;
+	if(with&&with->IsNPC()&&FireRunActionSource::NativeRunTerminalSource::HandleOriginalAccept(*this,*with->CastToNPC()))return;
 	trade->state = TradeAccepted;
 
 	if (with && with->IsClient()) {

@@ -64,6 +64,7 @@ public:
 	inline int size() { return static_cast<int>(m_list.size()); } // TODO: change to size_t
 	inline bool empty() { return m_list.empty(); }
 
+	void Swap(ItemInstQueue& other) noexcept { m_list.swap(other.m_list); }
 	void push(EQ::ItemInstance* inst);
 	void push_front(EQ::ItemInstance* inst);
 	EQ::ItemInstance* pop();

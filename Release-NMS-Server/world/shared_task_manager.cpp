@@ -21,6 +21,8 @@
 #include "../common/sod_task_activation.h"
 #include "../common/underfoot_progression.h"
 #include "../common/shared_task_completion.h"
+#include "../common/fire_shared_correlation.h"
+#include "../common/fire_shared_activity_origin.h"
 #include <algorithm>
 #include <ctime>
 #include <optional>
@@ -44,13 +46,63 @@ SharedTaskManager *SharedTaskManager::SetContentDatabase(Database *db)
 	return this;
 }
 
+namespace {
+void SendFireSharedResponse(uint32_t character,uint32_t giver,uint32_t accepted,
+ const FireSharedCorrelation::Trailer& trailer) {
+ ServerSharedTaskRequest_Struct base{};
+ base.requested_character_id=character;base.requested_task_id=920170;
+ base.requested_npc_entity_id=giver;base.accept_time=accepted;
+ ServerPacket packet(ServerOP_SharedTaskAcceptNewTask,sizeof(base)+sizeof(trailer));
+ std::memcpy(packet.pBuffer,&base,sizeof(base));
+ std::memcpy(packet.pBuffer+sizeof(base),&trailer,sizeof(trailer));
+ auto* cle=ClientList::Instance()->FindCLEByCharacterID(character);
+ if(cle && cle->Server()) cle->Server()->SendPacket(&packet);
+}
+std::optional<FireSharedCorrelation::Trailer> FireAdmissionOrigin(
+ const FireSharedCorrelation::Trailer* origin,SharedTask& actual,uint32_t requester) {
+ if(!origin) return std::nullopt;
+ auto t=*origin;t.phase=FireSharedCorrelation::Admitted;t.run=actual.GetDbSharedTask().id;
+ std::vector<uint32_t> ids;
+ for(const auto& m:actual.GetMembers()) ids.push_back(m.character_id);
+ std::sort(ids.begin(),ids.end());
+ if(ids.empty() || ids.size()>FireSharedCorrelation::MaxMembers ||
+  std::adjacent_find(ids.begin(),ids.end())!=ids.end() ||
+  !std::binary_search(ids.begin(),ids.end(),requester)) return std::nullopt;
+ t.count=static_cast<uint32_t>(ids.size());
+ std::copy(ids.begin(),ids.end(),std::begin(t.members));return t;
+}
+void SendFireMissionResult(Database& db,SharedTask& actual,uint32_t requester,uint32_t giver,
+ uint32_t accepted,FireSharedCorrelation::Trailer t) {
+ ServerSharedTaskRequest_Struct base{};base.requested_character_id=requester;
+ base.requested_task_id=920170;base.requested_npc_entity_id=giver;base.accept_time=accepted;
+ t.phase=FireSharedCorrelation::Held;
+ if(actual.dynamic_zone_ids.size()==1) {
+  auto it=dynamic_zone_manager.dynamic_zone_cache.find(actual.dynamic_zone_ids.front());
+  if(it!=dynamic_zone_manager.dynamic_zone_cache.end() && it->second) {
+   const auto& dz=*it->second;
+   t.dz=dz.GetID();t.instance=dz.GetInstanceID();
+   std::vector<uint32_t> dz_ids;
+   for(const auto& m:dz.GetMembers()) dz_ids.push_back(m.id);
+   std::sort(dz_ids.begin(),dz_ids.end());
+   auto admitted=FireSharedCorrelation::Roster(t,requester);
+   if(admitted && dz_ids==*admitted && dz.GetType()==DynamicZoneType::Mission &&
+    dz.GetZoneID()==490 && dz.GetZoneVersion()==1 && dz.IsValid() && !dz.IsExpired() &&
+    FireSharedCorrelation::PersistedMissionReady(db,base,t)) t.phase=FireSharedCorrelation::Ready;
+  }
+ }
+ SendFireSharedResponse(requester,giver,accepted,t);
+}
+} // namespace
 void SharedTaskManager::AttemptSharedTaskCreation(
 	uint32 requested_task_id,
 	uint32 requested_character_id,
 	uint32 npc_type_id,
+	const FireSharedCorrelation::Trailer* fire_origin,
 	const UnderfootProgression::RequestProof *underfoot_origin
 )
 {
+	if(fire_origin && (requested_task_id!=920170 || !FireSharedCorrelation::RequestShape(*fire_origin) ||
+	 !FireSharedCorrelation::DeliveredSource(*m_database,requested_character_id,*fire_origin))) return;
 	auto task = GetSharedTaskDataByTaskId(requested_task_id);
 	if (task.id != 0 && task.type == TASK_TYPE_SHARED) {
 		LogTasksDetail(
@@ -228,16 +280,27 @@ void SharedTaskManager::AttemptSharedTaskCreation(
 	// add to shared tasks list
 	auto& inserted = m_shared_tasks.emplace_back(new_shared_task);
 
+	const auto fire_admission=FireAdmissionOrigin(fire_origin,inserted,requested_character_id);
 	// send accept to members
 	for (auto &m: request.members) {
 		// only requester (leader) receives back the npc context to trigger task accept event
 		uint32_t npc_context_id = m.character_id == requested_character_id ? npc_type_id : 0;
+		if(fire_origin && m.character_id==requested_character_id) {
+			auto reply=fire_admission ? *fire_admission : *fire_origin;
+			ServerSharedTaskRequest_Struct base{};base.requested_character_id=requested_character_id;
+			base.requested_task_id=920170;base.requested_npc_entity_id=npc_context_id;
+			base.accept_time=shared_task_entity.accepted_time;
+			if(!fire_admission || !FireSharedCorrelation::HeaderAndRoster(*m_database,base,reply))
+				reply.phase=FireSharedCorrelation::Held;
+			SendFireSharedResponse(m.character_id,npc_context_id,base.accept_time,reply);
+		} else {
 		SendAcceptNewSharedTaskPacket(
 			m.character_id,
 			requested_task_id,
 			npc_context_id,
 			shared_task_entity.accepted_time
 		);
+		}
 	}
 	SendSharedTaskMemberListToAllMembers(&new_shared_task);
 
@@ -245,6 +308,9 @@ void SharedTaskManager::AttemptSharedTaskCreation(
 	HandleCompletedActivities(&inserted);
 
 	LoadDynamicZoneTemplate(&inserted, vergalid_inherited ? &*vergalid_inherited : nullptr);
+
+	if(fire_admission) SendFireMissionResult(*m_database,inserted,requested_character_id,
+		npc_type_id,shared_task_entity.accepted_time,*fire_admission);
 
 	LogTasks(
 		"shared_task_id [{}] created successfully | task_id [{}] member_count [{}] activity_count [{}] current tasks in state [{}]",
@@ -642,9 +708,12 @@ void SharedTaskManager::SharedTaskActivityUpdate(
 					for (auto &m: shared_task->GetMembers()) {
 
 						// confirm task update to client(s)
+						const bool fire_activity = task_id == FireSharedActivityOrigin::Task;
+						const uint64_t fire_original_run = shared_task->GetDbSharedTask().id;
+						if(fire_activity && !fire_original_run) return;
 						auto p = std::make_unique<ServerPacket>(
 							ServerOP_SharedTaskUpdate,
-							sizeof(ServerSharedTaskActivityUpdate_Struct)
+							sizeof(ServerSharedTaskActivityUpdate_Struct) + (fire_activity ? sizeof(FireSharedActivityOrigin::Trailer) : 0)
 						);
 
 						auto d = reinterpret_cast<ServerSharedTaskActivityUpdate_Struct *>(p->pBuffer);
@@ -653,6 +722,7 @@ void SharedTaskManager::SharedTaskActivityUpdate(
 						d->activity_id         = activity_id;
 						d->done_count          = done_count;
 						d->ignore_quest_update = ignore_quest_update;
+						if(fire_activity) FireSharedActivityOrigin::Write(p->pBuffer,fire_original_run);
 
 						// get requested character zone server
 						ClientListEntry *c = ClientList::Instance()->FindCLEByCharacterID(m.character_id);
