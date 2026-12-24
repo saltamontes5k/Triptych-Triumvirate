@@ -2,6 +2,7 @@
 #include "../common/misc_functions.h"
 #include "../common/rulesys.h"
 #include "../common/strings.h"
+#include "../common/fire_native_inventory_fence.h"
 #include "client.h"
 #include "queryserv.h"
 #include "quest_parser_collection.h"
@@ -14,6 +15,7 @@ extern QueryServ *QServ;
 
 void Client::LoadClientTaskState()
 {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ProfileAllowed(&m_inv))return;
 	if (m_reward_selection) {
 		m_reward_selection->ClearSource(RewardSelectionSource::Task);
 	}

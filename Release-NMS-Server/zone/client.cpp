@@ -44,6 +44,7 @@ extern volatile bool RunLoops;
 #include "../common/data_verification.h"
 #include "../common/profanity_manager.h"
 #include "../common/data_bucket.h"
+#include "../common/fire_native_inventory_fence.h"
 #include "inventory_session_owner.h"
 #include "dynamic_zone.h"
 #include "expedition_request.h"
@@ -10780,7 +10781,7 @@ void Client::ItemTimerCheck()
 void Client::TryItemTimer(int slot)
 {
 	EQ::ItemInstance* inst = m_inv.GetItem(slot);
-	if(!inst) {
+	if(!inst || !FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(inst)) {
 		return;
 	}
 
@@ -10802,7 +10803,7 @@ void Client::TryItemTimer(int slot)
 	for (int x = EQ::invaug::SOCKET_BEGIN; x <= EQ::invaug::SOCKET_END; ++x)
 	{
 		EQ::ItemInstance * a_inst = inst->GetAugment(x);
-		if(!a_inst) {
+		if(!a_inst || !FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(a_inst)) {
 			continue;
 		}
 
@@ -15987,9 +15988,9 @@ bool Client::RedeemUnderfootBrellKey(int32 slot, int effect)
 		return false;
 	}
 	SendSpellBarEnable(effect);
-	// EQS: the upstream Fire inventory fence is not ported; slot range and click-casting eligibility are checked above.
 	if (GetGM() || !ClientDataLoaded() || IsDead() || IsZoning() || IsStunned() ||
-		IsMezzed() || IsFeared() || IsCasting() || coin->GetCharges() != 1) {
+		IsMezzed() || IsFeared() || IsCasting() || coin->GetCharges() != 1 ||
+		!FirePersonalOccurrenceSource::NativeInventoryFence::SlotAllowed(&m_inv, slot)) {
 		return true;
 	}
 	const char *name = amulet ? "Amulet of Brell" : emblem ? "Emblem of Brell" : "Coin of Brell";

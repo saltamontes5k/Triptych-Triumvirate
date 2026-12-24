@@ -36,6 +36,7 @@
 #include "../common/shroud/resource_baseline.h"
 #include "../common/patches/rof2.h"
 #include "../common/opcodemgr.h"
+#include "../common/fire_native_inventory_fence.h"
 
 #include <algorithm>
 #include <array>
@@ -707,6 +708,7 @@ void Client::ShroudRebuildRanksFromPP()
 
 void Client::ChangeSpiritShroud(uint32_t id)
 {
+	if (!FirePersonalOccurrenceSource::NativeInventoryFence::ProfileAllowed(&m_inv)) return;
 	if ((id && !RuleB(Custom, EnableSpiritShrouds)) ||
 		ClientVersion() != EQ::versions::ClientVersion::RoF2 ||
 		!Keeper(*this, m_spirit_shroud_keeper) || m_spirit_shroud_transition) {

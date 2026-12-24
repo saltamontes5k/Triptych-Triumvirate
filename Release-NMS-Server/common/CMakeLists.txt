@@ -1,6 +1,7 @@
 CMAKE_MINIMUM_REQUIRED(VERSION 3.12)
 
 SET(common_sources
+    fire_native_inventory_fence.cpp
     achievement_state_updates.cpp
     achievements.cpp
     base_packet.cpp

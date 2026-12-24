@@ -35,6 +35,7 @@
 #include "features.h"
 #include "ipc_mutex.h"
 #include "inventory_profile.h"
+#include "fire_native_inventory_fence.h"
 #include "memory_mapped_file.h"
 #include "mysql.h"
 #include "rulesys.h"
@@ -319,6 +320,11 @@ bool SharedDatabase::SaveCursor(
 	std::list<EQ::ItemInstance*>::const_iterator& end
 )
 {
+	if (!FirePersonalOccurrenceSource::NativeInventoryFence::SaveAllowed(this, char_id, EQ::invslot::slotCursor, true)) return false;
+	// Validate the complete queue before its old SQL rows are removed.
+	for (auto it = start; it != end; ++it)
+		if (*it && !FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(*it)) return false;
+
 	if (!InventoryRepository::TryDeleteWhere(
 		*this,
 		fmt::format(
@@ -384,6 +390,8 @@ bool SharedDatabase::VerifyInventory(uint32 account_id, int16 slot_id, const EQ:
 
 bool SharedDatabase::SaveInventory(uint32 char_id, const EQ::ItemInstance* inst, int16 slot_id)
 {
+	if (!FirePersonalOccurrenceSource::NativeInventoryFence::SaveAllowed(this, char_id, slot_id)) return false;
+	if (inst && !FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(inst)) return false;
 	// Don't save any Tribute slots
 	if (
 		EQ::ValueWithin(slot_id, EQ::invslot::GUILD_TRIBUTE_BEGIN, EQ::invslot::GUILD_TRIBUTE_END) ||

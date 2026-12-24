@@ -31,6 +31,7 @@
 
 #include <list>
 #include <vector>
+#include "fire_native_inventory_fence.h"
 
 
 //FatherNitwit: location bits for searching specific
@@ -86,6 +87,7 @@ namespace EQ
 	class InventoryProfile
 	{
 		friend class ItemInstance;
+		friend class FirePersonalOccurrenceSource::NativeItemCustody;
 	public:
 		///////////////////////////////
 		// Public Methods

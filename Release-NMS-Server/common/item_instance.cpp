@@ -415,6 +415,8 @@ uint32 EQ::ItemInstance::GetItemID(uint8 slot) const
 
 void EQ::ItemInstance::PutItem(uint8 index, const ItemInstance& inst)
 {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(&inst))return;
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return;
 	// Clean up item already in slot (if exists)
 	DeleteItem(index);
 
@@ -428,6 +430,7 @@ void EQ::ItemInstance::PutItem(uint8 index, const ItemInstance& inst)
 // Remove item inside container
 void EQ::ItemInstance::DeleteItem(uint8 index)
 {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return;
 	ItemInstance* inst = PopItem(index);
 	safe_delete(inst);
 }
@@ -436,6 +439,7 @@ void EQ::ItemInstance::DeleteItem(uint8 index)
 // Hands over memory ownership to client of this function call
 EQ::ItemInstance* EQ::ItemInstance::PopItem(uint8 index)
 {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return nullptr;
 	auto iter = m_contents.find(index);
 	if (iter != m_contents.end()) {
 		ItemInstance* inst = iter->second;
@@ -449,6 +453,7 @@ EQ::ItemInstance* EQ::ItemInstance::PopItem(uint8 index)
 // Remove all items from container
 void EQ::ItemInstance::Clear()
 {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return;
 	// Destroy container contents
 	for (auto iter = m_contents.begin(); iter != m_contents.end(); ++iter) {
 		safe_delete(iter->second);
@@ -459,6 +464,7 @@ void EQ::ItemInstance::Clear()
 // Remove all items from container
 void EQ::ItemInstance::ClearByFlags(byFlagSetting is_nodrop, byFlagSetting is_norent)
 {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return;
 	// TODO: This needs work...
 
 	// Destroy container contents
@@ -638,6 +644,7 @@ uint32 EQ::ItemInstance::GetOrnamentHeroModel(int32 material_slot) const
 
 bool EQ::ItemInstance::UpdateOrnamentationInfo()
 {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return false;
 	if (!m_item || !m_item->IsClassCommon()) {
 		return false;
 	}
@@ -728,6 +735,8 @@ uint32 EQ::ItemInstance::GetAugmentItemID(uint8 augment_index) const
 // Add an augment to the item
 void EQ::ItemInstance::PutAugment(uint8 slot, const ItemInstance& augment)
 {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(&augment))return;
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return;
 	if (!m_item || !m_item->IsClassCommon())
 		return;
 
@@ -736,6 +745,7 @@ void EQ::ItemInstance::PutAugment(uint8 slot, const ItemInstance& augment)
 
 void EQ::ItemInstance::PutAugment(SharedDatabase *db, uint8 slot, uint32 item_id)
 {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return;
 	if (item_id == 0) { return; }
 	if (db == nullptr) { return; /* TODO: add log message for nullptr */ }
 
@@ -752,6 +762,7 @@ void EQ::ItemInstance::PutAugment(SharedDatabase *db, uint8 slot, uint32 item_id
 // Remove augment from item and destroy it
 void EQ::ItemInstance::DeleteAugment(uint8 index)
 {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return;
 	if (!m_item || !m_item->IsClassCommon())
 		return;
 
@@ -761,6 +772,7 @@ void EQ::ItemInstance::DeleteAugment(uint8 index)
 // Remove augment from item and return it
 EQ::ItemInstance* EQ::ItemInstance::RemoveAugment(uint8 index)
 {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return nullptr;
 	if (!m_item || !m_item->IsClassCommon())
 		return nullptr;
 
@@ -997,6 +1009,7 @@ std::string EQ::ItemInstance::GetCustomDataString() const {
 
 void EQ::ItemInstance::SetCustomDataString(const std::string& str)
 {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return;
 	auto components = Strings::Split(str, "^");
 	auto value_count = components.size() / 2;
 
@@ -1018,11 +1031,13 @@ std::string EQ::ItemInstance::GetCustomData(const std::string& identifier) const
 }
 
 void EQ::ItemInstance::SetCustomData(const std::string& identifier, const std::string& value) {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return;
 	DeleteCustomData(identifier);
 	m_custom_data[identifier] = value;
 }
 
 void EQ::ItemInstance::SetCustomData(const std::string& identifier, int value) {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return;
 	DeleteCustomData(identifier);
 	std::stringstream ss;
 	ss << value;
@@ -1030,6 +1045,7 @@ void EQ::ItemInstance::SetCustomData(const std::string& identifier, int value) {
 }
 
 void EQ::ItemInstance::SetCustomData(const std::string& identifier, float value) {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return;
 	DeleteCustomData(identifier);
 	std::stringstream ss;
 	ss << value;
@@ -1037,6 +1053,7 @@ void EQ::ItemInstance::SetCustomData(const std::string& identifier, float value)
 }
 
 void EQ::ItemInstance::SetCustomData(const std::string& identifier, bool value) {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return;
 	DeleteCustomData(identifier);
 	std::stringstream ss;
 	ss << value;
@@ -1044,6 +1061,7 @@ void EQ::ItemInstance::SetCustomData(const std::string& identifier, bool value) 
 }
 
 void EQ::ItemInstance::DeleteCustomData(const std::string& identifier) {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return;
 	auto iter = m_custom_data.find(identifier);
 	if (iter != m_custom_data.end()) {
 		m_custom_data.erase(iter);
@@ -1102,6 +1120,7 @@ bool EQ::ItemInstance::IsDroppable(bool recurse) const
 }
 
 void EQ::ItemInstance::Initialize(SharedDatabase *db) {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return;
 	// if there's no actual item, don't do anything
 	if (!m_item) {
 		return;
@@ -1120,6 +1139,7 @@ void EQ::ItemInstance::Initialize(SharedDatabase *db) {
 }
 
 void EQ::ItemInstance::ScaleItem() {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return;
 	if (!m_item)
 		return;
 
@@ -1207,12 +1227,14 @@ void EQ::ItemInstance::ScaleItem() {
 }
 
 void EQ::ItemInstance::SetTimer(std::string name, uint32 time) {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return;
 	Timer t(time);
 	t.Start(time, false);
 	m_timers[name] = t;
 }
 
 void EQ::ItemInstance::StopTimer(std::string name) {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return;
 	auto iter = m_timers.find(name);
 	if(iter != m_timers.end()) {
 		m_timers.erase(iter);
@@ -1220,6 +1242,7 @@ void EQ::ItemInstance::StopTimer(std::string name) {
 }
 
 void EQ::ItemInstance::ClearTimers() {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return;
 	m_timers.clear();
 }
 
@@ -1928,6 +1951,7 @@ int EQ::ItemInstance::GetItemHaste(bool augments) const
 
 int EQ::ItemInstance::RemoveTaskDeliveredItems()
 {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return GetCharges();
 	int count = IsStackable() ? GetCharges() : 1;
 	count -= GetTaskDeliveredCount();
 	if (IsStackable())
@@ -2148,6 +2172,7 @@ void EQ::ItemInstance::ClearGUIDMap()
 
 bool EQ::ItemInstance::TransferOwnership(Database &db, const uint32 to_char_id) const
 {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return false;
 	if (!to_char_id || !m_item) {
 		return false;
 	}
@@ -2201,6 +2226,7 @@ uint32 EQ::ItemInstance::GetAugmentEvolveUniqueID(uint8 augment_index) const
 }
 
 void EQ::ItemInstance::SetTimer(std::string name, uint32 time) const{
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return;
 	Timer t(time);
 	t.Start(time, false);
 	m_timers[name] = t;
@@ -2208,6 +2234,7 @@ void EQ::ItemInstance::SetTimer(std::string name, uint32 time) const{
 
 void EQ::ItemInstance::SetEvolveEquipped(const bool in) const
 {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(this))return;
 	if (!IsEvolving()) {
 		return;
 	}

@@ -28,6 +28,7 @@
 #include "../common/events/player_event_logs.h"
 #include "bot.h"
 #include "../common/evolving_items.h"
+#include "../common/fire_native_inventory_fence.h"
 #include "../common/repositories/character_corpse_items_repository.h"
 #include "queryserv.h"
 
@@ -1219,6 +1220,7 @@ namespace {
 
 // Remove item from inventory
 void Client::DeleteItemInInventory(int16 slot_id, int16 quantity, bool client_update, bool update_db, bool preserve_evolve_rows) {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::SlotAllowed(&m_inv,slot_id))return;
 	#if (EQDEBUG >= 5)
 		LogDebug("DeleteItemInInventory([{}], [{}], [{}])", slot_id, quantity, (client_update) ? "true":"false");
 	#endif
@@ -1316,6 +1318,8 @@ void Client::DeleteItemInInventory(int16 slot_id, int16 quantity, bool client_up
 
 bool Client::PushItemOnCursor(const EQ::ItemInstance& inst, bool client_update)
 {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(&inst))return false;
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::SlotAllowed(&m_inv,EQ::invslot::slotCursor))return false;
 	LogInventory("Putting item [{}] ([{}]) on the cursor", inst.GetItem()->Name, inst.GetItem()->ID);
 
 	EvolvingItemsManager::Instance()->DoLootChecks(CharacterID(), EQ::invslot::slotCursor, inst);
@@ -1377,6 +1381,8 @@ void Client::RollbackFailedItemPut(int16 slot_id, bool client_update)
 // (Also saves changes back to the database: this may be optimized in the future)
 // client_update: Sends packet to client
 bool Client::PutItemInInventory(int16 slot_id, const EQ::ItemInstance& inst, bool client_update) {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(&inst))return false;
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::SlotAllowed(&m_inv,slot_id))return false;
 	LogInventory("Putting item [{}] ([{}]) into slot [{}]", inst.GetItem()->Name, inst.GetItem()->ID, slot_id);
 
 	if (slot_id == EQ::invslot::slotCursor) { // don't trust macros before conditional statements...
@@ -1411,6 +1417,8 @@ bool Client::PutItemInInventory(int16 slot_id, const EQ::ItemInstance& inst, boo
 
 void Client::PutLootInInventory(int16 slot_id, const EQ::ItemInstance &inst, LootItem** bag_item_data)
 {
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(&inst))return;
+	if(!FirePersonalOccurrenceSource::NativeInventoryFence::SlotAllowed(&m_inv,slot_id))return;
 	LogInventory("Putting loot item [{}] ([{}]) into slot [{}]", inst.GetItem()->Name, inst.GetItem()->ID, slot_id);
 
 	bool cursor_empty = m_inv.CursorEmpty();
@@ -1934,6 +1942,7 @@ bool Client::IsBankSlot(uint32 slot)
 // Moves items around both internally and in the database
 // In the future, this can be optimized by pushing all changes through one database REPLACE call
 bool Client::SwapItem(MoveItem_Struct* move_in) {
+	if(!move_in||!FirePersonalOccurrenceSource::NativeInventoryFence::SlotAllowed(&m_inv,move_in->from_slot)||!FirePersonalOccurrenceSource::NativeInventoryFence::SlotAllowed(&m_inv,move_in->to_slot))return false;
 
 	uint32 src_slot_check = move_in->from_slot;
 	uint32 dst_slot_check = move_in->to_slot;
