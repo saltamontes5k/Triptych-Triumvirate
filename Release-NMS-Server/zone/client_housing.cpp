@@ -1475,21 +1475,23 @@ void Client::Handle_OP_RealEstateHouseSwap(const EQApplicationPacket* app){
 void Client::SendHousingChairMenu(uint32_t estate,uint32_t item,std::array<uint32_t,2> mouse,const std::string& claimed_guid){
  if(!NativeFurniture(this)||!ClientDataLoaded()||!HasInventorySessionReservation())return;
  try{
-  if(!m_housing_placement_session){FurnitureResult(this,9);return;}auto& session=*m_housing_placement_session;
-  auto cache=session.presentations.find(item);if(cache==session.presentations.end()||!cache->second||!KnownPlacedModel(*cache->second)){FurnitureResult(this,9);return;}
-  const auto guid=FurnitureGuid(*cache->second);if(!claimed_guid.empty()&&claimed_guid!=guid){FurnitureResult(this,9);return;}
-  auto view=LoadHousingView(this);if(!view){FurnitureResult(this,1);return;}
-  auto target=FurniturePlot(this,*view,*cache->second,estate);auto* bridge=GetHousingInventoryBridge();if(!target||!bridge){FurnitureResult(this,23);return;}
-  auto current=FurnitureSnapshot(this,*bridge,*target);if(!current){FurnitureResult(this,1);return;}
+  LogInfo("Native chair menu request actor [{}] estate [{}] item [{}] guidlen [{}]",CharacterID(),estate,item,claimed_guid.size());
+  if(!m_housing_placement_session){LogInfo("Native chair menu reject presentation-session");FurnitureResult(this,9);return;}auto& session=*m_housing_placement_session;
+  auto cache=session.presentations.find(item);
+  if(cache==session.presentations.end()||!cache->second||!KnownPlacedModel(*cache->second)){LogInfo("Native chair menu reject presentation cache [{}] known [{}]",cache!=session.presentations.end(),cache!=session.presentations.end()&&cache->second?KnownPlacedModel(*cache->second):false);FurnitureResult(this,9);return;}
+  const auto guid=FurnitureGuid(*cache->second);if(!claimed_guid.empty()&&claimed_guid!=guid){LogInfo("Native chair menu reject guid claimed [{}] expected [{}]",claimed_guid,guid);FurnitureResult(this,9);return;}
+  auto view=LoadHousingView(this);if(!view){LogInfo("Native chair menu reject view");FurnitureResult(this,1);return;}
+  auto target=FurniturePlot(this,*view,*cache->second,estate);auto* bridge=GetHousingInventoryBridge();if(!target||!bridge){LogInfo("Native chair menu reject target");FurnitureResult(this,23);return;}
+  auto current=FurnitureSnapshot(this,*bridge,*target);if(!current){LogInfo("Native chair menu reject snapshot");FurnitureResult(this,1);return;}
   auto row=std::find_if(current->items.begin(),current->items.end(),[&](const auto& r){return r.stored.placement&&r.stored.placement->reservation.native_estate_id==estate&&r.stored.placement->reservation.native_item_id==item;});
-  if(row==current->items.end()||!FurnitureCurrentCatalog(row->stored,*target,current->current_catalog_revision)||!Housing::InventoryBridge::MatchesProjection(row->stored.row,*cache->second)||!Housing::HousePresentation::Matches(*row,*cache->second)){FurnitureResult(this,9);return;}
+  if(row==current->items.end()||!FurnitureCurrentCatalog(row->stored,*target,current->current_catalog_revision)||!Housing::InventoryBridge::MatchesProjection(row->stored.row,*cache->second)||!Housing::HousePresentation::Matches(*row,*cache->second)){LogInfo("Native chair menu reject row-match");FurnitureResult(this,9);return;}
   const auto rent=Housing::RentState::Plot(database,current->estate_id,current->native_plot_id,false);
-  if(!rent.Active()){FurnitureResult(this,rent.expired_since?24:1);return;}
+  if(!rent.Active()){LogInfo("Native chair menu reject rent expired_since [{}]",rent.expired_since);FurnitureResult(this,rent.expired_since?24:1);return;}
   if(row->house&&Housing::UpkeepCycle::Expired(database,row->stored.custody_id,item)){FurnitureResult(this,25);return;}
   auto distance=Housing::Pets::Distance(*this,estate,item);if(!distance)distance=FurnitureDistance(this,*cache->second,row->stored.placement->transform);
-  if(row->stored.stowed?!FurniturePlayerInRegion(this,*current):(!distance||*distance>20)){FurnitureResult(this,20);return;}
+  if(row->stored.stowed?!FurniturePlayerInRegion(this,*current):(!distance||*distance>20)){LogInfo("Native chair menu reject distance [{}]",distance?*distance:-1.f);FurnitureResult(this,20);return;}
   const bool swap=RuleB(Housing,EnableNativeHouseSwap)&&row->house&&row->stored.stowed&&row->stored.row.values.character_id==CharacterID()&&std::any_of(current->items.begin(),current->items.end(),[&](const auto& placed){return placed.house&&!placed.stored.stowed&&placed.stored.row.values.character_id==CharacterID();})&&current->access.Allows(Housing::AccessPolicy::Capability::AddHouse)&&current->access.Allows(Housing::AccessPolicy::Capability::RemoveHouse);
-  auto scene=FurnitureCurrentScene(this,session,*bridge,*target);if(!scene||!scene->entries.count(item)){FurnitureResult(this,9);return;}
+  auto scene=FurnitureCurrentScene(this,session,*bridge,*target);if(!scene||!scene->entries.count(item)){LogInfo("Native chair menu reject scene entries [{}]",scene?scene->entries.size():0);FurnitureResult(this,9);return;}
   if(row->stored.row.values.item_id==54250 && !target->room && !view->interior &&
    !row->stored.stowed && !row->contained_in_crate &&
    current->access.Allows(Housing::AccessPolicy::Capability::InteractItem) && FurniturePlayerInRegion(this,*current)) {
