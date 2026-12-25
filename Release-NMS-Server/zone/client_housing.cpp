@@ -299,8 +299,9 @@ bool HandleHousingPlotSearch(Client* c,const EQApplicationPacket* app){
    if(d==view->data.catalog.definitions.end()||(d->type!=4&&d->type!=8))continue;
    if(!query.empty()&&Housing::PermissionWire::Detail::Key(state.second.owner_name).find(query)==std::string::npos)continue;
    // Original XML labels native stringA's fourth column Owner, stringB's
-   // second column Address. Unknown numeric/icon identity remains zero.
-   rows.push_back({0,d->type,state.first,{state.second.owner_name,d->address}});
+   // second column Address. The catalogue definitions still carry icon 0, so
+   // the numeric icon value is forwarded from the definition but remains 0.
+   rows.push_back({d->icon,d->type,state.first,{state.second.owner_name,d->address}});
   }
   SendEstatePayload(c,OP_RealEstateNeighborhood,Housing::EstateWire::EncodePlotSearch(4,"Plot Search",rows));
  }catch(const std::exception&){LogError("Housing plot search could not be encoded");}
