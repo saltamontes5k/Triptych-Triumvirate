@@ -1324,6 +1324,54 @@ uint32 lua_housing_newbie_claim(uint32 char_id, uint32 account_id)
 	return plot_id;
 }
 
+// ---------- Sunrise Hills house key: upstream-housing home lookup ----------
+//
+// The old 9015300 key script used the retired NMS eq.house_get_instance_for_char
+// (the old `house` table). This resolves a character's currently placed, non-stowed
+// house interior from the upstream housing tables instead:
+//   plot ownership (housing_estates owner_kind 1) -> the plot's native estate ->
+//   the house child native estate -> housing_house_interiors.instance_id.
+// It only accepts a live placement (location_kind 2, reservation state 1, not stowed)
+// and returns the owning plot address along with the instance id.
+
+luabind::adl::object lua_housing_home(lua_State* L, uint32 char_id)
+{
+	auto ret = luabind::newtable(L);
+	ret["instance_id"] = static_cast<uint32>(0);
+	ret["address"] = std::string();
+
+	if (!char_id) {
+		return ret;
+	}
+
+	auto r = database.QueryDatabase(fmt::format(
+		"SELECT i.`instance_id`, d.`label` "
+		"FROM `housing_house_interiors` i "
+		"JOIN `housing_house_instances` h ON h.`house_id` = i.`house_id` "
+		"JOIN `housing_house_locations` l ON l.`house_id` = i.`house_id` "
+		"JOIN `housing_live_placed_items` p ON p.`custody_id` = l.`custody_id` "
+		"JOIN `housing_live_placement_reservations` r ON r.`native_item_id` = p.`native_item_id` "
+		"JOIN `housing_native_estates` n ON n.`native_id` = i.`native_estate_id` "
+		"JOIN `housing_native_estates` plot ON plot.`native_id` = n.`parent_native_id` "
+		"JOIN `housing_estates` e ON e.`id` = plot.`ownership_estate_id` "
+		"JOIN `housing_plot_definitions` d ON d.`id` = plot.`plot_id` "
+		"WHERE e.`active` = 1 AND e.`owner_kind` = 1 AND e.`owner_id` = {} "
+		"AND l.`location_kind` = 2 AND r.`state` = 1 AND r.`estate_id` = e.`id` "
+		"AND h.`pending_request_key` IS NULL "
+		"AND NOT EXISTS (SELECT 1 FROM `housing_live_item_storage` st "
+		"  WHERE st.`custody_id` = l.`custody_id` AND st.`stowed` = 1) "
+		"ORDER BY i.`house_id` LIMIT 1",
+		char_id
+	));
+
+	if (r.Success() && r.RowCount() == 1 && r.begin()[0]) {
+		ret["instance_id"] = Strings::ToUnsignedInt(r.begin()[0]);
+		ret["address"] = r.begin()[1] ? std::string(r.begin()[1]) : std::string();
+	}
+
+	return ret;
+}
+
 
 luabind::adl::object lua_get_instance_ids(lua_State* L, std::string zone_name) {
 	luabind::adl::object ret = luabind::newtable(L);
@@ -6422,6 +6470,7 @@ luabind::scope lua_register_general() {
 		luabind::def("housing_newbie_claimed", &lua_housing_newbie_claimed),
 		luabind::def("housing_newbie_claim", &lua_housing_newbie_claim),
 		luabind::def("housing_plot_label", &lua_housing_plot_label),
+	luabind::def("housing_home", &lua_housing_home),
 		luabind::def("flag_instance_by_group_leader", &lua_flag_instance_by_group_leader),
 		luabind::def("flag_instance_by_raid_leader", &lua_flag_instance_by_raid_leader),
 		luabind::def("fly_mode", &lua_fly_mode),

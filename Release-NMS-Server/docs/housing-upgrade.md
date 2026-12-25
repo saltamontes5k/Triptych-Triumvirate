@@ -14,10 +14,12 @@
   `nms_plot_address`, `nms_house_item`, `nms_house_service`, `nms_housing_realtor`,
   `nms_house_template`, `nms_house_capacity`, `nms_housing_placeable`, NMS guild-trophy tables)
   are left on disk as an archive, but nothing migrates them.
-- The old NMS realtor grant (`neighborhood/Christine.lua`), the NMS interior `zone.lua` messages,
-  and the NMS house-key script (`9015300`) are retired. Old keys/deeds no longer work. Christine
-  still stands in Sunrise Hills: her hail now grants one free personal plot in the new housing
-  model plus a starter house item to place on it.
+- The old NMS realtor grant (`neighborhood/Christine.lua`) and the NMS interior `zone.lua`
+  messages are retired. Christine still stands in Sunrise Hills: her hail now grants one free
+  personal plot in the new housing model plus a starter house item to place on it.
+- The Sunrise Hills house key (`9015300`) is restored against the new housing model: it carries
+  its owner to their placed house interior and names the plot address. The old NMS lot deed
+  (`9015400`) is retired and no longer does anything.
 - Old NMS plots/houses/items are not recreated as upstream estates. The only live legacy estate
   (plot 19, Judy) was deliberately reset to scratch: it was not carried over.
 
@@ -25,8 +27,8 @@
 
 1. **Back up your database** (full dump) and your `quests` folder.
 2. Tell players to pick up and return anything they care about from old NMS houses. The old
-   interior tables are only a read-only record after the upgrade; the old house UI no longer
-   exists and the old deeds/keys stop working.
+   interior tables are only a read-only record after the upgrade; the old house UI and deeds no
+   longer work (the house key now follows the new housing model).
 3. Stop world and every zone before updating. Do not patch housing while players are online.
 4. If you or your players are not ready to start fresh, **stay on the previous release/tag**
    that still ships NMS housing. The old release is the compatibility path.
