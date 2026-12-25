@@ -31,6 +31,8 @@ bool Inside(const Binding& b,float x,float y,float z){
   for(unsigned k=0;k<3;++k){double local=0;for(unsigned j=0;j<3;++j)local+=(p[j]-m[12+j])*adj[3*j+k]/det;if(!std::isfinite(local)||std::abs(local)>=.98)in=false;}if(in)return true;
  }return false;
 }
+bool InteriorBound(){if(!zone)return false;const auto n=zone->GetShortName();return n.rfind("phinterior",0)==0||n.rfind("plhogrinteriors",0)==0;}
+bool InBounds(const Binding&b,float x,float y,float z){return InteriorBound()||Inside(b,x,y,z);}
 Client* Follower(Entry&e){for(const auto& row:entity_list.GetClientList())if(row.second&&row.second->CharacterID()==e.follow&&row.second->Connected()&&row.second->ClientDataLoaded())return row.second;return nullptr;}
 bool Authorized(const Entry&e){for(const auto& row:entity_list.GetClientList())if(row.second&&row.second->Connected()&&row.second->ClientDataLoaded()&&row.second->ValidateHousingPet(e.binding,false))return true;return false;}
 void Stop(Entry& e){e.actor->StopNavigation();e.actor->SetMoving(false);MobMovementManager::Get().SendCommandToClients(e.actor,0,0,0,0,0,ClientRangeAny);}
@@ -61,11 +63,11 @@ void Process()noexcept{
  try{if(pets.empty())return;if(!Route()){Clear();return;}auto now=Clock::now();if(now<next_tick)return;next_tick=now+std::chrono::milliseconds(250);bool validate=now>=next_validate;if(validate)next_validate=now+std::chrono::seconds(5);
   for(auto it=pets.begin();it!=pets.end();){auto&e=it->second;if(!Live(e)||(validate&&now-e.created>=std::chrono::seconds(5)&&!Authorized(e))){Remove(e);it=pets.erase(it);continue;}++it;
    if(e.mode==PetCommands::Command::Stay||e.mode==PetCommands::Command::PlayDead)continue;float x=e.actor->GetX(),y=e.actor->GetY(),z=e.actor->GetZ();
-   if(e.mode==PetCommands::Command::Follow){auto*c=Follower(e);if(!c||(validate&&!c->ValidateHousingPet(e.binding,true))||!Inside(e.binding,c->GetX(),c->GetY(),c->GetZ())){e.mode=PetCommands::Command::Stay;e.follow=0;Stop(e);continue;}e.goal_x=c->GetX();e.goal_y=c->GetY();if(std::hypot(e.goal_x-x,e.goal_y-y)<6){Stop(e);continue;}}
+   if(e.mode==PetCommands::Command::Follow){auto*c=Follower(e);if(!c||(validate&&!c->ValidateHousingPet(e.binding,true))||!InBounds(e.binding,c->GetX(),c->GetY(),c->GetZ())){e.mode=PetCommands::Command::Stay;e.follow=0;Stop(e);continue;}e.goal_x=c->GetX();e.goal_y=c->GetY();if(std::hypot(e.goal_x-x,e.goal_y-y)<6){Stop(e);continue;}}
    else if(std::hypot(e.goal_x-x,e.goal_y-y)<1){++e.sequence;double angle=e.sequence*2.399963229728653;float radius=4+float(e.sequence%5)*2;e.goal_x=e.binding.pose.position[1]+radius*std::cos(angle);e.goal_y=e.binding.pose.position[0]+radius*std::sin(angle);}
    float dx=e.goal_x-x,dy=e.goal_y-y,length=std::hypot(dx,dy);if(!std::isfinite(length)||length<.01f)continue;float step=std::min(length,e.mode==PetCommands::Command::Walk?.5f:1.5f);float nx=x+dx/length*step,ny=y+dy/length*step;
    if(!zone->zonemap){LogInfo("Housing pet move blocked [{}] no-zonemap",e.binding.native_item_id);Stop(e);continue;}glm::vec3 point(nx,ny,z);float ground=zone->zonemap->FindBestZ(point,nullptr);float offset=NpcNativeHeight::Float(e.binding.frame?e.binding.frame->height_bits:e.binding.profile.allowed_heights.height_bits[0]);float nz=ground+offset;
-   const bool okground=std::isfinite(ground)&&ground>=-100000&&std::abs(nz-z)<=3;const bool inside=okground&&Inside(e.binding,nx,ny,ground);const bool los=inside&&zone->zonemap->CheckLoS({x,y,z},{nx,ny,nz});
+   const bool okground=std::isfinite(ground)&&ground>=-100000&&std::abs(nz-z)<=3;const bool inside=okground&&InBounds(e.binding,nx,ny,ground);const bool los=inside&&zone->zonemap->CheckLoS({x,y,z},{nx,ny,nz});
    if(!okground||!inside||!los){LogInfo("Housing pet move blocked [{}] cmd [{}] pos [{} {} {}] goal [{} {}] ground [{}] nz [{}] okground [{}] inside [{}] los [{}]",e.binding.native_item_id,int(e.mode),x,y,z,nx,ny,ground,nz,okground,inside,los);e.goal_x=x;e.goal_y=y;Stop(e);continue;}
    e.actor->SetHeading(e.actor->CalculateHeadingToTarget(nx,ny));e.actor->SetPosition(nx,ny,nz);e.actor->SetMoving(true);MobMovementManager::Get().SendCommandToClients(e.actor,0,0,0,0,e.mode==PetCommands::Command::Walk?e.actor->GetWalkspeed():e.actor->GetRunspeed(),ClientRangeAny);
   }
