@@ -111,7 +111,7 @@ namespace Housing::InventoryBridge {
             auto& inv=client_.GetInv();
             auto item=inv.GetItem(int16_t(r.values.slot_id));
             const bool have=item!=nullptr;bool supported=false,cursor=false,serial_ok=false,matched=false;
-            if(item){supported=SlotSupported(inv,r.values.slot_id);cursor=CursorCompatible(inv,r.values.slot_id,true);serial_ok=item->GetSerialNumber()==serial;matched=Matches(r,*item);}
+            if(item){supported=SlotSupported(inv,r.values.slot_id)||(r.values.slot_id>=uint32_t(EQ::invbag::GENERAL_BAGS_BEGIN)&&r.values.slot_id<=uint32_t(EQ::invbag::CURSOR_BAG_END));cursor=CursorCompatible(inv,r.values.slot_id,true);serial_ok=item->GetSerialNumber()==serial;matched=Matches(r,*item);}
             if(!(held_&&have&&supported&&cursor&&serial_ok&&matched))LogInfo("Housing source match failed actor [{}] slot [{}] held [{}] have [{}] supported [{}] cursor [{}] serial [{}] expected [{}] matched [{}]",client_.CharacterID(),r.values.slot_id,held_,have,supported,cursor,item?item->GetSerialNumber():0,serial,matched);
             return held_&&have&&supported&&cursor&&serial_ok&&matched;
         }
