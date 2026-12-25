@@ -238,3 +238,9 @@ On branch `housing-integration` (from main at v603), the first H1 slice is imple
 - Live: 35 zones, DB 607, four Housing rules true, `housing_runtime_activation` row for peq, H3 content installed (1 neighborhood, 75 plots, catalog rev 1, 110 definitions); Betty login smoke passes after the reset; `housing_current_estates` is empty (plot 19 unowned).
 - Complete on the operator-approved no-migration path: H1, H2, H3 schema + content, H4 Lua cutover, Christine freebie audit, Judy estate reset to scratch, glaring public upgrade warning (README + `docs/housing-upgrade.md`).
 - Not implemented: the §6 fail-closed startup preflight gate for legacy NMS state (documented warning only), a formal clone cutover rehearsal, and the final H5 cleanup/acceptance pass (release-note/changelog wiring). Legacy NMS tables remain untouched as the archive; the pre-H4 dump is in the scratch area.
+
+## 24. Newbie (Christine) house exemption rule (2026-12-24)
+
+- Policy: houses/lots granted as newbie freebies by the old Christine realtor are **exempt from escrow, eviction/inactivity and rent/upkeep**. They must never be enrolled in `housing_upkeep_contracts` / upkeep selection or the inactivity-return tables.
+- After the Judy reset there are no Christine freebie houses left in the live DB (the one claim was reset to scratch), so there are no exemption rows to keep. If a new free-grant path is reintroduced, it must bypass the upkeep enrollment and inactivity policy flows, and any future check of legacy NMS realtor claims should treat those plots as exempt.
+- Upkeep/eviction state remains: `housing_upkeep_enrollment_policy` 75 rows (content), all contract/cycle/escrow/inactivity/retirement tables empty — the rent and eviction flows are imported but unexercised until a paid buyer exists.
