@@ -183,7 +183,7 @@ namespace Housing::LiveItems {
             return c;
         }
         bool General(uint32_t slot){
-            return slot==uint32_t(EQ::invslot::slotCursor)||(slot>=uint32_t(EQ::invslot::GENERAL_BEGIN)&&slot<=uint32_t(EQ::invslot::GENERAL_END));
+            return slot==uint32_t(EQ::invslot::slotCursor)||(slot>=uint32_t(EQ::invslot::GENERAL_BEGIN)&&slot<=uint32_t(EQ::invslot::GENERAL_END))||(slot>=uint32_t(EQ::invbag::GENERAL_BAGS_BEGIN)&&slot<=uint32_t(EQ::invbag::CURSOR_BAG_END));
         }
         void Verify(Database& db){
             auto engines=Q(db,"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND engine='InnoDB' AND table_name IN ('housing_live_item_leases','housing_live_item_custody','housing_live_item_receipts','inventory','housing_estates','character_data','account','items','items_evolving_details','character_evolving_items')");
