@@ -106,7 +106,7 @@ inline bool CratePostimage(Database& db,const LiveItems::VaultContext& c,const L
  std::vector<uint8_t> cat;for(auto n:{stored.catalog.item_class,stored.catalog.bag_slots,stored.catalog.lore_group,stored.catalog.no_drop})CustodyCodec::W(cat,uint32_t(n),4);
  return std::stoull(m[0])==c.crate_id&&std::stoull(m[1])==(mode==1?1:c.member_revision+1)&&std::stoull(m[2])==vault_revision&&Unhex(m[3])==CustodyCodec::Encode(stored.row)&&Unhex(m[4])==cat&&std::string(m[5])==LiveItems::Service::SchemaDescriptor()&&std::stoul(m[6])==c.native_estate_id&&(m[7]?std::stoull(m[7]):0)==c.house_id&&std::stoul(m[8])==c.estate_id;
 }
-inline LiveItems::Error CapacityError(const Target& target,uint64_t vault){if(uint64_t(target.placed)+vault>=target.definition.max_items)return LiveItems::Error::RealEstateFull;if(vault>=target.definition.max_non_estate_items)return LiveItems::Error::VaultFull;return LiveItems::Error::None;}
+inline LiveItems::Error CapacityError(const Target& target,uint64_t vault){const auto max_items=!target.house_id&&!target.definition.max_non_estate_items?(uint32_t)300:target.definition.max_items;const auto max_vault=!target.house_id&&!target.definition.max_non_estate_items?(uint32_t)300:target.definition.max_non_estate_items;if(uint64_t(target.placed)+vault>=max_items)return LiveItems::Error::RealEstateFull;if(vault>=max_vault)return LiveItems::Error::VaultFull;return LiveItems::Error::None;}
 inline bool Capacity(const Target& target,uint64_t vault){return CapacityError(target,vault)==LiveItems::Error::None;}
 // Immutable post-commit recovery validation: no fresh permission is required to
 // apply an already-known own inventory outcome. It grants no new mutation.
