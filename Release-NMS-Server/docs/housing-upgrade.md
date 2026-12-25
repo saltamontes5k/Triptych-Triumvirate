@@ -14,8 +14,10 @@
   `nms_plot_address`, `nms_house_item`, `nms_house_service`, `nms_housing_realtor`,
   `nms_house_template`, `nms_house_capacity`, `nms_housing_placeable`, NMS guild-trophy tables)
   are left on disk as an archive, but nothing migrates them.
-- The old realtor (`neighborhood/Christine.lua`), the NMS interior `zone.lua` messages, and the
-  NMS house-key script (`9015300`) are retired. Old keys/deeds no longer work.
+- The old NMS realtor grant (`neighborhood/Christine.lua`), the NMS interior `zone.lua` messages,
+  and the NMS house-key script (`9015300`) are retired. Old keys/deeds no longer work. Christine
+  still stands in Sunrise Hills: her hail now grants one free personal plot in the new housing
+  model plus a starter house item to place on it.
 - Old NMS plots/houses/items are not recreated as upstream estates. The only live legacy estate
   (plot 19, Judy) was deliberately reset to scratch: it was not carried over.
 

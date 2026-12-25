@@ -1201,6 +1201,129 @@ uint32 lua_house_realtor_claim(uint32 char_id, uint32 account_id, std::string zo
 	return door_id;
 }
 
+// ---------- Realtor newbie grant (upstream housing) ----------
+//
+// Christine (NPC 712000) still gives one free personal plot per account, but the retired
+// NMS tables no longer own anything in the upstream housing model. This provisions a real
+// housing_estates row for a vacant personal plot and attaches it to the plot's
+// housing_native_estates row - the same ownership link native plot purchase establishes.
+// The deterministic request_key is the account ledger: a second claim (same character or
+// an alt) finds the row and stops. No purchase receipt or escrow row is written, so a
+// newbie grant cannot enrol in the paid upkeep/escrow/inactivity flows (plan §24).
+// The quest script summons the starter house item; placing it uses the normal upstream
+// house-binding flow.
+
+uint32 lua_housing_newbie_claimed(uint32 account_id)
+{
+	if (!account_id) {
+		return 0;
+	}
+
+	auto r = database.QueryDatabase(fmt::format(
+		"SELECT `plot_id` FROM `housing_estates` WHERE `request_key` = 'christine:newbie:{}' LIMIT 1",
+		account_id
+	));
+	if (!r.Success() || !r.RowCount() || !r.begin()[0]) {
+		return 0;
+	}
+
+	return Strings::ToUnsignedInt(r.begin()[0]);
+}
+
+std::string lua_housing_plot_label(uint32 plot_id)
+{
+	if (!plot_id) {
+		return "";
+	}
+
+	auto r = database.QueryDatabase(fmt::format(
+		"SELECT `label` FROM `housing_plot_definitions` WHERE `id` = {}", plot_id
+	));
+	if (!r.Success() || !r.RowCount() || !r.begin()[0]) {
+		return "";
+	}
+
+	return r.begin()[0];
+}
+
+uint32 lua_housing_newbie_claim(uint32 char_id, uint32 account_id)
+{
+	if (!char_id || !account_id) {
+		return 0;
+	}
+
+	auto owner = database.QueryDatabase(fmt::format(
+		"SELECT `account_id` FROM `character_data` WHERE `id` = {} AND `deleted_at` IS NULL", char_id
+	));
+	if (!owner.Success() || owner.RowCount() != 1 || Strings::ToUnsignedInt(owner.begin()[0]) != account_id) {
+		return 0;
+	}
+
+	if (!database.QueryDatabase("START TRANSACTION").Success()) {
+		return 0;
+	}
+
+	auto fail = [&]() -> uint32 {
+		database.QueryDatabase("ROLLBACK");
+		return 0;
+	};
+
+	// One free plot per account: the request key is the ledger.
+	auto claimed = database.QueryDatabase(fmt::format(
+		"SELECT `id` FROM `housing_estates` WHERE `request_key` = 'christine:newbie:{}' FOR UPDATE",
+		account_id
+	));
+	if (!claimed.Success() || claimed.RowCount()) {
+		return fail();
+	}
+
+	// An account that already owns a plot has a home already.
+	auto owned = database.QueryDatabase(fmt::format(
+		"SELECT h.`id` FROM `housing_current_estates` h "
+		"JOIN `character_data` c ON c.`id` = h.`owner_id` "
+		"WHERE h.`owner_kind` = 1 AND c.`account_id` = {} LIMIT 1 FOR UPDATE", account_id
+	));
+	if (!owned.Success() || owned.RowCount()) {
+		return fail();
+	}
+
+	// First vacant PERSONAL plot: plot ids 1..71 are personal, 72..75 the guild plots.
+	auto plot = database.QueryDatabase(
+		"SELECT n.`native_id`, n.`plot_id` FROM `housing_native_estates` n "
+		"WHERE n.`active` = 1 AND n.`plot_id` IS NOT NULL AND n.`plot_id` <= 71 "
+		"AND n.`ownership_estate_id` IS NULL ORDER BY n.`plot_id` LIMIT 1 FOR UPDATE"
+	);
+	if (!plot.Success() || plot.RowCount() != 1) {
+		return fail();
+	}
+
+	const uint32 native_id = Strings::ToUnsignedInt(plot.begin()[0]);
+	const uint32 plot_id   = Strings::ToUnsignedInt(plot.begin()[1]);
+
+	auto inserted = database.QueryDatabase(fmt::format(
+		"INSERT INTO `housing_estates` (`request_key`, `plot_id`, `owner_kind`, `owner_id`) "
+		"VALUES ('christine:newbie:{}', {}, 1, {})", account_id, plot_id, char_id
+	));
+	const uint32 estate_id = inserted.Success() ? static_cast<uint32>(inserted.LastInsertedID()) : 0;
+	if (!estate_id) {
+		return fail();
+	}
+
+	auto linked = database.QueryDatabase(fmt::format(
+		"UPDATE `housing_native_estates` SET `ownership_estate_id` = {} "
+		"WHERE `native_id` = {} AND `ownership_estate_id` IS NULL", estate_id, native_id
+	));
+	if (!linked.Success() || linked.RowsAffected() != 1) {
+		return fail();
+	}
+
+	if (!database.QueryDatabase("COMMIT").Success()) {
+		return fail();
+	}
+
+	return plot_id;
+}
+
 
 luabind::adl::object lua_get_instance_ids(lua_State* L, std::string zone_name) {
 	luabind::adl::object ret = luabind::newtable(L);
@@ -6296,6 +6419,9 @@ luabind::scope lua_register_general() {
 	luabind::def("house_realtor_door", &lua_house_realtor_door),
 	luabind::def("house_realtor_claim", &lua_house_realtor_claim),
 	luabind::def("house_realtor_link_plot", &lua_house_realtor_link_plot),
+		luabind::def("housing_newbie_claimed", &lua_housing_newbie_claimed),
+		luabind::def("housing_newbie_claim", &lua_housing_newbie_claim),
+		luabind::def("housing_plot_label", &lua_housing_plot_label),
 		luabind::def("flag_instance_by_group_leader", &lua_flag_instance_by_group_leader),
 		luabind::def("flag_instance_by_raid_leader", &lua_flag_instance_by_raid_leader),
 		luabind::def("fly_mode", &lua_fly_mode),
