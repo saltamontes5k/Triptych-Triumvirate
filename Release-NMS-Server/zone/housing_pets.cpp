@@ -53,7 +53,7 @@ bool Reconcile(uint32_t estate,const std::vector<Binding>& wanted)noexcept{
  }catch(...){Clear();return false;}
 }
 bool Publish(Client&c,uint32_t estate,const std::function<std::string(uint32_t)>& guid)noexcept{
- try{if(!Route())return pets.empty();for(const auto&[key,e]:pets)if(key.first==estate&&Live(e)){auto text=guid(key.second);if(text.size()!=16||text.find_first_not_of("0123456789abcdefABCDEF")!=std::string::npos)return false;EQApplicationPacket p(OP_RealEstateBindSpawn,32);std::memset(p.pBuffer,0,32);auto put=[&](unsigned at,uint32_t v){for(unsigned j=0;j<4;++j)p.pBuffer[at+j]=uint8_t(v>>(j*8));};put(0,e.spawn);std::memcpy(p.pBuffer+4,text.data(),16);put(24,estate);put(28,key.second);c.QueuePacket(&p);}return true;}catch(...){return false;}
+ try{if(!Route())return pets.empty();for(const auto&[key,e]:pets)if(key.first==estate&&Live(e)){auto text=guid(key.second);if(text.size()!=16||text.find_first_not_of("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-")!=std::string::npos)return false;EQApplicationPacket p(OP_RealEstateBindSpawn,32);std::memset(p.pBuffer,0,32);auto put=[&](unsigned at,uint32_t v){for(unsigned j=0;j<4;++j)p.pBuffer[at+j]=uint8_t(v>>(j*8));};put(0,e.spawn);std::memcpy(p.pBuffer+4,text.data(),16);put(24,estate);put(28,key.second);c.QueuePacket(&p);}return true;}catch(...){return false;}
 }
 std::optional<float> Distance(Client&c,uint32_t estate,uint32_t item)noexcept{auto it=pets.find({estate,item});if(!Route()||it==pets.end()||!Live(it->second))return {};auto*n=it->second.actor;double dx=c.GetX()-n->GetX(),dy=c.GetY()-n->GetY(),dz=c.GetZ()-n->GetZ();return float(std::sqrt(dx*dx+dy*dy+dz*dz));}
 bool Command(Client&c,const PetCommands::Request&r)noexcept{

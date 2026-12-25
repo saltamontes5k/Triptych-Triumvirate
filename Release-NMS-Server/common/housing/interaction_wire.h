@@ -34,7 +34,11 @@ inline std::optional<ActorQuery> DecodeHouseGo(const uint8_t* p,size_t size){
 // stale shared-buffer contents. They select no house or destination.
 inline bool DecodeHouseExit(const uint8_t* p,size_t size){return p&&size==4;}
 inline bool Guid(const std::array<uint8_t,18>& text){
- if(text[16]||text[17])return false;for(size_t i=0;i<16;++i){auto c=text[i];if(!((c>='0'&&c<='9')||(c>='a'&&c<='f')||(c>='A'&&c<='F')))return false;}return true;
+ // EQS item_unique_id is 16 base62 chars (0-9A-Za-z), the same alphabet the
+ // placement actor/custody wire validators accept; native hex-only checks
+ // rejected freshly committed items after their GUID switched from serial to
+ // item_unique_id. Allow the full base62 alphabet plus the layout markers.
+ if(text[16]||text[17])return false;for(size_t i=0;i<16;++i){auto c=text[i];if(!((c>='0'&&c<='9')||(c>='A'&&c<='Z')||(c>='a'&&c<='z')||c=='+'||c=='-'))return false;}return true;
 }
 inline bool StoredSource(const PlacementWire::Source& source){return source.location[0]==UINT32_MAX&&source.location[1]==UINT32_MAX&&uint16_t(source.location[2])==0xffff;}
 inline std::optional<ActorQuery> DecodeActorQuery(const uint8_t* p,size_t size){
