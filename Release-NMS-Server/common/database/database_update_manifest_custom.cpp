@@ -29,6 +29,7 @@
 #include "underfoot_tier9.inc"
 #include "housing_schema_v607.inc"
 #include "housing_inventory_sessions.inc"
+#include "spoiled_creature_v609.inc"
 
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
@@ -76230,6 +76231,23 @@ ManifestEntry{
 		.match = "",
 		.sql = kHousingSchemaV607,
 		.content_schema_update = true,
+	},
+
+
+	// ------------------------------------------------------------------
+	// v609 (2026-12-25) -- the Bazaar's Spoiled Creature: an Aviak Classic ->
+	// Luclin progression guide (npc 12000214, spawngroup 5004508) and the move of
+	// Blessed_Creature to (29,-653,25). Quest: bazaar/Spoiled_Creature.pl.
+	// Twin: utils/sql/20261225_bazaar_spoiled_creature_v609.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 609,
+		.description = "20261225_bazaar_spoiled_creature_v609",
+		.check = "SELECT 1 FROM DUAL WHERE ((SELECT COUNT(*) FROM npc_types WHERE id = 12000214) = 1 AND (SELECT COUNT(*) FROM spawngroup WHERE id = 5004508 AND name = 'spoiled_creature_bazaar') = 1 AND (SELECT COUNT(*) FROM spawnentry WHERE spawngroupID = 5004508 AND npcID = 12000214 AND chance = 100) = 1 AND (SELECT COUNT(*) FROM spawn2 WHERE spawngroupID = 5004508 AND zone = 'bazaar' AND version = 0 AND x = 10 AND y = -679 AND z = 25) = 1 AND (SELECT COUNT(*) FROM spawn2 WHERE id = 1520030963 AND spawngroupID = 5004507 AND zone = 'bazaar' AND version = 0 AND x = 29 AND y = -653 AND z = 25) = 1) LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kSpoiledCreatureV609,
+		.content_schema_update = false,
 	},
 
 };

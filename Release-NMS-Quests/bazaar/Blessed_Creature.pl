@@ -6,8 +6,9 @@
 # buckets. It tells the player what to do next; the Keepers of Devotion, the
 # avatars and the task system remain the single authority.
 #
-# Placement: npc 12000213, spawngroup 5004507, Bazaar v0 (20,-642,25,h256),
-# 8u west of Epic_Creature on the upper terrace. See v601 migration.
+# Placement: npc 12000213, spawngroup 5004507, Bazaar v0 (29,-653,25,h256),
+# moved from (20,-642,25) by the v609 migration to stand with the new
+# Spoiled_Creature. Original placement was the v601 migration.
 # Data checked against live peq: tasks, task_activities, spawn2/grid, items,
 # tradeskill_recipe, bestiary, 2026-12-23. Pages show /loc in client order
 # (Y, X, Z); the source DB anchors are server X,Y,Z and are only in comments.

@@ -513,6 +513,9 @@ On the Bazaar's upper terrace, beside Epic Creature, the **Blessed Creature** ("
 | Tunare | The Gift of Life | Avatar — Greater Faydark |
 | Veeshan | Memory in Crystal | crystalline avatar — Plane of Knowledge (5-question trivia) |
 
+## Classic to Luclin guide — the Spoiled Creature
+
+On the Bazaar's upper terrace, the **Spoiled Creature** ("Keeper of the Lost Ages", an Aviak, DB 10,-679,25 = client /loc -679, 10, 25) is a read-only progression guide for the four ages before the planes. Hail it for **Classic** (Nagafen/Vox routes and prep, the Ruins of Kunark unlock), **Kunark** (the Sebilis, Howling Stone and Veeshan's Peak keys, hunting), **Velious** (Sleeper's Key, the dragon-vs-giant faction war, giant/dragon/Dain gear) and **Luclin** (the Scepter of Shadows chain, the Arx/Seru key, the Ssra keys). **Keys at a glance** lists every gate and **my path** reads your account's era-stage marks and your key ring. It never assigns tasks or hands out items; the Librarian of Lost Ages continues the same road from the Planes of Power onward. The **Blessed Creature** now stands beside it at -653, 29, 25.
 
 ## Future Plans
 - More modernization to match more current versions of EQEMU
