@@ -26,7 +26,20 @@ local portals = {
 	[88737] = {"your guild banner"},
 	[88738] = {"Katta Castrum"},
 	[88739] = {"The Plane of Time"},
-	[88740] = {"Brell`s Rest"}
+	[88740] = {"Brell`s Rest"},
+	-- Replacement crystal ids the merchant has stocked for the same destinations
+	-- (plus five destinations the original 21-stone table never listed).
+	[876000] = {"The Northern Plains of Karana"},
+	[876001] = {"East Commonlands"},
+	[876003] = {"Toxxulia Forest"},
+	[876004] = {"The Greater Faydark"},
+	[876005] = {"The Dreadlands"},
+	[876006] = {"The Iceclad Ocean"},
+	[976010] = {"Everfrost Peaks"},
+	[976013] = {"The Scarlet Desert"},
+	[976014] = {"The Western Wastes"},
+	[976015] = {"The Field of Bone"},
+	[976016] = {"Barindu, Hanging Gardens"}
 };
 
 function event_trade(e)
@@ -77,6 +90,28 @@ function event_trade(e)
 		set_portal(e,88739);
 	elseif item_lib.check_turn_in(e.trade, {item1 = 88740}) then -- Items: Portal Items
 		set_portal(e,88740);
+	elseif item_lib.check_turn_in(e.trade, {item1 = 876000}) then
+		set_portal(e,876000);
+	elseif item_lib.check_turn_in(e.trade, {item1 = 876001}) then
+		set_portal(e,876001);
+	elseif item_lib.check_turn_in(e.trade, {item1 = 876003}) then
+		set_portal(e,876003);
+	elseif item_lib.check_turn_in(e.trade, {item1 = 876004}) then
+		set_portal(e,876004);
+	elseif item_lib.check_turn_in(e.trade, {item1 = 876005}) then
+		set_portal(e,876005);
+	elseif item_lib.check_turn_in(e.trade, {item1 = 876006}) then
+		set_portal(e,876006);
+	elseif item_lib.check_turn_in(e.trade, {item1 = 976010}) then
+		set_portal(e,976010);
+	elseif item_lib.check_turn_in(e.trade, {item1 = 976013}) then
+		set_portal(e,976013);
+	elseif item_lib.check_turn_in(e.trade, {item1 = 976014}) then
+		set_portal(e,976014);
+	elseif item_lib.check_turn_in(e.trade, {item1 = 976015}) then
+		set_portal(e,976015);
+	elseif item_lib.check_turn_in(e.trade, {item1 = 976016}) then
+		set_portal(e,976016);
 	end
 	item_lib.return_items(e.self, e.other, e.trade);
 end

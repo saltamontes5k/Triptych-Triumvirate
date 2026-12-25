@@ -11,7 +11,7 @@ namespace Housing::GuildPortal {
 // Destination names and coordinates match the deployed basic guildhall quests.
 // This is a server service contract, not an additional RoF2 housing opcode.
 struct Destination { uint32_t stone; const char* name; uint32_t zone; float x,y,z; };
-inline constexpr std::array<Destination,21> Destinations{{
+inline constexpr std::array<Destination,32> Destinations{{
  {10092,"The Plane of Hate",186,-393,656,3},
  {10094,"The Plane of Sky",71,539,1384,-664},
  {64191,"Dragonscale Hills",442,-1954,3916,19},
@@ -32,7 +32,21 @@ inline constexpr std::array<Destination,21> Destinations{{
  {88736,"Goru`kar Mesa",397,-85,-2050,19},
  {88738,"Katta Castrum",416,-2,-425,-19},
  {88739,"The Plane of Time",219,0,110,8},
- {88740,"Brell`s Rest",480,-23,-619,36}
+ {88740,"Brell`s Rest",480,-23,-619,36},
+ // Server-authored replacement crystals (and five extra destinations) the 22-slot
+ // guild-hall merchant stocks in place of the original stones. Without these the
+ // hand-in is refused and the pad never aligns.
+ {876000,"The Northern Plains of Karana",13,1209,-3685,-5},
+ {876001,"East Commonlands",22,-140,-1520,3},
+ {876003,"Toxxulia Forest",38,-916,-1510,-33},
+ {876004,"The Greater Faydark",54,-441,-2023,4},
+ {876005,"The Dreadlands",86,9658,3047,1052},
+ {876006,"The Iceclad Ocean",110,385,5321,-17},
+ {976010,"Everfrost Peaks",30,629,3139,-60},
+ {976013,"The Scarlet Desert",175,-1678,-1054,-98},
+ {976014,"The Western Wastes",120,-3499,-4099,-18},
+ {976015,"The Field of Bone",78,1617,-1684,-50},
+ {976016,"Barindu, Hanging Gardens",283,590,-1457,-123}
 }};
 inline constexpr uint64_t AlignmentSeconds=86400;
 inline constexpr uint64_t ConfirmationSeconds=30;

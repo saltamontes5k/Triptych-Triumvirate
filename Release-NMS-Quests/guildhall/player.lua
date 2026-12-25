@@ -46,7 +46,20 @@ local portals = {
 	[88737] = {"your guild banner",1,1,1,1}, -- Not Implemented
 	[88738] = {"Katta Castrum",416,-2,-425,-19},
 	[88739] = {"The Plane of Time",219,0,110,8},
-	[88740] = {"Brell`s Rest",480,-23,-619,36}
+	[88740] = {"Brell`s Rest",480,-23,-619,36},
+	-- Replacement crystal ids the merchant has stocked for the same destinations
+	-- (plus five destinations the original 21-stone table never listed).
+	[876000] = {"The Northern Plains of Karana",13,1209,-3685,-5},
+	[876001] = {"East Commonlands",22,-140,-1520,3},
+	[876003] = {"Toxxulia Forest",38,-916,-1510,-33},
+	[876004] = {"The Greater Faydark",54,-441,-2023,4},
+	[876005] = {"The Dreadlands",86,9658,3047,1052},
+	[876006] = {"The Iceclad Ocean",110,385,5321,-17},
+	[976010] = {"Everfrost Peaks",30,629,3139,-60},
+	[976013] = {"The Scarlet Desert",175,-1678,-1054,-98},
+	[976014] = {"The Western Wastes",120,-3499,-4099,-18},
+	[976015] = {"The Field of Bone",78,1617,-1684,-50},
+	[976016] = {"Barindu, Hanging Gardens",283,590,-1457,-123}
 };
 
 function event_timer(e)

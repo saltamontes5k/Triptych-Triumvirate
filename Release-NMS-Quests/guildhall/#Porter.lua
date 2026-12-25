@@ -26,7 +26,20 @@ local portals = {
 	[88737] = {"your guild banner"},
 	[88738] = {"Katta Castrum"},
 	[88739] = {"The Plane of Time"},
-	[88740] = {"Brell`s Rest"}
+	[88740] = {"Brell`s Rest"},
+	-- Replacement crystal ids the merchant has stocked for the same destinations
+	-- (plus five destinations the original 21-stone table never listed).
+	[876000] = {"The Northern Plains of Karana"},
+	[876001] = {"East Commonlands"},
+	[876003] = {"Toxxulia Forest"},
+	[876004] = {"The Greater Faydark"},
+	[876005] = {"The Dreadlands"},
+	[876006] = {"The Iceclad Ocean"},
+	[976010] = {"Everfrost Peaks"},
+	[976013] = {"The Scarlet Desert"},
+	[976014] = {"The Western Wastes"},
+	[976015] = {"The Field of Bone"},
+	[976016] = {"Barindu, Hanging Gardens"}
 };
 
 function event_enter(e)
