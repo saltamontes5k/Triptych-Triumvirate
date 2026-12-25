@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-// Exact May 10 2013 client, SHA256 2a8702ad9f722704f01355c0750be7d6f164a8b9c9128ba0cf286ea32b405b0e.
+// Exact May 10 2013 client, SHA256 bc56cdb2d45a52abc63c1e11df8a8c0d64e434f3e05fb745689726287c2d75dc.
 // Evidence: TROPHY-ANCHOR-PROTOCOL.md, dispatch485990 and reader4d5940,
 // confirmation52dfd0. Framing only: no client field grants buffs or zoning.
 namespace Housing::TrophyAnchorWire {

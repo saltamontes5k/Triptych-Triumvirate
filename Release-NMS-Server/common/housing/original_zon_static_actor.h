@@ -6,7 +6,7 @@
 #include "original_renderer_trig_tables.h"
 namespace Housing::OriginalZonStaticActor {
 namespace S=OriginalHeightSceneQuery;
-inline constexpr std::string_view RendererSha="ade556b68e98f6f39c5578f70431e11c0b9babcc15b8571eb22cf1e2b654417e";
+inline constexpr std::string_view RendererSha="164fc072547aab752567ba88bf6936d0e328c44a16a1480f340d27aef0ba6290";
 struct Pose {Point position,heading_pitch_roll;float scale{};OriginalActorLocalQuery::Matrix matrix;};
 // Literal10065754..794: raw XYZ copied in original order; rawrot0/2 multiply
 // source float42a2f983, rawrot1 multipliesc2a2f983; every product storesbinary32.

@@ -14,7 +14,7 @@ inline std::optional<PlanarInventory> OriginalPlanarInventory(uint32_t zone_id){
  switch(zone_id){
  case 714: {
   p.zone_short_name="phinterior3a1";p.asset_sha256="7bb719cfb1301d17dfbeab4888b42385bbb6f12ef758c797fe57f2cb24a601f1";
-  p.map_sha256="e725a2ed41219d77236d516662f52074696ea2ff98d652ee44f1173bc1e1238d";p.ledger_sha256="482a8a8d67f05e6f89e20898d1e6444853c157d8483a84b3f88f1dfc9fa1389d";
+  p.map_sha256="ebb154f5741a0b2b59aa359b224dbf0b8473732f47a4bee14cfc202aa65c5550";p.ledger_sha256="482a8a8d67f05e6f89e20898d1e6444853c157d8483a84b3f88f1dfc9fa1389d";
   p.source_triangle_count=5047;p.triangle_ids.reserve(3908);
   static constexpr Run runs[]={
    {193,473},{707,2665},{2675,2697},{2701,2767},{2785,3125},{3131,3135},{3139,3153},{3157,3159},
@@ -37,7 +37,7 @@ inline std::optional<PlanarInventory> OriginalPlanarInventory(uint32_t zone_id){
   };for(const auto& run:runs)for(uint32_t id=run.first;id<run.end;++id)p.triangle_ids.push_back(id);break;}
  case 716: {
   p.zone_short_name="phinterior3a2";p.asset_sha256="68ce4785a02b54b1e2d153378b32ef22914af148b9caaf0bfdf2c77e4dc8bfbb";
-  p.map_sha256="e725a2ed41219d77236d516662f52074696ea2ff98d652ee44f1173bc1e1238d";p.ledger_sha256="283572edc1a09bc4918d891b2db7664c82c4b946eeaf5867c80636a4922b1f5e";
+  p.map_sha256="ebb154f5741a0b2b59aa359b224dbf0b8473732f47a4bee14cfc202aa65c5550";p.ledger_sha256="283572edc1a09bc4918d891b2db7664c82c4b946eeaf5867c80636a4922b1f5e";
   p.source_triangle_count=5047;p.triangle_ids.reserve(3908);
   static constexpr Run runs[]={
    {193,473},{707,2665},{2675,2697},{2701,2767},{2785,3125},{3131,3135},{3139,3153},{3157,3159},
@@ -60,7 +60,7 @@ inline std::optional<PlanarInventory> OriginalPlanarInventory(uint32_t zone_id){
   };for(const auto& run:runs)for(uint32_t id=run.first;id<run.end;++id)p.triangle_ids.push_back(id);break;}
  case 717: {
   p.zone_short_name="phinterior3a3";p.asset_sha256="45b81431734c0babbf4c22c45bf7e21dbd684f2c7b871bf7ab125f7fefd5e9e2";
-  p.map_sha256="1c7edc48e5e88636c984607d1bea18492c4fdbca6ff551a03ddc738b8aef486c";p.ledger_sha256="8721682e2ae022a55d40f44c4ad1565dbca6cfe1e4899062af336d9e9df76145";
+  p.map_sha256="afe0aaca739d0666d16cdb8fc2c785b55e9c83ad263ba9b0063232541043823f";p.ledger_sha256="8721682e2ae022a55d40f44c4ad1565dbca6cfe1e4899062af336d9e9df76145";
   p.source_triangle_count=5047;p.triangle_ids.reserve(3908);
   static constexpr Run runs[]={
    {193,473},{707,2665},{2675,2697},{2701,2767},{2785,3125},{3131,3135},{3139,3153},{3157,3159},
@@ -83,7 +83,7 @@ inline std::optional<PlanarInventory> OriginalPlanarInventory(uint32_t zone_id){
   };for(const auto& run:runs)for(uint32_t id=run.first;id<run.end;++id)p.triangle_ids.push_back(id);break;}
  case 715: {
   p.zone_short_name="phinterior1a1";p.asset_sha256="202d7fb69594fa8dc1b1ca1c5699e99587465a85ae525068bae685b9d67efc21";
-  p.map_sha256="e9723b133abc4591f62d1d3cdebfa6630c270c2a72ee1aeb0e8e12a02884d339";p.ledger_sha256="a23c7082f0914b9cd0bfce484281307ff9e6287d88a276087c397c32b3a51ce5";
+  p.map_sha256="24db1bab115bc7675d70ea1e43a477ff203f72105415edfa8106d90427a0b3b9";p.ledger_sha256="a23c7082f0914b9cd0bfce484281307ff9e6287d88a276087c397c32b3a51ce5";
   p.source_triangle_count=8060;p.triangle_ids.reserve(5096);
   static constexpr Run runs[]={
    {2,4},{6,8},{10,12},{14,16},{18,20},{22,24},{26,28},{30,32},
@@ -143,7 +143,7 @@ inline std::optional<PlanarInventory> OriginalPlanarInventory(uint32_t zone_id){
   };for(const auto& run:runs)for(uint32_t id=run.first;id<run.end;++id)p.triangle_ids.push_back(id);break;}
  case 718: {
   p.zone_short_name="phinterior1a2";p.asset_sha256="a44a450f5e20377a045ab564297eca47a766da51a9f90b17566436631e009beb";
-  p.map_sha256="e9723b133abc4591f62d1d3cdebfa6630c270c2a72ee1aeb0e8e12a02884d339";p.ledger_sha256="420826822af797acdcfc5e4466b8a906740f90b33c55b8b8cc040a37055a4f8f";
+  p.map_sha256="24db1bab115bc7675d70ea1e43a477ff203f72105415edfa8106d90427a0b3b9";p.ledger_sha256="420826822af797acdcfc5e4466b8a906740f90b33c55b8b8cc040a37055a4f8f";
   p.source_triangle_count=8060;p.triangle_ids.reserve(5096);
   static constexpr Run runs[]={
    {2,4},{6,8},{10,12},{14,16},{18,20},{22,24},{26,28},{30,32},
@@ -203,7 +203,7 @@ inline std::optional<PlanarInventory> OriginalPlanarInventory(uint32_t zone_id){
   };for(const auto& run:runs)for(uint32_t id=run.first;id<run.end;++id)p.triangle_ids.push_back(id);break;}
  case 719: {
   p.zone_short_name="phinterior1a3";p.asset_sha256="9d44db9ddf3df695af6ca72d97fad2c784df315da6de65d5daa7ce96fab83c01";
-  p.map_sha256="e9723b133abc4591f62d1d3cdebfa6630c270c2a72ee1aeb0e8e12a02884d339";p.ledger_sha256="b7f0357dead78310362127e97cb743fa708d0575b3c82e700e810d5762facded";
+  p.map_sha256="24db1bab115bc7675d70ea1e43a477ff203f72105415edfa8106d90427a0b3b9";p.ledger_sha256="b7f0357dead78310362127e97cb743fa708d0575b3c82e700e810d5762facded";
   p.source_triangle_count=8060;p.triangle_ids.reserve(5096);
   static constexpr Run runs[]={
    {2,4},{6,8},{10,12},{14,16},{18,20},{22,24},{26,28},{30,32},

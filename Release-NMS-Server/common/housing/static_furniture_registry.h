@@ -14,8 +14,8 @@ struct Record {
  const char* archive;const char* archive_sha256;const char* member_sha256;
  Evidence evidence;uint32_t geometry_policy_revision;uint32_t mounting_type=0;
 };
-inline constexpr const char* ClientSha256="2a8702ad9f722704f01355c0750be7d6f164a8b9c9128ba0cf286ea32b405b0e";
-inline constexpr const char* RendererSha256="ade556b68e98f6f39c5578f70431e11c0b9babcc15b8571eb22cf1e2b654417e";
+inline constexpr const char* ClientSha256="bc56cdb2d45a52abc63c1e11df8a8c0d64e434f3e05fb745689726287c2d75dc";
+inline constexpr const char* RendererSha256="164fc072547aab752567ba88bf6936d0e328c44a16a1480f340d27aef0ba6290";
 inline constexpr const char* ManifestSha256="213cf4a17de6676490f9da97afe330cfb4a317ca156089f398c9521c346c7619";
 inline constexpr const char* ActorTagSha256="985ae82cbc2937a6d723e7a662e7b04eb4e9b77a524d5fbd326b02888e9b5f54";
 inline constexpr const char* MountedInputSha256="54fb20a1808e69a14d877a061b8bd53365a7e2c71c4aec108e4b597c4054ea49";

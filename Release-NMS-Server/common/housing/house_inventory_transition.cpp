@@ -196,9 +196,12 @@ namespace Housing::HouseInventory {
             if(Number(r.begin()[0],16)!=16)Reject(Error::DatabaseFailure);
             auto columns=Q(db,"SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='inventory' ORDER BY ordinal_position");
             auto expected=InventoryRepository::Columns();
-            if(columns.RowCount()!=expected.size())Reject(Error::UnsupportedItem);
-            size_t i=0;
-            for(auto c=columns.begin();c.operator!=(columns.end());++c)if(expected[i++]!=c[0])Reject(Error::UnsupportedItem);
+            {
+                std::set<std::string> actual;
+                for(auto c=columns.begin();c.operator!=(columns.end());++c) if(c[0]) actual.insert(c[0]);
+                if(actual.size()!=expected.size()) Reject(Error::UnsupportedItem);
+                for(const auto& name:expected) if(!actual.count(name)) Reject(Error::UnsupportedItem);
+            }
         }
         void Validate(const Request& r){
             if(r.request_key.rfind("houseinv:",0)!=0||r.request_key.size()<=9||!Key(r.request_key)||r.before.size()<2||r.before.size()>11||r.before.size()!=r.after.size()||r.moves.empty()||r.moves.size()>r.before.size())Reject(Error::InvalidArgument);

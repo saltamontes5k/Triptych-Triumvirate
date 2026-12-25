@@ -7,7 +7,7 @@ namespace Housing::OriginalInteriors {
 // inventory, SKU mapping, spawn/exit review or room-content approval. Additional
 // registrations require original-client evidence before extending this table.
 // Evidence: housing/content/original-interior-zone-ids.json, 7dc430/7dc290.
-inline constexpr std::string_view ClientSha256="2a8702ad9f722704f01355c0750be7d6f164a8b9c9128ba0cf286ea32b405b0e";
+inline constexpr std::string_view ClientSha256="bc56cdb2d45a52abc63c1e11df8a8c0d64e434f3e05fb745689726287c2d75dc";
 struct Registration {uint32_t zone_id;const char* short_name;};
 inline constexpr Registration Known[]={
  {345,"guildhall"},

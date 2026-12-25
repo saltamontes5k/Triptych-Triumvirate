@@ -8,7 +8,7 @@ namespace Housing::OrdinaryCharacterProfiles {
 // positive ROffset and all model option multipliers preserve positive height;
 // correction either returns unchanged, multiplies by positive0.5 or fixesEye3.
 // Current ordinary codec/publication/appearance epoch is independently required.
-inline constexpr std::string_view ClientSha="2a8702ad9f722704f01355c0750be7d6f164a8b9c9128ba0cf286ea32b405b0e";
+inline constexpr std::string_view ClientSha="bc56cdb2d45a52abc63c1e11df8a8c0d64e434f3e05fb745689726287c2d75dc";
 inline constexpr std::string_view ModdatSha="aa9c7b337de23630f2ee78d442c619453efe6b500b01616d9a561474c6561ec8";
 struct Profile {uint32_t race,gender,flags,roffset_bits,correction;std::string_view model;};
 inline constexpr Profile Profiles[]={

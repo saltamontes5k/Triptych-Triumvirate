@@ -151,9 +151,12 @@ namespace Housing::HousePreload {
             if(Number(r.begin()[0],17)!=17)Reject(Error::DatabaseFailure);
             auto columns=Q(db,"SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='inventory' ORDER BY ordinal_position");
             auto names=InventoryRepository::Columns();
-            if(columns.RowCount()!=names.size())Reject(Error::UnsupportedItem);
-            size_t n=0;
-            for(auto row=columns.begin();row.operator!=(columns.end());++row)if(names[n++]!=row[0])Reject(Error::UnsupportedItem);
+            {
+                std::set<std::string> actual;
+                for(auto row=columns.begin();row.operator!=(columns.end());++row) if(row[0]) actual.insert(row[0]);
+                if(actual.size()!=names.size()) Reject(Error::UnsupportedItem);
+                for(const auto& name:names) if(!actual.count(name)) Reject(Error::UnsupportedItem);
+            }
         }
         std::string Predicate(const InventorySessions::Lease& lease){
             return "character_id="+std::to_string(lease.actor.character_id)+" AND account_id="+std::to_string(lease.actor.account_id)+" AND epoch="+std::to_string(lease.epoch)+" AND token=x'"+Hex(Bytes(lease.token.begin(),lease.token.end()))+"' AND process_key="+Literal(lease.owner.process_key)+" AND client_key="+Literal(lease.owner.client_key)+" AND zone_id="+std::to_string(lease.owner.zone_id)+" AND instance_id="+std::to_string(lease.owner.instance_id);

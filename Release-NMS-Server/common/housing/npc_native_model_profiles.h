@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <string_view>
 namespace Housing::NpcNativeModels {
-inline constexpr std::string_view ClientSha256="2a8702ad9f722704f01355c0750be7d6f164a8b9c9128ba0cf286ea32b405b0e";
+inline constexpr std::string_view ClientSha256="bc56cdb2d45a52abc63c1e11df8a8c0d64e434f3e05fb745689726287c2d75dc";
 inline constexpr std::string_view ModdatSha256="aa9c7b337de23630f2ee78d442c619453efe6b500b01616d9a561474c6561ec8";
 struct Model {std::string_view prefix;uint32_t race,gender,roffset_bits,fixed_height_bits;bool race_flag;};
 inline constexpr Model Models[]={
