@@ -973,6 +973,32 @@ static int UidRowTag(int n) {
   return (int)(0x40000000u | (0x10000u + (unsigned)n));
 }
 
+// The stock Evolution page refreshes ~5x/sec; stock populate rebuilds the rows
+// and zeroes the list's top-row pixel offset (+0x17C) and top-row index
+// (+0x20C). Capture both just before the trampoline and put them back after
+// our append pass, or the list snaps to row 1 on every refresh (the log showed
+// the loop firing every ~210 ms while scrolling).
+static void *g_evoScrollCtrl = nullptr;
+static int   g_evoScrollTop = 0;
+static int   g_evoScrollFlag = 0;
+
+static void EvoSaveScrollState() {
+  __try {
+    void *win = (void *)*(DWORD *)EvoRebase(0x00D1FC8C);
+    if (!win) {
+      return;
+    }
+    void *ctrl = *(void **)((char *)win + 0x2AC);
+    if (!ctrl) {
+      return;
+    }
+    g_evoScrollCtrl = ctrl;
+    g_evoScrollTop = *(int *)((char *)ctrl + 0x17C);
+    g_evoScrollFlag = *(int *)((char *)ctrl + 0x20C);
+  } __except (EXCEPTION_EXECUTE_HANDLER) {
+  }
+}
+
 static void EvolveTabAppendPass() {
   __try {
     // The child walk does not need any packet: socketed augments must list the
@@ -1290,6 +1316,15 @@ static void EvolveTabAppendPass() {
       EvoDiag("pass uids=%d listed=%d appended=%d", g_evolveUidCount, listedCount,
               appended ? 1 : 0);
     }
+    if (win) {
+      EvoDiag("post-hook state=%d dirty=%d", *(int *)((char *)win + 0x2F4),
+              *(BYTE *)((char *)win + 0x2F8));
+      if (g_evoScrollCtrl == ctrl) {
+        *(int *)((char *)ctrl + 0x17C) = g_evoScrollTop;
+        *(int *)((char *)ctrl + 0x20C) = g_evoScrollFlag;
+        EvoDiag("restored scroll top=%x flag=%x", g_evoScrollTop, g_evoScrollFlag);
+      }
+    }
   }
   __except (EXCEPTION_EXECUTE_HANDLER) {
     EvoDiag("append pass FAULTED (SEH swallowed)");
@@ -1304,6 +1339,9 @@ DETOUR_TRAMPOLINE_EMPTY(void __cdecl EvolvePopulate_Trampoline());
 
 __declspec(naked) void EvolvePopulate_Shim() {
   __asm {
+    pushad
+    call EvoSaveScrollState
+    popad
     call EvolvePopulate_Trampoline
     call EvolveTabAppendPass
     ret
