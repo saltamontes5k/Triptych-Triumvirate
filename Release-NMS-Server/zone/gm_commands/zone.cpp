@@ -1,6 +1,8 @@
 #include "../bot.h"
 #include "../client.h"
 
+extern ZoneDatabase database;
+
 void command_zone(Client *c, const Seperator *sep)
 {
 	int arguments = sep->argnum;
@@ -70,6 +72,27 @@ void command_zone(Client *c, const Seperator *sep)
 	auto x         = sep->IsNumber(2) ? Strings::ToFloat(sep->arg[2]) : (zd ? zd->safe_x : 0.0f);
 	auto y         = sep->IsNumber(3) ? Strings::ToFloat(sep->arg[3]) : (zd ? zd->safe_y : 0.0f);
 	auto z         = sep->IsNumber(4) ? Strings::ToFloat(sep->arg[4]) : (zd ? zd->safe_z : 0.0f);
+
+	// Housing neighborhoods live in one permanent instance. A plain #zone to the
+	// neighborhood short name would otherwise drop the caller into the empty base
+	// instance 0 (no catalog, marker, plot search or house data). Route it to the
+	// housing neighborhood instance instead, the same path as OP_RealEstateGo.
+	if (RuleB(Housing, EnablePlayerHousing) && zone_id != 0) {
+		auto hood = database.QueryDatabase(fmt::format(
+			"SELECT h.instance_id FROM housing_neighborhoods h JOIN instance_list i ON i.id=h.instance_id "
+			"WHERE h.zone_id={} AND h.zone_version=0 AND i.zone=h.zone_id AND i.version=h.zone_version LIMIT 1", zone_id));
+		if (hood.Success() && hood.RowCount() == 1 && hood.begin()[0]) {
+			auto instance = Strings::ToUnsignedInt(hood.begin()[0]);
+			if (instance && instance <= 32000) {
+				if (!database.CheckInstanceByCharID(instance, c->CharacterID()) && !database.AddClientToInstance(instance, c->CharacterID())) {
+					c->Message(Chat::Red, "Could not enter the housing neighborhood instance.");
+					return;
+				}
+				c->MovePC(zone_id, instance, x, y, z, zd ? zd->safe_heading : 0.0f);
+				return;
+			}
+		}
+	}
 
 	// Always solicit the zone change. ZoneToSafeCoords is the evac/succor
 	// idiom: the client answers with a zero zone id and the server then
