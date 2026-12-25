@@ -3,6 +3,7 @@
 #include "interior_profile_db.h"
 #include "interior_item_content_db.h"
 #include "inventory_row_db.h"
+#include "item_payload_db.h"
 #include "house_item_scope_db.h"
 #include "crate_property_limit.h"
 #include "crate_member_scope_db.h"
@@ -51,7 +52,7 @@ inline LiveItems::Result<PlacementReview> ReviewInventoryAddUnderTransaction(Dat
  try{
   auto query=[&](const std::string& sql){auto result=db.QueryDatabase(sql,false);if(!result.Success())throw std::invalid_argument("Room placement review query");return result;};
   auto inventory=query("SELECT "+std::string(InventoryRowDB::Columns)+" FROM inventory WHERE character_id="+std::to_string(lease.actor.character_id)+" AND slot_id="+std::to_string(expected.values.slot_id)+" FOR UPDATE");
-  if(inventory.RowCount()!=1||CustodyCodec::Encode(InventoryRowDB::Decode(inventory.begin()))!=CustodyCodec::Encode(expected)){LogInfo("Interior add review inventory mismatch item [{}] slot [{}] rows [{}] exp_enclen [{}]",expected.values.item_id,expected.values.slot_id,inventory.RowCount(),CustodyCodec::Encode(expected).size());return {{},Error::Conflict};}
+  if(inventory.RowCount()!=1||CustodyCodec::Encode(ItemPayload::Complete(db,InventoryRowDB::Decode(inventory.begin()),&expected))!=CustodyCodec::Encode(expected)){LogInfo("Interior add review inventory mismatch item [{}] slot [{}] rows [{}] exp_enclen [{}]",expected.values.item_id,expected.values.slot_id,inventory.RowCount(),CustodyCodec::Encode(expected).size());return {{},Error::Conflict};}
   auto npc=NpcRuntime::Current(db,expected.values.item_id);const bool npc_cache=npc&&fence.NpcProfileMatchesUnderTransaction(db,lease,*npc);
   auto reviewed=Detail::ReviewDestinationItem(db,std::move(profile.value),expected,pose,room_capacity,fence,lease,npc_cache,npc_frame,selected_digest);if(!reviewed)LogInfo("Interior add review destination rejected item [{}] error [{}]",expected.values.item_id,int(reviewed.error));return reviewed;
  }catch(...){return {{},Error::DatabaseFailure};}

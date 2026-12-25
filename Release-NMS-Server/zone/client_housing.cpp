@@ -515,7 +515,9 @@ const Housing::StaticFurniture::Record* FurnitureModel(const EQ::ItemInstance& i
   std::isfinite(d->HousingMaximumScale)&&d->HousingMinimumScale>0&&d->HousingMinimumScale<=1&&d->HousingMaximumScale>=1?model:nullptr;
 }
 std::optional<Housing::NpcRuntime::Profile> FurnitureNpc(const EQ::ItemInstance& item){
- const auto* d=item.GetUnscaledItem();if(!d||d->ItemClass!=EQ::item::ItemClassCommon||item.IsScaling()||d->EvolvingItem||d->BagSlots||item.IsStackable()||Housing::StaticFurniture::Lookup(d->ID)||Housing::HouseTemplates::Type(d->ID)||Housing::CrateGeometry::TemplateDefinition(d->ID)||d->HousingPlacementType||d->HousingDefinitionID||!std::isfinite(d->HousingMinimumScale)||!std::isfinite(d->HousingMaximumScale)||d->HousingMinimumScale<=0||d->HousingMinimumScale>1||d->HousingMaximumScale<1||!(d->Placeable&142))return {};
+ // Evolving-tier items (e.g. Enchanted/Legendary Roboboar mounts) are ordinary
+ // reviewed NPC pet sources; the evolving payload stays with the custody row.
+ const auto* d=item.GetUnscaledItem();if(!d||d->ItemClass!=EQ::item::ItemClassCommon||item.IsScaling()||d->BagSlots||item.IsStackable()||Housing::StaticFurniture::Lookup(d->ID)||Housing::HouseTemplates::Type(d->ID)||Housing::CrateGeometry::TemplateDefinition(d->ID)||d->HousingPlacementType||d->HousingDefinitionID||!std::isfinite(d->HousingMinimumScale)||!std::isfinite(d->HousingMaximumScale)||d->HousingMinimumScale<=0||d->HousingMinimumScale>1||d->HousingMaximumScale<1||!(d->Placeable&142))return {};
  return Housing::NpcRuntime::Cached(*d);
 }
 bool KnownFurniture(const EQ::ItemInstance& item){return FurnitureModel(item)||FurnitureNpc(item).has_value();}
