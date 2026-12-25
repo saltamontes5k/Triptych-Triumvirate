@@ -21,7 +21,7 @@ inline std::optional<PlacementWire::Actor> Preview(const EQ::ItemInstance& item,
  for(float value:{pose.heading,pose.pitch,pose.roll,pose.scale,pose.position[0],pose.position[1],pose.position[2]})if(!std::isfinite(value))return {};
  if(pose.scale<metadata->minimum_scale||pose.scale>metadata->maximum_scale)return {};
  PlacementWire::Actor actor;actor.model=model->model;
- actor.guid=std::to_string(item.GetSerialNumber());actor.guid.insert(0,16-actor.guid.size(),'0');
+ actor.guid=item.GetUniqueID();if(actor.guid.size()!=16){actor.guid=std::to_string(item.GetSerialNumber());actor.guid.insert(0,16-actor.guid.size(),'0');}
  actor.estate_id=reservation.native_estate_id;actor.item_id=reservation.native_item_id;
  actor.scale_heading_pitch_roll_y_x_z={pose.scale,pose.heading,pose.pitch,pose.roll,pose.position[0],pose.position[1],pose.position[2]};
  const auto* d=item.GetUnscaledItem();actor.ignore_collisions=d->HousingIgnoreCollisions!=0;actor.placement_type=d->HousingPlacementType;
