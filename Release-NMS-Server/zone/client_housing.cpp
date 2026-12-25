@@ -500,8 +500,11 @@ bool StoredCommitSource(const Housing::PlacementWire::Source& source){
  return source.location[0]==0xff&&source.location[1]==0xffffffff&&uint16_t(source.location[2])==0xffff;
 }
 bool SourceGuid(const Housing::PlacementWire::Source& source,const EQ::ItemInstance& item){
+ if(source.guid[16]||source.guid[17])return false;
  const auto guid=FurnitureGuid(item);
- return !source.guid[16]&&!source.guid[17]&&std::equal(guid.begin(),guid.end(),source.guid.begin());
+ if(std::equal(guid.begin(),guid.end(),source.guid.begin()))return true;
+ const auto serial=fmt::format("{:016}",item.GetSerialNumber());
+ return std::equal(serial.begin(),serial.end(),source.guid.begin());
 }
 const Housing::StaticFurniture::Record* FurnitureModel(const EQ::ItemInstance& item){
  const auto* d=item.GetUnscaledItem();if(!d||!Housing::NpcItemMetadata::Ordinary(*d))return nullptr;
