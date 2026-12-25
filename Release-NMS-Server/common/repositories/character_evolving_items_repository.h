@@ -52,7 +52,10 @@ public:
 	static CharacterEvolvingItems SetCurrentAmountAndProgression(Database& db, const uint64 id, const uint64 amount, const double progression)
 	{
 		auto e = FindOne(db, id);
-		if (e.id == 0 || e.deleted_at != 0) {
+		// FindOne maps SQL NULL deleted_at to -1 (generated repository
+		// convention); a live row is <= 0 and a soft-deleted row is a
+		// positive Unix timestamp.
+		if (e.id == 0 || e.deleted_at > 0) {
 			return NewEntity();
 		}
 
@@ -65,7 +68,7 @@ public:
 	static CharacterEvolvingItems SetEquipped(Database& db, const uint64 id, const bool equipped)
 	{
 		auto e = FindOne(db, id);
-		if (e.id == 0 || e.deleted_at != 0) {
+		if (e.id == 0 || e.deleted_at > 0) {
 			return NewEntity();
 		}
 
@@ -89,7 +92,7 @@ public:
 	static bool UpdateCharID(Database &db, const uint64 id, const uint32 to_char_id)
 	{
 		auto e = FindOne(db, id);
-		if (e.id == 0 || e.deleted_at != 0) {
+		if (e.id == 0 || e.deleted_at > 0) {
 			return false;
 		}
 

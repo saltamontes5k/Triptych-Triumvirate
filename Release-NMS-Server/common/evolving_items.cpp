@@ -224,7 +224,7 @@ void EvolvingItemsManager::DoLootChecks(const uint32 char_id, const uint16 slot_
 
 			if (target.GetEvolveUniqueID()) {
 				auto row = CharacterEvolvingItemsRepository::FindOne(*m_db, target.GetEvolveUniqueID());
-				if (row.id && row.character_id == char_id && row.deleted_at == 0) {
+				if (row.id && row.character_id == char_id && row.deleted_at <= 0) {
 					const EQ::ItemInstance *owner = GetEvolveRowOwner(row.id);
 					if (!owner || owner == &target) {
 						sync_from_row(target, row, equipped);

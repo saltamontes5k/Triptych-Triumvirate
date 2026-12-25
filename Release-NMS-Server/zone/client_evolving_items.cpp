@@ -31,14 +31,14 @@ namespace {
 		}
 
 		auto row = CharacterEvolvingItemsRepository::FindOne(db, raw_uid);
-		if (row.id && row.character_id == char_id && row.deleted_at == 0) {
+		if (row.id && row.character_id == char_id && row.deleted_at <= 0) {
 			return row;
 		}
 
 		const uint64 low_uid = static_cast<uint32>(raw_uid);
 		if (low_uid && low_uid != raw_uid) {
 			row = CharacterEvolvingItemsRepository::FindOne(db, low_uid);
-			if (row.id && row.character_id == char_id && row.deleted_at == 0) {
+			if (row.id && row.character_id == char_id && row.deleted_at <= 0) {
 				return row;
 			}
 		}
