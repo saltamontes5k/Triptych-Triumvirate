@@ -31,7 +31,7 @@ bool Inside(const Binding& b,float x,float y,float z){
   for(unsigned k=0;k<3;++k){double local=0;for(unsigned j=0;j<3;++j)local+=(p[j]-m[12+j])*adj[3*j+k]/det;if(!std::isfinite(local)||std::abs(local)>=.98)in=false;}if(in)return true;
  }return false;
 }
-bool InteriorBound(){if(!zone)return false;const auto n=zone->GetShortName();return n.rfind("phinterior",0)==0||n.rfind("plhogrinteriors",0)==0;}
+bool InteriorBound(){if(!zone)return false;const std::string n=zone->GetShortName();return n.rfind("phinterior",0)==0||n.rfind("plhogrinteriors",0)==0;}
 bool InBounds(const Binding&b,float x,float y,float z){return InteriorBound()||Inside(b,x,y,z);}
 Client* Follower(Entry&e){for(const auto& row:entity_list.GetClientList())if(row.second&&row.second->CharacterID()==e.follow&&row.second->Connected()&&row.second->ClientDataLoaded())return row.second;return nullptr;}
 bool Authorized(const Entry&e){for(const auto& row:entity_list.GetClientList())if(row.second&&row.second->Connected()&&row.second->ClientDataLoaded()&&row.second->ValidateHousingPet(e.binding,false))return true;return false;}
