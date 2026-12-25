@@ -17,9 +17,12 @@ struct Source {
 // promoted to inventory authority here; the live fence validates possession
 // support, exact row and runtime item independently.
 inline std::optional<uint32_t> InventorySlot(const Source& s){
- const auto slot=uint16_t(s.location[1]);
- if(s.location[0]||uint16_t(s.location[1]>>16)!=0xffff||uint16_t(s.location[2])!=0xffff||!((slot>=23&&slot<=32)||slot==33))return {};
- return slot;
+ if(s.location[0]||uint16_t(s.location[2])!=0xffff)return {};
+ const auto slot=uint16_t(s.location[1]);const auto bag=uint16_t(s.location[1]>>16);
+ if(bag==0xffff){if(!((slot>=23&&slot<=32)||slot==33))return {};return slot;}
+ // EQS server inventory addressing for bag contents: 4010 + (bag-slot-23)*200 + subindex.
+ if(slot>=23&&slot<=33&&bag<200)return 4010u+(slot-23)*200u+bag;
+ return {};
 }
 inline bool InventorySlotMatches(const Source& s,uint32_t slot){const auto actual=InventorySlot(s);return actual&&*actual==slot;}
 struct Begin {

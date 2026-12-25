@@ -541,7 +541,7 @@ Housing::PlacementPolicy::ItemMetadata FurnitureMetadata(const EQ::ItemInstance&
  const auto* d=item.GetUnscaledItem();return {d->ID,model->model_id,d->Placeable,d->HousingMinimumScale,d->HousingMaximumScale,true};
 }
 std::optional<Housing::LiveItems::InventoryRow> FurnitureInventory(Client* c,uint32_t slot=33){
- if((slot<23||slot>32)&&slot!=33)return {};
+ if(!((slot>=23&&slot<=32)||slot==33||(slot>=4010&&slot<=6209)))return {};
  auto db=HousingConnection();if(!db)return {};
  if(!QueryView(*db,"START TRANSACTION").Success())return {};
  struct SnapshotRollback {Database& db;~SnapshotRollback(){db.QueryDatabase(std::string("ROLLBACK"),false);}} rollback{*db};
@@ -1097,10 +1097,11 @@ void Client::Handle_OP_RealEstatePlacementBegin(const EQApplicationPacket* app){
   if(!source||!cursor_compatible||(!KnownFurniture(*source)&&!source_house&&!source_crate)||!SourceGuid(request->source,*source)){
    std::string guidhex;for(unsigned gi=0;gi<18;++gi)guidhex+=fmt::format("{:02x}",uint8_t(request->source.guid[gi]));
    const auto* sd=source?source->GetUnscaledItem():nullptr;
-   LogInfo("Native inventory source detail actor [{}] slot [{}] has_source [{}] cursor_compatible [{}] known_furniture [{}] source_house [{}] source_crate [{}] serial [{}] request_guid_hex [{}] housing_def [{}] itemclass [{}] placeable [{}] place_type [{}] min [{}] max [{}] bag_slots [{}] evolving [{}] scaling [{}] stackable [{}]",
+   std::string uidlog=source?source->GetUniqueID():std::string();std::string fguidlog;if(source){try{fguidlog=FurnitureGuid(*source);}catch(...){}}
+   LogInfo("Native inventory source detail actor [{}] slot [{}] has_source [{}] cursor_compatible [{}] known_furniture [{}] source_house [{}] source_crate [{}] serial [{}] request_guid_hex [{}] housing_def [{}] itemclass [{}] placeable [{}] place_type [{}] min [{}] max [{}] bag_slots [{}] evolving [{}] scaling [{}] stackable [{}] uid [{}] fguid [{}]",
     CharacterID(),*source_slot,source!=nullptr,cursor_compatible,source?KnownFurniture(*source):false,source_house,source_crate,source?source->GetSerialNumber():0,guidhex,
     sd?sd->HousingDefinitionID:0,sd?int(sd->ItemClass):-1,sd?int(sd->Placeable):0,sd?int(sd->HousingPlacementType):0,sd?double(sd->HousingMinimumScale):0.0,sd?double(sd->HousingMaximumScale):0.0,
-    sd?int(sd->BagSlots):-1,sd?int(sd->EvolvingItem):-1,source?source->IsScaling():false,source?source->IsStackable():false);
+    sd?int(sd->BagSlots):-1,sd?int(sd->EvolvingItem):-1,source?source->IsScaling():false,source?source->IsStackable():false,uidlog,fguidlog);
    reject(9,"source-model-guid");return;
   }
   auto row=FurnitureInventory(this,*source_slot);if(!row||!Housing::InventoryBridge::MatchesProjection(*row,*source)){reject(9,"source-inventory-row");return;}
