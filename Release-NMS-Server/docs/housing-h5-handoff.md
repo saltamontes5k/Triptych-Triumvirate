@@ -1,0 +1,104 @@
+# Housing H5 handoff — state after the 2026-12-25 testing session
+
+## Live state
+
+- Branch `main`, head `eb3e777c` (plus any later commits by other sessions).
+- DB custom version 610; **35 zones** running; Housing content + rules enabled (all four `Housing:*` bools true, `housing_runtime_activation` row for `peq`).
+- H3 content installed: 1 neighborhood (Sunrise Hills, zone 712, instance 396), 75 plots, catalog revision 1, 110 definitions; 163 capacity templates.
+- Judy (character 3, account 3) owns plot 1 (108 Brimming Way), `housing_estates` request key `christine:newbie:3`; house instance + interior exist (house id 1; zone 715/phinterior1a1, instance 401; room profile present). Christine newbie grant flow is restored (`neighborhood/Christine.lua`, Lua bindings `housing_newbie_claim` etc.); newbie houses are exempt from upkeep/escrow/eviction (never enrolled).
+- The old NMS estate was reset to scratch earlier (Judy started fresh); legacy NMS tables remain as archive.
+- Shout-out: an unrelated agent had/has quest edits in the working tree (butcher etc.) — do not sweep those into housing commits.
+
+## What is done and should not need rework
+
+- H1–H3: upstream housing schema v607, zone/world port, content generation and install, capacity install, activation, all four rules on.
+- #zone routing: `#zone neighborhood` (or 712) now resolves the housing neighborhood instance (396) and sends the client there instead of the empty base instance 0. Guild Lobby gate door 77 (`OBJ_IRONGATESWITCH`, dest neighborhood) is the normal entry; `OP_RealEstateGo` uses `housing_neighborhoods.instance_id`.
+- EQS schema/order compatibility: `LiveItems::Verify`, `house_binding_preload`, `house_inventory_transition` compare inventory column sets (EQS order differs: guid/item_unique_id); `FurnitureGuid` prefers the 16-char `item_unique_id` (what the client echoes from item header unknown000), `SourceGuid` accepts either the EQS item_unique_id or the 16-digit padded serial (some items — e.g. 66644 — send the serial).
+- Pet metadata was converted from NMS: 423 `NpcReviewedBindings` entries generated from `nms_housing_placeable` (pet_race/pet_gender/pet_size; actor prefix from `NpcNativeModels`; default_size_bits = pet_size as float shim), matching `housing_native_npc_item_sources` rows updated (item key `pet_<id>`, shared SourceSha256, respawn 4500, actor_height 0). Bear cub 107152 now places; Nightstalker pet path is used (context menu, Play Dead works). The 209 unmatched NMS pets (pet races 492/517/625, mostly mounts) have no `NpcNativeModels` prefix and were skipped.
+- Yard vault/shed: `CapacityError` treats a yard realm (`house_id==0`) with baked `max_non_estate_items==0` as 300 vault / 300 items (runtime override; UI counter still reads 0/0 from the catalog definition).
+- `#zone` housing route, pet bindings, diagnostics etc. are committed; see commit list below.
+
+## Known open bugs (latest evidence, 2026-12-25 ~15:35 ET)
+
+### 1. Bag / direct inventory furniture placement fails with UnsupportedItem
+- `Native inventory Begin rejected ... stage [reserve-yard] result [1] backend [7]` for Miniature Windmill (62675) and Weathervane of the Dragon (62733); observed both from bag slots and direct inventory.
+- History: initial `StaleLease` → `UnsupportedItem` (schema Verify) → `source-model-guid` (item guid) → `UnheldFence` (SlotSupported false for 4xxx bag slots) → **now backend 7 = UnsupportedItem** after SourceMatches passes.
+- `SourceMatches` was fixed by accepting bag server slots; `General()` accepts bag slots; `PlacementInventory`/`FurnitureInventory` accept 4xxx; our `PlacementWire::InventorySlot` maps bag slot/bag index to 4010+(slot-23)*200+bag (matches DB slot ids, e.g. 4815, 4819, 4821).
+- Both 62675 and 62733 are Enabled ReviewedStaticClass entries in `static_furniture_class.inc` (with matching IT20046 / IT20117); they are not house/crate/NPC templates. So the throw is somewhere else in `PlacementCatalog` (content binding/other branch) — add stage codes/logging around every UnsupportedItem in `PlacementCatalog` (live_item_service.cpp around line 354-429) and re-test a windmill from a top-level slot.
+
+### 2. Indoor pet commands: Play Dead works, Walk/Run/Follow intermittent indoors; in the YARD a command gives "Your real estate request failed"
+- Indoor: after the zone-bound fix (`InBounds` uses the interior zone bound instead of yard region `Inside`), movement starts but is intermittent. The added log line is `Housing pet move blocked [<native_item_id>] cmd [<16176/7/8>] pos [...] goal [...] ground [...] nz [...] okground [...] inside [...] los [...]`. Read it to see the remaining blocker (ground tolerance / LoS / spiral goal crossing wall/bound).
+- Yard: `SendHousingChairMenu` request is logged and no reject stage fires (menu sent); then the client reports a failure. `OP_RealEstateCustomInteraction` (0x51e3) packet log size is 14 incl. frame = 12-byte payload so `PetCommands::Decode` is fine. Need stage logging inside `Housing::Pets::Command` / `Client::ValidateHousingPet` for the exterior binding (besides the menu path which works indoors).
+- Note indoor play-dead working proved menu+Command+ValidateHousingPet work in the interior; yard path also passes `SendHousingChairMenu` but something after differs.
+
+### 3. Indoor service NPC placement fails ("real estate request failed")
+- Guild banker 66642: `stage [reserve-interior] result [1] backend [9]` = Conflict from `ReserveInteriorPlacementCurrent`.
+- Personal tribute master 66644: previously source-model-guid (client sent serial 0000000000000118); fixed SourceGuid (9c688ed6). Next retest should show new stage. Personal service items: 66639 vendor, 66640 teleport assistant, 66641 personal banker, 66644 personal tribute master, 66646 teleport pad (only 1 per estate). Guild-only: 66642, 66643. (All named "Friendly Guild ..." in items table; kind is in ServiceItemBindings.)
+- For yard placement of service NPCs it says only the owner of the yard can do so — check FurniturePlot owner/service-context mismatch (`stage [target] result [23]`).
+- Suggested: log branch names inside `ReserveInteriorPlacementCurrent`; compare with a normal furniture interior placement which succeeds.
+
+### 4. Roboboar mount — Place greyed out
+- Client never offers Place; likely missing from NMS pet metadata/reviewed bindings or not in the 423 converted set (also possible race in 492/517/625 unmatched group). Check its item id in `nms_housing_placeable` (pet_race etc.) and whether it got a `NpcReviewedBindings` entry + `housing_native_npc_item_sources` row; also `pet_yard_only` was not enforced anywhere yet.
+- Mount indoor/yard policy not implemented: NMS metadata has `pet_yard_only` but Nightstalker `NpcReviewedBindings` has no yard-only field; currently all pet items are allowed wherever placement succeeds.
+
+### 5. Plot search row icons are wrong (hogresh-bead-ish default instead of house icon)
+- `PlotSearchRow.numeric_icon_value` is 0 for every row; the catalogue definitions have `icon: 0` (also `house_variant_capacity_defaults.json` has "icon": 0). Client falls back to an item-looking icon.
+- Need real house icon ids in the catalog plot definitions and pass `d->icon` through the plot-search row construction (client_housing.cpp HandleHousingPlotSearch around line 280-290). NMS code only forwarded definition.icon too (0); the icon id source was not found yet.
+
+### 6. Pet merchant in Sunrise Hills
+- Sells only one Holgresh pet; should be unlimited (infinite stock) and also sell the dragon pet. This is merchant-list data (likely `merchantlist` for the Sunshine Hills pet seller) — not touched yet.
+
+### 7. Lower-priority/known gaps (pre-existing)
+- Nightstalker NPC-runtime path accepts only reviewed models; pets converted via shim have default_size_bits=pet_size (height/scale look approximate), model prefix may produce odd appearance for some.
+- Yard vault UI reads baked catalog (0/0) although CapacityError allows 300 at runtime; real fix needs catalogue regeneration.
+- r70 object.* extras (TrophyCertificate55 etc.), Kithicor trade hooks, CustodyCodec item_unique_id, fail-closed startup gate, clone rehearsal, H5 release-note cleanup — documented earlier in housing-upstream-integration-plan.md §25-§27.
+
+## Operational notes for the next tester/agent
+
+- **Restarting while a player is online leaves stale active inventory sessions and blocks login** ("Character [3] waiting for durable inventory writer teardown"). Clean before/after a bounce:
+  ```sql
+  UPDATE housing_inventory_session_history SET released=1 WHERE character_id=3 AND released=0;
+  UPDATE housing_inventory_sessions SET active=0 WHERE character_id=3 AND active=1;
+  UPDATE housing_live_item_leases SET active=0 WHERE character_id=3 AND active=1;
+  ```
+  (Check `SELECT character_id,active,epoch FROM housing_inventory_sessions WHERE active=1` first; this matched what the service Release does.)
+- **After changing `housing_native_npc_item_sources` or items housing columns, rebuild the shared items blob before starting**: stop zones, run `shared_memory.exe items` from the release bin dir, then start. Otherwise zones keep old `ItemData` housing/NPC fields (this is why the first pet metadata insert did nothing until shared items was regenerated).
+- Restart = `stop-servers.bat` then `start-servers.bat`; wait until 35 `zone` processes (~90 s). Rebuild = `rebuild_server.bat`.
+- Logs: `build/bin/Release/logs/zone/<zone>_version_<v>_inst_id_<i>_port_<p>_<pid>.log` (after startup; sometimes 0-byte if a stale process holds the name — look at `zone_<pid>.log` boot log and pick newest). World log `world_<pid>.log`. Our diagnostics: `Native chair menu request/reject …`, `Housing source match failed …`, `Housing pet move blocked …`, `Native inventory Begin rejected … stage […] result […] backend […]`.
+- `#zone neighborhood` now lands in instance 396; if someone is in base instance 0: no catalog, marker click becomes #door edit, plot search/placement fail. `#zoneinstance 396` also works.
+- DB is `peq`; root mysql CLI without password (`--skip-ssl`). `doors.zone` stores zone **short_name**, not numeric id (this bit me once: guildlobby doors query must use `zone='guildlobby'`; door 77 exists).
+- Housing rules: EnablePlayerHousing, EnableNativeFurniturePlacement, EnableNativeEscrowTransfers, EnableNativeHouseSwap all true; activation row required for reconstructed content (without it CrateRuntime fails → zone exits; `CrateRuntime::LoadAtSafeStartup` also requires EnablePlayerHousing).
+- The headless client needs `OPENEQ_HOUSING_ITEM_WIRE=1` env for the housing item wire (local-only probe, not in repo).
+- Test helpers/artifacts in the local scratch dir (not committed): `.tmp-housing-port/` (h3-generated content, dumps, pet binding sql, etc.).
+
+## Recent housing commits (main, newest first)
+
+- `eb3e777c` fix build: std::string for GetShortName in InteriorBound
+- `fdd0e46e` indoor pet movement uses interior zone bound instead of yard region test
+- `fdc79353` pet move blocked diagnostics
+- `9c688ed6` SourceGuid accepts serial-form guid fallback
+- `c4d47aa2` SourceMatches accepts bag server slots (SlotSupported false)
+- `82e9c338` SourceMatches/chair-menu diagnostics
+- `e3e05f5d` NMS-derived pet reviewed bindings + source rows
+- `7502642d` yard shed vault 300 override
+- `1327b0e5` General() accepts bag server slots
+- `7c50e311` bag-sourced InventorySlot mapping + uid diagnostics
+- `0777f577` FurnitureGuid uses EQS item_unique_id; preview actor guid
+- `383dbccd` #zone routes to neighborhood instance 396
+- `38fcb1d0` LiveItems Verify column-order-insensitive
+- `76ec6804` Christine restored on upstream model; `5e6383f1`/`3d559b98` house key, guild portal crystals
+- earlier: `35548657` H3 schema/seed, `7d9294fb` H2 port, `82e91e14` H4 Lua cutover, docs in `housing-upstream-integration-plan.md`.
+
+## Files most relevant to the open bugs
+
+- `zone/client_housing.cpp` — placement Begin/Commit, SendHousingChairMenu, HandleHousingPlotSearch, SourceGuid, FurniturePet, Place/Preview; lots of diagnostics added this session.
+- `zone/housing_inventory_bridge.cpp` — SourceMatches diagnostics + bag slot acceptance.
+- `common/housing/live_item_service.cpp` — ReservePlacementCurrent, PlacementCatalog, General(), Verify().
+- `common/housing/placement_wire.h` — InventorySlot bag mapping (4010+(slot-23)*200+bag).
+- `common/housing/vault_storage_db.h` — CapacityError yard 300 override.
+- `common/housing/npc_reviewed_item_bindings.h` — 423 generated pet bindings + original 77408.
+- `zone/housing_pets.cpp` — Process/pet movement, InBounds/InteriorBound diagnostics, Command/ValidateHousingPet.
+- `zone/client_housing_interaction.cpp` — OP_RealEstateItemMenu → SendHousingChairMenu; OP_RealEstateCustomInteraction → Pets::Command.
+- `common/housing/interaction_wire.h` — EncodeChairMenu pet flag (adds action 9 commands 16175-16179).
+- `common/housing/npc_item_metadata.h`, `npc_runtime.h`, `service_item_bindings.h` — pet/service profiles.
+- `common/housing/sunrise_plot_reconstruction.h` — PersonalCapacity (yard max_non_estate defaults 0, unchanged source for UI).
