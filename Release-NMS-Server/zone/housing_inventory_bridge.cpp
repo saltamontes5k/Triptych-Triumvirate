@@ -405,6 +405,7 @@ bool Bridge::MountSurfaceSelectedUnderTransaction(Database& db,const LiveItems::
                         if(!lease_.pending_key.empty())FreezeInvariantFailure();
                         return true;
                     }
+                    LogInfo("Housing lease open rejected actor [{}] account [{}] code [{}] held [{}] reservation [{}] connected [{}] connection_match [{}]",actor_.character_id,actor_.account_id,int(opened.error),held_,client_.HasInventorySessionReservation(),client_.Connected(),client_.Connection()==connection_);
                     if(opened.error==LiveItems::Error::CommitUncertain)uncertain=true;
                     else if(!uncertain)return false;
                 }
@@ -1387,6 +1388,7 @@ bool Bridge::MountSurfaceSelectedUnderTransaction(Database& db,const LiveItems::
             }
             Scene::Service service(std::move(db),true,house_policies_.scene.get(),house_policies_.room.get(),house_policies_.crates.get());
             auto result=entry?service.AdmitHouse(lease_,estate,*entry,*this):service.ReadScene(lease_,estate,*this);
+            if(!result)LogInfo("Housing scene read rejected actor [{}] estate [{}] code [{}]",client_.CharacterID(),estate,int(result.error));
             Leave();return result;
         }catch(...){Leave();return {{},LiveItems::Error::DatabaseFailure};}
     }

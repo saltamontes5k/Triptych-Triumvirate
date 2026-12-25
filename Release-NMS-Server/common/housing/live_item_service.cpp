@@ -34,6 +34,7 @@
 #include <limits>
 #include <cstring>
 #include <algorithm>
+#include <set>
 #include <type_traits>
 #include <stdexcept>
 namespace Housing::LiveItems {
@@ -191,11 +192,12 @@ namespace Housing::LiveItems {
             };
             auto cols=Q(db,"SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='inventory' ORDER BY ordinal_position");
             auto expected=InventoryRepository::Columns();
-            if(cols.RowCount()!=expected.size())throw Failure{
+            std::set<std::string> actual;
+            for(auto row=cols.begin();row.operator!=(cols.end());++row)if(row[0])actual.insert(row[0]);
+            if(actual.size()!=expected.size())throw Failure{
                 Error::UnsupportedItem
             };
-            size_t i=0;
-            for(auto row=cols.begin();row.operator!=(cols.end());++row)if(expected[i++]!=row[0])throw Failure{
+            for(const auto& name:expected)if(!actual.count(name))throw Failure{
                 Error::UnsupportedItem
             };
         }
