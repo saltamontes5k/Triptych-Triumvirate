@@ -1,5 +1,12 @@
 # Triptych Triumvirate — LAN server release
 
+> # ⚠ BREAKING HOUSING CHANGE — READ `Release-NMS-Server/docs/housing-upgrade.md` BEFORE UPDATING
+>
+> This release replaces the old NMS housing system with the upstream housing stack. **Old houses,
+> plots, free-realtor homes, deeds/keys, placed furniture, services, trophies and vault/crate data
+> are NOT migrated and will be left behind.** Start from scratch or stay on the previous release.
+> Back up first and tell players before you upgrade.
+
 A complete, working **multiclass EverQuest server** (EQEmu-based, RoF2 client, the steam one), released as a
 LAN-oriented community server. Everything in this repo is tuned for play on a local network.
 
