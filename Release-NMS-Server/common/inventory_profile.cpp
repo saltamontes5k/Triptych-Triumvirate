@@ -259,6 +259,13 @@ int16 EQ::InventoryProfile::PutItem(int16 slot_id, const ItemInstance& inst)
 	}
 
 
+	// Assign the unique id before cloning. PutItem stores a clone; a clone of an id-less
+	// item generates its own fresh id, while the caller's instance (what SaveInventory
+	// writes and SendItemPacket sends to the client) got another one. That left the
+	// in-memory inventory copy and the DB/client disagreeing about the 16-char GUID.
+	// (Shop-bought houses then failed the housing placement source-GUID check.)
+	if (inst.GetUniqueID().empty()) inst.CreateUniqueID();
+
 	// Clean up item already in slot (if exists)
 	DeleteItem(slot_id);
 
@@ -282,6 +289,7 @@ int16 EQ::InventoryProfile::PutItem(int16 slot_id, const ItemInstance& inst)
 int16 EQ::InventoryProfile::PushCursor(const ItemInstance &inst) {
 	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(&inst))return INVALID_INDEX;
 	if(!FirePersonalOccurrenceSource::NativeInventoryFence::SlotAllowed(this,EQ::invslot::slotCursor))return INVALID_INDEX;
+	if (inst.GetUniqueID().empty()) inst.CreateUniqueID();
 	m_cursor.push(inst.Clone());
 	if (EQ::ItemInstance *stored = m_cursor.peek_back()) {
 		EvolvingItemsManager::Instance()->TransferEvolveRowOwners(inst, *stored);
@@ -292,6 +300,7 @@ int16 EQ::InventoryProfile::PushCursor(const ItemInstance &inst) {
 int16 EQ::InventoryProfile::PushCursorFront(const ItemInstance &inst) {
 	if(!FirePersonalOccurrenceSource::NativeInventoryFence::ItemAllowed(&inst))return INVALID_INDEX;
 	if(!FirePersonalOccurrenceSource::NativeInventoryFence::SlotAllowed(this,EQ::invslot::slotCursor))return INVALID_INDEX;
+	if (inst.GetUniqueID().empty()) inst.CreateUniqueID();
 	m_cursor.push_front(inst.Clone());
 	if (EQ::ItemInstance *stored = m_cursor.peek_front()) {
 		EvolvingItemsManager::Instance()->TransferEvolveRowOwners(inst, *stored);
