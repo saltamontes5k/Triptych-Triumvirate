@@ -10878,7 +10878,11 @@ void Client::TryItemTimer(int slot)
 	auto item_timers = inst->GetTimers();
 	auto it_iter = item_timers.begin();
 	while(it_iter != item_timers.end()) {
-		if(it_iter->second.Check()) {
+		// "evolve" is the EvolvingItems:DelayUponEquipping gate timer the
+		// accrual path tests with Check(false). Timer::Check() resets
+		// start_time on expiry, so letting this 500 ms quest-timer sweep
+		// touch it re-arms the delay forever and the gate never latches.
+		if(it_iter->first != "evolve" && it_iter->second.Check()) {
 			if (parse->ItemHasQuestSub(inst, EVENT_TIMER)) {
 				parse->EventItem(EVENT_TIMER, this, inst, nullptr, it_iter->first, 0);
 			}
@@ -10900,7 +10904,11 @@ void Client::TryItemTimer(int slot)
 		auto& item_timers = a_inst->GetTimers();
 		auto it_iter = item_timers.begin();
 		while(it_iter != item_timers.end()) {
-			if(it_iter->second.Check()) {
+			// Same "evolve" exclusion as the worn loop above. This loop reads
+			// the LIVE timer map (unlike the worn loop's copy), so without the
+			// exclusion a socketed evolving augment's delay timer was re-armed
+			// every 30 s and the augment could never accrue.
+			if(it_iter->first != "evolve" && it_iter->second.Check()) {
 				if (parse->ItemHasQuestSub(a_inst, EVENT_TIMER)) {
 					parse->EventItem(EVENT_TIMER, this, a_inst, nullptr, it_iter->first, 0);
 				}
