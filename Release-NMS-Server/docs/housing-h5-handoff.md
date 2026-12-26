@@ -141,3 +141,21 @@ Result 9 is eqstr 5226 (see the `nms_housing.cpp` history comment). After a bag-
 - 19:41:43 Glowing Black Drum (Legendary) 2059509 from slot 31 indoor: preview queued (native 10000028) but **no Commit packet reached the server and no result was sent**; the client itself refused with "Your real estate item request failed." — likely the large pet's native renderer box failing the room region test in the small house (the NPC native admission projection is only reviewed for the original Nightstalker 77408). It is not a server reject.
 - 19:44:18 the same drum from slot 31 in the yard previewed as 10000030 and committed successfully (state 1, custody 20).
 - The bear 107152 is back in inventory slot 29; the yard also has the probe-verified weathervane 10000031.
+
+
+## Trophy of the Waste — 2026-12-25 ~20:45
+Report: the item is in Judy's house vault (Stored) and the Real Estate Trophies window reads nothing; the item cannot be placed.
+
+### Root causes (data, no code change)
+1. **The whole trophy catalogue was failing validation.** `trophy_benefits_db.h` requires `tributes.unknown == COUNT(tribute_levels)` for every source-backed benefit, else it returns `UnsupportedItem` for the entire catalogue. The v607 upstream seed ([73] 73__trophy_supported_catalogue.sql) inserted a level-95 `tribute_levels` row for 213 and 216 on top of the v475 level-65 rows → `unknown=1` with two levels. Log evidence: 20:32:06 `Native trophy window open …` was followed by **no** `OP_RealEstateTrophyList`/`Timer` packet, i.e. `Trophies()` returned an error (silently swallowed in `RefreshHousingTrophyBenefits`).
+2. **Trophy of the Waste (68728) never got the v474/v477 treatment.** Only Landing (68727) and Giant (68730) were seeded. 68728's item placement-profile block was all zero (so the client does not offer Place), and there was no tribute 214 / tribute_levels row, no `housing_trophy_benefit_sources` row and no legacy `nms_housing_trophy_benefits` row.
+
+### Fix — `utils/sql/20261225_housing_trophy_waste.sql` (applied to live peq)
+- Removed the duplicate level-95 rows for 213/216 (v475 chose the level-65 band).
+- Copied the 57681 placement profile onto 68728 (same guarded field list as v477) → `UNK224=12`, scales 0.1–2.5, floor 4, max 1.
+- Added benefit 214: `tributes` row (`unknown=1`, descr), `tribute_levels` (65, 150, 68734), `housing_trophy_benefit_sources` (214, 68728, compatibility digest/description), `nms_housing_trophy_benefits` (214, 68728, level 65, free, stat 68734) — candidate values from trophy-catalogue-candidates.json, cost 150, min level lowered to 65 like 213/216.
+- Verified after apply: 213/214/216 each have exactly 1 tier with unknown=1; the definitions join returns 3 valid entries with resolvable stat items; items 68727/68728/68730 all UNK224=12.
+
+### Remaining / next
+- `tributes` is cached in each zone at boot (`ZoneDatabase::LoadTributes`, only called from main.cpp) and that cache feeds OP_TributeInfo — the client's Available Trophy Benefits list. Adding tribute 214 therefore needs a zone (re)start before the client can list it; the `Trophies()` read itself is per-request and works on the live data.
+- Siblings 68729 Caverns (215), 68731 Tree (217), 68732 Breeding Grounds (218) are in the same unseeded state (candidate data exists); not added in this pass. Same for the eight 'Trophy Benefit' items 90–97 whose tribute rows exist from v478 but which have no `housing_trophy_benefit_sources` rows after v607.
