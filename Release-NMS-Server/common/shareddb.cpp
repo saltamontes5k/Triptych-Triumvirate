@@ -1124,7 +1124,20 @@ bool SharedDatabase::GetInventory(Client *c, const std::function<bool()>& sessio
 							for (auto template_id : {source.item_id, source.augment_one, source.augment_two, source.augment_three, source.augment_four, source.augment_five, source.augment_six})
 								if (template_id == evolving->GetID()) ++physical;
 						}
-						for (auto e = e_results.begin(); e != e_results.end(); ++e) if (e->item_id == evolving->GetID()) { ++identities; candidate = e; }
+						bool any_held = false;
+						for (auto e = e_results.begin(); e != e_results.end(); ++e) if (e->item_id == evolving->GetID()) {
+							++identities; candidate = e;
+							if (Housing::EvolvingItemCustody::Held(*this, e->id)) any_held = true;
+						}
+						if (physical > 1 && !any_held && (identities == 0 || identities == physical)) {
+							// Legacy copies predate the housing locator (and, on the first login,
+							// the CEI rows). A duplicate template with no progress state to
+							// cross-wire is assigned per live ItemInstance by the identity
+							// allocator that runs right after PutItem (DoLootChecks). It gives
+							// every copy its own row and honours the owner registry; a held row
+							// or a count mismatch still fails closed below.
+							continue;
+						}
 						if (physical != 1 || identities > 1) throw std::invalid_argument("Ambiguous unbound evolving inventory identity");
 						if (!identities) {
 							auto e = CharacterEvolvingItemsRepository::NewEntity();
