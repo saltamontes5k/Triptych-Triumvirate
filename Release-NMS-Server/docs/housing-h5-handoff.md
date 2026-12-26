@@ -178,6 +178,6 @@ Report: a newly bought plot (101 Market Street, native 10000069; estate 3 then e
 - Rebuilt and restarted 21:50 (35 zones). Commits: see `fix(housing): allow the live experimental catalogue in escrow; owner-only Move Out token`.
 
 
-### Enabling personal plot transfer — 2026-12-25 ~22:05
+### Enabling personal plot transfer — 2026-12-25 ~21:56
 `Housing:ReviewedPersonalTransferLimit` (rule_values, ruleset 1) was **0**, and `OwnershipTransfer::Service::Inspect/Transfer` returns `UnreviewedLimit` unless it is 1..3 — so transfer was disabled by policy, not broken. Set it to **3**, matching `housing_native_plot_purchase_policies.max_owned_plots` for plot 69 (and 71 of 75 plots; 4 allow 1). SQL twin: `utils/sql/20261225_housing_transfer_limit.sql`.
 Also: the client only sends OP_RealEstateTransfer (0x507f) when the player is standing inside the plot; the server independently requires `ExteriorExit::Inside(region, request.position)` in `OwnershipTransfer::LockedSource` (Unauthorized otherwise). In the 21:33 attempt no 0x507f packet reached the server. Rules are loaded at zone boot — restart to apply, or in-zone `#rules setdb Housing:ReviewedPersonalTransferLimit 3` (zone-local). Flow: owner inside plot + target other player → Transfer → recipient gets 0x5a63 consent offer (5 min) → accept → `OwnershipTransfer::Service::Transfer` moves housing_estates.owner_id and bumps ownership/ACL revisions; the receipt is `housing_ownership_transfer_receipts`.
