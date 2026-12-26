@@ -143,7 +143,7 @@ std::optional<HousingView> LoadHousingView(Client* c) {
   auto route=QueryView(*db,"SELECT n.id,e.catalog_key FROM housing_neighborhoods n JOIN instance_list i ON i.id=n.instance_id JOIN housing_native_estates e ON e.neighborhood_id=n.id AND e.active=1 AND e.parent_native_id IS NULL WHERE n.instance_id="+std::to_string(zone->GetInstanceID())+" AND n.zone_id=712 AND n.zone_version=0 AND i.zone=n.zone_id AND i.version=n.zone_version AND i.never_expires=1");
   if(!route.Success()||route.RowCount()!=1)return std::nullopt;auto row=route.begin();view.neighborhood=Strings::ToUnsignedInt(row[0]);key=row[1];
  }else{
-  auto* bridge=c->GetHousingInventoryBridge();if(!bridge)return {};auto current=bridge->ReadInterior();if(!current)current=bridge->ReadInteriorForManagement();
+  auto* bridge=c->GetHousingInventoryBridge();if(!bridge)return {};auto current=bridge->ReadInterior();if(!current){LogInfo("Native interior view read failed actor [{}] code [{}]",c->CharacterID(),int(current.error));current=bridge->ReadInteriorForManagement();if(!current)LogInfo("Native interior management view read failed actor [{}] code [{}]",c->CharacterID(),int(current.error));}
   if(!current||!current.value.house||!current.value.house->interior)return {};interior=std::move(current.value);key=interior->house->interior->catalog_key;
   auto route=QueryView(*db,"SELECT neighborhood_id FROM housing_native_estates WHERE native_id="+std::to_string(interior->context.native_plot_id)+" AND active=1");if(!route.Success()||route.RowCount()!=1)return {};view.neighborhood=Strings::ToUnsignedInt(route.begin()[0]);
  }
@@ -617,8 +617,9 @@ bool FurnitureCurrentCatalog(const Housing::LiveItems::Stored& row,const Furnitu
 std::optional<FurnitureTarget> FurniturePlot(Client* c,const HousingView& view,const EQ::ItemInstance& item,uint32_t requested=0,const Housing::Scene::InteriorSnapshot* attached=nullptr){
  if(item.GetID()==54250&&(view.interior||attached))return {};
  if(view.interior||attached){
-  const auto& current=view.interior?*view.interior:*attached;if(!current.house||!current.house->interior||!current.room_profile||Housing::HousePlacement::Model(item)||(requested&&requested!=current.house->interior->native_estate_id))return {};
-  auto node=std::find_if(view.data.catalog.nodes.begin(),view.data.catalog.nodes.end(),[&](const auto& n){return n.native_id.value==current.house->interior->native_estate_id;});if(node==view.data.catalog.nodes.end())return {};
+  const auto& current=view.interior?*view.interior:*attached;
+  if(!current.house||!current.house->interior||!current.room_profile||Housing::HousePlacement::Model(item)||(requested&&requested!=current.house->interior->native_estate_id)){LogInfo("Native furniture interior target reject actor [{}] item [{}] house [{}] interior [{}] profile [{}] house_model [{}] requested [{}] native [{}]",c->CharacterID(),item.GetID(),bool(current.house),bool(current.house&&current.house->interior),bool(current.room_profile),bool(Housing::HousePlacement::Model(item)),requested,current.house&&current.house->interior?current.house->interior->native_estate_id:0);return {};}
+  auto node=std::find_if(view.data.catalog.nodes.begin(),view.data.catalog.nodes.end(),[&](const auto& n){return n.native_id.value==current.house->interior->native_estate_id;});if(node==view.data.catalog.nodes.end()){LogInfo("Native furniture interior target node missing actor [{}] item [{}] native [{}] nodes [{}]",c->CharacterID(),item.GetID(),current.house->interior->native_estate_id,view.data.catalog.nodes.size());return {};}
   uint32_t child_type=0;if(Housing::CratePlacement::Model(item)){const auto* data=item.GetUnscaledItem();auto child=std::find_if(current.room_profile->child_definitions.begin(),current.room_profile->child_definitions.end(),[&](const auto& d){return d.id==data->HousingDefinitionID&&d.type==7;});if(child==current.room_profile->child_definitions.end()||!current.room_profile->definition.max_children||std::find(current.room_profile->definition.children.begin(),current.room_profile->definition.children.end(),child->id)==current.room_profile->definition.children.end())return {};child_type=7;}
   auto display=*node;display.ownership_estate_id=current.context.estate_id;
   return FurnitureTarget{display,current.room_profile->definition,current.room_profile->region,view.root,view.data.catalog.key,view.data.catalog.revision,child_type,current};
@@ -1125,7 +1126,7 @@ void Client::Handle_OP_RealEstatePlacementBegin(const EQApplicationPacket* app){
   }
   auto row=FurnitureInventory(this,*source_slot);if(!row||!Housing::InventoryBridge::MatchesProjection(*row,*source)){reject(9,"source-inventory-row");return;}
   auto view=LoadHousingView(this);if(!view){reject(1,"housing-view");return;}
-  auto target=FurniturePlot(this,*view,*source);if(!target){reject(23,"target");return;}
+  auto target=FurniturePlot(this,*view,*source);if(!target){LogInfo("Native inventory target detail actor [{}] interior [{}] root [{}] owned [{}] item [{}] requested_estate [{}]",CharacterID(),bool(view->interior),view->root,view->owned.size(),source->GetID(),request?request->source.estate_id:0);reject(23,"target");return;}
   auto* bridge=GetHousingInventoryBridge();if(!bridge){reject(1,"bridge");return;}
   auto access=FurnitureSnapshot(this,*bridge,*target);if(!access||!access->access.Allows(source_house?Housing::AccessPolicy::Capability::AddHouse:source_crate?Housing::AccessPolicy::Capability::AddCrate:Housing::AccessPolicy::Capability::AddItem)){reject(71,access?"add-permission":"target-scene");return;}
   std::shared_ptr<const Housing::HouseBinding::Binding> house_before;

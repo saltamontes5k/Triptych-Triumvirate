@@ -22,6 +22,7 @@
 #include "catalog_content_db.h"
 #include "catalog_service.h"
 #include "../database.h"
+#include "../eqemu_logsys.h"
 #include <cmath>
 #include <cstring>
 namespace Housing::Scene {
@@ -633,7 +634,9 @@ LiveItems::Result<InteriorSnapshot> Service::ReadAttachedInterior(const LiveItem
 }
 LiveItems::Result<Snapshot> Service::ReadParentSceneUnderTransaction(Database& db,const LiveItems::Lease& l,Route source,LiveItems::InventorySessionFence& fence,const HouseScenePolicy& policy,const CrateBinding::CustodyContext* crates){
  try{auto occupied=LockedInterior(db,l,source,fence,policy,false,false);auto out=LockedExterior(db,l,occupied.context.estate_id,fence,nullptr,&policy,&occupied,crates);return {std::move(out),Error::None};}
- catch(const Failure& f){return {{},f.error};}catch(...){return {{},Error::DatabaseFailure};}
+ catch(const Failure& f){LogInfo("Native parent scene failure code [{}] actor [{}]",int(f.error),l.actor.character_id);return {{},f.error};}
+ catch(const std::exception& e){LogInfo("Native parent scene exception [{}] actor [{}]",e.what(),l.actor.character_id);return {{},Error::DatabaseFailure};}
+ catch(...){LogInfo("Native parent scene unknown exception actor [{}]",l.actor.character_id);return {{},Error::DatabaseFailure};}
 }
 LiveItems::Result<Snapshot> Service::ReadParentScene(const LiveItems::Lease& l,Route source,LiveItems::InventorySessionFence& fence){
  std::lock_guard<std::mutex> lock(mutex_);if(!enabled_||!database_)return {{},Error::Disabled};if(!houses_)return {{},Error::Unauthorized};bool active=false;
