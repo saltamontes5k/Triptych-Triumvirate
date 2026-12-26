@@ -17,6 +17,17 @@ sub EVENT_SAY {
 		quest::assigntask(620003);
 		quest::updatetaskactivity(620003, 0);
 	}
+	elsif ($text=~/pitchfork|scarecrow/i) {
+		if (quest::is_content_flag_enabled('peq_halloween')) {
+			if (!quest::istaskactive(620010)) {
+				quest::say("Those crazed scarecrows are a menace! Take this pitchfork and prod them back into the corral. Click it on a crazed scarecrow - and mind the hired hands.");
+				quest::assigntask(620010);
+				if (quest::istaskactive(620010)) { quest::summonitem(49060); }
+			}
+			else { quest::say("Prod the crazed scarecrows into the corral with Rongol's Pitchfork."); }
+		}
+		else { quest::say("The scarecrows sleep... return during the Nights of the Dead."); }
+	}
 }
 
 sub EVENT_ITEM {

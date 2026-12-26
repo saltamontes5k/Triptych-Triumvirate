@@ -13,7 +13,6 @@ sub EVENT_SAY {
 		}
 		if($text=~/ready/i){
 			quest::say("You are signed up! Also! You are not just competing with Rattus, other hunters will be searching for the same targets as you. To make things more interesting and to double your rewards, I can make you a hunter killer [" . quest::saylink("PVP on") . "]. I can also return you to normal after one of your hours [" . quest::saylink("PVP off") . "]. Your first target is Kai! Good luck!");
-			quest::assigntask(500219);
 			quest::assigntask(500222);
 		}
 	}

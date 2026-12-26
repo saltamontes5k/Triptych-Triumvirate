@@ -1,4 +1,4 @@
-# Skinwalker - Greater Faydark, far east pocket (world's rim).
+# Skinwalker - Greater Faydark, near the safe point (relocated from the off-map east pocket).
 # Starter for "Under Your Skin" (task 620016).  Picks the true Skinwalker via
 # the zone qglobal notd_uys_true, then spawns the three look-alikes.
 # Seasonal (peq_halloween); spawn is flag-gated.
@@ -18,9 +18,9 @@ sub EVENT_SAY {
 			} else {
 				quest::updatetaskactivity(620016, 0, 1);
 				quest::setglobal('notd_uys_true', int(rand(3)) + 1, 7, 'H2');
-				quest::spawn2(60020077, 0, 0, 4420, 1850, 5, 0);
-				quest::spawn2(60020078, 0, 0, 4460, 1850, 5, 0);
-				quest::spawn2(60020079, 0, 0, 4440, 1900, 5, 0);
+				quest::spawn2(1500200076, 0, 0, 0, -10, -3.84, 0);
+				quest::spawn2(1500200077, 0, 0, 25, -5, -3.84, 0);
+				quest::spawn2(1500200078, 0, 0, 10, -40, -3.84, 0);
 				quest::say("Clever little thing, following me here. But can you tell which of us is ME?");
 			}
 		} else {

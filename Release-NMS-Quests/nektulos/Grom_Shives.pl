@@ -62,7 +62,6 @@ sub EVENT_SAY {
 		}
 		if($text=~/Mount/i || $text=~/Try/i) {
    			quest::emote("hands you a bridle, 'When you are [ready], you will need to ride with haste and reach the gates of Neriak before the fourth minute has passed.'");
-			quest::assigntask(500219);
       			quest::assigntask(3540);
 			quest::summonitem(80039); # Item: Bridle of the Cursed
 		}

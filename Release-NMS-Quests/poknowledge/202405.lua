@@ -32,7 +32,7 @@ function event_trade(e)
 	elseif p:IsTaskActive(FF.TASK.TINAM) and item_lib.check_turn_in(e.trade, {item1 = FF.ITEM.DOLLY}) then
 		e.self:Say("The clockwork dolly! Tinam will be so happy. Here is a Frostfell Tree for your trouble.")
 		p:SummonItem(87565)
-		p:UpdateTaskActivity(FF.TASK.TINAM, 10, 1)
+		p:UpdateTaskActivity(FF.TASK.TINAM, 5, 1)
 	end
 	item_lib.return_items(e.self, e.other, e.trade)
 end

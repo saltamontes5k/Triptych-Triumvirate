@@ -16,10 +16,10 @@ end
 
 function event_trade(e)
     local item_lib = require("items");
-    if e.other:IsTaskActivityActive(612004,9) then -- Frostfell A Gift for Tinam task activity 9 active
+    if e.other:IsTaskActivityActive(612004,4) then -- Frostfell A Gift for Tinam task activity 4 active
         if item_lib.check_turn_in(e.trade, {item1 = 87541}) then -- Horgram's Gem
 			e.self:Say("You're back? I thought you would never come back. I have never seen anyone act so kindly before. Here take the dolly.")
-			e.other:UpdateTaskActivity(612004,9,1); -- Frostfell A Gift for Tinam task activity 9 complete
+			e.other:UpdateTaskActivity(612004,4,1); -- Frostfell A Gift for Tinam task activity 4 complete
             e.other:SummonItem(87545); -- Clockwork Dolly
 		end
     end

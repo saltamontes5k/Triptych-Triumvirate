@@ -15,7 +15,11 @@ sub EVENT_SAY {
 sub EVENT_ITEM {
 	if (plugin::check_handin(\%itemcount, 85060 => 1, 85061 => 1)) {
 		quest::say("My cloak and fangs! My costume is complete. Here, take this ticket with my thanks.");
-		if (quest::istaskactive(620008)) { quest::updatetaskactivity(620008, 2, 1); }
+		if (quest::istaskactive(620008)) {
+		quest::updatetaskactivity(620008, 0, 1);
+		quest::updatetaskactivity(620008, 1, 1);
+		quest::updatetaskactivity(620008, 2, 1);
+	}
 	} else {
 		plugin::return_items(\%itemcount);
 	}

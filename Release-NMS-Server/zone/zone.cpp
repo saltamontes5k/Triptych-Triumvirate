@@ -386,7 +386,7 @@ bool Zone::LoadGroundSpawns() {
 	uint32 added = 0;
 
 	for (uint16 slot_id = 0; slot_id < 50; slot_id++) {
-		if (EQ::ValueWithin(g.spawn[slot_id].item_id, 1, (SAYLINK_ITEM_ID - 1))) {
+		if (g.spawn[slot_id].item_id > 0 && g.spawn[slot_id].item_id != SAYLINK_ITEM_ID) {
 			auto inst = database.CreateItem(g.spawn[slot_id].item_id);
 
 			const uint32 max_allowed = g.spawn[slot_id].max_allowed;

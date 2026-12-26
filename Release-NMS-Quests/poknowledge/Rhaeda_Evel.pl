@@ -1,6 +1,6 @@
 # Rhaeda Evel - Plane of Knowledge, werewolf by the tree near the main bank.
 # 2010 mission "Under Your Skin" (task 620016): root out the true Skinwalker
-# hiding at the far east edge of Greater Faydark.  (Live ran this in the
+# hiding near the Greater Faydark safe point.  (Live ran this in the
 # Snarlstone Dens; eastkorlacha is dz-instanced only on this server, so the
 # encounter lives in a remote gfaydark pocket instead.)
 # Seasonal (peq_halloween); spawn is flag-gated.
@@ -17,10 +17,10 @@ sub EVENT_SAY {
 		}
 	}
 	elsif ($text=~/willing/i && !quest::istaskactive(620016)) {
-		quest::say("Then listen. Far east of Greater Faydark, past where the trees thin and the world goes quiet, the Skinwalker waits with two of its fakes. Hail it, and watch which one bleeds true. Kill a fake and two more spring up - so find the real one.");
+		quest::say("Then listen. In Greater Faydark, on the open ground just south of the safe point, the Skinwalker waits with two of its fakes. Hail it, and watch which one bleeds true. Kill a fake and two more spring up - so find the real one.");
 		quest::assigntask(620016);
 	}
 	elsif ($text=~/where/i && quest::istaskactive(620016)) {
-		quest::say("Greater Faydark, the far east edge - beyond the last paths, near the world's rim. It hides in the open there, thinking itself clever.");
+		quest::say("Greater Faydark, just south of the safe point. Look for the open ground at the edge of the trees - it hides in plain sight there, thinking itself clever.");
 	}
 }

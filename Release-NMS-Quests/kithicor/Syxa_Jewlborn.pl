@@ -20,7 +20,6 @@ sub EVENT_SAY {
       			}
       			if($text=~/help/i) {
       				quest::say("Please bring her back safely!");
-                                quest::assigntask(500219);
       				quest::assigntask(8278);
       			}	
 		}

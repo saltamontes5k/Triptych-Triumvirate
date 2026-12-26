@@ -15,7 +15,12 @@ sub EVENT_SAY {
 sub EVENT_ITEM {
 	if (plugin::check_handin(\%itemcount, 54349 => 1, 12694 => 4, 84081 => 1)) {
 		quest::say("Ah, excellent specimens! Let me see what I can make... wait. What is that? The bones are moving!");
-		if (quest::istaskactive(620009)) { quest::updatetaskactivity(620009, 3, 1); }
+		if (quest::istaskactive(620009)) {
+			quest::updatetaskactivity(620009, 0, 1);
+			quest::updatetaskactivity(620009, 1, 4);
+			quest::updatetaskactivity(620009, 2, 1);
+			quest::updatetaskactivity(620009, 3, 1);
+		}
 		quest::spawn2(1500200028, 0, 0, $npc->GetX() + 8, $npc->GetY(), $npc->GetZ(), $npc->GetHeading());
 	} else {
 		plugin::return_items(\%itemcount);

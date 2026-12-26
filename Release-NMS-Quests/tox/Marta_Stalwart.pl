@@ -47,13 +47,11 @@ $clientver = $client->GetClientVersion();
 			}
 			if($text=~/Take part/i) {
       				quest::emote("hands you a stack of warm squash pies, 'You will also need to put on a [costume] when you are ready to start flinging pies.'");
-              		quest::assigntask(500219);
 				quest::assigntask(3539);
 				quest::summonitem(80038,999); # Item: Stack of Squash Pies
 			}	
 			if($text=~/Try/i) {
 				quest::say("Good luck, if you get hit with any pies, come back and I'll help you get get cleaned up and [try] again.");
-				quest::assigntask(500219);
 				quest::assigntask(3539);
 				quest::playerrace(82);
 				quest::updatetaskactivity(3539,0);

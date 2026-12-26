@@ -11,23 +11,23 @@ sub EVENT_SPAWN {
 
 sub spawn_wave1 {
 	quest::ze(15, "The mist thickens - the Void Legion marches on Rivervale!");
-	foreach my $s ([1040,1230],[1090,1235],[1045,1280],[1095,1275]) {
-		quest::spawn2(60020082, 0, 0, $s->[0], $s->[1], 97, 0);
+	foreach my $s ([1040,1230,110.95],[1090,1235,117.09],[1045,1280,111.56],[1095,1275,117.7]) {
+		quest::spawn2(1500200081, 0, 0, $s->[0], $s->[1], $s->[2], 0);
 	}
 }
 
 sub spawn_wave2 {
 	quest::ze(15, "A second wave shoulders through the mist, bloodmages chanting behind it!");
-	foreach my $s ([1040,1230],[1090,1235]) { quest::spawn2(60020082, 0, 0, $s->[0], $s->[1], 97, 0); }
-	foreach my $s ([1055,1250],[1080,1250]) { quest::spawn2(60020083, 0, 0, $s->[0], $s->[1], 97, 0); }
-	quest::spawn2(60020084, 0, 0, 1068, 1260, 97, 0);
+	foreach my $s ([1040,1230,110.95],[1090,1235,117.09]) { quest::spawn2(1500200081, 0, 0, $s->[0], $s->[1], $s->[2], 0); }
+	foreach my $s ([1055,1250,112.79],[1080,1250,115.86]) { quest::spawn2(1500200082, 0, 0, $s->[0], $s->[1], $s->[2], 0); }
+	quest::spawn2(1500200083, 0, 0, 1068, 1260, 114.39, 0);
 }
 
 sub spawn_wave3 {
 	quest::ze(15, "The mist parts - The Legion Commander of the Void has come for the trail himself!");
-	quest::spawn2(60020081, 0, 0, 1068, 1270, 97, 0);
-	quest::spawn2(60020084, 0, 0, 1040, 1265, 97, 0);
-	quest::spawn2(60020084, 0, 0, 1095, 1265, 97, 0);
+	quest::spawn2(1500200080, 0, 0, 1068, 1270, 114.39, 0);
+	quest::spawn2(1500200083, 0, 0, 1040, 1265, 110.95, 0);
+	quest::spawn2(1500200083, 0, 0, 1095, 1265, 117.7, 0);
 }
 
 sub cleanup_wave {

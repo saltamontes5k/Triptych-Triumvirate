@@ -12,6 +12,23 @@ function event_say(e)
 		e.self:Say("The Nights of the Dead are upon us and my torches have gone dark! Carry four torches to Anderia, just over yonder, and she will see them lit.");
 		eq.assign_task(620003);
 		eq.update_task_activity(620003, 0, 1);
+	elseif e.message:findi("pitchfork") or e.message:findi("scarecrow") then
+		if eq.is_content_flag_enabled("peq_halloween") then
+			if not e.other:IsTaskActive(620010) then
+				e.self:Say("Those crazed scarecrows are a menace! Take this pitchfork and prod them back into the corral. Click it on a crazed scarecrow - and mind the hired hands.")
+				eq.assign_task(620010);
+				if e.other:IsTaskActive(620010) then
+					e.other:SummonItem(49060);
+				end
+			elseif e.other:CountItem(49060) < 1 and e.other:CountItem(1049060) < 1 and e.other:CountItem(2049060) < 1 then
+				e.other:SummonItem(49060);
+				e.self:Say("Here is another pitchfork. Don't hold back - those pumpkin-headed chatterboxes could use some serious prodding.")
+			else
+				e.self:Say("Prod the crazed scarecrows into the corral with Rongol's Pitchfork.")
+			end
+		else
+			e.self:Say("The scarecrows sleep... return during the Nights of the Dead.")
+		end
 	end
 end
 

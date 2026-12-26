@@ -22,6 +22,9 @@ function event_say(e)
 		for _, t in ipairs(TASKS) do
 			if not e.other:IsTaskActive(t) and not e.other:IsTaskCompleted(t) then
 				FF.assign(e.other, t)
+				if e.other:IsTaskActive(t) then
+					FF.upd(e.other, t, 0, 1)
+				end
 				break
 			end
 		end

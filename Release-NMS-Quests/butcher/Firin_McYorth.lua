@@ -21,10 +21,10 @@ end
 
 function event_trade(e)
     local item_lib = require("items");
-    if e.other:IsTaskActivityActive(612004,6) then -- Frostfell A Gift for Tinam task activity 6 active
+    if e.other:IsTaskActivityActive(612004,1) then -- Frostfell A Gift for Tinam task activity 1 active
         if item_lib.check_turn_in(e.trade, {item1 = 87544}) then -- Morky's Spear
 			e.self:Say("Well done! You must be quick to catch that little guy! Here take the cloak, as promised.")
-			e.other:UpdateTaskActivity(612004,6,1); -- Frostfell A Gift for Tinam task activity 6 complete
+			e.other:UpdateTaskActivity(612004,1,1); -- Frostfell A Gift for Tinam task activity 1 complete
             e.other:SummonItem(87543); -- Firin's Bear Skin Cloak
 		end
     end

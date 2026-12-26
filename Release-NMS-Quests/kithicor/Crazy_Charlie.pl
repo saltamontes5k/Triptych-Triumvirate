@@ -25,7 +25,6 @@ $clientver = $client->GetClientVersion();
       				}
       				if($text=~/fight/i) {
 					quest::say("Good on ya! Get on out there then and kill some zombies! Bring me some hearts while you're at it. I want to have a look at what's going on in there.");
-                    quest::assigntask(500219);
 					quest::assigntask(5655);
 					quest::summonitem(87309); # Item: Fiery Wand of Retribution
 				}

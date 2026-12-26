@@ -16,7 +16,6 @@ sub EVENT_SAY {
 				quest::say("First of all you need to know how to properly speak with these people. Once you find them, you simply need to say 'Trick or treat', and see what they have to say in return. I have compiled a list of my helpers around Norrath and have written them down in my book. As I have said, there are ten people each with a piece of candy you'll need to collect. Once you've collected all ten return to me with the full bag.");
 				quest::summonitem(84095);    # the bag
 				quest::summonitem(84094);    # the hints
-				quest::assigntask(500219);
       				quest::assigntask(500220);
 				if(!defined $qglobals{halloween_draykey_rations}){
 					$client->Message(0,"Oh, and here, take these rations. I wouldn't want you eating the candy before you can bring it back to me!");

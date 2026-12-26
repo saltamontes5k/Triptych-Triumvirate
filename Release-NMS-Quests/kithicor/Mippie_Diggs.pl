@@ -26,7 +26,6 @@ sub EVENT_SAY {
   			if($text=~/willing/i) {
         			quest::say("Thank you so much. Here is the book, now see what sort of things you can come up with.");
         			quest::summonitem(84097); # Item: Mippie's Home Remedies
-        			quest::assigntask(500219);
       			        quest::assigntask(8013); #Task: The Hungry Halfling
       			}
     		}
