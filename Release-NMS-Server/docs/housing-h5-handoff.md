@@ -159,3 +159,11 @@ Report: the item is in Judy's house vault (Stored) and the Real Estate Trophies 
 ### Remaining / next
 - `tributes` is cached in each zone at boot (`ZoneDatabase::LoadTributes`, only called from main.cpp) and that cache feeds OP_TributeInfo — the client's Available Trophy Benefits list. Adding tribute 214 therefore needs a zone (re)start before the client can list it; the `Trophies()` read itself is per-request and works on the live data.
 - Siblings 68729 Caverns (215), 68731 Tree (217), 68732 Breeding Grounds (218) are in the same unseeded state (candidate data exists); not added in this pass. Same for the eight 'Trophy Benefit' items 90–97 whose tribute rows exist from v478 but which have no `housing_trophy_benefit_sources` rows after v607.
+
+
+### Follow-up (same evening): the rest of the trophy family + the eight Trophy Benefit items
+Applied `utils/sql/20261225_housing_trophy_family.sql` to live peq.
+- Siblings seeded the same way as 68728: 68729 Caverns (215, stat 68735, cost 150), 68731 Tree (217, stat 68737, cost 250), 68732 Breeding Grounds (218, stat 68738, cost 250) — placement profile from 57681, nms benefit, tribute, tribute_levels (level 65), housing_trophy_benefit_sources.
+- The eight PEQ Trophy Benefit items (benefits 90–97, placed item = stat item) had tributes/tribute_levels/item profiles from v478 but no `housing_trophy_benefit_sources` rows after v607; added the eight source rows (same compatibility digest, description notes v478 self-referencing items).
+- After apply the TrophyBenefits definitions query returns 14 personal benefits (90–97, 213–218), each unknown=1 with exactly one tier and a resolvable stat item; 68729/68731/68732 UNK224=12.
+- Still requires a zone restart for the new tribute rows (214–218) to enter the boot-loaded tribute cache (`OP_TributeInfo`); the `Trophies()` read is per-request.
