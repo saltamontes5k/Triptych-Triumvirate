@@ -49,7 +49,7 @@ std::string Literal(const std::string& text) {
     return "x'" + Hex(Bytes(text.begin(), text.end())) + "'";
 }
 bool Key(const std::string& key) { return !key.empty() && key.size() <= 96; }
-bool Slot(uint32_t slot) { return (slot >= 23 && slot <= 32) || slot == 33; }
+bool Slot(uint32_t slot) { return (slot >= 23 && slot <= 32) || slot == 33 || (slot >= uint32_t(EQ::invbag::GENERAL_BAGS_BEGIN) && slot <= uint32_t(EQ::invbag::CURSOR_BAG_END)); }
 void Transaction(Database& db) {
     auto state = Q(db, "SELECT @@in_transaction");
     if (state.RowCount() != 1 || !state.begin()[0] || std::string(state.begin()[0]) != "1")
@@ -195,6 +195,10 @@ void Simple(Database& db, const Row& row) {
     if (evolving.RowCount() || actor_evolving.RowCount()) Reject(Error::UnsupportedItem);
 }
 void NoChildren(Database& db, const Row& row) {
+    // An item carried inside a bag slot cannot hold children (no bags-in-bags);
+    // CalcSlotId only resolves container-capable parent slots, so a bag slot
+    // would otherwise fail closed as UnsupportedItem (same fix as LiveItems).
+    if (row.values.slot_id >= uint32_t(EQ::invbag::GENERAL_BAGS_BEGIN) && row.values.slot_id <= uint32_t(EQ::invbag::CURSOR_BAG_END)) return;
     auto first = EQ::InventoryProfile::CalcSlotId(int16_t(row.values.slot_id), EQ::invbag::SLOT_BEGIN);
     auto last = EQ::InventoryProfile::CalcSlotId(int16_t(row.values.slot_id), EQ::invbag::SLOT_END);
     if (first < 0 || last < first) Reject(Error::UnsupportedItem);
