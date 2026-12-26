@@ -623,7 +623,7 @@ std::optional<FurnitureTarget> FurniturePlot(Client* c,const HousingView& view,c
   auto display=*node;display.ownership_estate_id=current.context.estate_id;
   return FurnitureTarget{display,current.room_profile->definition,current.room_profile->region,view.root,view.data.catalog.key,view.data.catalog.revision,child_type,current};
  }
- std::optional<FurnitureTarget> found,owned_fallback;bool ambiguous_owned=false;
+ std::optional<FurnitureTarget> found,owned_fallback,inside_owned;bool ambiguous_owned=false,ambiguous_inside=false;
  Housing::PlacementPolicy::Transform here{c->GetHeading(),0,0,Housing::HousePlacement::Model(item)?Housing::HousePlacement::DefaultScale(item):Housing::CratePlacement::Model(item)?std::clamp(1.f,item.GetUnscaledItem()->HousingMinimumScale,item.GetUnscaledItem()->HousingMaximumScale):1.f,{c->GetY(),c->GetX(),c->GetZ()}};
  for(const auto& n:view.data.catalog.nodes){
   if(n.neighborhood_id!=view.neighborhood||!n.ownership_estate_id||n.parent_key.empty()||view.ids.at(n.parent_key)!=view.root || (requested&&requested!=n.native_id.value))continue;
@@ -642,6 +642,11 @@ std::optional<FurnitureTarget> FurniturePlot(Client* c,const HousingView& view,c
    if(child==view.data.catalog.definitions.end()||child->type!=7||std::find(d->children.begin(),d->children.end(),child->id)==d->children.end())continue;house_type=7;
   }
   if(house_type&&!requested&&std::find(view.owned.begin(),view.owned.end(),n.native_id.value)!=view.owned.end()){
+   // You can own several plots that all accept the same house definition (the
+   // starter plot plus a bought one). The one the player is standing in is the
+   // natural target: without this both owned candidates made the fallback
+   // "ambiguous" and every house placement was refused with result 23.
+   if(FurniturePlayerInRegion(c,*r)){if(inside_owned)ambiguous_inside=true;else inside_owned=FurnitureTarget{n,*d,*r,view.root,view.data.catalog.key,view.data.catalog.revision,house_type};}
    if(owned_fallback)ambiguous_owned=true;
    else owned_fallback=FurnitureTarget{n,*d,*r,view.root,view.data.catalog.key,view.data.catalog.revision,house_type};
   }
@@ -658,7 +663,9 @@ std::optional<FurnitureTarget> FurniturePlot(Client* c,const HousingView& view,c
   if(!house_type||!requested){bool fits=false;if(auto npc=FurnitureNpc(item)){for(auto bits:npc->allowed_heights.height_bits){auto frame=Housing::NpcNativeFrame::FromSubmitted(npc->allowed_heights,here.position[2],Housing::NpcNativeHeight::Float(bits));if(frame&&Housing::PlacementPolicy::Check(context,FurnitureMetadata(item),Housing::NpcRuntime::Geometry(*npc,frame,here),*r,here,Housing::PlacementPolicy::Operation::Add))fits=true;}}else fits=bool(Housing::PlacementPolicy::Check(context,FurnitureMetadata(item,house_type),FurnitureGeometry(item),*r,here,Housing::PlacementPolicy::Operation::Add));if(!fits)continue;}
   if(found)return {};found=FurnitureTarget{n,*d,*r,view.root,view.data.catalog.key,view.data.catalog.revision,house_type};
  }
- return found?found:(!ambiguous_owned?owned_fallback:std::nullopt);
+ if(found)return found;
+ if(inside_owned&&!ambiguous_inside)return inside_owned;
+ return !ambiguous_owned?owned_fallback:std::nullopt;
 }
 void FurnitureResult(Client* c,uint32_t result){LogInfo("Native housing result actor [{}] result [{}]",c->CharacterID(),result);Bytes bytes;Housing::NeighborhoodWire::Detail::Write32(bytes,result);SendEstatePayload(c,OP_RealEstateOperationResult,bytes);}
 Housing::PlacementWire::Actor FurnitureActor(const EQ::ItemInstance& item,const Housing::LiveItems::Placed& placed,const Housing::HouseBinding::Binding* house=nullptr,bool preview=false){
