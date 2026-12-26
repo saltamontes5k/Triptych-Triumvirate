@@ -1346,7 +1346,7 @@ void Client::SendHousingPlacedScene(){
    }
   }
   for(auto sent=session.sent_worlds.begin();sent!=session.sent_worlds.end();){auto id=sent++->first;if(std::find(retained.begin(),retained.end(),id)==retained.end()){LogInfo("Native furniture scene purge actor [{}] estate [{}] retained [{}]",CharacterID(),id,retained.size());FurniturePurgeScene(this,session,id);}}
- }catch(const std::exception&){LogError("Native current furniture scene unavailable");if(m_housing_placement_session){try{auto& session=*m_housing_placement_session;while(!session.sent_worlds.empty())FurniturePurgeScene(this,session,session.sent_worlds.begin()->first);}catch(const std::exception&){LogError("Native denied furniture scene purge failed");}}}
+ }catch(const std::exception& err){LogInfo("Native current furniture scene unavailable [{}]",err.what());if(m_housing_placement_session){try{auto& session=*m_housing_placement_session;while(!session.sent_worlds.empty())FurniturePurgeScene(this,session,session.sent_worlds.begin()->first);}catch(const std::exception&){LogError("Native denied furniture scene purge failed");}}}
 }
 
 bool Client::TryHousingHouseExit(bool allow_absent){

@@ -1,3 +1,4 @@
+#include "../eqemu_logsys.h"
 #ifndef EQEMU_HOUSING_UPKEEP_CYCLE_DB_H
 #define EQEMU_HOUSING_UPKEEP_CYCLE_DB_H
 #include "upkeep_selection_db.h"
@@ -177,7 +178,7 @@ inline Batch ProcessDue(Database& db,uint32_t now,UpkeepClock::Cursor& cursor){
  using namespace Detail;Batch out;if(!Installed(db))return out;
  auto read=[&](){return Q(db,"SELECT c.estate_id,c.next_due_epoch FROM housing_upkeep_contracts c JOIN housing_current_estates e ON e.id=c.estate_id WHERE c.next_due_epoch<="+std::to_string(now)+" AND (c.next_due_epoch>"+std::to_string(cursor.due)+" OR (c.next_due_epoch="+std::to_string(cursor.due)+" AND c.estate_id>"+std::to_string(cursor.estate)+")) ORDER BY c.next_due_epoch,c.estate_id LIMIT 100");};
  auto due=read();if(!due.RowCount()&&(cursor.due||cursor.estate)){cursor={};due=read();}
- for(auto p=due.begin();p!=due.end();++p){const auto estate=N(p[0]),epoch=N(p[1]);if(!estate||estate>UINT32_MAX||!epoch||epoch>UINT32_MAX)throw Stop{Status::DatabaseFailure};cursor={uint32_t(epoch),uint32_t(estate)};auto r=Tick(db,uint32_t(estate),uint32_t(epoch),now);if(r.status==Status::Applied){++out.applied;out.stowed+=r.stowed;out.refresh=true;}else if(r.status!=Status::NotDue&&r.status!=Status::Replayed){++out.unsupported;if(r.status==Status::CommitUncertain)out.refresh=true;}}return out;
+ for(auto p=due.begin();p!=due.end();++p){const auto estate=N(p[0]),epoch=N(p[1]);if(!estate||estate>UINT32_MAX||!epoch||epoch>UINT32_MAX)throw Stop{Status::DatabaseFailure};cursor={uint32_t(epoch),uint32_t(estate)};auto r=Tick(db,uint32_t(estate),uint32_t(epoch),now);if(r.status==Status::Applied){++out.applied;out.stowed+=r.stowed;out.refresh=true;}else if(r.status!=Status::NotDue&&r.status!=Status::Replayed){++out.unsupported;if(r.status==Status::CommitUncertain)out.refresh=true;LogInfo("Housing upkeep assess estate [{}] due [{}] status [{}]",estate,epoch,int(r.status));}}return out;
 }
 }
 #endif
