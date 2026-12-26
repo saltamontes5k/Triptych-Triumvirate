@@ -29,8 +29,11 @@
 #include "underfoot_tier9.inc"
 #include "housing_schema_v607.inc"
 #include "housing_inventory_sessions.inc"
+#include "seasonal_v608.inc"
 #include "spoiled_creature_v609.inc"
-
+#include "seasonal_floor_v610.inc"
+#include "epic_request_v611.inc"
+#include "merc_repair_v612.inc"
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
 // Release-NMS-Quests/bazaar/Epic_Creature.pl.
@@ -76235,6 +76238,24 @@ ManifestEntry{
 
 
 	// ------------------------------------------------------------------
+	// v608 (2026-12-25) -- Seasonal questline repairs from the OpenEQ probe audit.
+	// Fixes the 612004 activity numbering, converts the 34 custom seasonal tasks to
+	// Quest slots, makes 620012/620015 kill objectives real, repairs seasonal NPC
+	// and Easter spawn coordinates, re-enables 23 frostfell spawn2_disabled rows,
+	// and adds the Shadowrest Dreadful Mushroom ground spawn.
+	// Twin: utils/sql/20261225_seasonal_questline_fixes_v608.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 608,
+		.description = "20261225_seasonal_questline_fixes_v608",
+		.check = "SELECT 1 FROM DUAL WHERE ( (SELECT COUNT(*) FROM task_activities WHERE taskid=612004 AND activityid BETWEEN 0 AND 5) = 6 AND (SELECT COUNT(*) FROM task_activities WHERE taskid=612004) = 6 AND (SELECT COUNT(*) FROM tasks WHERE id IN (610001,610002,610003,610004,610005,610006,610007,610008,610009,612001,612002,612003,612004,612005,612006,612007,612008,612009,612010,620003,620004,620005,620006,620007,620008,620009,620010,620011,620012,620013,620014,620015,620016,620017) AND type = 2) = 34 AND (SELECT COUNT(*) FROM tasks WHERE id BETWEEN 610000 AND 620999 AND type = 0) = 0 AND (SELECT COUNT(*) FROM task_activities WHERE taskid=620012 AND activitytype=2 AND npc_match_list='1500200033' AND activityid=0) = 1 AND (SELECT COUNT(*) FROM task_activities WHERE taskid=620012 AND activitytype=2 AND npc_match_list='1500200034' AND activityid=1) = 1 AND (SELECT COUNT(*) FROM task_activities WHERE taskid=620015 AND activityid=0 AND activitytype=2 AND LENGTH(npc_match_list)=LENGTH('1500200040|1500200041|1500200042|1500200043|1500200044|1500200045|1500200046|1500200047|1500200048|1500200049|1500200050|1500200051|1500200052|1500200053|1500200054|1500200055|1500200056|1500200057|1500200058|1500200059|1500200060|1500200061|1500200062|1500200063|1500200064|1500200065|1500200066|1500200067|1500200068|1500200069|1500200070|1500200071') AND npc_match_list='1500200040|1500200041|1500200042|1500200043|1500200044|1500200045|1500200046|1500200047|1500200048|1500200049|1500200050|1500200051|1500200052|1500200053|1500200054|1500200055|1500200056|1500200057|1500200058|1500200059|1500200060|1500200061|1500200062|1500200063|1500200064|1500200065|1500200066|1500200067|1500200068|1500200069|1500200070|1500200071') = 1 AND (SELECT COUNT(*) FROM spawn2 WHERE id=45020039 AND ABS(z + 67.9) < 0.01) = 1 AND (SELECT COUNT(*) FROM spawn2 WHERE id=45020040 AND ABS(x + 2380) < 0.01 AND ABS(y - 620) < 0.01 AND ABS(z + 68.1) < 0.01) = 1 AND (SELECT COUNT(*) FROM spawn2 WHERE id=45020041 AND ABS(x + 2380) < 0.01 AND ABS(y - 640) < 0.01 AND ABS(z + 73.3) < 0.01) = 1 AND (SELECT COUNT(*) FROM spawn2 WHERE id IN (144735,144741,144748) AND ABS(z - 245.44) < 0.01) = 3 AND (SELECT COUNT(*) FROM spawn2 WHERE id=45020090 AND ABS(x - 10) < 0.01 AND ABS(y + 20) < 0.01 AND ABS(z + 3.84) < 0.01) = 1 AND (SELECT COUNT(*) FROM spawn2 WHERE id=45020091 AND ABS(x - 20) < 0.01 AND ABS(y + 30) < 0.01 AND ABS(z + 3.84) < 0.01) = 1 AND (SELECT COUNT(*) FROM spawn2 WHERE id=45020045 AND ABS(z - 114.39) < 0.01) = 1 AND (SELECT COUNT(*) FROM spawn2 WHERE id=45020046 AND ABS(z - 117.33) < 0.01) = 1 AND (SELECT COUNT(*) FROM spawn2 WHERE id=45020047 AND ABS(z - 110.95) < 0.01) = 1 AND (SELECT COUNT(*) FROM spawn2 WHERE id=76544 AND ABS(x - 350) < 0.01 AND ABS(y - 320) < 0.01 AND ABS(z + 129) < 0.01) = 1 AND (SELECT COUNT(*) FROM spawn2_disabled d JOIN spawn2 s ON s.id=d.spawn2_id WHERE d.disabled=1 AND d.instance_id=0 AND FIND_IN_SET('frostfell', s.content_flags) > 0) = 0 AND (SELECT COUNT(*) FROM ground_spawns WHERE zoneid=187 AND item=3001002 AND content_flags='peq_halloween') = 1 ) LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kSeasonalQuestlineFixesV608,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
 	// v609 (2026-12-25) -- the Bazaar's Spoiled Creature: an Aviak Classic ->
 	// Luclin progression guide (npc 12000214, spawngroup 5004508) and the move of
 	// Blessed_Creature to (29,-653,25). Quest: bazaar/Spoiled_Creature.pl.
@@ -76250,4 +76271,60 @@ ManifestEntry{
 		.content_schema_update = false,
 	},
 
+
+	// ------------------------------------------------------------------
+	// v610 (2026-12-25) -- seasonal z/floor warning cleanup, follow-up to v608.
+	// 137 spawn2 z fixes (map floor), 22 ground_spawns to per-point FixZ, 30 ground
+	// spawns pinned to one floor point; 27 sparse-map MISSING spawns + 3 ground
+	// spawns left untouched (no collision geometry within 600u).
+	// Twin: utils/sql/20261225_seasonal_floor_v610.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 610,
+		.description = "20261225_seasonal_floor_v610",
+		.check = "SELECT 1 FROM DUAL WHERE ((SELECT COUNT(*) FROM spawn2 WHERE (id,ROUND(z,2)) IN ((10940,-10.97),(40668,-161),(59028,-13.03),(107665,-85.95),(137093,455.1),(137094,455.1),(137418,429.02),(137434,-129),(137449,-6.7),(137468,-48.3),(137487,-65),(148643,-129),(148644,-129),(148654,-159.53),(148656,-160.42),(148676,-96),(148697,47.97),(148698,0),(148699,0),(148700,10),(148701,-2.73),(148702,0),(148703,73.97),(148704,-27.56),(148705,0),(148706,0),(148707,-0.93),(148708,0),(148709,-186),(148710,-86.19),(148711,-206.8),(148763,-1),(148764,0),(250649,-161),(250658,-8.28),(2141356,-10),(45010001,-129),(45010002,-128),(45010006,-53.09),(45010007,-53.09),(45010008,-53.09),(45010009,-53.09),(45010010,0),(45010011,-8.85),(45010014,-97.97),(45010015,121.64),(45010018,-12),(45010019,100.36),(45010020,0),(45010021,0),(45010024,-168),(45010025,114.41),(45010105,-131.94),(45010106,-3.28),(45010107,-29.32),(45010108,-46.39),(45010111,-8.96),(45010112,1.43),(45010114,275.66),(45020001,-44.27),(45020002,-1.87),(45020003,25.22),(45020005,4.09),(45020007,-3.84),(45020008,-43.71),(45020009,-57.12),(45020011,-1),(45020012,0),(45020013,3.42),(45020020,-4.07),(45020021,21.33),(45020022,-7.84),(45020026,-157.94),(45020027,-27.2),(45020029,-66.23),(45020030,-3.94),(45020031,-3.94),(45020032,-3.94),(45020033,-3.94),(45020034,-3.94),(45020035,-3.94),(45020036,-3.94),(45020037,-3.94),(45020038,-106.36),(45020042,-160),(45020044,-129),(45020048,-38.78),(45020049,-46.44),(45020050,-8.75),(45020051,-23.66),(45020052,97.66),(45020053,97.71),(45020054,110.37),(45020055,97.66),(45020056,-149.5),(45020057,-149.5),(45020058,-149.5),(45020059,-149.5),(45020060,-344.21),(45020061,-236),(45020062,-344.47),(45020063,-226.29),(45020080,-38.78),(45020081,98.38),(45020082,-149.5),(45020083,-344.47),(45020092,-161),(1500101101,-26.81),(1500101102,5.16),(1500101103,-25.29),(1500101104,-17.05),(1500101105,-113.19),(1500101107,-38.67),(1500101108,-67.77),(1500101109,-64.22),(1500101110,276.41),(1500101111,276.41),(1500101112,276.41),(1500101113,276.41),(1500101114,-231.72),(1500101115,459.04),(1500101116,114.22),(1500101117,-337.03),(1500101118,114.22),(1500101119,10.63),(1500101121,-337.03),(1500101122,-337.03),(1500101124,0),(1500101125,0),(1500101126,0),(1500101127,-12.34),(1500101128,2),(1500101129,5),(1500101131,5.11),(1520028450,-93.22))) = 135 AND (SELECT COUNT(*) FROM spawn2 WHERE id=45010013 AND ABS(x-220)<0.01 AND ABS(y-210)<0.01 AND ABS(z-10)<0.01)=1 AND (SELECT COUNT(*) FROM spawn2 WHERE id=45010023 AND ABS(x-90)<0.01 AND ABS(y-75)<0.01 AND ABS(z-15.98)<0.01)=1 AND (SELECT COUNT(*) FROM ground_spawns WHERE id IN (4002,4003,4008,4020,4023,4025,4026,4028,4029,4030,4031,4032,4035,4037,4038,4040,4041,4042,4043,1500102003,1500102005,1520007441) AND fix_z=0)=22 AND (SELECT COUNT(*) FROM ground_spawns WHERE (id,ROUND(min_x,2),ROUND(max_x,2),ROUND(min_y,2),ROUND(max_y,2),ROUND(max_z,2)) IN ((4001,-216.5,-216.5,-276.75,-276.75,109.32),(4004,216.5,216.5,-156.75,-156.75,63.08),(4005,-356.5,-356.5,489.75,489.75,0),(4006,-125.5,-125.5,509.75,509.75,0),(4007,95.5,95.5,503.75,503.75,0),(4009,-380.4,-380.4,-483.37,-483.37,17),(4010,-262.8,-262.8,-469.37,-469.37,16),(4011,-195.2,-195.2,-419.37,-419.37,34),(4012,-137.6,-137.6,-359.37,-359.37,61.44),(4013,-390.4,-390.4,100.37,100.37,10.64),(4014,-262.8,-262.8,130.37,130.37,14),(4015,-145.2,-145.2,130.37,130.37,0),(4016,-27.6,-27.6,132.37,132.37,12.58),(4017,-197.49,-197.49,-161.77,-161.77,-119.94),(4018,-90.33,-90.33,-161.77,-161.77,-110.97),(4019,10.83,10.83,-157.77,-157.77,-70.74),(4021,-157.49,-157.49,266.91,266.91,-23.36),(4022,-92.33,-92.33,266.91,266.91,-70.22),(4024,123.99,123.99,270.91,270.91,17),(4027,720.72,720.72,-2254.97,-2254.97,38.77),(4036,55,55,20,20,-119.94),(4039,270,270,-3500,-3500,275.66),(4044,-203,-203,-380,-380,4.32),(4045,-1829,-1829,677,677,-0.62),(460001,-130,-130,-700,-700,48.97),(460002,-2337,-2337,256,256,66.12),(1500102001,1300,1300,925,925,-610),(1500102002,400,400,-40,-40,299.6),(1500102004,1800,1800,-200,-200,97.2),(1500102006,1450,1450,1750,1750,401.39)))=30 AND (SELECT COUNT(*) FROM ground_spawns WHERE id IN (4033,4034,460003) AND fix_z=1)=3) LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kSeasonalFloorV610,
+		.content_schema_update = false,
+	},
+
+
+	// ------------------------------------------------------------------
+	// v611 (2026-12-25) -- "An Epic Request" (Ascendant port, multiclass adaptation).
+	// Adds Ascendant's 16 class tasks and 272 activities relocated to 506001-506016
+	// (505751-505763 are existing local quests), the 50 Carolline/agent/trial NPCs
+	// (2000950-2001004), 17 spawn groups/entries/spawn2 rows, and makes the 49
+	// base epic ornamentation items all-class/no-drop for the Epic Request pool.
+	// Twin: utils/sql/20261225_epic_request_v611.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 611,
+		.description = "20261225_epic_request_v611",
+		.check = "SELECT 1 FROM DUAL WHERE ((SELECT COUNT(*) FROM tasks WHERE id BETWEEN 506001 AND 506016 AND title LIKE 'An Epic Request (%') = 16 AND (SELECT COUNT(*) FROM task_activities WHERE taskid BETWEEN 506001 AND 506016) = 272 AND (SELECT COUNT(*) FROM npc_types WHERE id BETWEEN 2000950 AND 2001004) = 50 AND (SELECT COUNT(*) FROM spawngroup WHERE id BETWEEN 3289073 AND 3289089) = 17 AND (SELECT COUNT(*) FROM spawnentry WHERE spawngroupID BETWEEN 3289073 AND 3289089 AND npcID BETWEEN 2000950 AND 2001004) = 17 AND (SELECT COUNT(*) FROM spawn2 WHERE id BETWEEN 3266286 AND 3266302) = 17 AND (SELECT COUNT(*) FROM items WHERE id BETWEEN 127913 AND 127963 AND classes = 65535 AND nodrop = 1) = 49 AND (SELECT COUNT(*) FROM items WHERE id=127915 AND clickeffect=6279 AND clicktype=5 AND recastdelay=180 AND recasttype=6 AND casttime=500) = 1 AND (SELECT COUNT(*) FROM items WHERE id=127925 AND clickeffect=6272 AND clicktype=5 AND recastdelay=180 AND recasttype=6 AND casttime=500) = 1) LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kEpicRequestV611,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v612 (2026-12-25) -- Recover the mercenary content tables from the
+	// 2026-12-22 23:02 snapshot after the 2026-12-23 593->600 drift deleted
+	// 14,880 merc_stats rows (all Master/Legendary proficiency 3/4 and
+	// Journeyman III-V), 486 merc_templates, 120 merc_npc_types, 60
+	// merc_spell_list_entries and one merc_armorinfo row, and re-exposed
+	// the v384-withdrawn four-broker expansion. Static merc_* tables only;
+	// no housing table and no player-owned state is touched. Twin:
+	// utils/sql/20261225_merc_restore_v612.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 612,
+		.description = "20261225_merc_restore_v612",
+		.check = "SELECT COUNT(*) FROM merc_stats WHERE merc_npc_type_id = 68",
+		.condition = "match",
+		.match = "0",
+		.sql = kMercRepairV612,
+		.content_schema_update = false,
+	},
 };
