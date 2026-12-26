@@ -850,6 +850,7 @@ Bytes FurnitureRemoval(uint32_t estate,uint32_t item,const std::string& guid){
  for(size_t n=0;n<4;++n){bytes[32+n]=uint8_t(estate>>(8*n));bytes[36+n]=uint8_t(item>>(8*n));}return bytes;
 }
 void FurnitureSendScene(Client* c,Session& session,const FurnitureScene& scene,std::optional<uint32_t> changed={},bool completion=false){
+ LogInfo("Native furniture scene send actor [{}] estate [{}] entries [{}] worlds [{}]",c->CharacterID(),scene.estate,scene.entries.size(),scene.worlds.size());
  SendEstatePayload(c,OP_RealEstateItemList,scene.list);
  for(const auto& delta:scene.list_deltas)SendEstatePayload(c,OP_RealEstateItemDelta,delta);
  if(changed){auto e=scene.entries.find(*changed);if(e==scene.entries.end())throw std::invalid_argument("Missing durable placed item");Bytes delta;auto native=Housing::NeighborhoodWire::Detail::Read32(e->second.data());Housing::NeighborhoodWire::Detail::Write32(delta,native);Housing::NeighborhoodWire::Detail::Write32(delta,0);Housing::NeighborhoodWire::Detail::Write32(delta,1);delta.insert(delta.end(),e->second.begin(),e->second.end());SendEstatePayload(c,OP_RealEstateItemDelta,delta);}
@@ -858,7 +859,7 @@ void FurnitureSendScene(Client* c,Session& session,const FurnitureScene& scene,s
  if(completion)FurnitureResult(c,0);
  auto& sent=session.sent_worlds[scene.estate];
  for(auto prior=sent.begin();prior!=sent.end();){auto now=scene.worlds.find(prior->first);
-  if(now==scene.worlds.end()||now->second.packet!=prior->second.packet){SendEstatePayload(c,OP_RealEstateWorldRemove,FurnitureRemoval(scene.estate,prior->first,prior->second.guid));if(now==scene.worlds.end()&&!scene.entries.count(prior->first)&&!session.contained_items.count(prior->first))session.presentations.erase(prior->first);prior=sent.erase(prior);}else ++prior;}
+  if(now==scene.worlds.end()||now->second.packet!=prior->second.packet){LogInfo("Native furniture world remove actor [{}] estate [{}] world [{}]",c->CharacterID(),scene.estate,prior->first);SendEstatePayload(c,OP_RealEstateWorldRemove,FurnitureRemoval(scene.estate,prior->first,prior->second.guid));if(now==scene.worlds.end()&&!scene.entries.count(prior->first)&&!session.contained_items.count(prior->first))session.presentations.erase(prior->first);prior=sent.erase(prior);}else ++prior;}
  for(const auto& world:scene.worlds)if(!sent.count(world.first)){SendEstatePayload(c,OP_RealEstateWorldItem,world.second.packet);sent.emplace(world.first,world.second);}
  Housing::Pets::Publish(*c,scene.estate,[&](uint32_t id)->std::string{auto item=session.presentations.find(id);return item!=session.presentations.end()&&item->second?FurnitureGuid(*item->second):std::string{};});
  Housing::ServiceAuthority::PublishBindings(*c,scene.estate,[&](uint32_t id)->std::string{auto item=session.presentations.find(id);return item!=session.presentations.end()&&item->second?FurnitureGuid(*item->second):std::string{};});
@@ -1325,7 +1326,7 @@ void Client::SendHousingPlacedScene(){
    else if(session.sent_worlds.count(node.native_id.value))FurniturePurgeScene(this,session,node.native_id.value);
    if(snapshot)for(const auto& item:snapshot->items)if(item.crate){auto contents=FurnitureReadCrateScene(this,session,*snapshot,item);if(contents){FurnitureSendScene(this,session,*contents);retained.push_back(contents->estate);}}
    if(snapshot)for(const auto& item:snapshot->items)if(item.house){
-    auto attached=bridge->ReadAttachedInterior(snapshot->estate_id,item.house->house_id);if(!attached||!attached.value.room_profile)continue;
+    auto attached=bridge->ReadAttachedInterior(snapshot->estate_id,item.house->house_id);LogInfo("Native attached interior probe actor [{}] yard_estate [{}] house [{}] ok [{}] error [{}] contents [{}] vault [{}] profile [{}] interior_native [{}]",CharacterID(),snapshot->estate_id,item.house->house_id,bool(attached),attached?0:int(attached.error),attached?attached.value.contents.size():0,attached?attached.value.vault_items.size():0,attached?bool(attached.value.room_profile):false,attached&&attached.value.house&&attached.value.house->interior?attached.value.house->interior->native_estate_id:0);if(!attached||!attached.value.room_profile)continue;
     // Capacity/definition projection only. Room geometry remains in its own
     // world; the persistent parent catalog/content identity is unchanged.
     auto projected=view->data;if(!Housing::InteriorNativeView::Apply(projected,*attached.value.room_profile,attached.value.house->interior->native_estate_id,&attached.value.contents))continue;
@@ -1341,10 +1342,10 @@ void Client::SendHousingPlacedScene(){
     }
     room_packets.emplace_back(OP_RealEstateSnapshot,Housing::EstateWire::EncodeEstateSnapshot(parent_state));
     for(const auto& packet:room_packets)SendEstatePayload(this,packet.first,packet.second);
-    auto contents=FurnitureReadRoomScene(this,session,attached.value,false);if(contents){queue_room_crates(attached.value);FurnitureSendScene(this,session,*contents);retained.push_back(contents->estate);}
+    auto contents=FurnitureReadRoomScene(this,session,attached.value,false);LogInfo("Native attached room scene actor [{}] house [{}] built [{}] entries [{}] estate [{}]",CharacterID(),attached.value.house?attached.value.house->house_id:0,bool(contents),contents?contents->entries.size():0,contents?contents->estate:0);if(contents){queue_room_crates(attached.value);FurnitureSendScene(this,session,*contents);retained.push_back(contents->estate);}
    }
   }
-  for(auto sent=session.sent_worlds.begin();sent!=session.sent_worlds.end();){auto id=sent++->first;if(std::find(retained.begin(),retained.end(),id)==retained.end())FurniturePurgeScene(this,session,id);}
+  for(auto sent=session.sent_worlds.begin();sent!=session.sent_worlds.end();){auto id=sent++->first;if(std::find(retained.begin(),retained.end(),id)==retained.end()){LogInfo("Native furniture scene purge actor [{}] estate [{}] retained [{}]",CharacterID(),id,retained.size());FurniturePurgeScene(this,session,id);}}
  }catch(const std::exception&){LogError("Native current furniture scene unavailable");if(m_housing_placement_session){try{auto& session=*m_housing_placement_session;while(!session.sent_worlds.empty())FurniturePurgeScene(this,session,session.sent_worlds.begin()->first);}catch(const std::exception&){LogError("Native denied furniture scene purge failed");}}}
 }
 
