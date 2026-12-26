@@ -14,6 +14,8 @@
 local STARTER_HOUSE_ITEM = 61895 -- Cobbler Style Plaster House, Stucco interior
 local STARTER_HOUSE_NAME = "Cobbler Style Plaster House, Stucco interior"
 local POK_RETURN = { zone = 202, x = 1398.0, y = -306.0, z = -124.0, h = 328.0 }
+local HOUSE_KEY_ITEM = 9015300 -- Sunrise Hills House Key (global/items/9015300.lua)
+local HOUSE_KEY_NAME = "Sunrise Hills House Key"
 
 function event_say(e)
 	local c = e.other
@@ -27,7 +29,8 @@ function event_say(e)
 			e.self:Say("Ah, " .. name .. ", welcome back! Your account has already claimed its free " ..
 				"home in Sunrise Hills. If you have built your house, the Real Estate window on your " ..
 				"plot will let you manage it. I can also [" ..
-				eq.say_link("return you to the Plane of Knowledge") .. "] when you are finished here.")
+				eq.say_link("return you to the Plane of Knowledge") .. "] when you are finished here, or give you a [" ..
+				eq.say_link("key") .. "] to your house if you ever need another way in.")
 		else
 			e.self:Say("Welcome to Sunrise Hills, " .. name .. "! I look after the neighbourhood's " ..
 				"new arrivals. Every account is entitled to one free plot, the lot it stands on, and " ..
@@ -58,6 +61,26 @@ function event_say(e)
 			"and it is recorded in your name. I have also given you a " .. STARTER_HOUSE_NAME ..
 			" - check your bags, stand on your plot, and Place the house to build your home. " ..
 			"Welcome to the neighbourhood!")
+		return
+	end
+
+	if e.message:findi("key") then
+		local home = eq.housing_home(c:CharacterID())
+		if not home or (home.instance_id or 0) == 0 then
+			e.self:Say("I have no key to give you yet, " .. name .. ". You have no house standing on a " ..
+				"Sunrise Hills plot right now - place a house on your plot first, then ask me for a [" ..
+				eq.say_link("key") .. "].")
+			return
+		end
+		local where = (home.address and home.address ~= "") and (" to " .. home.address) or ""
+		if c:CountItem(HOUSE_KEY_ITEM) > 0 then
+			e.self:Say("You already carry a " .. HOUSE_KEY_NAME .. ", " .. name .. ". Click it and it will " ..
+				"carry you straight" .. where .. ".")
+			return
+		end
+		c:SummonItem(HOUSE_KEY_ITEM, 1)
+		e.self:Say("Here is a " .. HOUSE_KEY_NAME .. ", " .. name .. " - a key" .. where .. ". " ..
+			"Click it whenever you need another way in; it carries you straight into your house's interior.")
 		return
 	end
 
