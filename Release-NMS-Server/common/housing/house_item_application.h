@@ -15,6 +15,10 @@ inline bool SameInterior(const std::optional<HouseBinding::Interior>& a,const st
   a->catalog_key==b->catalog_key&&a->catalog_revision==b->catalog_revision;
 }
 inline uint32_t Estate(const HouseBinding::Binding& b){return b.interior?b.interior->native_estate_id:UINT32_MAX;}
+// A house carried in a general bag slot is still an inventory source: the
+// house-binding slot validator accepts bag slots, so the post-commit memory
+// application must too (otherwise Apply() fails after COMMIT and freezes).
+inline bool InventorySlot(uint32_t slot){return (slot>=23&&slot<=33)||(slot>=uint32_t(EQ::invbag::GENERAL_BAGS_BEGIN)&&slot<=uint32_t(EQ::invbag::CURSOR_BAG_END));}
 inline bool Coherent(const HouseBinding::Effect& e)noexcept{
  try{
   using Kind=HouseBinding::Location::Kind;
@@ -29,15 +33,15 @@ inline bool Coherent(const HouseBinding::Effect& e)noexcept{
   if(e.action==LiveItems::Action::Store){
    if(e.before.location.kind!=Kind::Inventory||e.before.location.character_id!=e.source.values.character_id||
     e.before.location.slot_id!=e.source.values.slot_id||e.before.location.custody_id||
-    e.before.location.slot_id<23||e.before.location.slot_id>33||e.after.location.kind!=Kind::Custody||
+    !InventorySlot(e.before.location.slot_id)||e.after.location.kind!=Kind::Custody||
     !e.after.location.custody_id||e.after.location.character_id||e.after.location.slot_id||
     (e.minted&&e.before.interior))return false;
   }else if(e.action==LiveItems::Action::Return){
    if(e.minted||e.before.location.kind!=Kind::Custody||!e.before.location.custody_id||
     e.before.location.character_id||e.before.location.slot_id||
     e.after.location.kind!=Kind::Inventory||e.after.location.character_id!=e.destination.values.character_id||
-    e.after.location.slot_id!=e.destination.values.slot_id||e.after.location.slot_id<23||
-    e.after.location.slot_id>33||e.after.location.custody_id||
+    e.after.location.slot_id!=e.destination.values.slot_id||!InventorySlot(e.after.location.slot_id)||
+    e.after.location.custody_id||
     !SameInterior(e.before.interior,e.after.interior))return false;
    destination.values.slot_id=e.destination.values.slot_id;
   }else return false;
