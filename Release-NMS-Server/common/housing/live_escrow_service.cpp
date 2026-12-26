@@ -5,6 +5,7 @@
 #include "house_binding_service.h"
 #include "coin_pending_guard.h"
 #include "upkeep_cycle_db.h"
+#include "runtime_activation_db.h"
 #include <openssl/sha.h>
 #include "../emu_constants.h"
 #include "../repositories/character_currency_repository.h"
@@ -300,13 +301,11 @@ namespace Housing::LiveEscrow {
                 Error::InvalidArgument
             };
             auto cr=catalogs.begin();
-            if(Number(cr[0])==2){
-                auto database=Query(db,"SELECT DATABASE()");
-                const std::string name=database.begin()[0];
-                if(name!="peq_housing_test"&&name.rfind("peq_housing_test_",0)!=0)throw Failure{
-                    Error::Unauthorized
-                };
-            }
+            // EQS live installs the reconstructed (Experimental) catalogue on the live
+            // database and authorises it with the housing_runtime_activation row, as every
+            // other live path does (RuntimeActivation::AllowsReconstructedContent). The old
+            // fixture-database-name test rejected every live escrow request with Unauthorized.
+            if(Number(cr[0])==2){if(!Housing::RuntimeActivation::AllowsReconstructedContent(db))throw Failure{Error::Unauthorized};}
             else if(Number(cr[0])!=1)throw Failure{
                 Error::InvalidArgument
             };

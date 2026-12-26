@@ -99,7 +99,7 @@ void Client::Handle_OP_RealEstateEscrow(const EQApplicationPacket* app){
   if(request->action==1)response.values={{0,request->values[0].subtype,Housing::CoinWallet::Detail::Counter(plan.value.after,denomination)}};
   auto success=EscrowPacket(Housing::EscrowWire::Encode(response));const auto key=EscrowKey();
   auto result=bridge->TransferCoin(key,*estate,*request,true);
-  if(!result){EscrowRejected(this,*request);Message(Chat::Red,"The escrow transfer could not be completed.");return;}
+  if(!result){LogInfo("Native escrow transfer rejected actor [{}] estate [{}] native [{}] action [{}] backend [{}]",CharacterID(),*estate,request->estate_id,request->action,int(result.error));EscrowRejected(this,*request);Message(Chat::Red,"The escrow transfer could not be completed.");return;}
   committed=true;
   // A fresh server nonce is used per packet; there is no wire operation ID and
   // no cross-packet idempotency claim. Historical receipt state is not rendered.

@@ -368,7 +368,12 @@ void Client::Handle_OP_RealEstateInspect(const EQApplicationPacket* app){
   if(auto* bridge=GetHousingInventoryBridge()){
    Housing::EstateId generation=0;
    if(def->type==4)for(const auto& node:view->data.catalog.nodes)if(node.native_id.value==state->first)generation=node.ownership_estate_id;
-   bridge->RememberRetirementInspection(generation,state->first);
+   // Arm the Move Out token only for a plot this actor owns (view.owned is the
+   // server's current personal-owner / guild-leader list). Anyone may inspect a
+   // plot, but only the owner gets a retirement token; a non-owner's client-side
+   // "Move Out" dialog then fails closed here instead of reaching the retire path.
+   if(std::find(view->owned.begin(),view->owned.end(),state->first)!=view->owned.end())bridge->RememberRetirementInspection(generation,state->first);
+   else bridge->RememberRetirementInspection(0,state->first);
    if(bridge->RememberPurchaseInspection(state->first,view->data)){
     // Publish the SAME exact bootstrap that was bound by the purchase offer.
     // Sending only an inspection could leave an older native price cache alive.
