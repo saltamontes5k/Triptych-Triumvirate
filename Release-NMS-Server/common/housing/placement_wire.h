@@ -1,6 +1,7 @@
 #ifndef EQEMU_HOUSING_PLACEMENT_WIRE_H
 #define EQEMU_HOUSING_PLACEMENT_WIRE_H
 #include "neighborhood_wire.h"
+#include "../emu_constants.h"
 #include <cmath>
 #include <algorithm>
 namespace Housing::PlacementWire {
@@ -19,7 +20,14 @@ struct Source {
 inline std::optional<uint32_t> InventorySlot(const Source& s){
  if(s.location[0]||uint16_t(s.location[2])!=0xffff)return {};
  const auto slot=uint16_t(s.location[1]);const auto bag=uint16_t(s.location[1]>>16);
- if(bag==0xffff){if(!((slot>=23&&slot<=32)||slot==33))return {};return slot;}
+ if(bag==0xffff){
+  if((slot>=23&&slot<=32)||slot==33)return slot;
+  // The RoF2 client echoes the preview's resolved server slot for a bag-sourced
+  // item (preview.source_slots[0] is the EQS 4xxx slot) with the bag sentinel.
+  // The owning inventory fence still proves the exact row at that slot.
+  if(slot>=uint16_t(EQ::invbag::GENERAL_BAGS_BEGIN)&&slot<=uint16_t(EQ::invbag::CURSOR_BAG_END))return slot;
+  return {};
+ }
  // EQS server inventory addressing for bag contents: 4010 + (bag-slot-23)*200 + subindex.
  if(slot>=23&&slot<=33&&bag<200)return 4010u+(slot-23)*200u+bag;
  return {};

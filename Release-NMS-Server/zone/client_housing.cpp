@@ -299,9 +299,10 @@ bool HandleHousingPlotSearch(Client* c,const EQApplicationPacket* app){
    if(d==view->data.catalog.definitions.end()||(d->type!=4&&d->type!=8))continue;
    if(!query.empty()&&Housing::PermissionWire::Detail::Key(state.second.owner_name).find(query)==std::string::npos)continue;
    // Original XML labels native stringA's fourth column Owner, stringB's
-   // second column Address. The catalogue definitions still carry icon 0, so
-   // the numeric icon value is forwarded from the definition but remains 0.
-   rows.push_back({d->icon,d->type,state.first,{state.second.owner_name,d->address}});
+   // second column Address. Catalogue definitions carry icon 0; the client
+   // draws the house icon for numeric value 3337. Keep the catalogue blob
+   // untouched because its icon bytes are part of stored content-binding digests.
+   rows.push_back({d->icon?d->icon:3337u,d->type,state.first,{state.second.owner_name,d->address}});
   }
   SendEstatePayload(c,OP_RealEstateNeighborhood,Housing::EstateWire::EncodePlotSearch(4,"Plot Search",rows));
  }catch(const std::exception&){LogError("Housing plot search could not be encoded");}
@@ -654,7 +655,7 @@ std::optional<FurnitureTarget> FurniturePlot(Client* c,const HousingView& view,c
  }
  return found?found:(!ambiguous_owned?owned_fallback:std::nullopt);
 }
-void FurnitureResult(Client* c,uint32_t result){Bytes bytes;Housing::NeighborhoodWire::Detail::Write32(bytes,result);SendEstatePayload(c,OP_RealEstateOperationResult,bytes);}
+void FurnitureResult(Client* c,uint32_t result){LogInfo("Native housing result actor [{}] result [{}]",c->CharacterID(),result);Bytes bytes;Housing::NeighborhoodWire::Detail::Write32(bytes,result);SendEstatePayload(c,OP_RealEstateOperationResult,bytes);}
 Housing::PlacementWire::Actor FurnitureActor(const EQ::ItemInstance& item,const Housing::LiveItems::Placed& placed,const Housing::HouseBinding::Binding* house=nullptr,bool preview=false){
  const auto* d=item.GetUnscaledItem();if(!d)throw std::invalid_argument("Housing actor template unavailable");
  auto npc=house?std::optional<Housing::NpcRuntime::Profile>{}:FurnitureNpc(item);
@@ -1209,30 +1210,31 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket* app)
   }
   if(!request||!m_housing_placement_session||!m_housing_placement_session->pending){FurnitureResult(this,1);return;}
   auto& session=*m_housing_placement_session;auto& pending=*session.pending;
-  if(!Housing::PlacementWire::InventorySlotMatches(request->source,pending.row.values.slot_id)||request->source.estate_id!=pending.reservation.native_estate_id||request->source.item_id!=pending.reservation.native_item_id||request->source.opaque||!pending.presentation||!SourceGuid(request->source,*pending.presentation)){FurnitureResult(this,9);return;}
+  if(request)LogInfo("Native inventory Commit actor [{}] slots [{} {}/{} {}] estate [{}] item [{}] opaque [{}] row_slot [{}] native [{}]",CharacterID(),request->source.location[0],int16_t(request->source.location[1]),int16_t(request->source.location[1]>>16),int16_t(request->source.location[2]),request->source.estate_id,request->source.item_id,request->source.opaque,pending.row.values.slot_id,pending.reservation.native_item_id);
+  if(!Housing::PlacementWire::InventorySlotMatches(request->source,pending.row.values.slot_id)||request->source.estate_id!=pending.reservation.native_estate_id||request->source.item_id!=pending.reservation.native_item_id||request->source.opaque||!pending.presentation||!SourceGuid(request->source,*pending.presentation)){LogInfo("Native inventory Commit rejected actor [{}] item [{}] stage [source-identity] slotmatch [{}] estate [{}] expected [{}] item [{}] expected [{}]",CharacterID(),pending.reservation.native_item_id,Housing::PlacementWire::InventorySlotMatches(request->source,pending.row.values.slot_id),request->source.estate_id,pending.reservation.native_estate_id,request->source.item_id,pending.reservation.native_item_id);FurnitureResult(this,9);return;}
   const Bytes commit(app->pBuffer,app->pBuffer+app->size);
   if(pending.completed&&pending.commit_bytes!=commit){FurnitureResult(this,1);return;}
-  auto view=LoadHousingView(this);if(!view){FurnitureResult(this,1);return;}
+  auto view=LoadHousingView(this);if(!view){LogInfo("Native inventory Commit rejected actor [{}] item [{}] stage [view]",CharacterID(),pending.reservation.native_item_id);FurnitureResult(this,1);return;}
   auto target=FurniturePlot(this,*view,*pending.presentation,pending.reservation.native_estate_id);
-  if(!target||target->node.ownership_estate_id!=pending.reservation.estate_id||target->key!=pending.reservation.catalog_key||(!pending.reservation.content_binding&&target->revision!=pending.reservation.catalog_revision)){FurnitureResult(this,23);return;}
-  auto* bridge=GetHousingInventoryBridge();if(!bridge){FurnitureResult(this,1);return;}
+  if(!target||target->node.ownership_estate_id!=pending.reservation.estate_id||target->key!=pending.reservation.catalog_key||(!pending.reservation.content_binding&&target->revision!=pending.reservation.catalog_revision)){LogInfo("Native inventory Commit rejected actor [{}] item [{}] stage [target] found [{}] ownership [{}] expected [{}] key [{}] revision [{}]",CharacterID(),pending.reservation.native_item_id,bool(target),target?target->node.ownership_estate_id:0,pending.reservation.estate_id,target?target->key:std::string{},target?target->revision:0);FurnitureResult(this,23);return;}
+  auto* bridge=GetHousingInventoryBridge();if(!bridge){LogInfo("Native inventory Commit rejected actor [{}] item [{}] stage [bridge]",CharacterID(),pending.reservation.native_item_id);FurnitureResult(this,1);return;}
   if(pending.completed){durable_success=true;auto scene=FurnitureCurrentScene(this,session,*bridge,*target);if(!scene){FurnitureResult(this,0);Message(Chat::Red,"The operation completed; its current scene is unavailable.");FurnitureBroadcastScenes();return;}
    if(!pending.cursor_notified&&(pending.row.values.slot_id!=uint32_t(EQ::invslot::slotCursor)||GetInv().CursorSize()==0)&&!GetInv().GetItem(int16_t(pending.row.values.slot_id))){auto deletion=FurnitureCursorDeletion(pending.row.values.slot_id);auto* packet=deletion.release();FastQueuePacket(&packet);pending.cursor_notified=true;}
    FurnitureSendScene(this,session,*scene,scene->entries.count(pending.reservation.native_item_id)?std::optional<uint32_t>(pending.reservation.native_item_id):std::nullopt,true);FurnitureBroadcastScenes();return;}
   auto* source=GetInv().GetItem(int16_t(pending.row.values.slot_id));
-  if(!source||(pending.row.values.slot_id==uint32_t(EQ::invslot::slotCursor)&&GetInv().CursorSize()!=1)||source->GetSerialNumber()!=pending.serial||!Housing::InventoryBridge::MatchesProjection(pending.row,*source)){FurnitureResult(this,9);return;}
+  if(!source||(pending.row.values.slot_id==uint32_t(EQ::invslot::slotCursor)&&GetInv().CursorSize()!=1)||source->GetSerialNumber()!=pending.serial||!Housing::InventoryBridge::MatchesProjection(pending.row,*source)){LogInfo("Native inventory Commit rejected actor [{}] item [{}] stage [source-live] source [{}] serial [{}] expected [{}] projection [{}]",CharacterID(),pending.reservation.native_item_id,bool(source),source?source->GetSerialNumber():0,pending.serial,source&&Housing::InventoryBridge::MatchesProjection(pending.row,*source));FurnitureResult(this,9);return;}
   if(pending.house_identity){
    const auto expected_estate=pending.house_before&&pending.house_before->interior?pending.house_before->interior->native_estate_id:UINT32_MAX;
    if(source->GetHousingHouseID()!=pending.house_identity->house_id||source->GetHousingEstateID()!=expected_estate){FurnitureResult(this,9);return;}
   }
   if(pending.crate_before&&(source->GetHousingCrateID()!=pending.crate_before->binding.crate_id||source->GetHousingEstateID()!=pending.crate_before->binding.native_estate_id||source->GetHousingHouseID())){FurnitureResult(this,9);return;}
   const auto& x=request->transform;Housing::PlacementPolicy::Transform pose{x[0],x[1],x[2],x[3],{x[4],x[5],x[6]}};
-  auto current=FurnitureSnapshot(this,*bridge,*target);if(!current||!current->access.Allows(pending.house_identity?Housing::AccessPolicy::Capability::AddHouse:Housing::CratePlacement::Model(*pending.presentation)?Housing::AccessPolicy::Capability::AddCrate:Housing::AccessPolicy::Capability::AddItem)){FurnitureResult(this,71);return;}
+  auto current=FurnitureSnapshot(this,*bridge,*target);if(!current||!current->access.Allows(pending.house_identity?Housing::AccessPolicy::Capability::AddHouse:Housing::CratePlacement::Model(*pending.presentation)?Housing::AccessPolicy::Capability::AddCrate:Housing::AccessPolicy::Capability::AddItem)){LogInfo("Native inventory Commit rejected actor [{}] item [{}] stage [snapshot-access] snapshot [{}]",CharacterID(),pending.reservation.native_item_id,bool(current));FurnitureResult(this,71);return;}
   Housing::PlacementPolicy::Context context{pending.reservation.native_estate_id,target->definition.type,target->region.id,current->access,true};
   std::optional<Housing::NpcNativeFrame::Frame> npc_frame;auto geometry=FurnitureGeometry(*pending.presentation);if(auto npc=FurnitureNpc(*pending.presentation)){npc_frame=Housing::NpcRuntime::SubmittedFrame(*npc,*request);if(!npc_frame){LogInfo("Native inventory Commit rejected actor [{}] item [{}] stage [npc-frame] vecA [{} {} {}] vecB [{} {} {}]",CharacterID(),pending.reservation.native_item_id,request->vector_a[0],request->vector_a[1],request->vector_a[2],request->vector_b[0],request->vector_b[1],request->vector_b[2]);FurnitureResult(this,1);return;}geometry=Housing::NpcRuntime::Geometry(*npc,npc_frame,pose);}
   if(!FurnitureCheckPlacement(*target,context,FurnitureMetadata(*pending.presentation,target->house_definition_type),geometry,pose,Housing::PlacementPolicy::Operation::Add,pending.presentation.get(),pending.reservation.native_item_id,pending.room?std::optional<std::array<uint8_t,SHA256_DIGEST_LENGTH>>{pending.room->content_digest}:std::nullopt)){LogInfo("Native inventory Commit rejected actor [{}] item [{}] stage [placement-check] room [{}] region [{}]",CharacterID(),pending.reservation.native_item_id,bool(target->room),target->region.id);FurnitureResult(this,1);return;}
   // Client vectors72..95 are parsed only for framing; never geometry authority.
-  auto before=FurnitureCurrentScene(this,session,*bridge,*target);if(!before||before->entries.size()>=target->definition.max_items){FurnitureResult(this,10);return;}
+  auto before=FurnitureCurrentScene(this,session,*bridge,*target);if(!before||before->entries.size()>=target->definition.max_items){LogInfo("Native inventory Commit rejected actor [{}] item [{}] stage [scene-capacity] scene [{}] entries [{}] max [{}]",CharacterID(),pending.reservation.native_item_id,bool(before),before?before->entries.size():0,target->definition.max_items);FurnitureResult(this,10);return;}
   Housing::LiveItems::Placed placed{pending.reservation,pose,1,npc_frame};
   // All local payload/copy/packet allocations that can be prepared are staged
   // before custody commits. Never leave completed=true with missing replay bytes.
@@ -1240,13 +1242,13 @@ void Client::Handle_OP_RealEstatePlacementCommit(const EQApplicationPacket* app)
   Housing::LiveItems::Stored future;future.row=pending.row;future.placement=placed;
   if(!pending.house_identity){
    auto future_entry=FurnitureEntry(this,future,*pending.presentation);auto future_actor=Housing::PlacementWire::EncodeActor(FurnitureActor(*pending.presentation,placed));
-   if(future_entry.size()>65523||(!target->room&&future_entry.size()>65535-before->list.size())){FurnitureResult(this,10);return;}
+   if(future_entry.size()>65523||(!target->room&&future_entry.size()>65535-before->list.size())){LogInfo("Native inventory Commit rejected actor [{}] item [{}] stage [scene-size] entry [{}] list [{}]",CharacterID(),pending.reservation.native_item_id,future_entry.size(),before->list.size());FurnitureResult(this,10);return;}
   }
   // A new house receives its stable HouseID/interior in the real parent Store.
   // Never invent those IDs to stage a pre-commit world/item-list presentation.
   // Only the fresh post-application Scene can project and publish that identity.
   auto inserted=session.presentations.emplace(pending.reservation.native_item_id,std::unique_ptr<EQ::ItemInstance>(pending.presentation->Clone()));
-  if(!inserted.second){FurnitureResult(this,1);return;}
+  if(!inserted.second){LogInfo("Native inventory Commit rejected actor [{}] item [{}] stage [presentation-dup]",CharacterID(),pending.reservation.native_item_id);FurnitureResult(this,1);return;}
   auto stored=bridge->Store(pending.store_key,pending.reservation.estate_id,pending.row,placed,pending.house_identity,pending.room,false,std::nullopt,pending.crate_identity);
   // No inventory pointer is read after Store: its fence has moved the instance.
   if(!stored){LogInfo("Native housing Store rejected actor [{}] estate [{}] template [{}] house [{}] code [{}]",CharacterID(),pending.reservation.estate_id,pending.row.values.item_id,bool(pending.house_identity),int(stored.error));session.presentations.erase(pending.reservation.native_item_id);FurnitureResult(this,FurniturePlacementResult(stored.error));return;}

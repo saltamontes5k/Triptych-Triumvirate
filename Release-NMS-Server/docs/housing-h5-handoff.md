@@ -125,3 +125,19 @@ Contract NPC items 66639–66646 carry the reviewed `placement_mask` **2** (guil
 - The local headless probe now has `item_menu`, `custom_interaction`, `npc_height` on `commit_place`, bag-child lookup in `begin_place`, and echoes the original Begin index in commits (local-only, not committed). Its `position` arrays are probe `[X,Y,Z]`; the commit packet wants the server axis order **`[Y,X,Z]`**, and the Z must be a ground float whose bits produce a valid `NpcNativeFrame::FromSubmitted` inverse (e.g. 0.0102028847 for the yard spot, 0.0102341175 for the indoor spot). NPC commits also need the allowed height in `vector_a/vector_b` (bear 2.5, Roboboar 4.739583).
 - Judy's `login_accounts.account_password` was temporarily replaced with a SHA-512 test hash to drive the probe, then restored to the original `$7$` scrypt hash; the temporary `probe-judy.json` was removed. Real-client login is unchanged.
 
+
+
+## Second follow-up — 2026-12-25 late evening (real-client run)
+### Bag-sourced commit: "The item was not found at the specified location"
+Result 9 is eqstr 5226 (see the `nms_housing.cpp` history comment). After a bag-sourced Begin the preview packet carries `source_slots={resolved 4xxx slot,-1,-1}`; the RoF2 client echoes exactly that resolved server slot with the bag sentinel 0xffff in the Commit source (e.g. slot 4818, bag 0xffff). `PlacementWire::InventorySlot` only accepted 23..33 for bag==0xffff, so the commit source-identity check returned 9 and the client printed "the item was not found at the specified location". Top-level items were unaffected because 29 is inside the accepted range.
+- `InventorySlot` now also accepts an EQS general/cursor bag slot (`GENERAL_BAGS_BEGIN..CURSOR_BAG_END`) in the bag-sentinel form; the inventory fence still proves the exact row at that slot.
+- Verified with the headless probe: commit with the echoed preview index `{0,4818,-1,-1}` now returns result 0 and confirms (native 10000031). The same request returned 9 before the change.
+- Diagnostics: `FurnitureResult` now logs the result code; the Add-commit path logs the decoded source words and a stage for each reject (`source-identity`, `source-live`, `target`, `view`, `snapshot-access`, `scene-capacity`, `scene-size`, `presentation-dup`, plus the existing `npc-frame`/`placement-check`).
+### Plot search icon
+- `HandleHousingPlotSearch` now sends numeric icon value **3337** for plot rows whose definition icon is 0 (per tester). The catalogue definitions blob was left at icon 0: `catalog_content_binding.h` hashes the target definition including `icon` and `address`, so rewriting the catalogue would invalidate the stored content-binding digests of already-placed yard items.
+### Outcome of the 19:40–19:44 session attempts
+- 19:40:33/34 chair 61688 from bag 4815 (indoor): two commits, both result 9 (cause above) → fixed.
+- 19:43:24/19:44:13 weathervane 62733 from bag 4818 (yard): result 9 → fixed (same cause; verified by probe).
+- 19:41:43 Glowing Black Drum (Legendary) 2059509 from slot 31 indoor: preview queued (native 10000028) but **no Commit packet reached the server and no result was sent**; the client itself refused with "Your real estate item request failed." — likely the large pet's native renderer box failing the room region test in the small house (the NPC native admission projection is only reviewed for the original Nightstalker 77408). It is not a server reject.
+- 19:44:18 the same drum from slot 31 in the yard previewed as 10000030 and committed successfully (state 1, custody 20).
+- The bear 107152 is back in inventory slot 29; the yard also has the probe-verified weathervane 10000031.
