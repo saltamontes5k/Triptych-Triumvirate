@@ -1,5 +1,5 @@
 function event_loot(e)
-	if(e.self:HasClass(Class.WARRIOR) and e.item:GetID() == 60321 and e.corpse:GetNPCTypeID()==336091) then
+	if(true and e.item:GetID() == 60321 and e.corpse:GetNPCTypeID()==336091) then
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["warrior_epic"] == "15") then
 			if(qglobals["warrior_epic_dranik"] == nil) then
@@ -11,7 +11,7 @@ function event_loot(e)
 		end
 	end
 	
-	if(e.self:HasClass(Class.BEASTLORD) and e.item:GetID() == 52910) then
+	if(true and e.item:GetID() == 52910) then
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["beast_epic"] == "16") then
 			if(qglobals["beast_epic_dran"] == nil ) then
@@ -23,7 +23,7 @@ function event_loot(e)
 		end
 	end
 	
-	if(e.self:HasClass(Class.DRUID) and e.item:GetID() == 62859) then
+	if(true and e.item:GetID() == 62859) then
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["druid_epic"] == "7") then
 			if(qglobals["druid_chest_dranik"] == nil ) then
@@ -35,7 +35,7 @@ function event_loot(e)
 		end
 	end
 	
-	if(e.self:HasClass(Class.SHAMAN) and e.item:GetID() == 57315) then
+	if(true and e.item:GetID() == 57315) then
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["shaman_epic"] == "11") then
 			if(qglobals["shaman_chest_dranik"] == nil ) then
@@ -47,7 +47,7 @@ function event_loot(e)
 		end
 	end
 
-	if(e.self:HasClass(Class.NECROMANCER) and (e.item:GetID() == 55940 or e.item:GetID() == 55932)) then
+	if(true and (e.item:GetID() == 55940 or e.item:GetID() == 55932)) then
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["necro_epic"] == "5") then
 			if(qglobals["nec_chest_dranik"] == nil ) then
@@ -59,7 +59,7 @@ function event_loot(e)
 		end
 	end
 	
-	if(e.self:HasClass(Class.SHADOWKNIGHT) and e.item:GetID() == 55903) then
+	if(true and e.item:GetID() == 55903) then
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["shadowknight_epic"] == "11") then
 			if(qglobals["sk_chest_dranik"] == nil ) then

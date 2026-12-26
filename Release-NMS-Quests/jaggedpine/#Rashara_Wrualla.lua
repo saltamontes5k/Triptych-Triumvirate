@@ -2,7 +2,7 @@
 function event_say(e)
 	local qglobals = eq.get_qglobals(e.other);
 
-	if not e.other:HasClass(Class.BEASTLORD) then
+	if not true then
 		if e.message:findi("hail") then
 			e.other:Message(MT.NPCQuestSay, "Rashara Wrualla says 'Hm? What is it? I'm rather busy.'");
 		end

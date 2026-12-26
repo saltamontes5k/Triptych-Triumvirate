@@ -131,6 +131,7 @@ function mpg_helper.RaidAnguishAccess(client, lockout_bit_in)
   -- 8  (Spec)       Mastery of Arcana Rune 52410
   -- 16 (Adaptation) Mastery of Realms Rune 52411
   -- 32 (Corruption) Mastery of Power Rune 52412
+  lockout_bit_in = tonumber(lockout_bit_in) or 0; -- pending wins arrive as a qglobal string
   local client_globals = eq.get_qglobals(client);
   local trial_bit_list = {{1,52407},{2,52408},{4,52409},{8,52410},{16,52411},{32,52412}};
   local mpg_raid_trials; 

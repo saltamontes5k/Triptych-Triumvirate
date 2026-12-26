@@ -9,6 +9,7 @@ function event_combat(e)
 end
 
 function event_timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "OOBcheck" then
 		eq.stop_timer("OOBcheck");
 		if (e.self:GetX() < 1215 or e.self:GetY() > 106 or e.self:GetY() < -106) then

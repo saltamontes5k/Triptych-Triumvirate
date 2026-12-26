@@ -2,16 +2,27 @@ local counter		= 0
 local absorbed		= 0
 local instance_id	= eq.get_zone_instance_id();
 
+-- A shade restored from saved zone state can reach its last waypoint a second time.
+local function Shade_Arrived(shade)
+	if not shade:EntityVariableExists("arrived") then
+		shade:SetEntityVariable("arrived", "1");
+		eq.signal(297212, 1) -- tell trigger I'm here
+	end
+end
+
 function Trigger_Spawn(e)
-	eq.spawn_condition("txevu", instance_id, 1, 1) --enable Vrex_Invoker Spawns
-	eq.unique_spawn(297072, 0, 0, -720, 346, -475.8, 266) --restless_wraith
-	counter		= 0
-	absorbed	= 0
+	counter = tonumber(e.self:GetEntityVariable("counter")) or 0; -- kept across zone restarts
+	absorbed = 0
+	if counter < 5 then
+		eq.spawn_condition("txevu", instance_id, 1, 1) --enable Vrex_Invoker Spawns
+		eq.unique_spawn(297072, 0, 0, -720, 346, -475.8, 266) --restless_wraith
+	end
 end
 
 function Trigger_Signal(e)
 	if e.signal == 1 then --shades reached last waypoint
 		counter = counter + 1
+		e.self:SetEntityVariable("counter", tostring(counter))
 		if counter == 5 then
 			eq.depop(297072) --restless_wraith
 			eq.unique_spawn(297218, 0, 0, -720, 346, -475.8, 266) --High_Priest_Nkosi_Bakari
@@ -137,7 +148,7 @@ end
 
 function Shadeone_Arrive(e)
 	if e.wp == 5 then
-		eq.signal(297212, 1) -- tell trigger I'm here
+		Shade_Arrived(e.self)
 		e.self:Emote("adds its voice to the chanting.")
 		e.self:SetGrid(0) --turn off grid so mob stays here indefinitely
 	end
@@ -152,6 +163,7 @@ function Shadeone_Combat(e)
 end
 
 function Shadeone_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "OOBcheck" then
 		eq.stop_timer("OOBcheck")
 		if e.self:GetY() < 150 then
@@ -193,7 +205,7 @@ end
 
 function Shadetwo_Arrive(e)
 	if e.wp == 17 then
-		eq.signal(297212, 1) -- tell trigger I'm here
+		Shade_Arrived(e.self)
 		e.self:Emote("adds its voice to the chanting.")
 		e.self:SetGrid(0) --turn off grid so mob stays here indefinitely
 	end
@@ -208,6 +220,7 @@ function Shadetwo_Combat(e)
 end
 
 function Shadetwo_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "OOBcheck" then
 		eq.stop_timer("OOBcheck")
 		if (e.self:GetY() < 150) then
@@ -249,7 +262,7 @@ end
 
 function Shadethree_Arrive(e)
 	if e.wp == 12 then
-		eq.signal(297212, 1) -- tell trigger I'm here
+		Shade_Arrived(e.self)
 		e.self:Emote("adds its voice to the chanting.")
 		e.self:SetGrid(0) --turn off grid so mob stays here indefinitely
 	end
@@ -264,6 +277,7 @@ function Shadethree_Combat(e)
 end
 
 function Shadethree_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "OOBcheck" then
 		eq.stop_timer("OOBcheck")
 		if e.self:GetY() < 150 then
@@ -305,7 +319,7 @@ end
 
 function Shadefour_Arrive(e)
 	if e.wp == 10 then
-		eq.signal(297212, 1) -- tell trigger I'm here
+		Shade_Arrived(e.self)
 		e.self:Emote("adds its voice to the chanting.")
 		e.self:SetGrid(0) --turn off grid so mob stays here indefinitely
 	end
@@ -320,6 +334,7 @@ function Shadefour_Combat(e)
 end
 
 function Shadefour_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "OOBcheck" then
 		eq.stop_timer("OOBcheck")
 		if e.self:GetY() < 150 then
@@ -360,7 +375,7 @@ end
 
 function Shadefive_Arrive(e)
 	if e.wp == 11 then
-		eq.signal(297212, 1) -- tell trigger I'm here
+		Shade_Arrived(e.self)
 		e.self:Emote("adds its voice to the chanting.")
 		e.self:SetGrid(0) --turn off grid so mob stays here indefinitely
 	end
@@ -375,6 +390,7 @@ function Shadefive_Combat(e)
 end
 
 function Shadefive_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "OOBcheck" then
 		eq.stop_timer("OOBcheck")
 		if e.self:GetY() < 150 then
@@ -403,6 +419,7 @@ function HP_Combat(e)
 end
 
 function HP_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "OOBcheck" then
 		eq.stop_timer("OOBcheck")
 		if e.self:GetY() < 150 then

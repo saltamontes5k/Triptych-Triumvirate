@@ -49,6 +49,7 @@ function PKK_Husk_Spawn(e)
 end
 
 function PKK_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if (e.timer == "wipecheck") then
 		-- Check to see if there are any Clients in the room with PKK
 		local client = eq.get_entity_list():GetRandomClient(e.self:GetX(), e.self:GetY(), e.self:GetZ(), 5000);
@@ -199,18 +200,22 @@ function CastOnRandom(caster, spell)
 end
 
 function PKK_Roaming_Caster_One_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	CastOnRandom(e.self, 889); -- Delusional Visions
 end
 
 function PKK_Roaming_Caster_Two_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	CastOnRandom(e.self, 887); -- Aura of Fatigue
 end
 
 function PKK_Roaming_Caster_Three_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	CastOnRandom(e.self, 751); -- Ikaav's Venom
 end
 
 function PKK_Roaming_Caster_Four_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	CastOnRandom(e.self, 888); -- Wrath of the Ikaav
 end
 

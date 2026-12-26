@@ -5,6 +5,7 @@ function event_signal(e)
 end
   
 function event_timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == 'wipe_agro' then
 		eq.stop_timer(e.timer);
 		e.self:WipeHateList();

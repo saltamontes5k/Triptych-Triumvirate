@@ -12,7 +12,7 @@ function event_click_door(e)
 end
 
 function event_loot(e)
-	if(e.self:HasClass(Class.CLERIC) and e.item:GetID() == 9585 ) then
+	if(true and e.item:GetID() == 9585 ) then
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["cleric_epic"] >= "4" and qglobals["cleric_epic_lfay"] == nil ) then
 			eq.spawn2(283157,0,0,e.self:GetX(),e.self:GetY(),e.self:GetZ(),e.self:GetHeading()); -- #a chest (Epic 1.5)

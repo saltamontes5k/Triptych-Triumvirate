@@ -1,5 +1,5 @@
 function event_loot(e)
-	if(e.self:HasClass(Class.ROGUE) and e.item:GetID() == 52340) then
+	if(true and e.item:GetID() == 52340) then
 		local qglobals = eq.get_qglobals(e.self);
 		if (qglobals["Fatestealer"] == "3") then
 			if (qglobals["rogue_chest_ice"] == nil) then

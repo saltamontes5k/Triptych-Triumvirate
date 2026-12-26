@@ -3,6 +3,7 @@ function event_spawn(e)
 end
 
 function event_timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	local instance_id = eq.get_zone_instance_id();
 	eq.stop_timer("spawncondition");
 	eq.spawn_condition("txevu", instance_id, 6, 1);

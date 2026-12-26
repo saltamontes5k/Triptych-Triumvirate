@@ -76,6 +76,7 @@ function check_active(e)
 end
 
 function KeleTimer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "adds" then
 		eq.stop_timer(e.timer);
 		if count < 4 then

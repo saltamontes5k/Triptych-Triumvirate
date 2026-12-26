@@ -82,9 +82,9 @@ function event_click_door(e)
 	-- Zkr Epic 1.5 Ferns
 	if door == 37 or door == 39 or door == 41 then
 		local qglobals = eq.get_qglobals(e.self);
-		if e.self:HasClassID(Class.BERSERKER) and qglobals["kt_" .. door .. "fern"] == nil then
+		if qglobals["yx_fern"] == nil then -- guide: 1 per zone per hour
 			e.self:SummonItem(16949); --Taelosian Fern Sample 
-			eq.set_global("yx_" .. door .. "fern","1",3,"H1")
+			eq.set_global("yx_fern","1",3,"H1")
 		end
 	end
 
@@ -125,6 +125,7 @@ function event_click_door(e)
 end
 
 function event_timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "click_timer" then
 		ready_to_click = true;
 		eq.set_timer("reset_event", 120 * 1000); -- 2 Minute Reset

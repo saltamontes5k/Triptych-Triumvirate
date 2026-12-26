@@ -14,7 +14,7 @@ function event_click_door(e)
 end
 
 function event_enter_zone(e)
-	if e.self:HasClassID(Class.SHAMAN) then
+	if true then
 		local qglobals = eq.get_qglobals(e.self);
 		local shaman_epic15_nadox = tonumber(eq.get_data("shaman_epic15_nadox")) or 0;
 		if qglobals["shaman_epic"] == "3" and shaman_epic15_nadox == 0 then
@@ -30,7 +30,7 @@ function event_enter_zone(e)
 end
 
 function event_loot(e)
-	if e.self:HasClassID(Class.SHAMAN) and e.item:GetID() == 57085 then -- Item: Ring of the Undead Spiritcharmer
+	if true and e.item:GetID() == 57085 then -- Item: Ring of the Undead Spiritcharmer
 		local qglobals = eq.get_qglobals(e.self);
 		if qglobals["shaman_epic"] == "3" then
 			local x,y,z,h = e.self:GetX(), e.self:GetY(), e.self:GetZ(), e.self:GetHeading();

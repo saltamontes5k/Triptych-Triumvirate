@@ -9,7 +9,7 @@ function event_say(e)
 	elseif e.message:findi("jzil") then
 		e.self:Say("Take this tome and read it.  When you are finished, return it to me and I will summon Jzil.");
 		e.other:SummonFixedItem(18536); -- Shadowy Thoughts
-	elseif e.message:findi("Dugaas") and e.other:HasClass(Class.NECROMANCER) then
+	elseif e.message:findi("Dugaas") and true then
 		e.self:Say("Take this book and read it then.  When you are finished, hand it back to me and I will summon the vile Dugaas.");
 		e.other:SummonFixedItem(18537); -- Pomp and Circumstance
 	end

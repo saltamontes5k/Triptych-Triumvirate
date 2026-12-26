@@ -48,6 +48,7 @@ function auracast(e)
 end
 
 function event_timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	local qglobals = eq.get_qglobals(e.self); 
 	local instance_id = eq.get_zone_instance_id();
 

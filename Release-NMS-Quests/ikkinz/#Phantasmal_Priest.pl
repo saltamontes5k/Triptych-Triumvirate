@@ -7,20 +7,9 @@ sub EVENT_SAY {
 	"  Only they will understand the calling and only they can do what is necessary to proceed.  If there be anyone who matches my ambitions, step forward to [" . quest::saylink("answer the challenge") . "].");
   }
   if ($text=~/challenge/i) {
-	if ($client->HasClass("Cleric") || $client->HasClass("Druid") || $client->HasClass("Shaman")) {
-		$client->Message(0,"You are a priest. It is your ability -- in fact, your very calling -- that requires you to be able to manipulate it. You must sew these together and return to me the product so that I can verify the truth in your words and in your soul.");
-		quest::summonitem(60241); # Item: Dried Segment of Flesh
-		quest::summonitem(60241); # Item: Dried Segment of Flesh
-		quest::summonitem(60241); # Item: Dried Segment of Flesh
-		quest::summonitem(60241); # Item: Dried Segment of Flesh
-	}
-	else {
-		$client->Message(0,"Although you are not of similar mind to me, let us see if you can rise to the occasion.");
-		quest::summonitem(60241); # Item: Dried Segment of Flesh
-		quest::summonitem(60241); # Item: Dried Segment of Flesh
-		quest::summonitem(60241); # Item: Dried Segment of Flesh
-		quest::summonitem(60241); # Item: Dried Segment of Flesh
-	}
+    # Ascendant: every class may take the priest's challenge (small groups often have no priest)
+    $client->Message(0, "You answer the calling as a priest would. You must sew these together and return to me the product so that I can verify the truth in your words and in your soul.");
+    quest::summonitem(60241, 4); # Item: Dried Segment of Flesh x 4
   }
  if ($text=~/north/i) {
   if ($qglobals{$instanceid.ikkymove} == 1) {
@@ -54,8 +43,11 @@ sub EVENT_SIGNAL {
   if($signal == 1) {
 	quest::spawn2(294610,0,0,673,-727,-46,380); # NPC: Phantasmal_Priest_Guardian
 	quest::spawn2(294610,0,0,670,-700,-46,374); # NPC: Phantasmal_Priest_Guardian
-	quest::depopall(294611);
-	quest::depop();
+	# depop with the respawn timer, a plain depop returns on the next zone boot
+	foreach my $guardian ($entity_list->GetNPCList()) {
+	  $guardian->Depop(1) if $guardian->GetNPCTypeID() == 294611;
+	}
+	quest::depop_withtimer();
   }
 }
 

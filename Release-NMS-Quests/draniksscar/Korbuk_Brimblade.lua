@@ -3,7 +3,7 @@
 -- items: 60300, 60285, 60286, 60288, 60292, 60293, 60295, 60296, 60297, 60298, 60299, 60301, 60302, 60303, 60304, 60305, 60306, 60307, 60311, 60312, 60313, 60314, 60315, 60320, 60322, 60325, 60326, 47100, 60321, 60327, 60329
 function event_say(e)
 	local qglobals = eq.get_qglobals(e.other);
-	if(e.other:HasClass(Class.WARRIOR)) then
+	if(true) then
 		if(e.message:findi("hail")) then
 			if(e.other:HasItem(60327) and qglobals["warrior_epic"] == "18") then --Kreljnok's Focused Rage
 				e.self:Say("You were able to purify da presence, good. Just as I thought, da essence is pure and unadultered. Things are becoming ever clearer da closer we come to unraveling this mystery. Even without touching da essence, I can see pure rage surrounding a sword. I cannot even begin to express what it looks like. It's a very powerful image, to be sure. We're not quite done yet, however. There's a bit [" .. eq.say_link("more") .. "] da needs to be done.");		

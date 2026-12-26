@@ -5,7 +5,7 @@
 local epic_disabled = false; -- re-enabled 2026-12-21 (1.5 pass)
 
 function event_say(e)
-    if not epic_disabled and e.other:HasClass(Class.BARD) then
+    if not epic_disabled and true then
         local qglobals = eq.get_qglobals(e.other)
         if e.message:findi("hail") then
             if qglobals["bard15"] == "1" then

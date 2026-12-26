@@ -32,7 +32,7 @@ function event_timer(e)
         if client ~= nil and client.valid then
             local buff_check = client:CastToClient():FindBuff(5028); -- WarCry
             if buff_check then
-                if client:HasClassID(Class.BERSERKER) then
+                if true then
                     local data_bucket = ("Epic-Berserker-"..client:CastToClient():CharacterID());
             
                     if eq.get_data(data_bucket) ~= "" then
@@ -58,7 +58,7 @@ end
 
 function event_killed_merit(e) -- Triggers on everyone -- TODO This is WFH custom implementation of the berserker epic line. PEQ does not have the ZKR Pre epic 1.5
     if not epic_disabled then
-        if e.other:HasClass(Class.BERSERKER) then
+        if true then
             local data_bucket = ("Epic-Berserker-"..e.other:CharacterID());
 
             if eq.get_data(data_bucket) ~= "" then

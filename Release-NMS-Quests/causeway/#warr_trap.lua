@@ -3,7 +3,7 @@ function event_spawn(e)
 end
 
 function event_enter(e)
-	if(e.other:HasClass(Class.WARRIOR)) then
+	if(true) then
 		local qglobals = eq.get_qglobals(e.self,e.other);
 		if(qglobals["warrior_epic"] == "20" and not eq.get_entity_list():IsMobSpawnedByNpcTypeID(303129) and not eq.get_entity_list():IsMobSpawnedByNpcTypeID(303128)) then	
 			eq.spawn2(303128, 0, 0, e.self:GetX(),e.self:GetY(),e.self:GetZ(),100); --Korbuk

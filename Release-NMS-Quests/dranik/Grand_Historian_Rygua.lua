@@ -57,15 +57,18 @@ function event_say(e)
       e.other:MovePCDynamicZone(__dz:GetZoneID())
       return
     end
-  end	local is_gm = (e.other:Admin() > 80 and e.other:GetGM())
-
+  end
 	if (e.message:findi("hail")) then
 		eq.get_entity_list():MessageClose(e.self, true, 100, MT.SayEcho, "Grand Historian Rygua says, 'Greetings, traveler. I am Grand Historian Rygua and I can open your mind to the history of our people if you wish. I can show you the [" .. eq.say_link("catacombs") .. "] or the [" .. eq.say_link("sewers") .. "].'")
 	elseif (e.message:findi("catacombs")) then
-		if not is_gm and e.other:GetGroupMemberCount() < 3 then
-			eq.get_entity_list():MessageClose(e.self, true, 100, MT.SayEcho, "Grand Historian Rygua says, 'I'm sorry but the area is too dangerous for you. I would feel better if you had more adventurers with you.'")
+		-- Ascendant OoW policy: no group-size gate; catacombs/sewers are solo/duo content.
+		-- A character can only be in one expedition at a time.
+		local current_dz = e.other:GetExpedition()
+		if current_dz.valid then
+			e.other:Message(MT.Yellow, "You are already in the expedition [" .. current_dz:GetName() .. "]. Leave it first (/dzquit), then ask again.")
 			return
 		end
+
 
 		--instance A
 		if (inst_cata==1) then
@@ -83,13 +86,17 @@ function event_say(e)
 
 		e.other:CreateExpedition(catacombs[inst_cata])
 
-		inst_cata=math.mod(inst_cata,3)+1;
+		inst_cata=(inst_cata % 3)+1;
 
 	elseif (e.message:findi("sewers")) then
-		if not is_gm and e.other:GetGroupMemberCount() < 3 then
-			eq.get_entity_list():MessageClose(e.self, true, 100, MT.SayEcho, "Grand Historian Rygua says, 'I'm sorry but the area is too dangerous for you. I would feel better if you had more adventurers with you.'")
+		-- Ascendant OoW policy: no group-size gate; catacombs/sewers are solo/duo content.
+		-- A character can only be in one expedition at a time.
+		local current_dz = e.other:GetExpedition()
+		if current_dz.valid then
+			e.other:Message(MT.Yellow, "You are already in the expedition [" .. current_dz:GetName() .. "]. Leave it first (/dzquit), then ask again.")
 			return
 		end
+
 
 		--instance A
 		if (inst_sewer==1) then
@@ -104,6 +111,6 @@ function event_say(e)
 
 		e.other:CreateExpedition(sewers[inst_sewer])
 
-		inst_sewer=math.mod(inst_sewer,3)+1;
+		inst_sewer=(inst_sewer % 3)+1;
 	end
 end

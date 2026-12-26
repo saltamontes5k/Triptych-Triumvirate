@@ -8,13 +8,13 @@ function event_enter_zone(e)
 	if(qglobals["ranger_epic"] == "8" and qglobals["rng_spawn_rss"] == nil and not eq.get_entity_list():IsMobSpawnedByNpcTypeID(334087)) then
 		eq.load_encounter("ranger_2_0");
 		eq.unique_spawn(334087,0,0,2.8,1382,60.5,320); --#Craftmaster_Tieranu (334087)	
-		eq.set_global("rng_spawn_rss","1",2,"H2");
+		eq.set_global("rng_spawn_rss","1",0,"H2"); -- epic guide fix 2026-11-16: per character (was option 2, zone-wide: one ranger locked out every other)
 	end	
 end
 
 
 function event_loot(e)
-	if(e.self:HasClass(Class.RANGER) and e.item:GetID() == 11427) then
+	if(true and e.item:GetID() == 11427) then
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["ranger_epic"] == "8") then
 			if(qglobals["rng_rss_chest"] == nil ) then

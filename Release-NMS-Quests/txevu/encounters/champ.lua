@@ -12,6 +12,7 @@ function ChampEvent_Spawn(e)
 end
 
 function ChampEvent_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "spawnevent" then
 		event_triggered = false;
 		eq.stop_timer("spawnevent");
@@ -78,6 +79,7 @@ function MastruqChampion_Signal(e)
 end
 
 function MastruqChampion_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "emote1" then
 		eq.stop_timer("emote1");
 		e.self:Say("Look what we have here, boys? One of them softies found its way into our pit. What is it that we do with softies again?");
@@ -223,6 +225,7 @@ function TheRunt_Combat(e)
 end
 
 function TheRunt_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "checklist" then
 		local hate_list = e.self:CountHateList();
 		if hate_list ~= nil and tonumber(hate_list) > 1 then
@@ -295,6 +298,7 @@ function ArenaMobs_Spawn(e)
 end
 
 function ArenaMobs_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "animation" then
 		e.self:DoAnim(eq.ChooseRandom(1, 2, 5, 6, 8, 84, 85));
 	elseif e.timer == "OOBcheck" then
@@ -318,6 +322,7 @@ function KillableArena_Combat(e)
 end
 
 function KillableArena_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "OOBcheck" then
 		eq.stop_timer("OOBcheck");
 		if e.self:GetX() > 96 or e.self:GetX() < -120 or e.self:GetY() < -190 or e.self:GetY() > 190 then
@@ -331,6 +336,7 @@ function KillableArena_Timer(e)
 end
 
 function IxtHsek_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "OOBcheck" then
 		eq.stop_timer("OOBcheck");
 		if e.self:GetX() > 96 or e.self:GetX() < -120 or e.self:GetY() < -190 or e.self:GetY() > 190 then

@@ -2,7 +2,7 @@
 local recepactive=false;
 
 function event_enter_zone(e)
-	if(e.self:HasClass(Class.WARRIOR) ) then
+	if(true ) then
 		local qglobals = eq.get_qglobals(e.self);
 		if (qglobals["warrior_epic"] ~= nil and qglobals["warrior_epic"] >= "2") then
 			eq.set_timer("borer",5000);
@@ -24,7 +24,7 @@ function event_timer(e)
 end
 
 function event_loot(e)
-	if(e.self:HasClass(Class.BEASTLORD) and e.item:GetID() == 52907) then
+	if(true and e.item:GetID() == 52907) then
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["beast_epic"] == "15" and qglobals["beast_epic_ds"] == nil ) then
 			eq.spawn2(283157,0,0,e.self:GetX(),e.self:GetY(),e.self:GetZ(),e.self:GetHeading()); -- #a chest (Epic 1.5)

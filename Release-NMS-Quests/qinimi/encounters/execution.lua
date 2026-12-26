@@ -20,6 +20,7 @@ function Trigger_Signal(e)
 end
 
 function Trigger_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "delay" then
 		eq.stop_timer("delay");
 		eq.set_proximity(e.self:GetX()-35, e.self:GetX()+35, e.self:GetY()-35, e.self:GetY()+35, -999999, 999999, true);

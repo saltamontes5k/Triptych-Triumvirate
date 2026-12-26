@@ -11,6 +11,7 @@ function event_death_complete(e)
 end
 
 function event_timer(e)
+  if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
   if(e.timer=="OOBcheck") then
 	  if (e.self:GetX() < 500 or e.self:GetX() > 700 or e.self:GetY() > -120 or e.self:GetY() < -300) then
 		  e.self:CastSpell(3791,e.self:GetID()); -- Spell: Ocean's Cleansing

@@ -105,6 +105,7 @@ function event_combat(e)
 end
 
 function event_timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	-- Ritualist Add Handling
 	if e.timer == "ritualist_adds_1" then -- North
 		eq.stop_timer(e.timer);

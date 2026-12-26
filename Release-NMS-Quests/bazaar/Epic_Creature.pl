@@ -1,6 +1,7 @@
 # Epic_Creature.pl - The Bazaar
 # Epic crib-sheet NPC: for every class, the 1.0 -> 1.5 -> 2.0 chain with the
-# actionable steps (start NPC, drops, hand-ins, key fights, final turn-in).
+# actionable steps (start NPC, drops, hand-ins, key fights, final turn-in),
+# plus the shared An Epic Request (technical 3.0) and epic-updates pages.
 # READ-ONLY: this NPC never grants, sets, or checks a flag, never hands out an
 # item and never spawns anything.
 #
@@ -1095,8 +1096,8 @@ sub tier_links {
 sub show_menu {
     plugin::NPCTell(
         'I am the Epic Creature, keeper of the long roads. Every epic ever written is shelved ' .
-        'in my head - the 1.0, the 1.5, the 2.0. Name a tier: [epic 1.0], [epic 1.5], [epic 2.0]. ' .
-        'Or ask [how epics work], or [my epic] and I will open your own class page.'
+        'in my head - the 1.0, the 1.5, the 2.0, and the technical 3.0. Name a tier: [epic 1.0], [epic 1.5], [epic 2.0], [epic 3.0]. ' .
+        'Or ask [how epics work], [epic updates], or [my epic] and I will open your own class page.'
     );
 }
 
@@ -1109,18 +1110,51 @@ sub show_tier_classes {
 }
 
 sub show_how {
-    quest::popup('How the three epics work',
-        '<c "#FFD700">The three epics</c><br>' .
+    quest::popup('How the epics work',
+        '<c "#FFD700">The epic ladder</c><br>' .
         'Every class has a <c "#FFA500">1.0</c> (Ruins of Kunark, level 46+), a <c "#FFA500">1.5</c> ' .
         '(Omens of War, level 65) and a <c "#FFA500">2.0</c> (Omens of War, level 70).<br><br>' .
+        '<c "#87CEEB">EQS multiclass rule:</c> every class can complete and turn in every epic; the old ' .
+        'class checks are gone. Your active classes only matter for choosing an <c "#FFD700">epic 3.0</c> trial.<br><br>' .
         '<c "#87CEEB">The chain:</c> 1.0 &gt; 1.5 &gt; 2.0. The 1.5 needs your 1.0 in hand OR the ' .
         'class 1.5 pre-quest done - a shorter bypass chain. The 2.0 needs the 1.5, and the 1.5 is ' .
         'consumed when the 2.0 is finished.<br><br>' .
         '<c "#87CEEB">Rewards:</c> a class title at each tier, 5 AAs for the 1.5 and 10 AAs for the ' .
         '2.0. A separate 2.5 quest later augments the finished 2.0.<br><br>' .
+        '<c "#87CEEB">Beyond 2.0:</c> <c "#FFD700">epic 3.0</c> is An Epic Request, the ornament quest ' .
+        'from Lady Carolline in Northern Felwithe. It is not another weapon - ask me about epic 3.0 ' .
+        'for the full page, or [epic updates] for recent changes.<br><br>' .
         '<c "#FF0000">Read the steps in order.</c> Each line is a hand-in or a kill; your class page ' .
         'names the zone, the NPC and the item. The old chronicles do not know every local change - ' .
         'if an NPC refuses a hand-in, read what that NPC says and trust it over me.');
+}
+
+sub show_request {
+    quest::popup('An Epic Request - the technical Epic 3.0',
+        '<c "#FFD700">An Epic Request - the technical Epic 3.0</c><br>' .
+        'It is the ornament quest, not another weapon. Start with <c "#FFA500">Lady Carolline of Thex</c> in ' .
+        'Northern Felwithe (next to Tynkale; x -324, y -8, z 11.75).<br><br>' .
+        '<c "#87CEEB">The run:</c> take her task and visit its 15 marked spots, then complete the class trial ' .
+        'in the 16th zone and report back to Carolline. She offers only trials for classes in your active ' .
+        'multiclass set. The trial class does not have to match the epic you carry.<br><br>' .
+        '<c "#87CEEB">Rewards:</c> while you hold a 1.5 or 2.0 epic, one completed run records the high ' .
+        'category and lets you claim the 1.5 and 2.0 ornaments for every epic you hold. Holding a 1.0 epic ' .
+        'unlocks the 1.0 ornaments; the low category is recorded on another run. Each ornament is no-drop ' .
+        'and can be claimed once per character.<br><br>' .
+        '<c "#87CEEB">Also:</c> every class can complete and turn in every epic. The 49 Epic Request ' .
+        'ornaments were removed from the market. Ask me for epic updates.');
+}
+
+sub show_updates {
+    quest::popup('Epic updates',
+        '<c "#FFD700">Epic updates</c><br>' .
+        '<c "#87CEEB">An Epic Request is live:</c> the technical Epic 3.0. Start with Lady Carolline in ' .
+        'Northern Felwithe. Ask me about epic 3.0 for the full page.<br><br>' .
+        '<c "#87CEEB">Class locks removed:</c> any class can complete, loot, and turn in any 1.0, 1.5, ' .
+        'or 2.0 epic step. The only class rule left is choosing an active-class trial for An Epic Request.<br><br>' .
+        '<c "#87CEEB">Ornaments:</c> all 49 reward ornaments are all-class and no-drop, and each can be claimed ' .
+        'once per character. They are no longer in the marketplace relic rotation. Kerasian Axe of Ire ' .
+        'Ornamentation now clicks Strike of Savagery; Ragebringer Ornamentation now clicks Deceiver\'s Blight.');
 }
 
 sub show_hub {
@@ -1199,6 +1233,14 @@ sub EVENT_SAY {
 
     if ($t =~ /^(hail|hi|hello|greetings)\b/) {
         show_menu();
+        return;
+    }
+    if ($t =~ /^(?:epic\s+)?3\.0$/ || $t =~ /^(?:the\s+)?epic\s+request$/ || $t eq 'request') {
+        show_request();
+        return;
+    }
+    if ($t =~ /^(?:epic\s+)?(?:updates?|news|changes)$/) {
+        show_updates();
         return;
     }
     if ($t =~ /^(1\.0|1\.5|2\.0)$/ || $t =~ /^epic\s+(1\.0|1\.5|2\.0)$/) {

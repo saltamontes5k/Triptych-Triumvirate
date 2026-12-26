@@ -12,6 +12,7 @@ function event_spawn(e)
 end
 
 function event_timer(e)
+   if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
    eq.stop_timer(e.timer)
    if e.timer == "replenish" then
       eq.create_ground_object(unpack(SPAWN_LOCATIONS[math.random(1, #SPAWN_LOCATIONS)]))

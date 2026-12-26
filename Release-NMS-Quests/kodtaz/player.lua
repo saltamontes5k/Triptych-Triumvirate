@@ -5,9 +5,9 @@ function event_click_door(e)
   local door_id = e.door:GetDoorID();
 	if(door_id == 25 or door_id == 26 or door_id == 27) then
 	  local qglobals = eq.get_qglobals(e.self);
-		if(e.self:HasClass(Class.BERSERKER) and qglobals["kt_" .. door_id .. "fern"] == nil) then
+		if(qglobals["kt_fern"] == nil) then -- guide: 1 per zone per hour
 				e.self:SummonItem(16949); --Taelosian Fern Sample 
-				eq.set_global("kt_" .. door_id .. "fern","1",3,"H1")
+				eq.set_global("kt_fern","1",3,"H1")
 		end
 	end
 end

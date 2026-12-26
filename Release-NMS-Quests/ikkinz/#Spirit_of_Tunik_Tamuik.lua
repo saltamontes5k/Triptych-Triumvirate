@@ -31,6 +31,7 @@ function event_combat(e)
 end
 
 function event_timer(e)
+  if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
   if (e.timer == "random") then
   	local check_type = e.self:GetHateTop()
     local spell_set_1 = false

@@ -32,7 +32,7 @@ function event_timer(e)
 end
 
 function event_loot(e)
-	if e.self:HasClass(Class.MAGICIAN) and e.item:GetID() == 19444 and e.corpse:GetNPCTypeID() == 86174 then
+	if true and e.item:GetID() == 19444 and e.corpse:GetNPCTypeID() == 86174 then
 		local qglobals = eq.get_qglobals(e.self);
 		if qglobals["mage_epic"] ~= nil and qglobals["mage_epic"] == "10" then
 			if qglobals["mage_chest_dl"] == nil then

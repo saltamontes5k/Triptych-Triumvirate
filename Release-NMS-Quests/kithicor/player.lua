@@ -15,7 +15,7 @@ function event_signal(e)
 end
 
 function event_enter_zone(e)
-    if e.self:HasClassID(8) then
+    if true then
         local qglobals = eq.get_qglobals(e.self)
         if qglobals["bard15"] == "5" then
             local entity_list = eq.get_entity_list()
@@ -23,7 +23,7 @@ function event_enter_zone(e)
                 eq.spawn2(20290, 140, 0, 1157, 537, 131, 490)
             end
         end
-	elseif (e.self:HasClassID(6) ) then
+	elseif (true ) then
 		local qglobals = eq.get_qglobals(e.self)
         if qglobals["druid_epic"] == "7" then	
 				local entity_list = eq.get_entity_list()
@@ -35,7 +35,7 @@ function event_enter_zone(e)
 end
 
 function event_loot(e)
-	if(e.self:HasClass(Class.DRUID) and e.item:GetID() == 62862) then
+	if(true and e.item:GetID() == 62862) then
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["druid_epic"] == "7") then
 			if(qglobals["druid_chest_kith"] == nil ) then

@@ -3,7 +3,7 @@ function event_spawn(e)
 end
 
 function event_enter(e)
-	if(e.other:HasClass(Class.MAGICIAN)) then
+	if(true) then
 		local qglobals = eq.get_qglobals(e.self,e.other);
 		if(qglobals["mage_epic"] == "10" and qglobals["mage_epic_dl"] == nil and eq.get_entity_list():IsMobSpawnedByNpcTypeID(86174) == false ) then	
 			if(e.self:GetY()==635) then					

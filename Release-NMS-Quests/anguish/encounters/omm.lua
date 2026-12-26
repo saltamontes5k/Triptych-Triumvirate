@@ -27,13 +27,54 @@ local reenable_summon	= false;
 local reset_countdown	= false;
 local gaze_client		= nil;
 local buzz_client		= nil;
-local convert_min_hit	= 278;
-local convert_max_hit	= 1855;
-local CL1				= nil;
-local CL2				= nil;
+local CONVERT_MIN_HIT	= 278;
+local CONVERT_MAX_HIT	= 1855;
+local CONVERT_CAP_HIT	= 6000;	-- Ascendant: same cap as Vangl's converts (amv.lua)
+local wail_ids			= {};    -- Ascendant balance 2026-11-10: everything on the hate list when a pick6 Wail of Anguish lands
+local wail_stun_ms		= 4 * 1000; -- ... stun cut from 10 s to 4 s for 1-2 players
+local rift_phase		= false; -- Ascendant: true between the 30% hate wipe and the re-engage
 
 local box = require("aa_box");
 local memory = require("nms_memory");
+local party = require("oow_party");
+
+-- Ascendant OoW policy (2026-11): no death touch, no banish.
+--  * Mark of Death -> Cazic Touch becomes a 75% max HP hit plus a mana drain (cure the curse and
+--    nothing happens, as before).
+--  * The 30% Riftseeker phase keeps its flavour (hate wipe, 60 s stun, Riftseekers, adds cleared)
+--    but no longer ports the raid to the zone-in or kills pets. OMM stays in the room, immune for
+--    the 60 s window, then becomes attackable again at his current HP and re-engages. The old
+--    banished_raid / clicked_up / 60 s re-hail path is no longer entered.
+--  * Small parties (1-2 players): 2 lashers instead of 5, 3,000 regen instead of 10,000, Mark of
+--    Death on 2 targets instead of 10.
+
+-- Ascendant OoW policy (2026-11): no death touch. The Mark of Death / Vangl's Focus "Cazic Touch"
+-- becomes a heavy but survivable hit: 75% of CURRENT HP (never lethal) plus a full mana drain. Cure the mark (curse)
+-- and nothing happens, exactly as before.
+-- Fix pass 2026-11-15 (ENC-04): the strike takes 75% of the target's CURRENT HP (never more than
+-- current HP - 1), so it can never kill whatever HP the target has. The mana drain is kept.
+local function cazic_strike(caster, target)
+	if not target.valid then
+		return;
+	end
+	caster:SendBeginCast(982, 0);
+	target:Message(MT.Red, "The touch of Cazic tears at your soul, but you cling to life.");
+	local hp = target:GetHP();
+	local dmg = math.floor(hp * 0.75);
+	if dmg > hp - 1 then
+		dmg = hp - 1;
+	end
+	if dmg > 0 then
+		target:Damage(caster, dmg, 982, 1);
+	end
+	if target:IsClient() then
+		target:CastToClient():SetMana(0);
+	end
+end
+
+local function engaged_regen()
+	return party.pick("3000", "10000");
+end
 
 local room_box = box();
 room_box:add(522.11, 5163.37);
@@ -89,7 +130,7 @@ function OMM_Say(e)
 				e.self:SetSpecialAbility(SpecialAbility.immune_aggro_on, 0);
 				e.self:SetSpecialAbility(SpecialAbility.no_harm_from_client, 0);
 				e.self:AddToHateList(e.other,1);
-				e.self:ModifyNPCStat("hp_regen", "10000");
+				e.self:ModifyNPCStat("hp_regen", engaged_regen());
 				local dz = eq.get_expedition()
 				if dz.valid then
 					dz:SetLocked(true)
@@ -103,7 +144,7 @@ function OMM_Say(e)
 		e.self:SetSpecialAbility(SpecialAbility.immune_aggro, 0);
 		e.self:SetSpecialAbility(SpecialAbility.immune_aggro_on, 0);
 		e.self:SetSpecialAbility(SpecialAbility.no_harm_from_client, 0);
-		e.self:ModifyNPCStat("hp_regen", "10000");
+		e.self:ModifyNPCStat("hp_regen", engaged_regen());
 	end
 end
 
@@ -117,7 +158,8 @@ function OMM_HP(e)
         eq.set_next_hp_event(50);
 		e.self:CameraEffect(1000,4);
 		local num_hit = 0;
-		while num_hit < 10  do
+		local marks = party.pick(2, 10);
+		while num_hit < marks  do
 			local client = eq.get_entity_list():GetRandomClient(e.self:GetX(),e.self:GetY(),e.self:GetZ(),1000000);
 			if client.valid then
 				e.self:SendBeginCast(5684, 0);
@@ -125,21 +167,23 @@ function OMM_HP(e)
 				client:Message(MT.Yellow,"You feel the cold grip of death looming over you.");
 				-- eq.debug("mark on: " .. client:GetName());
 				num_hit = num_hit + 1;
+			else
+				break; -- [Ascendant] 2026-12-19: nobody here to mark, the loop would never end
 			end
 		end
 		eq.set_timer("check_mark",15*1000); -- omm mark of death triggers after 15s
 	elseif e.hp_event == 50 then
 		eq.zone_emote(MT.Red, "Mata Muram shouts, 'I will adorn the Gates of Anguish with the corpses of your dead.'");
 		eq.set_next_hp_event(30);
-		eq.spawn2(317122,0,0,331, 4961, 278, 128):AddToHateList(e.self:GetHateRandom(),1);
-		eq.spawn2(317122,0,0,505, 4792, 278, 384):AddToHateList(e.self:GetHateRandom(),1);		
+		-- [Ascendant] 2026-12-10 (Straps): no converts in this fight, they belong to Arch Magus Vangl. Was two 317122 here.
 	elseif e.hp_event == 30 then
 		e.self:CameraEffect(2000,3);
 		e.self:SetOOCRegen(0);
 		e.self:ModifyNPCStat("hp_regen", "0");
 		e.self:SetSpecialAbility(SpecialAbility.immune_aggro, 1);
+		rift_phase = true;
 		e.self:WipeHateList();
-		e.self:SetAppearance(1);		
+		e.self:SetAppearance(1);
 		-- e.self:GotoBind();	
 		-- e.self:MoveTo(507, 4969, 296.53, 127.6,true);
 		e.self:Stun(60*1000);
@@ -166,7 +210,7 @@ end
 function OMM_Combat(e)
 	if e.joined then
 		e.self:SetAppearance(0);
-		e.self:ModifyNPCStat("hp_regen", "10000");
+		e.self:ModifyNPCStat("hp_regen", engaged_regen());
 		eq.stop_timer("reset");
 		eq.set_timer("buzz",    math.random(25,55)  * 1000);
 		eq.set_timer("mmgaze",  math.random(45,75)  * 1000);
@@ -175,18 +219,20 @@ function OMM_Combat(e)
 		eq.set_timer("charm_mem_wipe", 10 * 1000);
 
 		if not eq.get_entity_list():IsMobSpawnedByNpcTypeID(317114) then
-			CL1 = eq.spawn2(317114,0,0,378, 4969, 279, 128); -- NPC: Coerced_Lieutenant
+			eq.spawn2(317114,0,0,378, 4969, 279, 128); -- NPC: Coerced_Lieutenant
 		end
 
 		if not eq.get_entity_list():IsMobSpawnedByNpcTypeID(317123) then
-			CL2 = eq.spawn2(317123,0,0,618, 4969, 279, 384); -- NPC: Coerced_Lieutenant
+			eq.spawn2(317123,0,0,618, 4969, 279, 384); -- NPC: Coerced_Lieutenant
 		end
 
 		if reenable_summon then
 			eq.set_timer("enable_summon", 10 * 1000); -- need to parse timer
 		end
 	else
-		eq.set_timer("reset", 65 * 1000);
+		if not rift_phase then -- Ascendant: the 30% hate wipe is not a wipe of the raid
+			eq.set_timer("reset", 65 * 1000);
+		end
 		eq.stop_timer("buzz");
 		eq.stop_timer("torment");
 		eq.stop_timer("pick6");
@@ -196,18 +242,28 @@ function OMM_Combat(e)
 end
 
 function OMM_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "torment" then		
 		e.self:CastSpell(5676,e.self:GetHateRandom():GetID()); --Torment of Body
 		eq.set_timer("torment",   math.random(60,66)* 1000);
 	elseif e.timer == "pick6" then
 		--5680 Gaze of Anguish, 5679 Touch of Anguish, 5678 Wail of Anguish, 5677 Void of Suppression, 5676 Torment of Body, 5675 Relinquish Spirit
-		e.self:CastSpell(eq.ChooseRandom(5680,5679,5678,5677,5676,5675),e.self:GetTarget():GetID());
+		local pick = eq.ChooseRandom(5680,5679,5678,5677,5676,5675);
+		e.self:CastSpell(pick,e.self:GetTarget():GetID());
+		if pick == 5678 and party.small() then -- Wail of Anguish: 10 s stun -> 4 s for 1-2 players
+			-- fix pass 2026-11-15 (ENC-03): the spell hits the whole hate list (targettype 33), so unstun them all
+			wail_ids = party.hate_ids(e.self);
+			eq.set_timer("wail_unstun", wail_stun_ms);
+		end
+	elseif e.timer == "wail_unstun" then
+		eq.stop_timer("wail_unstun");
+		party.unstun_ids(wail_ids);
+		wail_ids = {};
 	elseif e.timer == "check_mark" then				
 		local now_clients = eq.get_entity_list():GetClientList();
 		for client in now_clients.entries do
 			if client.valid and client:Admin() < 80 and client:FindBuff(5684) then -- No GM
-				e.self:SendBeginCast(982, 0);
-				e.self:SpellFinished(982, client:CastToMob());	
+				cazic_strike(e.self, client);
 				-- eq.debug("cazic touch: " .. client:GetName());
 			end
 		end
@@ -256,11 +312,9 @@ function OMM_Timer(e)
 			local clienty=buzz_client:GetY()
 			local clientz=buzz_client:GetZ()
 			local clienth=buzz_client:GetHeading()
-			eq.spawn2(317117,0,0,clientx,clienty,clientz,clienth):AddToHateList(buzz_client,1);
-			eq.spawn2(317117,0,0,clientx,clienty,clientz,clienth):AddToHateList(buzz_client,1);
-			eq.spawn2(317117,0,0,clientx,clienty,clientz,clienth):AddToHateList(buzz_client,1);
-			eq.spawn2(317117,0,0,clientx,clienty,clientz,clienth):AddToHateList(buzz_client,1);
-			eq.spawn2(317117,0,0,clientx,clienty,clientz,clienth):AddToHateList(buzz_client,1);		
+			for i = 1, party.pick(2, 5) do
+				eq.spawn2(317117,0,0,clientx,clienty,clientz,clienth):AddToHateList(buzz_client,1);
+			end
 		else
 			eq.debug("Invalud Buzz Client: " .. os.date("!%c"));		
 		end
@@ -284,29 +338,43 @@ function OMM_Timer(e)
 		eq.stop_timer("mmgaze");
 		eq.zone_emote(MT.Yellow,"Mata Muram breaks free of his bonds, killing the Riftseekers with the magic. 'You dare betray me! When I am done with them I shall see that all of your kind meet the same fate.");
 		eq.zone_emote(MT.Yellow,"The world shifts around you as the riftseeker's are consumed by their magic.");
-		local now_clients = eq.get_entity_list():GetClientList();
-		local instance_id = eq.get_zone_instance_id();
-		local npc_list = eq.get_entity_list():GetNPCList();
-		if npc_list ~= nil then
-			for npc in npc_list.entries do
-				if npc:IsPet() then
-					eq.depop(); -- Uhh buh bye
-				end
+		-- Ascendant: in-room reset instead of the zone-in port. OMM shakes everyone off, stands immune
+		-- for a moment, then re-engages at his current HP. Nobody is moved, no pets are killed.
+		banished_raid = false;
+		reenable_summon = true;
+		e.self:WipeHateList();
+		e.self:SetAppearance(0);
+		e.self:SetSpecialAbility(SpecialAbility.summon, 0);
+		e.self:SetSpecialAbility(SpecialAbility.immune_magic, 1);
+		e.self:SetSpecialAbility(SpecialAbility.immune_melee, 1);
+		e.self:SetSpecialAbility(SpecialAbility.no_harm_from_client, 1);
+		eq.zone_emote(MT.Yellow,"Mata Muram roars, 'Did you think a handful of traitors could hold me? Come, insects. Finish what you started!'");
+		eq.set_timer("reengage_after_rift", 10 * 1000);
+	elseif e.timer == "reengage_after_rift" then
+		eq.stop_timer("reengage_after_rift");
+		rift_phase = false;
+		e.self:SetSpecialAbility(SpecialAbility.immune_aggro, 0);
+		e.self:SetSpecialAbility(SpecialAbility.immune_aggro_on, 0);
+		e.self:SetSpecialAbility(SpecialAbility.immune_magic, 0);
+		e.self:SetSpecialAbility(SpecialAbility.immune_melee, 0);
+		e.self:SetSpecialAbility(SpecialAbility.no_harm_from_client, 0);
+		e.self:ModifyNPCStat("hp_regen", engaged_regen());
+		-- fix pass 2026-11-15 (ENC-15): only clients inside the room can be picked, not the whole instance
+		local in_room = {};
+		for client in eq.get_entity_list():GetClientList().entries do
+			if client.valid and client:Admin() < 80 and room_box:contains(client:GetX(), client:GetY()) then
+				table.insert(in_room, client);
 			end
 		end
-
-		for client in now_clients.entries do
-			if client.valid and client:Admin() < 80 then -- No GM
-				client:WipeHateList();
-				client:MovePCInstance(317,instance_id, 641,3285,-10,0); -- Zone: anguish
-				client:SetEntityVariable("clicked_up", "0"); -- set to 0, they're no longer up here correctly
-			end
+		local target = nil;
+		if #in_room > 0 then
+			target = in_room[math.random(1, #in_room)];
 		end
-		banished_raid = true;
-		banished_hp = math.ceil(e.self:GetMaxHP() * e.self:GetHPRatio() / 100);
-		e.self:WipeHateList(); -- let's wipe ours too, it should be empty, maybe fix bards being instantly killed for some reason
-		eq.spawn2(317109,0,0,e.self:GetSpawnPointX(),e.self:GetSpawnPointY(),e.self:GetSpawnPointZ(),e.self:GetSpawnPointH()); -- NPC: Overlord_Mata_Muram
-		eq.depop();
+		if target ~= nil then
+			e.self:AddToHateList(target, 1);
+		else
+			eq.set_timer("reset", 65 * 1000); -- nobody left in the room: normal out-of-combat reset
+		end
 	elseif e.timer == "banish_hp_watch" then
 		--if hp is less than 20% then banish after 3 sec
 		if e.self:GetHPRatio() < 20 then	
@@ -318,6 +386,7 @@ function OMM_Timer(e)
 		event_started	= false;
 		banished_raid	= false;
 		reenable_summon	= false;
+		rift_phase		= false;
 		local dz = eq.get_expedition();
 		if dz.valid then
 			dz:SetLocked(false);
@@ -352,21 +421,21 @@ function OMM_Timer(e)
 		end
 	elseif e.timer == "respawn_coerced" then
 		if not eq.get_entity_list():IsMobSpawnedByNpcTypeID(317114) then
-			CL1 = eq.spawn2(317114,0,0,378, 4969, 279, 128); -- NPC: Coerced_Lieutenant
+			eq.spawn2(317114,0,0,378, 4969, 279, 128); -- NPC: Coerced_Lieutenant
 		end
 
 		if not eq.get_entity_list():IsMobSpawnedByNpcTypeID(317123) then
-			CL2 = eq.spawn2(317123,0,0,618, 4969, 279, 384); -- NPC: Coerced_Lieutenant
+			eq.spawn2(317123,0,0,618, 4969, 279, 384); -- NPC: Coerced_Lieutenant
 		end
 
 		eq.stop_timer("respawn_coerced");
 	elseif e.timer == "charm_mem_wipe" then
-		if CL1.valid and CL1:Charmed() then
-			CL1:WipeHateList();
-		end
-
-		if CL2.valid and CL2:Charmed() then
-			CL2:WipeHateList();
+		-- looked up each time: a lieutenant saved in a variable is nil after a reload and stale once it has died
+		for _, npc_id in ipairs({317114, 317123}) do
+			local lieutenant = eq.get_entity_list():GetNPCByNPCTypeID(npc_id);
+			if lieutenant.valid and lieutenant:Charmed() then
+				lieutenant:WipeHateList();
+			end
 		end
 	end
 end
@@ -386,6 +455,8 @@ function OMM_Death(e)
 	if e.other:IsPet() then		--Pet check routine
 		target = e.other:GetOwner();		--If pet is at top of hate list then target will change to owner
 	end
+
+	if not target.valid or not target:IsClient() then return; end -- [Ascendant] 2026-12-19: an NPC can land the last hit
 
 	e.self:DeathNotification(e);
 
@@ -457,6 +528,7 @@ function Riftseeker_Signal(e)
 end
 
 function Riftseeker_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "shout" then
 		eq.zone_emote(MT.Yellow,"Tendrils of energy shoot from the fingertips of the Riftseekers, turning Mata Muram's magic inward.");
 		e.self:Shout("Now fools. Strike while we hold him, we cannot hold this seal for long.");
@@ -468,17 +540,32 @@ function Coerced_Death(e)
 	eq.signal(317109,2);
 end
 
+-- [Ascendant] 2026-12-10: growth is kept on each convert. It used to be two file-wide numbers that both converts raised,
+-- that had no cap and that carried over to the next attempt (a player was hit for 310,468 on a second try).
+local function convert_set_hits(npc, min_hit, max_hit)
+	npc:SetEntityVariable("convert_min", tostring(min_hit));
+	npc:SetEntityVariable("convert_max", tostring(max_hit));
+	npc:ModifyNPCStat("min_hit", tostring(min_hit));
+	npc:ModifyNPCStat("max_hit", tostring(max_hit));
+end
+
 function Convert_Spawn(e)
+	e.self:SetEntityVariable("oow_script_stats","1"); -- scaling rescan skips this NPC (script changes its stats)
+	convert_set_hits(e.self, CONVERT_MIN_HIT, CONVERT_MAX_HIT);
 	eq.set_timer("grow_stronger",10*1000);
 end
 
---damage is multiplied by 1.2 every 10 sec
+--damage is multiplied by 1.2 every 10 sec, up to CONVERT_CAP_HIT
 function Convert_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "grow_stronger" then
-		convert_min_hit = math.ceil(convert_min_hit * 1.2);
-		convert_max_hit = math.ceil(convert_max_hit * 1.2); 
-		e.self:ModifyNPCStat("min_hit", tostring(convert_min_hit));
-		e.self:ModifyNPCStat("max_hit", tostring(convert_max_hit));
+		local min_hit = tonumber(e.self:GetEntityVariable("convert_min")) or CONVERT_MIN_HIT;
+		local max_hit = tonumber(e.self:GetEntityVariable("convert_max")) or CONVERT_MAX_HIT;
+		if max_hit < CONVERT_CAP_HIT then
+			min_hit = math.ceil(min_hit * 1.2);
+			max_hit = math.min(math.ceil(max_hit * 1.2), CONVERT_CAP_HIT);
+			convert_set_hits(e.self, min_hit, max_hit);
+		end
 	end
 end
 

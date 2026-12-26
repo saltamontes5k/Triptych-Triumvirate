@@ -86,6 +86,15 @@ function donothing()
 end
 
 function event_spawn(e)
+	if e.self:IsResumedFromZoneSuspend() then
+		eq.set_timer("resume", 1000); -- doors load after restored NPCs
+	else
+		Setup_Rooms(false);
+	end
+end
+
+-- Restored bosses are saved with the zone, so a resumed zone only needs its doors opened again.
+function Setup_Rooms(resumed)
 	zone_id = eq.get_zone_id();
 	instance_id = eq.get_zone_instance_id();
 	entity_list = eq.get_entity_list();
@@ -95,15 +104,27 @@ function event_spawn(e)
 		setup_event();
 	end
 
+	-- Ascendant: progress kept in data buckets, so a zone restart (everyone ported out) reopens the doors
+	local status = tonumber(eq.get_data("inktuta_status-" .. instance_id)) or 0;
+	local callers_done = eq.get_data("inktuta_callers-" .. instance_id) == "1";
+	local done = {
+		[296024] = status >= 2,
+		[296033] = status >= 4,
+		[296017] = callers_done or status >= 9,
+		[296065] = status >= 9,
+	};
+
 	for k,v in pairs(Inktuta_Lockouts) do
-		if v[3] and not expedition:HasLockout(v[1]) then
-			v[3]() -- boss spawning function
+		if v[3] and not done[k] and not expedition:HasLockout(v[1]) then
+			if not resumed then
+				v[3]() -- boss spawning function
+			end
 		else
-			if v == 296024 then
+			if k == 296024 then
 				OPEN_DOOR(1);
-			elseif v == 296033 then
+			elseif k == 296033 then
 				OPEN_DOOR(2);
-			elseif v == 296017 then
+			elseif k == 296017 then
 				OPEN_DOOR(3);
 			end
 		end
@@ -210,7 +231,7 @@ function event_signal(e)
 	--stonemite event
 	if e.signal == 296033 or e.signal == 296030 or e.signal == 296035 or e.signal == 296036 then
 		if not confused_say and not rambling_say and not incoherent_say and not irrational_say then
-			eq.set_timer("stonemite",60 * 1000);				-- 60 sec timer to get all the phrases said
+			eq.set_timer("stonemite",120 * 1000);				-- Ascendant: 2 min to get all the phrases said (was 20 sec)
 		end
 
 		if e.signal == 296033 then					-- NPC: #a_confused_exile
@@ -233,6 +254,7 @@ function event_signal(e)
 	--Cusecaller win
 	elseif e.signal == 296017 then
 		OPEN_DOOR(3);
+		eq.set_data("inktuta_callers-" .. eq.get_zone_instance_id(), "1", tostring(eq.seconds("6h")));
 		eq.spawn2(296072,0,0,-198,-908,-126,0);			-- NPC: #a_pile_of_bones
 	
   --Noqufiel Win
@@ -250,7 +272,11 @@ function event_signal(e)
 end
 
 function event_timer(e)
-	if e.timer == "stonemite" then
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
+	if e.timer == "resume" then
+		eq.stop_timer("resume");
+		Setup_Rooms(true);
+	elseif e.timer == "stonemite" then
 		if confused_say and rambling_say and incoherent_say and irrational_say then
 			--Success
 			eq.stop_timer("stonemite");

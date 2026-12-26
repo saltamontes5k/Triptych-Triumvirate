@@ -9,19 +9,19 @@ function event_enter_zone(e)
 end
 
 function event_loot(e)
-	if(e.self:HasClass(Class.MAGICIAN) and e.item:GetID() == 16773) then
+	if(true and e.item:GetID() == 16773) then
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["mage_epic_air1"] == "1" and qglobals["mage_epic_causeway"] == nil) then
 			eq.spawn2(283157,0,0,e.self:GetX(),e.self:GetY(),e.self:GetZ(),e.self:GetHeading()); -- #a chest (Epic 1.5)
 			eq.set_global("mage_epic_causeway","1",5,"F");
 		end
-	elseif (e.self:HasClass(Class.NECROMANCER) and e.item:GetID() == 55855) then
+	elseif (true and e.item:GetID() == 55855) then
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["Soulwhisper"] == "3" and qglobals["nec_epic_causeway"] == nil) then
 			eq.spawn2(283157,0,0,e.self:GetX(),e.self:GetY(),e.self:GetZ(),e.self:GetHeading()); -- #a chest (Epic 1.5)
 			eq.set_global("nec_epic_causeway","1",5,"F");
 		end
-	elseif (e.self:HasClass(Class.BARD) and e.item:GetID() == 77644 and e.corpse:GetNPCTypeID() == 303125) then
+	elseif (true and e.item:GetID() == 77644 and e.corpse:GetNPCTypeID() == 303125) then
 		local qglobals = eq.get_qglobals(e.self);
 		if (qglobals["bard20"] == "1") then
 			if (qglobals["bard20_chest"] == nil) then
@@ -32,7 +32,7 @@ function event_loot(e)
 		else
 			return 1;
 		end
-	elseif (e.self:HasClass(Class.WARRIOR) and e.item:GetID() == 60330 and e.corpse:GetNPCTypeID() == 303129) then
+	elseif (true and e.item:GetID() == 60330 and e.corpse:GetNPCTypeID() == 303129) then
 		local qglobals = eq.get_qglobals(e.self);
 		if (qglobals["warrior_epic"] == "20") then
 			if (qglobals["warr_chest_causeway"] == nil) then
@@ -43,7 +43,7 @@ function event_loot(e)
 		else
 			return 1;
 		end
-	elseif (e.self:HasClass(Class.BERSERKER) and e.item:GetID() == 17349 and e.corpse:GetNPCTypeID() == 303081) then
+	elseif (true and e.item:GetID() == 17349 and e.corpse:GetNPCTypeID() == 303081) then
 		local qglobals = eq.get_qglobals(e.self);
 		if (qglobals["berserk_epic"] == "9") then
 			if (qglobals["ber_chest_causeway"] == nil) then
@@ -54,14 +54,14 @@ function event_loot(e)
 		else
 			return 1;
 		end
-	elseif (e.self:HasClass(Class.BEASTLORD)  and (e.item:GetID() == 57012 or e.item:GetID() == 57013)) then
+	elseif (true  and (e.item:GetID() == 57012 or e.item:GetID() == 57013)) then
 		local qglobals = eq.get_qglobals(e.self);
 		if (qglobals["beast_epic"] == "18") then
 			return 0;
 		else
 			return 1;
 		end
-	elseif (e.self:HasClass(Class.ENCHANTER)  and (e.item:GetID() == 52951)) then
+	elseif (true  and (e.item:GetID() == 52951)) then
 		local qglobals = eq.get_qglobals(e.self);
 		if (qglobals["ench_epic"] == "9") then
 			if (qglobals["ench_chest_causeway"] == nil) then

@@ -4,7 +4,7 @@ local counter = 0;
 local el = nil;
 
 function event_spawn(e)
-  counter = 0;
+  counter = tonumber(e.self:GetEntityVariable("counter")) or 0; -- kept across zone restarts
 
   eq.spawn2(294632, 0, 0, 726, -713, -50, 386); -- NPC: doorman
   eq.spawn2(294632, 0, 0, 659, -213, -50, 120); -- NPC: doorman
@@ -15,6 +15,7 @@ end
 function event_signal(e)
   if (e.signal == 1) then
     counter = counter + 1;
+    e.self:SetEntityVariable("counter", tostring(counter));
     eq.debug("counter is: " .. tostring(counter))
   elseif (e.signal == 9) then
     el = eq.get_entity_list();
@@ -34,6 +35,7 @@ function event_signal(e)
 end
 
 function event_timer(e)
+  if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
   if (e.timer == "checkdoors") then 
     eq.stop_timer(e.timer);
 

@@ -8,7 +8,7 @@ function event_say(e)
 	local qglobals = eq.get_qglobals(e.other);
 
 	if not epic_disabled then
-		if(e.other:HasClass(Class.SHADOWKNIGHT)) then
+		if(true) then
 			if(e.message:findi("hail")) then
 				if(e.other:HasItem(14383) or qglobals["shadowknight_pre"] == "2") then --Have Epic 1.0 Innoruuk's Curse or Pre_quest Complete
 					if(qglobals["shadowknight_epic"] == nil) then

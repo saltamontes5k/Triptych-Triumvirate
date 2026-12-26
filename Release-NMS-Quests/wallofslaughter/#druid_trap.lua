@@ -3,7 +3,7 @@ function event_spawn(e)
 end
 
 function event_enter(e)
-	if(e.other:HasClass(Class.DRUID)) then
+	if(true) then
 		local qglobals = eq.get_qglobals(e.self,e.other);
 		if(qglobals["druid_epic"] == "10" and qglobals["druid_wos"]==nil and not eq.get_entity_list():IsMobSpawnedByNpcTypeID(300096)) then
 			eq.spawn2(300096, 0, 0, 414.8,311,128.6,256); -- NPC: #Retired_Soldier

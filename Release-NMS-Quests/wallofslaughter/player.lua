@@ -16,12 +16,12 @@ function event_enter_zone(e)
 		eq.spawn2(300058,0,0,-1495,1965,51.2,160); --an_excited_builder (300058)
 		eq.spawn2(300058,0,0,-1447,2014,51.2,220); -- NPC: an_excited_builder
 		eq.spawn2(300058,0,0,-1454,1976,51.2,192); -- NPC: an_excited_builder
-		--eq.set_global("rng_spawn_wos","1",2,"H2");
+		eq.set_global("rng_spawn_wos","1",0,"H2"); -- 2 h per character (option 0 = this char, this zone; fix2 NEW-07: option 2 was zone-wide) (fix pass 2026-11-15, D-05: was commented out, so Herrian respawned on every zone-in)
 	end		
 end
 
 function event_loot(e)
-	if(e.self:HasClass(Class.WARRIOR) and e.item:GetID() == 60312) then -- Stone of Eternal Power: Northeast Eye
+	if(true and e.item:GetID() == 60312) then -- Stone of Eternal Power: Northeast Eye
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["warrior_epic"] == "10") then
 			if (qglobals["warr_epic_wos"] == nil ) then
@@ -31,7 +31,7 @@ function event_loot(e)
 		else
 			return 1;
 		end
-	elseif(e.self:HasClass(Class.WIZARD) and e.item:GetID() == 11445) then  --Fluxing Rod
+	elseif(true and e.item:GetID() == 11445) then  --Fluxing Rod
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["wiz_epic"] == "1") then
 			if (qglobals["wiz_wos_chest"] == nil) then
@@ -41,14 +41,14 @@ function event_loot(e)
 		else
 			return 1;
 		end
-	elseif(e.self:HasClass(Class.PALADIN) and e.item:GetID() == 69971) then
+	elseif(true and e.item:GetID() == 69971) then
 		local qglobals = eq.get_qglobals(e.self);
 		if (qglobals["paladin_epic"] == "6" and qglobals["paladin_epic_wos"] == nil ) then
 			eq.spawn2(283157,0,0,e.self:GetX(),e.self:GetY(),e.self:GetZ(),e.self:GetHeading()); -- #a chest (Epic 1.5)
 			eq.set_global("paladin_epic_wos","1",5,"F");
 		end
 		e.self:Message(MT.Gray,"As you hold the sword, your soul is tugged for a few seconds and then all four soulstones speak in unison, 'This sword is the key, this sword is the misery, this sword is the instrument that took us away, and this sword is what will set us free. Take this cursed sword to Irak Altil, for he will know how to end our pain.");	
-	elseif(e.self:HasClass(Class.CLERIC) and e.item:GetID() == 12433) then
+	elseif(true and e.item:GetID() == 12433) then
 		local qglobals = eq.get_qglobals(e.self);
 		if (qglobals["cleric20_robedropped"] ~= nil) then
 			e.self:DelGlobal("cleric20_robedropped");
@@ -56,7 +56,7 @@ function event_loot(e)
 		else
 			return 1; -- loot fail
 		end
-	elseif(e.self:HasClass(Class.SHAMAN) and e.item:GetID() == 57404) then
+	elseif(true and e.item:GetID() == 57404) then
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["shaman_epic"] == "12") then
 			if(qglobals["shaman_epic_wos"] == nil ) then
@@ -66,7 +66,7 @@ function event_loot(e)
 		else
 			return 1;
 		end
-	elseif(e.self:HasClass(Class.DRUID) and e.item:GetID() == 62872) then
+	elseif(true and e.item:GetID() == 62872) then
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["druid_epic"] == "10") then
 			if(qglobals["druid_epic_wos"] == nil ) then
@@ -76,7 +76,7 @@ function event_loot(e)
 		else
 			return 1;
 		end
-	elseif(e.self:HasClass(Class.RANGER) and e.item:GetID() == 76999) then
+	elseif(true and e.item:GetID() == 76999) then
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["ranger_epic"] == "8") then
 			if(qglobals["rng_wos_chest"] == nil ) then
@@ -86,7 +86,7 @@ function event_loot(e)
 		else
 			return 1;
 		end			
-	elseif(e.self:HasClass(Class.ENCHANTER) and e.item:GetID() == 57919) then
+	elseif(true and e.item:GetID() == 57919) then
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["ench_epic"] == "9") then
 			if(qglobals["ench_wos_chest"] == nil ) then
@@ -130,8 +130,13 @@ function event_click_door(e)
 		-- (unnecessary) cooldown added on a successful creation is probably to compensate for live's instance startup time
 		local now = os.time()
 		local is_anguish_door_on_cooldown = (anguish_door_cooldown_expire_time > now)
+		local cur_dz = e.self:GetExpedition()
 
-    if not is_gm and is_anguish_door_on_cooldown then
+    -- Ascendant 2026-11-19: members of an Anguish expedition always go straight in. The 60 s door
+    -- cooldown is zone-wide and used to block the raid from entering the DZ they had just been given.
+    if cur_dz.valid and cur_dz:GetZoneName() == "anguish" then
+      e.self:MovePCDynamicZone("anguish")
+    elseif not is_gm and is_anguish_door_on_cooldown then
       e.self:Message(MT.Red, "You can feel the door to Anguish opening underneath your hand.")
     elseif not is_gm and not has_trials then -- unknown original live message
       e.self:Message(MT.Red, "You must complete the Muramite Proving Grounds raid trials.")
@@ -151,6 +156,9 @@ function event_click_door(e)
           anguish_door_cooldown_expire_time = now + 60
           eq.debug(string.format("Anguish gate placed on 60s cooldown due to failed request by [%s]", e.self:GetCleanName()))
         end
+      else
+        -- Ascendant: a character can only be in one expedition (e.g. a Planeshifter Tyrael DZ); say so instead of doing nothing
+        e.self:Message(MT.Yellow, "You are already in the expedition [" .. dz:GetName() .. "]. Leave it first (/dzquit), then click the door again.")
       end
     end
   end

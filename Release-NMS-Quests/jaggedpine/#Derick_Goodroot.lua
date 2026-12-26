@@ -82,7 +82,7 @@ local epic_disabled = true; -- Disabling for omens (epics) cannot reference perl
 
 function event_say(e)
 	if not epic_disabled then
-		if e.other:HasClass(Class.DRUID) then
+		if true then
 
 			local data_bucket = ("Epic-Druid-"..e.other:CharacterID());
 
@@ -135,7 +135,7 @@ function event_trade(e)
 	local item_lib = require("items");
 
 	if not epic_disabled then
-		if e.other:HasClass(Class.DRUID) then
+		if true then
 			local data_bucket = ("Epic-Druid-"..e.other:CharacterID());
 
 			if eq.get_data(data_bucket) ~= "" then

@@ -1,4 +1,4 @@
--- Jelvan Event
+-- Jevlan Event
 
 local event_started		= false;
 local tanthi_aggro		= false;
@@ -12,12 +12,16 @@ local suppression_spell	= false;
 local blessing_spell	= true;
 
 local lowest_npc		= 0;
+local party				= require("oow_party");
+local window			= 1; -- Ascendant: balance window multiplier (2 for 1-2 players)
+local wail_ids			= {}; -- Ascendant: everything on Tanthi's hate list when her Wail lands (shortened for 1-2 players)
+local wail_stun_ms		= 4 * 1000; -- Ascendant balance 2026-11-10: Wail of Anguish stun for 1-2 players (spell is 10 s)
 
 function Jelvan_Spawn()
-	clear_event();
+	clear_event(e);
 end
 
-function clear_event()
+function clear_event(e)
 	eq.stop_all_timers();
 	event_started		= false;
 	tanthi_aggro		= false;
@@ -28,9 +32,17 @@ function clear_event()
 	suppression_spell	= false;
 	blessing_spell		= true;
 	lowest_npc			= 0;
+	wail_ids			= {};
 end
 
 function Jelvan_Say(e)
+	-- an event that ended without a reset (no tormentor left) would keep ignoring every hail
+	if event_started and not eq.get_entity_list():IsMobSpawnedByNpcTypeID(317099)
+		and not eq.get_entity_list():IsMobSpawnedByNpcTypeID(317100)
+		and not eq.get_entity_list():IsMobSpawnedByNpcTypeID(317101) then
+		clear_event(e);
+	end
+
 	if not event_started then
 		if e.message:findi("hail") then
 			e.self:Emote("grabs his head in pain. 'The voices. Make them stop. My thoughts are my own! You will not break me! Shhh. Can you [" .. eq.say_link("hear") .. "] them?");
@@ -38,12 +50,17 @@ function Jelvan_Say(e)
 			e.self:Say("The tormentors. They are trying to break me. They want me to be one of them. They want my power. You must [help] me. You must destroy them.");
 		elseif e.message:findi("help") then
 			e.self:Say("They must be killed! They... Can you here them? They are coming close. I will help you while I can, but I can already feel their taint seeping into my bones");
-			clear_event();
+			clear_event(e);
 			event_started		= true;
 			depopping			= true;
+			-- Ascendant OoW policy (2026-11): 1-2 players get a doubled balance window (12/22/30/40%)
+			-- and only two tormentors; the win check already counts tormentors_alive == 0.
+			window = party.pick(2, 1);
 			eq.unique_spawn(317099,0,0, -174, 2152, -149, 334);	-- NPC: Tanthi_the_Tormentor
 			eq.unique_spawn(317100,0,0, -341, 2152, -149, 154);	-- NPC: Tantho_the_Tormentor
-			eq.unique_spawn(317101,0,0, -252, 2008, -149, 0);	-- NPC: Tanthu_the_Tormentor
+			if window == 1 then
+				eq.unique_spawn(317101,0,0, -252, 2008, -149, 0);	-- NPC: Tanthu_the_Tormentor
+			end
 			eq.set_timer("check_event_status", 1 * 1000);
 			eq.set_timer("balance_check", 1 * 1000);
 			eq.set_timer("blessing_check", 60 * 1000);
@@ -54,6 +71,7 @@ function Jelvan_Say(e)
 end
 
 function Jelvan_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "check_event_status" then
 		local tormentors_alive = 0;
 
@@ -94,13 +112,13 @@ function Jelvan_Timer(e)
 		end
 	elseif e.timer == "depop_event" then
 		if not tanthi_aggro and not tantho_aggro and not tanthu_aggro and depopping then -- Still not on aggro, reset event
-			clear_event();
+			clear_event(e);
 			eq.depop_all(317099);
 			eq.depop_all(317100);
 			eq.depop_all(317101);
 		end
 	elseif e.timer == "check_leash" then
-			Leash_Tormentors();
+			Leash_Tormentors(e);
 	elseif e.timer == "balance_check" and (tanthi_aggro or tantho_aggro or tanthu_aggro) then
 		local tanthi_hp		= 100;
 		local tantho_hp		= 100;
@@ -154,7 +172,7 @@ function Jelvan_Timer(e)
 
 		hp_difference = math.abs(highest_hp - lowest_hp);
 
-		if hp_difference >= 20 then -- No Blessing and all 3 AOES
+		if hp_difference >= 20 * window then -- No Blessing and all 3 AOES
 			if not suppression_spell then
 				suppression_spell = true;
 				eq.set_timer("suppression_spell", 60 * 1000);
@@ -164,7 +182,7 @@ function Jelvan_Timer(e)
 			eq.stop_timer("suppression_spell");
 		end
 
-		if hp_difference >= 15 then -- No Blessing and 2 AOES
+		if hp_difference >= 15 * window then -- No Blessing and 2 AOES
 			if not torment_spell then
 				torment_spell = true;
 				eq.set_timer("torment_spell", 60 * 1000);
@@ -174,7 +192,7 @@ function Jelvan_Timer(e)
 			eq.stop_timer("torment_spell");
 		end
 
-		if hp_difference >= 11 then -- No Bless and 1 AOE
+		if hp_difference >= 11 * window then -- No Bless and 1 AOE
 			if not relinquish_spell then
 				relinquish_spell = true;
 				eq.set_timer("relinquish_spell", 60 * 1000);
@@ -184,7 +202,7 @@ function Jelvan_Timer(e)
 			eq.stop_timer("relinquish_spell");
 		end
 
-		if hp_difference >= 6 then -- No Blessing and No AOES
+		if hp_difference >= 6 * window then -- No Blessing and No AOES
 			if blessing_spell then
 				blessing_spell = false;
 				e.self:Shout("My power is theirs...I'm sorry, I cannot... fight... them...");
@@ -194,9 +212,12 @@ function Jelvan_Timer(e)
 		end
 	elseif e.timer == "blessing_check" then
 		if blessing_spell then -- In Balance
-			e.self:CastSpell(5674,eq.get_entity_list():GetNPCByNPCTypeID(317099):GetTarget():GetID(),0,1); -- Spell: Blessing of Jelvan
-			e.self:CastSpell(5674,eq.get_entity_list():GetNPCByNPCTypeID(317100):GetTarget():GetID(),0,1); -- Spell: Blessing of Jelvan
-			e.self:CastSpell(5674,eq.get_entity_list():GetNPCByNPCTypeID(317101):GetTarget():GetID(),0,1); -- Spell: Blessing of Jelvan
+			for _, tormentor_id in pairs({317099, 317100, 317101}) do
+				local tormentor = eq.get_entity_list():GetNPCByNPCTypeID(tormentor_id);
+				if tormentor.valid and tormentor:GetTarget().valid then
+					e.self:CastSpell(5674, tormentor:GetTarget():GetID(),0,1); -- Spell: Blessing of Jelvan
+				end
+			end
 			e.self:Shout("Here you go! This should help!");
 		else -- Out of balance, just emote as spells are sep timers
 			local npc = eq.get_entity_list():GetNPCByNPCTypeID(lowest_npc);
@@ -205,18 +226,24 @@ function Jelvan_Timer(e)
 			end
 		end
 	elseif e.timer == "suppression_spell" then
-		eq.signal(lowest_npc, 10);
+		-- Ascendant balance 2026-11-10: no "unbalanced" punish spells (Void of Suppression, Relinquish
+		-- Spirit) for 1-2 players (window == 2); the balance blessing still lapses as before.
+		if window == 1 then
+			eq.signal(lowest_npc, 10);
+		end
 	elseif e.timer == "torment_spell" then
 		eq.signal(lowest_npc, 11);
 	elseif e.timer == "relinquish_spell" then
-		eq.signal(lowest_npc, 12);
+		if window == 1 then
+			eq.signal(lowest_npc, 12);
+		end
 	end
 end
 
 function Tormentor_Combat(e)
 	local myid = e.self:GetNPCTypeID();
 	if e.joined then
-		eq.set_timer("cast", math.random(10,45) * 1000);
+		eq.set_timer("cast", 	math.random(10,45) * 1000);
 
 		if myid == 317099 then
 			tanthi_aggro = true;
@@ -228,6 +255,11 @@ function Tormentor_Combat(e)
 
 		Aggro_Tormentor(e);
 	else
+		-- fix pass 2026-11-15 (ENC-13): the early unstun dies with the timers, so do it now
+		if #wail_ids > 0 then
+			party.unstun_ids(wail_ids);
+			wail_ids = {};
+		end
 		eq.stop_all_timers();
 
 		if myid == 317099 then
@@ -241,16 +273,25 @@ function Tormentor_Combat(e)
 end
 
 function Aggro_Tormentor(e)
-	eq.get_entity_list():GetNPCByNPCTypeID(317099):AddToHateList(e.self:GetHateTop(),1)
-	eq.get_entity_list():GetNPCByNPCTypeID(317100):AddToHateList(e.self:GetHateTop(),1)
-	eq.get_entity_list():GetNPCByNPCTypeID(317101):AddToHateList(e.self:GetHateTop(),1)
+	for _, tormentor_id in pairs({317099, 317100, 317101}) do
+		local tormentor = eq.get_entity_list():GetNPCByNPCTypeID(tormentor_id);
+		if tormentor.valid then
+			tormentor:AddToHateList(e.self:GetHateTop(),1)
+		end
+	end
 end
 
 function Tormentor_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	local myid = e.self:GetNPCTypeID(); 
 	if myid == 317099 and e.timer == "cast" then		
 		e.self:CastSpell(5678, e.self:GetTarget():GetID()); -- Spell: Wail of Anguish
 		eq.set_timer("cast", 45 * 1000);
+		if window > 1 then -- Ascendant: end the 10 s stun early for 1-2 players
+			-- fix pass 2026-11-15 (ENC-03): the spell hits the whole hate list (targettype 33), so unstun them all
+			wail_ids = party.hate_ids(e.self);
+			eq.set_timer("wail_unstun", wail_stun_ms);
+		end
 	elseif myid == 317100 and e.timer == "cast" then
 		e.self:CastSpell(5679, e.self:GetTarget():GetID()); -- Spell: Touch of Anguish
 		eq.set_timer("cast", 45 * 1000);
@@ -259,8 +300,12 @@ function Tormentor_Timer(e)
 		eq.set_timer("cast", 45 * 1000);		
 	elseif e.timer == "check_leash" then	
 		if e.self:CalculateDistance( -256, 2100, -120.9) > 140 or e.self:GetZ() > -130 or e.self:GetZ() < -160 then
-			Leash_Tormentors();		
+			Leash_Tormentors(e);		
 		end
+	elseif e.timer == "wail_unstun" then
+		eq.stop_timer("wail_unstun");
+		party.unstun_ids(wail_ids);
+		wail_ids = {};
 	elseif e.timer == "unleash" then
 		eq.stop_timer("leasing");
 	end
@@ -269,9 +314,12 @@ end
 function Tormentor_Signal(e)
 	if e.signal == 1 then
 		local instance_id = eq.get_zone_instance_id();
-		eq.get_entity_list():GetNPCByNPCTypeID(317099):CastSpell(16234,0,0,1);
-		eq.get_entity_list():GetNPCByNPCTypeID(317100):CastSpell(16234,0,0,1);
-		eq.get_entity_list():GetNPCByNPCTypeID(317101):CastSpell(16234,0,0,1);
+		for _, tormentor_id in pairs({317099, 317100, 317101}) do
+			local tormentor = eq.get_entity_list():GetNPCByNPCTypeID(tormentor_id);
+			if tormentor.valid then
+				tormentor:CastSpell(16234,0,0,1);
+			end
+		end
 		e.self:ForeachHateList(
 			function(ent, hate, damage, frenzy)
 				if ent:IsClient() then
@@ -295,15 +343,17 @@ function Leash_Tormentors()
 	local tanthu_u = eq.get_entity_list():GetNPCByNPCTypeID(317101);
 	
 	if tanthi_l.valid then
-		if tanthi_l:CalculateDistance(-256, 2100, -120.9) > 140 or tanthi_l:GetZ() > -130 or tanthi_l:GetZ() < -160 then
+		if tanthi_l:CalculateDistance( -256, 2100, -120.9) > 140 or tanthi_l:GetZ() > -130 or tanthi_l:GetZ() < -160 then
 			eq.signal(317099,1); -- NPC: Tanthi_the_Tormentor
 		end
-	elseif tantho_o.valid then
-		if tantho_o:CalculateDistance(-256, 2100, -120.9) > 140 or tantho_o:GetZ() > -130 or tantho_o:GetZ() < -160 then
+	end
+	if tantho_o.valid then
+		if tantho_o:CalculateDistance( -256, 2100, -120.9) > 140 or tantho_o:GetZ() > -130 or tantho_o:GetZ() < -160 then
 			eq.signal(317100,1); -- NPC: Tantho_the_Tormentor
 		end
-	elseif tanthu_u.valid then
-		if tanthu_u:CalculateDistance(-256, 2100, -120.9) > 140 or tanthu_u:GetZ() > -130 or tanthu_u:GetZ() < -160 then
+	end
+	if tanthu_u.valid then
+		if tanthu_u:CalculateDistance( -256, 2100, -120.9) > 140 or tanthu_u:GetZ() > -130 or tanthu_u:GetZ() < -160 then
 			eq.signal(317101,1); -- NPC: Tanthu_the_Tormentor
 		end
 	end

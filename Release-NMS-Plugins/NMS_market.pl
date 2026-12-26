@@ -341,6 +341,10 @@ my @MKT_WEAPONS = (
 
 # Ornament augments with click effects (epic-style ornamentations). id =>
 # [ price in Triunes, click spell, equipment group, item name ].
+# Epic Request reward ornaments (127913-127963, click/proc/plain) are not sold by any rotation.
+# MKT_CLICKY is kept for click labels and to keep clicky ornaments out of other pools.
+my %MKT_EPIC_ORN = map { $_ => 1 } 127913 .. 127963;
+
 my %MKT_CLICKY = (
 	85124 => [ 300, 'Wedding Gift', 'One-Handed', 'Broken Bottle Ornament' ],
 	127916 => [ 500, 'Reviviscence', 'Two-Handed', 'Water Sprinkler of Nem Ankh Ornamentation' ],
@@ -477,12 +481,10 @@ sub _mk_wardrobe_rows {
 	for my $slot (@MKT_WARDROBE) {
 		my ($slot_name, $items) = @$slot;
 		next unless $items && scalar @$items;
-		my $idx = ($cycle * 31 + $i * 17) % scalar @$items;
-		my $tries = 0;
-		while ($MKT_CLICKY{$items->[$idx][0]} && $tries++ < scalar @$items) {
-			$idx = ($idx + 1) % scalar @$items;
-		}
-		my ($id, $name) = @{ $items->[$idx] };
+		my @eligible = grep { !$MKT_CLICKY{$_->[0]} && !$MKT_EPIC_ORN{$_->[0]} } @$items;
+		next unless @eligible;
+		my $idx = ($cycle * 31 + $i * 17) % scalar @eligible;
+		my ($id, $name) = @{ $eligible[$idx] };
 		push @rows, {
 			id => $id, name => $name, price => $MKT_ORNA_PRICE, sub => $slot_name,
 		};
@@ -506,12 +508,10 @@ sub _mk_weapon_rows {
 	for my $group (@MKT_WEAPONS) {
 		my ($group_name, $items) = @$group;
 		next unless $items && scalar @$items;
-		my $idx = ($cycle * 29 + $i * 13) % scalar @$items;
-		my $tries = 0;
-		while ($MKT_CLICKY{$items->[$idx][0]} && $tries++ < scalar @$items) {
-			$idx = ($idx + 1) % scalar @$items;
-		}
-		my ($id, $name) = @{ $items->[$idx] };
+		my @eligible = grep { !$MKT_CLICKY{$_->[0]} && !$MKT_EPIC_ORN{$_->[0]} } @$items;
+		next unless @eligible;
+		my $idx = ($cycle * 29 + $i * 13) % scalar @eligible;
+		my ($id, $name) = @{ $eligible[$idx] };
 		push @rows, {
 			id => $id, name => $name, price => $MKT_ORNA_PRICE, sub => $group_name,
 		};
@@ -545,10 +545,13 @@ sub _apply_ornament_pricing {
 # (no cooldown = 500, short = 300, tiered down to 100 for long recasts).
 sub _mk_relic_rows {
 	my $cycle = plugin::_relic_cycle();
-	my @ids = sort { $a <=> $b } keys %MKT_CLICKY;
+	my @ids = grep { !$MKT_EPIC_ORN{$_} } sort { $a <=> $b } keys %MKT_CLICKY;
 	my @rows;
+	return @rows unless @ids;
+	my %used;
 	for my $k (0 .. 2) {
 		my $id = $ids[($cycle * 7 + $k * 13) % scalar(@ids)];
+		next if $used{$id}++;
 		my $c = $MKT_CLICKY{$id};
 		push @rows, {
 			id => $id, name => $c->[3], price => $c->[0],

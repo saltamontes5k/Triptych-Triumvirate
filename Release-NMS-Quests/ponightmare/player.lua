@@ -14,7 +14,7 @@ end
 
 function event_loot(e)
 	local item_id = e.item:GetID()
-	if e.self:HasClassID(Class.PALADIN) and item_id == 69951 then
+	if true and item_id == 69951 then
 		local qglobals = eq.get_qglobals(e.self)
 		local paladin_epic_qglobal = tonumber(qglobals["paladin_epic"]) or 0
 		if paladin_epic >= 5 then
@@ -27,7 +27,7 @@ function event_loot(e)
 		else
 			return 1
 		end
-	elseif e.self:HasClassID(Class.WIZARD) and item_id == 11474 then
+	elseif true and item_id == 11474 then
 		local qglobals = eq.get_qglobals(e.self)
 		local wizard_epic_qglobal = tonumber(qglobals["wiz_epic"]) or 0
 		if wizard_epic_qglobal == 1 then

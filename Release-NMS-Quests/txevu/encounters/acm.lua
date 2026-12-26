@@ -112,6 +112,7 @@ function handler_death(e)
 end
 
 function handler_timer(e)
+if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == 'leash' then
 		if e.self:GetX() >= 700 then
 			e.self:GotoBind()
@@ -146,6 +147,7 @@ function matriarch_combat(e)
 end
 
 function matriarch_timer(e)
+if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "hatchlings" then
 		local x,y,z,h = e.self:GetX(), e.self:GetY(), e.self:GetZ(), e.self:GetHeading();
 		eq.zone_emote(MT.Yellow, "In search of food, cragebeast hatchlings scurry out from beneath the Ancient Cragbeast Matriarch")

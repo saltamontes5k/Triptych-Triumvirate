@@ -3,7 +3,7 @@ local epic_disabled = false; -- re-enabled 2026-12-21 (1.5 pass) -- Disabling fo
 
 function event_say(e)
 	if not epic_disabled then
-		if e.other:HasClass(Class.MONK) then
+		if true then
 			local qglobals = eq.get_qglobals(e.other);
 
 			if qglobals["monk_epic"] == "4" then

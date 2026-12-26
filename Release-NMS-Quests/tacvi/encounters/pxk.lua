@@ -1,8 +1,36 @@
 local entity_list = eq.get_entity_list();
-local juxtapincer = 4;
-local lifebleeder = 4;
-local manasipper  = 4;
-local ragehound   = 4;
+-- Expeditions with this many members or fewer count as solo: hounds do not respawn.
+local SOLO_MAX_MEMBERS = 2
+
+-- Hound tuning, applied on every hound spawn (respawns included).
+local HOUND_HP_PCT    = 75   -- % of DB HP
+local HOUND_DMG_PCT   = 80   -- % of DB min/max hit
+local HOUND_NO_FLURRY = true
+local HOUND_NO_SUMMON = true -- lets archers/kiters keep range on the adds
+
+-- Each hound respawns while its counter is below 3, i.e. twice per pull in group/raid mode.
+local juxtapincer, lifebleeder, manasipper, ragehound
+local solo_mode = false
+
+local function ResetHoundCounters()
+	juxtapincer = 1
+	lifebleeder = 1
+	manasipper  = 1
+	ragehound   = 1
+end
+
+ResetHoundCounters()
+
+function PXK_Hound_Spawn(e)
+	local npc = e.self
+	local hp = math.floor(npc:GetMaxHP() * HOUND_HP_PCT / 100)
+	npc:ModifyNPCStat("max_hp", tostring(hp))
+	npc:SetHP(hp)
+	npc:ModifyNPCStat("min_hit", tostring(math.floor(npc:GetMinDMG() * HOUND_DMG_PCT / 100)))
+	npc:ModifyNPCStat("max_hit", tostring(math.floor(npc:GetMaxDMG() * HOUND_DMG_PCT / 100)))
+	if HOUND_NO_FLURRY then npc:SetSpecialAbility(SpecialAbility.flurry, 0) end
+	if HOUND_NO_SUMMON then npc:SetSpecialAbility(SpecialAbility.summon, 0) end
+end
 
 function PXK_Spawn(e)
 	e.self:SetPseudoRoot(true);
@@ -32,10 +60,8 @@ function PXK_Combat(e)
 		eq.depop();
 
 		-- reset the pet event counters in case of a wipe.
-		juxtapincer = 0;
-		lifebleeder = 0;
-		manasipper  = 0;
-		ragehound   = 0;
+		ResetHoundCounters()
+		solo_mode = false
 
 		eq.signal(298223,2); -- Unlock Doors
 	end
@@ -55,10 +81,7 @@ function PXK_Hp(e)
 		eq.modify_npc_stat("min_hit", "595");
 		eq.modify_npc_stat("max_hit", "4500");
 		eq.set_next_hp_event(70);
-		juxtapincer = 0;
-		lifebleeder = 0;
-		manasipper  = 0;
-		ragehound   = 0;
+		ResetHoundCounters()
 	elseif e.hp_event == 70 then
 		eq.zone_emote(MT.Red,"The froth around her mouth thickens as she channels the force of her growing rage into each attack, sacrificing her thickened skin.");
 		eq.modify_npc_stat("ac", "604");
@@ -76,6 +99,9 @@ function PXK_Hp(e)
 		eq.set_timer("cleaver", 60 * 1000);
 		eq.set_timer("rage", 60 * 1000);
 		eq.modify_npc_stat("ac", "900");
+		local dz = eq.get_expedition()
+		local members = dz.valid and dz:GetMemberCount() or 0
+		solo_mode = members > 0 and members <= SOLO_MAX_MEMBERS
 		-- Spawn the Pets
 		eq.spawn2(298044,0,0, 151, -113, -6.87, 314); -- NPC: an_ukun_juxtapincer
 		eq.spawn2(298043,0,0, 151, -218, -6.87, 450); -- NPC: an_ukun_lifebleeder
@@ -102,6 +128,7 @@ function PXK_Hp(e)
 end
 
 function PXK_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "cleaver" then
 		e.self:CastedSpellFinished(4729, e.self:GetHateRandom()); -- Spell: Spirit Cleaver
 	elseif e.timer == "rage" then
@@ -124,7 +151,7 @@ function PXK_Timer(e)
 end
 
 function PXK_Juxtapincer_Death(e)
-	if juxtapincer < 3 then
+	if not solo_mode and juxtapincer < 3 then
 		juxtapincer = juxtapincer + 1;
 		eq.spawn2(298044,0,0, 151, -113, -6.87, 314); -- NPC: an_ukun_juxtapincer
 		e.self:Emote("flesh and bones are reformed by dark magic");
@@ -132,7 +159,7 @@ function PXK_Juxtapincer_Death(e)
 end
 
 function PXK_Lifebleeder_Death(e)
-	if lifebleeder < 3 then
+	if not solo_mode and lifebleeder < 3 then
 		lifebleeder = lifebleeder + 1;
 		eq.spawn2(298043,0,0, 151, -218, -6.87, 450); -- NPC: an_ukun_lifebleeder
 		e.self:Emote("flesh and bones are reformed by dark magic");
@@ -140,7 +167,7 @@ function PXK_Lifebleeder_Death(e)
 end
 
 function PXK_Manasipper_Death(e)
-	if manasipper < 3 then
+	if not solo_mode and manasipper < 3 then
 		manasipper = manasipper + 1;
 		eq.spawn2(298042,0,0,  81, -113, -6.87,  194); -- NPC: an_ukun_manasipper
 		e.self:Emote("flesh and bones are reformed by dark magic");
@@ -148,7 +175,7 @@ function PXK_Manasipper_Death(e)
 end
 
 function PXK_Ragehound_Death(e)
-	if ragehound < 3 then
+	if not solo_mode and ragehound < 3 then
 		ragehound = ragehound + 1;
 		eq.spawn2(298041,0,0,  81, -218, -6.87,  40); -- NPC: an_ukun_ragehound
 		e.self:Emote("flesh and bones are reformed by dark magic");
@@ -160,6 +187,11 @@ function event_encounter_load(e)
 	eq.register_npc_event('pxk', Event.combat, 298039, PXK_Combat);
 	eq.register_npc_event('pxk', Event.hp,     298039, PXK_Hp);
 	eq.register_npc_event('pxk', Event.timer,     298039, PXK_Timer);
+
+	eq.register_npc_event('pxk', Event.spawn, 298044, PXK_Hound_Spawn);
+	eq.register_npc_event('pxk', Event.spawn, 298043, PXK_Hound_Spawn);
+	eq.register_npc_event('pxk', Event.spawn, 298042, PXK_Hound_Spawn);
+	eq.register_npc_event('pxk', Event.spawn, 298041, PXK_Hound_Spawn);
 
 	eq.register_npc_event('pxk', Event.death_complete, 298044, PXK_Juxtapincer_Death);
 	eq.register_npc_event('pxk', Event.death_complete, 298043, PXK_Lifebleeder_Death);

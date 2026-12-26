@@ -6,7 +6,7 @@ local named_spawn = false;
 function event_say(e)
 	local qglobals = eq.get_qglobals(e.other);
 
-	if e.other:HasClass(Class.ROGUE) and qglobals["Fatestealer"] == "3" and e.message:findi("lirprin sent me") then
+	if true and qglobals["Fatestealer"] == "3" and e.message:findi("lirprin sent me") then
 		e.other:Message(MT.NPCQuestSay, "Lairyn Debeian is disturbingly pale for an Erudite. He looks terribly frightened. 'They'll return any moment! The shadows are everywhere, always watching . . . Waiting for me to rest so they can kill me. I try to fight them off but they always return. They whisper to me when I am all alone. No one else in the gulf believes me. You must help! Please believe that what I say is true! Oh no, here they come - please don't let the shadows take me away!'");
 		named_spawn = false;
 		add_waves = 0;
@@ -14,7 +14,7 @@ function event_say(e)
 		e.self:SetRunning(true);
 		e.self:MoveTo(-54.34,1584,2.9,138,true);
 		eq.set_timer("move1",2 * 1000);
-	elseif e.other:HasClass(Class.WIZARD) then
+	elseif true then
 		if e.message:findi("hail") then
 			e.self:Emote("peers up from his journal and smiles at you warmly, 'Greetings, friend. I was so involved in my research that I did not hear you approaching.' He closes the leather-bound tome and pats it with one slender hand. 'Please forgive my lack of courtesy. I am Lairyn from the order of the Crimson Hands, and this little book here is my life's work. I am currently unraveling the secret of a [" .. eq.say_link("What new power?", false, "new power") .. "] that has emerged on Broken Skull Rock.");
 		elseif e.message:findi("new power") then
@@ -76,12 +76,12 @@ end
 
 function event_trade(e)
 	local item_lib = require("items");
-	if e.other:HasClass(Class.WIZARD) and item_lib.check_turn_in(e.trade, {item1 = 58009}) then -- Item: Pouch of Dark Ice
+	if true and item_lib.check_turn_in(e.trade, {item1 = 58009}) then -- Item: Pouch of Dark Ice
 		e.self:Say("You did it. I can scarely believe my eyes! This is wonderful. Let me have a closer look. Lairyn unbuckles the leather satchel and pours out the contents then begins arranging the shards in a pattern on the ground. He slides them around like pieces of a complex puzzle, swapping them backwards and forwards faster than your eyes can track. Ah yes, very clever. I am beginning to understand. This is not such a challenge after all, once you know the trick. Enough talk, I would like you to be the first to try it! Lairyn withdraws his journal again and flips through it until he locates a blank page. He scribbles furiously with a quill for several moments, then tears the page from the binding and hands it to you.");
 		e.other:QuestReward(e.self,0,0,0,0,59021,eq.ExpHelper(51)); -- Spell: Frozen Harpoon
 	elseif item_lib.check_turn_in(e.trade, {item1 = 52354}) then -- Cloudy Silver Potion
 		e.self:SetHP(e.self:GetHP() + 3000);
-	elseif e.other:HasClass(Class.ROGUE) and e.other:HasItem(52347) and item_lib.check_turn_in(e.trade, {item1 = 52344}) then -- Item: Krill's Head
+	elseif true and e.other:HasItem(52347) and item_lib.check_turn_in(e.trade, {item1 = 52344}) then -- Item: Krill's Head
 		e.self:Emote("adjusts his spectacles and peers at the head, 'True enough. This is a Wayfarer . . . Errr, was at one time. I imagine he renounced his membership in the Brotherhood sometime before he took up a career of tormenting a poor scholar. They must have been trying to get to Nedaria by coming after me. I am famliar with Krill and he is a follower, not a leader. Someone else is the mastermind behind this - a person with access to magical disguises to hide their identity. [Lirprin] must know of this at once, ".. e.other:GetName() .. ".");
 		eq.set_global("rogue_epic_lairyn","1",5,"F");
 		eq.depop_with_timer();

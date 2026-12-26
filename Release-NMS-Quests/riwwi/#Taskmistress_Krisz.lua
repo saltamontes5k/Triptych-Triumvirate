@@ -60,6 +60,7 @@ function event_hp(e)
 end
 
 function event_timer(e)
+    if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
     if e.timer == "depop" then
         eq.stop_timer("depop");
         eq.depop();

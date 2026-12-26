@@ -33,7 +33,9 @@ local instance_id;
 local this_bit			= 32;
 local this_zone			= 'chambersf';
 local memory = require("nms_memory");
-local lockout_win		= "3d";
+local lockout_win		= "24h"; -- Ascendant 11-16: was 3d (live)
+local party = require("oow_party");
+local max_hit_cap		= 6000; -- Ascendant: the Master stops growing at this max hit
 local lockout_loss		= "2h";
 local event_active		= false;
 local warnings			= 0;
@@ -43,12 +45,13 @@ local mobs_killed;
 local mobs_to_kill;
 
 function Destruction_Spawn(e)
+	e.self:SetEntityVariable("oow_script_stats","1"); -- scaling rescan skips this NPC (script changes its stats)
 	instance_id			= eq.get_zone_instance_id();
 	player_list			= eq.get_characters_in_instance(instance_id);
 	minutes_remaining	= 15;
 	warnings			= 0;
 	mobs_killed			= 0;
-	mobs_to_kill		= 20;
+	mobs_to_kill		= party.pick(12, 20); -- Ascendant: 12 kills for 1-2 players
 	event_active		= false;
 	eq.spawn_condition(this_zone, instance_id,1,0);
 	e.self:SetSpecialAbility(SpecialAbility.immune_aggro,1);
@@ -76,6 +79,7 @@ function Destruction_Say(e)
 end
 
 function Destruction_Timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == "minutes" then 
 		minutes_remaining = minutes_remaining - 1;
 
@@ -97,8 +101,10 @@ function Destruction_Timer(e)
 			eq.zone_emote(MT.Yellow, "You have " .. minutes_remaining .. " minutes remaining to complete your task.");
 		end
 	elseif e.timer == 'destruction' then
-		-- Every 6 seconds the Master of Destruction is alive; make him harder
-		e.self:ModifyNPCStat("max_hit", tostring(e.self:GetMaxDMG() + 200)); 
+		-- Every 6 seconds the Master of Destruction is alive; make him harder (Ascendant: capped)
+		if e.self:GetMaxDMG() < max_hit_cap then
+			e.self:ModifyNPCStat("max_hit", tostring(e.self:GetMaxDMG() + 200));
+		end
 	end
 end
 

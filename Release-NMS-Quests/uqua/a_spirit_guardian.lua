@@ -1,6 +1,8 @@
 local rage_fury = 0;
 local counter = 0;
 local instance_id = eq.get_zone_instance_id();
+local FAIL_TIME = 90 * 60 * 1000;
+local ORB_DELAY = 5 * 1000; -- local speedup; use the same delay when a resumed zone restarts the orb
 
 function event_spawn(e)
 	e.self:SetSpecialAbility(SpecialAbility.immune_melee, 1)
@@ -8,6 +10,14 @@ function event_spawn(e)
 	e.self:SetSpecialAbility(SpecialAbility.immune_aggro, 1)
 	e.self:SetSpecialAbility(SpecialAbility.immune_aggro_on, 1)
 	e.self:SetSpecialAbility(SpecialAbility.no_harm_from_client, 1)
+	-- Timers are not saved with the zone; restore the one that was running.
+	rage_fury = tonumber(e.self:GetEntityVariable("rage_fury")) or 0;
+	counter = tonumber(e.self:GetEntityVariable("counter")) or 0;
+	if counter >= 2 then
+		eq.set_timer("orb", ORB_DELAY);
+	elseif rage_fury == 1 then
+		eq.set_timer("fail", FAIL_TIME);
+	end
 end
 
 function event_say(e)
@@ -21,11 +31,12 @@ function event_say(e)
 				--traps 1 2 and 3 have to be down to proceed
 				e.self:Say("May your gods protect you. Let the trials begin.");
 				rage_fury = 1;
-				eq.depop(292019);
-				eq.depop(292020);
+				e.self:SetEntityVariable("rage_fury", "1");
+				eq.depop_with_timer(292019);
+				eq.depop_with_timer(292020);
 				eq.spawn2(292056,0,0,-822,-1249,8,376); -- NPC: a_rage_behemoth
 				eq.spawn2(292055,0,0,-917,-1251,8,122); -- NPC: a_fury_behemoth
-				eq.set_timer("fail", 90 * 60 * 1000); -- 90 Minutes to failure
+				eq.set_timer("fail", FAIL_TIME); -- 90 Minutes to failure
 			else
 				e.self:Say("The forces of the Trusik in the main entrance passages are still strong.  I am not sure how you bypassed them, but you will surely have no chance unless you rout them before proceeding any further.");
 			end
@@ -34,6 +45,7 @@ function event_say(e)
 end
 
 function event_timer(e)
+	if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	local instance_id = eq.get_zone_instance_id();
 	local qglobals = eq.get_qglobals(e.self);
 
@@ -65,7 +77,7 @@ function event_timer(e)
 
 		eq.get_entity_list():FindDoor(4):SetLockPick(0);
 
-		eq.depop();
+		eq.depop_with_timer(); -- a plain depop returns on the next zone boot
 	end
 end
 
@@ -73,6 +85,7 @@ function event_signal(e)
 	local instance_id = eq.get_zone_instance_id();
 	local qglobals = eq.get_qglobals(e.self);
 	counter = counter + 1;
+	e.self:SetEntityVariable("counter", tostring(counter));
 	if counter == 2 then
 		eq.stop_timer("fail_timer");
 		if qglobals[instance_id.. '_destper'] == nil then
@@ -80,6 +93,6 @@ function event_signal(e)
 			eq.zone_emote(MT.Yellow,"The Altar of Fury and Altar of Rage hum in harmony. A bright flash of light illuminates the room momentarily, causing the tendrils of murky shadow to dissipate. The Aura of Destruction has faded away.");
 		end
 		eq.zone_emote(MT.Yellow,"A strange voice shouts, You fools! While you may have stopped the rituals of fury and rage, you are still too late to prevent me from transferring the power of Trushar into our stone guardian. If you wish death, then continue into my chambers!");
-		eq.set_timer("orb",5 * 1000) -- 5s to spawn
+		eq.set_timer("orb", ORB_DELAY) -- 5s to spawn
 	end
 end

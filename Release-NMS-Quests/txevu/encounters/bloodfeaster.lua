@@ -66,6 +66,7 @@ function mauler_combat(e)
 end
 
 function mauler_timer(e)
+if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == 'tether' then
 		tether(e, false)
 	elseif e.timer == 'reset' then
@@ -100,6 +101,7 @@ function stonemite_combat(e)
 end
 
 function stonemite_timer(e)
+if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == 'tether' then
 		tether(e, false)
 	elseif e.timer == 'reset' then
@@ -159,6 +161,7 @@ function bloodfeaster_combat(e)
 end
 
 function bloodfeaster_timer(e)
+if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 	if e.timer == 'reset' then
     eq.stop_timer('reset')
 		reset()

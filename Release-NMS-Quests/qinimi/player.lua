@@ -12,7 +12,7 @@ local bic_yxtta = 17
 local bic_kodtaz = 18
 
 function event_loot(e)
-	if(e.self:HasClass(Class.DRUID) and e.item:GetID() == 62870) then
+	if(true and e.item:GetID() == 62870) then
 		local qglobals = eq.get_qglobals(e.self);
 		if(qglobals["druid_epic"] == "10") then
 			if(qglobals["druid_epic_qin"] == nil ) then

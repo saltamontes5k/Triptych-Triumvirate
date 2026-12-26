@@ -20,6 +20,7 @@ respawn = 0;
 end
 
 function Trigger_Timer(e)
+    if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
     if (e.timer == "popevent") then
         eq.stop_timer("popevent");
         -- NMS: the Grand Summoner is excluded only from respawning instances.
@@ -132,6 +133,7 @@ eq.set_timer("energysiphon", 60 * 1000);
 end
 
 function Grand_Timer(e)
+if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
 local priest = eq.get_entity_list():GetMobByNpcTypeID(293213);
 	if(e.timer=="energysiphon") then
 		e.self:CastSpell(5071,e.self:GetID()); --energy siphon
@@ -194,6 +196,7 @@ function Rav_Combat(e)
 end
 
 function Rav_Timer(e)
+    if e.timer:find("^enc_") or e.timer:find("^pet_aura_apply_") or e.timer:find("^af_heckle") then return; end -- [Ascendant] global scaling/aura timers are not this script's
     if (e.timer == "oobcheck") then
     local npc1 = eq.get_entity_list():GetMobByNpcTypeID(293001);
         -- calc distance to leash npc in center of ring

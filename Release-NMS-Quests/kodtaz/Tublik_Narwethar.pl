@@ -1,4 +1,4 @@
-# items: 60155, 60174, 60176, 60146, 60147, 60148, 60149, 60162, 60163, 60164, 60165, 60166, 60167, 60168, 60169, 60161, 60173, 60160, 60170, 60171, 60172, 60175
+# items: 60155, 60174, 60176, 60146, 60147, 60148, 60149, 60162, 60163, 60164, 60165, 60166, 60167, 60168, 60169, 60161, 60173, 60160, 60170, 60171, 60172, 60175, 60235, 60236, 60237, 60238, 60239
 sub EVENT_SAY {
   $InIkkyV3 = quest::GetInstanceID("ikkinz",3);
   $InIkkyV4 = quest::GetInstanceID("ikkinz",4);
@@ -14,6 +14,25 @@ sub EVENT_SAY {
     }
     if (defined($qglobals{ikkypit}) && ($qglobals{ikkypit} == 1)) { 
       quest::say("Welcome back, $name. I've been looking over those artifacts you returned to me in the sealed bag and I'm afraid I have some disturbing news. It seems the artifacts weren't artifacts at all, but objects of ghastly power held by the dark spirits you collected them from. What's worse is that since you've collocted these objects, the energy emanating from the pit has [" . quest::saylink("gotten stronger") . "]!");
+    }
+    if (defined($qglobals{ikky}) && ($qglobals{ikky} >= 14)) {
+      quest::say("The four Runed Glyphs must be engraved onto a single rune before you go on. If you have no scholar to engrave them, bring all four glyphs to me.");
+    }
+    # Ascendant: say what comes next at every step (matches the EVENT_ITEM hand-ins)
+    if (defined($qglobals{ikky}) && ($qglobals{ikky} == 8)) {
+      quest::say("Make your needle from four bone chips and the Muramite residue, spin the hynid hair into thread, then sew the four flesh scraps together and bring me the Sewn Flesh Parchment.");
+    }
+    if (defined($qglobals{ikky}) && ($qglobals{ikky} == 9)) {
+      quest::say("Search the Temple of Singular Might, the Temple of Twin Struggles and the Temple of the Tri-Fates for clues about the Altar of Destruction, then bring me all three clues together.");
+    }
+    if (defined($qglobals{ikky}) && ($qglobals{ikky} >= 11) && ($qglobals{ikky} <= 12)) {
+      quest::say("Recover the three artifacts from the Sanctuary of the Righteous, the Sanctuary of the Glorified and the Sanctuary of the Transcendent, and show me each one as you find it.");
+    }
+    if (defined($qglobals{ikky}) && ($qglobals{ikky} == 13)) {
+      quest::say("Smelt the inanimate ore with your inferno scepters, fuse the three vials of molten ore with the three artifacts in a forge, and show me the Icon of the Altar.");
+    }
+    if (defined($qglobals{ikky}) && ($qglobals{ikky} == 14)) {
+      quest::say("Your Icon of the Altar is complete. Once you also carry the Fragment of the High Temple from Uqua, bring me the Sliver of the High Temple.");
     }
 	if (defined($qglobals{ikky}) && ($qglobals{ikky} >= 2)) {
 	  $client->Message(15, "Tublik Narwethar says, 'If you want to see what you've completed at any time, just ask me for a [" . quest::saylink("progress update") . "]!'");
@@ -351,6 +370,11 @@ sub EVENT_ITEM {
       }
       quest::summonitem(60172); # Item: Artifact of Transcendence
     }
+  }
+  # Ascendant: any class can turn the four Runed Glyphs into the Engraved Rune (the research combine is INT-caster only)
+  if (plugin::check_handin(\%itemcount, 60235 => 1, 60236 => 1, 60237 => 1, 60238 => 1)) {
+    quest::emote("traces the four glyphs onto a single stone and hands it back to you. 'There. That should serve as well as anything a scholar could scribe.'");
+    quest::summonitem(60239); # Item: Engraved Rune
   }
   plugin::return_items(\%itemcount);
 }

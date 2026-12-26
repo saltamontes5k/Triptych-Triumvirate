@@ -3,7 +3,7 @@ function event_say(e)
     local fac = e.other:GetFaction(e.self);
     local qglobals = eq.get_qglobals(e.other);
 
-    if(e.other:HasClass(Class.ENCHANTER) and (qglobals["ench_epic"] == "7" or qglobals["ench_epic"] == "8") and e.other:HasItem(52952) and e.message:findi("Firwyn")) then
+    if(true and (qglobals["ench_epic"] == "7" or qglobals["ench_epic"] == "8") and e.other:HasItem(52952) and e.message:findi("Firwyn")) then
         e.other:Message(MT.NPCQuestSay, "Chef Brargus says 'Ah, talked to Feyana did you? I'm surprised she trusted the likes of you with something like this. I suppose it's no loss to her if you just wind up dead now is it? If you want to know where to find Firwyn you're going to have to bring me some mountain pooka meat. I'm working on a new recipe and I simply must have it. Off with you.'");
     elseif(e.message:findi("hail")) then
         e.self:Say("Whatchoo want?");
@@ -32,7 +32,7 @@ function event_trade(e)
     local item_lib = require("items");
     local qglobals = eq.get_qglobals(e.other);
 
-	if(e.other:HasClass(Class.ENCHANTER) and (qglobals["ench_epic"] == "7" or qglobals["ench_epic"] == "8") and e.other:HasItem(52952) and not eq.get_entity_list():IsMobSpawnedByNpcTypeID(181226) and item_lib.check_turn_in(e.trade, {item1 = 54240})) then -- Item: Mountain Pooka Meat
+	if(true and (qglobals["ench_epic"] == "7" or qglobals["ench_epic"] == "8") and e.other:HasItem(52952) and not eq.get_entity_list():IsMobSpawnedByNpcTypeID(181226) and item_lib.check_turn_in(e.trade, {item1 = 54240})) then -- Item: Mountain Pooka Meat
 		e.other:Message(MT.NPCQuestSay, "Chef Brargus says 'That should do nicely. Now, about Firwyn. You should be able to find her in the forest nearby but I would be careful if I were you. She can be a bit feisty, and you don't exactly look like a warrior if you know what I mean.'");
 		eq.spawn2(181226, 0, 0,-386,-37,-27.3,100); -- NPC: #Firwyn
 	end
