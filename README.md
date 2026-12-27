@@ -7,6 +7,16 @@
 > are NOT migrated and will be left behind.** Start from scratch or stay on the previous release.
 > Back up first and tell players before you upgrade.
 
+> # ⚠ BREAKING EVOLVING-ITEM CHANGE — READ `Release-NMS-Server/docs/evolving-item-upgrade.md` BEFORE UPDATING
+>
+> This release gives **every physical copy of an evolving item its own tracking row**. Characters
+> with legacy duplicate copies (the same evolving item in more than one slot or augment socket)
+> are split into per-copy rows at their first zone-in after upgrading; legacy sets with fewer
+> identity rows than copies are adopted automatically instead of being returned to character
+> select. **Back up your database before upgrading and do not downgrade after players have logged
+> in.** Housing-held rows or identity counts larger than the physical copies still fail closed and
+> need manual reconciliation.
+
 A complete, working **multiclass EverQuest server** (EQEmu-based, RoF2 client, the steam one), released as a
 LAN-oriented community server. Everything in this repo is tuned for play on a local network.
 

@@ -22,6 +22,7 @@
 #include <string>
 #include <cmath>
 #include <vector>
+#include <exception>
 #include <fmt/format.h>
 #include <regex>
 
@@ -1112,6 +1113,7 @@ bool SharedDatabase::GetInventory(Client *c, const std::function<bool()>& sessio
 
 		if (checked_load) {
 			try {
+				std::vector<uint32_t> logged_partial_adoptions;
 				for (uint8 component = 0; component <= 6; ++component) {
 					auto* evolving = Housing::EvolvingItemCustody::Component(*inst, component);
 					if (!evolving || !evolving->IsEvolving()) continue;
@@ -1129,13 +1131,25 @@ bool SharedDatabase::GetInventory(Client *c, const std::function<bool()>& sessio
 							++identities; candidate = e;
 							if (Housing::EvolvingItemCustody::Held(*this, e->id)) any_held = true;
 						}
-						if (physical > 1 && !any_held && (identities == 0 || identities == physical)) {
+						if (physical > 1 && !any_held && identities <= physical) {
 							// Legacy copies predate the housing locator (and, on the first login,
-							// the CEI rows). A duplicate template with no progress state to
-							// cross-wire is assigned per live ItemInstance by the identity
-							// allocator that runs right after PutItem (DoLootChecks). It gives
-							// every copy its own row and honours the owner registry; a held row
-							// or a count mismatch still fails closed below.
+							// the CEI rows). Old code shared one row across every copy of a
+							// template, so a character can carry several physical copies with
+							// only a partial set of alive identity rows (for example 2 copies /
+							// 1 row). A duplicate template is assigned per live ItemInstance by
+							// the identity allocator that runs right after PutItem (DoLootChecks):
+							// it adopts the existing rows and allocates a distinct row for every
+							// missing copy, honouring the owner registry. A housing-held row,
+							// more identities than physical copies, or a single copy with several
+							// identities still fails closed below.
+							if (identities > 0 && identities < physical &&
+								std::find(logged_partial_adoptions.begin(), logged_partial_adoptions.end(), evolving->GetID()) == logged_partial_adoptions.end()) {
+								logged_partial_adoptions.push_back(evolving->GetID());
+								LogWarning(
+									"Adopting partial legacy evolving identity set at zone-in for character [{}] item [{}]: [{}] alive identity row(s) for [{}] physical copy/copies; allocating missing per-copy rows",
+									char_id, evolving->GetID(), identities, physical
+								);
+							}
 							continue;
 						}
 						if (physical != 1 || identities > 1) throw std::invalid_argument("Ambiguous unbound evolving inventory identity");
@@ -1154,7 +1168,21 @@ bool SharedDatabase::GetInventory(Client *c, const std::function<bool()>& sessio
 					if (!evolving->SetEvolvingDetails(*candidate)) throw std::invalid_argument("Evolving inventory details blocked");
 					evolving->CalculateEvolveProgression();
 				}
-			} catch (...) { safe_delete(inst); return false; }
+			} catch (const std::exception &e) {
+				LogWarning(
+					"Evolving inventory identity validation failed at zone-in for character [{}] slot [{}] item [{}]: {}",
+					char_id, slot_id, item_id, e.what()
+				);
+				safe_delete(inst);
+				return false;
+			} catch (...) {
+				LogWarning(
+					"Evolving inventory identity validation failed at zone-in for character [{}] slot [{}] item [{}]: unknown error",
+					char_id, slot_id, item_id
+				);
+				safe_delete(inst);
+				return false;
+			}
 		} else {
 			if (item->EvolvingItem) {
 				if (slot_id >= EQ::invslot::EQUIPMENT_BEGIN && slot_id <= EQ::invslot::EQUIPMENT_END) {

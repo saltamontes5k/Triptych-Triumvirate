@@ -1817,6 +1817,10 @@ void Client::Handle_Connect_OP_ZoneEntry(const EQApplicationPacket *app)
 	}
 	loaditems = Housing::HousePreload::LoadInventoryWithHouseBindings(*this,database,RuleB(Housing,EnablePlayerHousing));
 	if ((RuleB(Housing, EnablePlayerHousing) || RuleB(Mercs, AllowMercs) || bool(InventorySessionReleaseTicket())) && !loaditems) {
+		LogWarning(
+			"Character [{}] (charid [{}]) failed inventory preload during zone entry; disconnecting back to character select (see the preceding evolving-item/housing preload warning)",
+			GetName(), CharacterID()
+		);
 		RejectInventorySessionAdmission();
 		Disconnect();
 		return;
