@@ -1,4 +1,5 @@
 task_ids = require('task_ids')
+sewers_progress = require('sewers_progress')
 -- items: 55617, 55618, 55619, 55620
 local event_started = false
 
@@ -45,12 +46,9 @@ function check_turnin(e)
     for client in client_list.entries do
       if client.valid then
         client:UpdateTaskActivity(task_ids.sewers_task, 3, 1)
-        if client:IsTaskCompleted(task_ids.sewers_task) then
-          client:SetAccountBucket("god.flags.sewers", "1")
-        end
+        sewers_progress.sync(client)
       end
     end
     eq.get_entity_list():MessageClose(e.self, true, 100, MT.SayEcho, "Utandi says, 'You are most kind.  I think I can salvage these pieces and assemble my map again.  As a reward to you, I will now explain how to gain access to the temples through our once sacred mountain passes.  First seek the High Priest and tell him of your duty here.  He will recommend you to the only one that can help.'  Utandi proceeds to explain to you and your party how to access the mountain zones.'")
   end
 end
-

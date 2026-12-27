@@ -1,4 +1,5 @@
 task_ids = require('task_ids')
+sewers_progress = require('sewers_progress')
 
 -- items: 55608, 55609, 55610, 55611
 function event_spawn(e)
@@ -47,9 +48,7 @@ function check_turnin(e)
     for client in client_list.entries do
       if client.valid then
         client:UpdateTaskActivity(task_ids.sewers_task, 1, 1)
-        if client:IsTaskCompleted(task_ids.sewers_task) then
-          e.other:SetAccountBucket("god.flags.sewers", "1")
-        end
+        sewers_progress.sync(client)
       end
     end
     eq.signal(288064, 1) -- Invisible NPC: "_" (for spell effect on blue crystal)

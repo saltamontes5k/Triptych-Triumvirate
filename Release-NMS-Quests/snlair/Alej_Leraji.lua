@@ -1,4 +1,5 @@
 task_ids = require('task_ids')
+sewers_progress = require('sewers_progress')
 -- items: 68298
 local turned_in_seal = false
 local tool_count = 0
@@ -36,9 +37,7 @@ function event_say(e)
         if client.valid then
           client:UpdateTaskActivity(task_ids.lair_task, 5, 1)
           client:UpdateTaskActivity(task_ids.sewers_task, 2, 1)
-          if client:IsTaskCompleted(task_ids.sewers_task) then
-            e.other:SetAccountBucket("god.flags.sewers", "1")
-          end
+          sewers_progress.sync(client)
         end
       end
 

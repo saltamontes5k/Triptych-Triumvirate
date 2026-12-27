@@ -1,4 +1,5 @@
 task_ids = require('task_ids')
+sewers_progress = require('sewers_progress')
 local state = { None = 0, Spawned = 1, Killed = 2 }
 local event = state.None
 local stonemites_killed = 0
@@ -25,9 +26,7 @@ local function update_flag(client)
 
   client:UpdateTaskActivity(task_ids.sewers_task, 0, 1)
   client:UpdateTaskActivity(task_ids.plant_task, 3, 1)
-  if client:IsTaskCompleted(task_ids.sewers_task) then
-    client:SetAccountBucket("god.flags.sewers", "1")
-  end
+  sewers_progress.sync(client)
 end
 
 function aged_death(e)
