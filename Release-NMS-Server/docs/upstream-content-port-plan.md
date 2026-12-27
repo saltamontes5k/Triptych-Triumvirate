@@ -396,3 +396,17 @@ missions and their prerequisite packs, five new mission instances/zones/spawns/l
 Sporali base rows recovered from the release full.sql, `Underfoot:EnableTier8Progression` true,
 and the paired 63 quest files. Server-side runtime (attendance witness + request proof + Tier 8
 checks) is ported separately; see `docs/underfoot-tier67-port.md`.
+
+**NMS loot task follow-up (2026-12-27)**: live `Custom:LootSystem=5` hands each group
+member a personal replay offer, so corpse loot no longer passes through
+`Corpse::LootCorpseItem`. The offer and straight-to-bags delivery paths in
+`zone/nms_loot_offers.cpp` therefore never called `UpdateTasksOnLoot`, leaving every
+`Loot` activity (1,020 in the live `task_activities`) stuck — e.g. the four Remains
+objectives of The Sewers of Nihilia: The Crematory on shared task 28 — and also skipped
+`UpdateAchievementForLoot`. `CreditOfferLoot` now fires both exactly as the native corpse
+path does: Keep (inventory, partial stack), expired auto-Keep, Sell, Tribute, Bank, Vault,
+Craft, Destroy, and `ApplyItemToBags` for modes 2-4 and non-window fallbacks. Offers in
+modes 3-4 now carry `corpse_id`/`corpse_serial` so NPC-filtered Loot objectives can resolve
+the corpse at claim time; Pass credits the recipient's claim, not the passer, and skill-gain
+offers (corpse id 0) stay excluded. Compiled clean; relink/deployment still owed because
+the live zone processes hold `zone.exe`.

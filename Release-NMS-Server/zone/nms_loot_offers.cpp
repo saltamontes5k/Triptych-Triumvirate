@@ -4,6 +4,8 @@
 //   - no common/modules.h: the NMS loot-buff upgrade (DoUpgradeLoot) is unconditionally
 //     available in this tree, so ApplyLootBuffToRolled is not #ifdef'd
 //   - ExpireOffers delivers expired-but-claimable offers instead of deleting them
+//   - corpse-loot offers credit the same Loot task activities and loot achievements as
+//     Corpse::LootCorpseItem; the offer path is the only delivery route under LootSystem 1-5
 //   - Custom:LootSystem (v415) picks the distribution: 0 native corpse looting, 1 these
 //     offers, 2 roll-off, 3 random recipient per item, 4 one looter. Corpse emptying keys on
 //     the recipient count alone (the offer-capability gate was dropped 2026-11-12, a0a64bb04).
@@ -572,6 +574,36 @@ namespace {
 		}
 	}
 
+	// Resolve the corpse an offer was rolled from while it still exists in this zone. Offers
+	// outlive their corpse (expiry reclaim, zone-in restore), so nullptr is expected: Loot
+	// activities with an item filter still match, NPC-filtered ones need the corpse.
+	Corpse *OfferCorpse(const NmsLootOffer &offer)
+	{
+		if (!offer.corpse_id || !offer.corpse_serial || !zone) {
+			return nullptr;
+		}
+		Corpse *corpse = entity_list.GetCorpseByID(static_cast<uint16>(offer.corpse_id));
+		if (!corpse || corpse->GetNmsLootSerial() != offer.corpse_serial || corpse->IsPlayerCorpse()) {
+			return nullptr;
+		}
+		return corpse;
+	}
+
+	// A corpse-loot item reached its recipient without passing through Corpse::LootCorpseItem.
+	// Fire the same reward channels the native path does: Loot task activities (through
+	// UpdateTasksOnLoot, which also relays shared-task updates to world) and loot
+	// achievements. Skill-gain offers (fishing/forage/disarm) carry no corpse and are not loot.
+	void CreditOfferLoot(Client *c, Corpse *corpse, uint32 item_id, int count)
+	{
+		if (!c || !item_id || count <= 0 || (corpse && corpse->IsPlayerCorpse())) {
+			return;
+		}
+		if (RuleB(TaskSystem, EnableTaskSystem)) {
+			c->UpdateTasksOnLoot(corpse, static_cast<int>(item_id), count);
+		}
+		c->UpdateAchievementForLoot(item_id, static_cast<uint32>(count));
+	}
+
 	bool OfferStillClaimable(Client *c, const NmsLootOffer &offer)
 	{
 		if (!c || !offer.item_id) {
@@ -1125,7 +1157,7 @@ namespace {
 	// Puts up to qty charges of this loot item into the character's bags (cursor last, exactly
 	// like the Keep path) and reports what actually moved. A partial stack merge must be reported
 	// as Partial: the Keep path returns true there, which would duplicate the remainder if reused.
-	BagApply ApplyItemToBags(Client *c, const LootItem *item, int16 &qty)
+	BagApply ApplyItemToBags(Client *c, Corpse *corpse, const LootItem *item, int16 &qty)
 	{
 		if (!c || !item || !item->item_id || qty <= 0) {
 			return BagApply::None;
@@ -1159,6 +1191,7 @@ namespace {
 		ApplyRecastToLootInstance(c, inst);
 
 		const int16 before = qty;
+		const bool stackable = inst->IsStackable();
 		const bool cursor_ok = c->GetInv().CursorSize() < EQ::invbag::CURSOR_BAG_COUNT;
 		// The return value is the success signal: a non-stackable item keeps its charge count on
 		// the source instance, so charges alone cannot tell "placed" from "nothing moved".
@@ -1167,6 +1200,7 @@ namespace {
 		safe_delete(inst);
 
 		if (placed) {
+			CreditOfferLoot(c, corpse, item->item_id, stackable ? static_cast<int>(before) : 1);
 			DiscoverOfferItem(c, item->item_id);
 			qty = 0;
 			return BagApply::Full;
@@ -1174,6 +1208,7 @@ namespace {
 		if (left >= before) {
 			return BagApply::None; // bags and cursor full: nothing moved
 		}
+		CreditOfferLoot(c, corpse, item->item_id, stackable ? static_cast<int>(before - left) : 0);
 		DiscoverOfferItem(c, item->item_id);
 		qty = left;
 		return left > 0 ? BagApply::Partial : BagApply::Full;
@@ -1183,7 +1218,7 @@ namespace {
 	// item to a recipient whose client can render offers; an offer the player never decides
 	// expires into their bags (ExpireOffers), so nothing is stranded. Items whose identity
 	// cannot ride the offer row (attuned, ornamented, custom data) stay on the bags path.
-	bool OfferItemTo(Client *c, const LootItem *item, int16 qty, const std::string &source)
+	bool OfferItemTo(Client *c, Corpse *corpse, const LootItem *item, int16 qty, const std::string &source)
 	{
 		if (!c || !item || !item->item_id || qty <= 0) {
 			return false;
@@ -1204,6 +1239,8 @@ namespace {
 		offer.character_id = c->CharacterID();
 		offer.zone_id = zone->GetZoneID();
 		offer.instance_id = zone->GetInstanceID();
+		offer.corpse_id = corpse ? corpse->GetID() : 0;
+		offer.corpse_serial = corpse ? corpse->GetNmsLootSerial() : 0;
 		offer.item_id = item->item_id;
 		offer.icon = data->Icon;
 		offer.charges = qty;
@@ -1225,7 +1262,7 @@ namespace {
 	// Hands the item to the first candidate that can take it. A candidate whose client can
 	// render offers gets a window offer; everyone else gets it straight to bags. Returns the
 	// charges still undelivered (0 = fully delivered); delivered_to names the last recipient.
-	int16 DeliverItem(const std::vector<Client *> &candidates, const LootItem *item, const std::string &source, std::string &delivered_to)
+	int16 DeliverItem(const std::vector<Client *> &candidates, Corpse *corpse, const LootItem *item, const std::string &source, std::string &delivered_to)
 	{
 		int16 left = item->charges > 0 ? static_cast<int16>(item->charges) : 1;
 		for (auto *c : candidates) {
@@ -1235,12 +1272,12 @@ namespace {
 			if (!c) {
 				continue;
 			}
-			if (OfferItemTo(c, item, left, source)) {
+			if (OfferItemTo(c, corpse, item, left, source)) {
 				delivered_to = c->GetName();
 				left = 0;
 				continue;
 			}
-			if (ApplyItemToBags(c, item, left) == BagApply::None) {
+			if (ApplyItemToBags(c, corpse, item, left) == BagApply::None) {
 				continue;
 			}
 			delivered_to = c->GetName();
@@ -1355,7 +1392,7 @@ namespace {
 			}
 			for (auto *item : entry.second) {
 				std::string delivered_to;
-				const int16 left = DeliverItem(order, item, source, delivered_to);
+				const int16 left = DeliverItem(order, corpse, item, source, delivered_to);
 				if (left > 0) {
 					const auto *data = database.GetItem(item->item_id);
 					const std::string name = data ? data->Name : fmt::format("item {}", item->item_id);
@@ -1389,7 +1426,7 @@ namespace {
 			}
 
 			std::string delivered_to;
-			const int16 left = DeliverItem(order, item, source, delivered_to);
+			const int16 left = DeliverItem(order, corpse, item, source, delivered_to);
 			if (!delivered_to.empty()) {
 				BroadcastTo(policy, fmt::format("[NMS] {} went to {}.", name, delivered_to));
 			}
@@ -1428,7 +1465,7 @@ namespace {
 			const std::string name = data ? data->Name : fmt::format("item {}", item->item_id);
 
 			std::string delivered_to;
-			const int16 left = DeliverItem(order, item, source, delivered_to);
+			const int16 left = DeliverItem(order, corpse, item, source, delivered_to);
 			if (!delivered_to.empty()) {
 				BroadcastTo(order, fmt::format("[NMS] {} went to {}.", name, delivered_to));
 			}
@@ -1938,6 +1975,16 @@ bool NmsLootOfferApply(Client *c, const NmsLootOffer &offer, NmsLootAction actio
 	const auto *item = database.GetItem(offer.item_id);
 	const std::string item_name = offer.name.empty() && item ? item->Name : offer.name;
 	const int16 qty = offer.charges > 0 ? offer.charges : 1;
+	const int stack_credit = (item && item->Stackable) ? static_cast<int>(qty) : 1;
+
+	// Corpse-loot offers must fire the reward channels Corpse::LootCorpseItem fires. Skill-gain
+	// offers carry no corpse (corpse_id 0) and are not loot, so they are left out.
+	auto credit_offer_loot = [&](int granted) {
+		if (granted <= 0 || (!offer.corpse_id && !offer.corpse_serial)) {
+			return;
+		}
+		CreditOfferLoot(c, OfferCorpse(offer), offer.item_id, granted);
+	};
 
 	switch (action) {
 	case NmsLootAction::Keep: {
@@ -1951,6 +1998,7 @@ bool NmsLootOfferApply(Client *c, const NmsLootOffer &offer, NmsLootAction actio
 			return false;
 		}
 		ApplyRecastToLootInstance(c, inst);
+		const bool stackable = inst->IsStackable();
 		const int16 before = inst->GetCharges();
 		const bool cursor_ok = c->GetInv().CursorSize() < EQ::invbag::CURSOR_BAG_COUNT;
 		if (!c->AutoPutLootInInventory(*inst, false, cursor_ok)) {
@@ -1964,6 +2012,7 @@ bool NmsLootOfferApply(Client *c, const NmsLootOffer &offer, NmsLootAction actio
 						SendAllOffers(c, leftover.source);
 					}
 				}
+				credit_offer_loot(stackable ? static_cast<int>(before - left) : 0);
 				DiscoverOfferItem(c, offer.item_id);
 				c->Message(Chat::White, "[NMS] %s added to inventory.", item_name.c_str());
 				safe_delete(inst);
@@ -1973,6 +2022,7 @@ bool NmsLootOfferApply(Client *c, const NmsLootOffer &offer, NmsLootAction actio
 			safe_delete(inst);
 			return false;
 		}
+		credit_offer_loot(stackable ? static_cast<int>(before) : 1);
 		DiscoverOfferItem(c, offer.item_id);
 		c->Message(Chat::White, "[NMS] %s added to inventory.", item_name.c_str());
 		safe_delete(inst);
@@ -1989,6 +2039,7 @@ bool NmsLootOfferApply(Client *c, const NmsLootOffer &offer, NmsLootAction actio
 			return false;
 		}
 		c->AddMoneyToPP(copper, true);
+		credit_offer_loot(stack_credit);
 		c->Message(
 			Chat::White,
 			"[NMS] %s sold for %s.",
@@ -2009,6 +2060,7 @@ bool NmsLootOfferApply(Client *c, const NmsLootOffer &offer, NmsLootAction actio
 		}
 		const int32 favor = static_cast<int32>(favor64);
 		c->AddTributePoints(favor);
+		credit_offer_loot(stack_credit);
 		c->Message(Chat::White, "[NMS] %s tributed for %d favor points.", item_name.c_str(), favor);
 		return true;
 	}
@@ -2026,6 +2078,7 @@ bool NmsLootOfferApply(Client *c, const NmsLootOffer &offer, NmsLootAction actio
 			safe_delete(inst);
 			return false;
 		}
+		credit_offer_loot(stack_credit);
 		DiscoverOfferItem(c, offer.item_id);
 		c->Message(Chat::White, "[NMS] %s added to your bank.", item_name.c_str());
 		safe_delete(inst);
@@ -2047,6 +2100,7 @@ bool NmsLootOfferApply(Client *c, const NmsLootOffer &offer, NmsLootAction actio
 			safe_delete(inst);
 			return false;
 		}
+		credit_offer_loot(stack_credit);
 		DiscoverOfferItem(c, offer.item_id);
 		c->Message(Chat::White, "[NMS] %s added to your vault.", item_name.c_str());
 		safe_delete(inst);
@@ -2067,12 +2121,14 @@ bool NmsLootOfferApply(Client *c, const NmsLootOffer &offer, NmsLootAction actio
 			safe_delete(inst);
 			return false;
 		}
+		credit_offer_loot(stack_credit);
 		DiscoverOfferItem(c, offer.item_id);
 		c->Message(Chat::White, "[NMS] %s stored in your craft hoard.", item_name.c_str());
 		safe_delete(inst);
 		return true;
 	}
 	case NmsLootAction::Destroy:
+		credit_offer_loot(stack_credit);
 		c->Message(Chat::White, "[NMS] Item destroyed.");
 		return true;
 	case NmsLootAction::Pass: {
