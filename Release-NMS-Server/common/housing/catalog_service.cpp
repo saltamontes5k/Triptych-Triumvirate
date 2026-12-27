@@ -101,7 +101,15 @@ void LiveHouseView(Database& db,Bundle& b,bool lock=true){
  for(auto r=rows.begin();r.operator!=(rows.end());++r){
   auto id=Number(r[0]);if(!id||id>=UINT32_MAX||!managed.insert(uint32_t(id)).second)throw Failure{Error::Conflict};
   auto node=std::find_if(b.nodes.begin(),b.nodes.end(),[&](const auto& n){return n.native_id.value==id;});
-  if(node==b.nodes.end()||node->definition_id!=Number(r[2])||!definitions.count(node->definition_id)||!Number(r[1])||Number(r[7])!=Number(r[1])||!Number(r[8])||r[9]||Number(r[6])!=b.revision)throw Failure{Error::Conflict};
+  if(node==b.nodes.end()){
+   // Destructively abandoned personal estates retire house/crate native nodes
+   // (active=0) but leave their tagged interior rows for history. Skip those
+   // archived interiors instead of rejecting the whole catalog view.
+   auto archived=Query(db,"SELECT 1 FROM housing_native_estates WHERE native_id="+std::to_string(id)+" AND catalog_key="+Quote(db,b.key)+" AND active=0"+(lock?" FOR UPDATE":""));
+   if(archived.RowCount()==1){hidden.insert(uint32_t(id));continue;}
+   throw Failure{Error::Conflict};
+  }
+  if(node->definition_id!=Number(r[2])||!definitions.count(node->definition_id)||!Number(r[1])||Number(r[7])!=Number(r[1])||!Number(r[8])||r[9]||Number(r[6])!=b.revision)throw Failure{Error::Conflict};
   const auto& definition=*definitions.at(node->definition_id);
   auto parent=std::find_if(b.nodes.begin(),b.nodes.end(),[&](const auto& n){return n.key==node->parent_key;});
   if(parent==b.nodes.end()||!definitions.count(parent->definition_id)||(definition.type!=2&&definition.type!=3)||definition.zone_id!=Number(r[3])||!Number(r[4])||Number(r[4])>32000||Number(r[25])!=Number(r[3])||Number(r[26])!=Number(r[5])||Number(r[27])!=1)throw Failure{Error::InvalidRoute};
