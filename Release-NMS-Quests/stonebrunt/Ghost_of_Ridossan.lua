@@ -1,6 +1,6 @@
-function event_spawn()
+function event_spawn(e)
 	eq.set_timer("depop",5 * 60 * 1000); -- 5 Minutes
-    e.self:Say("Thank you, ".. e.other:GetName() .. ". I am not long for this world. Before I leave, I would like to reward the one who helped me have my revenge. Please, hand me the token of my God, of Cazic-Thule, and I shall pass you the spear I once used. You've earned it."); -- Adlib
+    e.self:Say("Thank you. I am not long for this world. Before I leave, I would like to reward the one who helped me have my revenge. Please, hand me the token of my God, of Cazic-Thule, and I shall pass you the spear I once used. You've earned it."); -- Adlib
 end
 
 function event_trade(e)

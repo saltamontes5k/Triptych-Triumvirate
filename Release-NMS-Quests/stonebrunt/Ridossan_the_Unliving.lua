@@ -1,4 +1,4 @@
-function event_spawn()
+function event_spawn(e)
     e.self:SetRunning(true);
     e.self:Shout("I shall have my revenge!!");
     eq.move_to(-615,1210,1028,39.5)
