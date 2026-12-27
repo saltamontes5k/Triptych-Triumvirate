@@ -140,7 +140,7 @@ sub EVENT_TASK_STAGE_COMPLETE
 			}
 		}
 	}
-	elsif($task_id = 500153)
+	elsif($task_id == 500153) # was "=": always true, so every later task fell in here (FORK_FIXES.md F112)
 	{
 		if($activity_id == 0)
 		{
@@ -171,7 +171,7 @@ sub EVENT_TASK_STAGE_COMPLETE
 			my $captain = $entity_list->GetMobByNpcTypeID(365144);
 			if($captain)
 			{
-				$danika->Say("Excellent soldier, your bravery is to be rewarded.");
+				$captain->Say("Excellent soldier, your bravery is to be rewarded.");
 			}
 
 			if(defined($qglobals{starshatter_points}))
@@ -207,10 +207,15 @@ sub EVENT_TASK_STAGE_COMPLETE
 
 		if($activity_id == 1)
 		{
+			# Izzik's three tasks are dailies: he checks these flags before offering them again
+			if($task_id == 500154) { quest::setglobal("corathus_scrap_daily", 1, 5, "H20"); }
+			elsif($task_id == 500155) { quest::setglobal("corathus_bolt_daily", 1, 5, "H20"); }
+			else { quest::setglobal("corathus_gizmo_daily", 1, 5, "H20"); }
+
 			my $izzik = $entity_list->GetMobByNpcTypeID(365146);
 			if($izzik)
 			{
-				$danika->Say("Perfect! I might need more materials later so be sure to check in.");
+				$izzik->Say("Perfect! I might need more materials later so be sure to check in.");
 			}
 
 			if(defined($qglobals{starshatter_points}))
