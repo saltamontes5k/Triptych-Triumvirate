@@ -29,7 +29,11 @@ function M.say(e)
     local event = at.event == "adrianna" and "roley" or at.event
     if e.message:lower() ~= "hail" or not dz or dz:GetUUID() ~= at.uuid
         or not dz:HasLockout("Demi-Plane: " .. event) then return true end
-    local item = weapons[at.event][client:GetClass()]
+    -- the weapon for the primary class when this spirit has one, otherwise for
+    -- the first of the character's other classes it has one for (fork fix F125)
+    local by_class = weapons[at.event]
+    local class_id = require("multiclass").pick_key(client, by_class)
+    local item = class_id and by_class[class_id]
     if item and client:CountItem(item) == 0 then
         local receipt = "dodh_demi:spirit:" .. at.event .. ":" .. at.uuid
         if client:GetBucket(receipt) ~= "1" then

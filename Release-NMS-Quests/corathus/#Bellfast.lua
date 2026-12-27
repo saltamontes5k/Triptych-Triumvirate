@@ -45,7 +45,9 @@ local REWARD_NAMES = {
 };
 
 -- Research classes take the spell-research variant of Parts for Bellfast.
-local RESEARCH_CLASSES = { [12] = true, [13] = true, [14] = true, [15] = true }; -- ENC MAG NEC WIZ
+-- The four research classes. Was { 12, 13, 14, 15 }, which left out the
+-- Necromancer (11) and took in the Beastlord (15) (fork fix F125).
+local RESEARCH_CLASSES = { Class.NECROMANCER, Class.WIZARD, Class.MAGICIAN, Class.ENCHANTER };
 
 local PAGE_ONE = 33306; -- granted on research-task accept
 
@@ -189,7 +191,8 @@ function event_say(e)
 		return;
 	end
 	local c = e.other;
-	local part_task = RESEARCH_CLASSES[c:GetClass()] and TASK_PARTS_RESEARCH or TASK_PARTS;
+	-- any of the character's classes counts (multiclass, fork fix F125)
+	local part_task = require("multiclass").pick_id(c, RESEARCH_CLASSES) and TASK_PARTS_RESEARCH or TASK_PARTS;
 
 	if not c:IsTaskActive(part_task) and not c:IsTaskCompleted(part_task) then
 		c:AssignTask(part_task, e.self:GetID());
