@@ -35,6 +35,13 @@
 #include "epic_request_v611.inc"
 #include "merc_repair_v612.inc"
 #include "blessing_doug_models_v613.inc"
+#include "fork_tss_item_scripts_v614.inc"
+#include "fork_mansion_door_v615.inc"
+#include "fork_perl_npc_qglobals_v616.inc"
+#include "fork_utenka_trial_v617.inc"
+#include "fork_drakkin_heritage_tasks_v618.inc"
+#include "fork_loping_vrald_task_v619.inc"
+#include "fork_crystallos_raid_chests_v620.inc"
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
 // Release-NMS-Quests/bazaar/Epic_Creature.pl.
@@ -76347,6 +76354,122 @@ ManifestEntry{
 		.condition = "not_empty",
 		.match = "",
 		.sql = kBlessingDougModelsV613,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v614 (2026-12-26) -- TSS item scripts shadowed by a missing scriptfileid target (fork F133).
+	// Seven items carried a scriptfileid whose script_<id> file does not exist, so
+	// the item-id scripts written for them never loaded (Guardian Expediator Marks
+	// I-IV, Ashen Incubator, Mark of Vergalid, Bloodwolf Spirit Pouch). Clear
+	// scriptfileid only on the release pairs while charmfile is empty. Shared
+	// memory: regenerate the item cache after this migration.
+	// Twin: utils/sql/20261226_fork_tss_item_scripts_v614.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 614,
+		.description = "20261226_fork_tss_item_scripts_v614",
+		.check = "SELECT i.id FROM items i WHERE (i.charmfile IS NULL OR i.charmfile = '') AND ((i.id IN (37950,37951,37952,37953) AND i.scriptfileid = 6782) OR (i.id = 87185 AND i.scriptfileid = 14939) OR (i.id = 87292 AND i.scriptfileid = 32767) OR (i.id = 88283 AND i.scriptfileid = 23544)) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kForkTssItemScriptsV614,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v615 (2026-12-26) -- Majestic Mansion door id (fork F26).
+	// Move doors 152422 (mechanotus v0 OBJ_MANSION_DOOR) from doorid 300, which
+	// truncates to 44 and collides with OBJ_HANDLE_B, to the unused id 120.
+	// Skips if another door already uses 120 in mechanotus v0/v100.
+	// Twin: utils/sql/20261226_fork_mansion_door_v615.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 615,
+		.description = "20261226_fork_mansion_door_v615",
+		.check = "SELECT 1 FROM doors WHERE id = 152422 AND zone = 'mechanotus' AND version = 0 AND name = 'OBJ_MANSION_DOOR' AND doorid = 300 LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kForkMansionDoorV615,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v616 (2026-12-26) -- Quest globals for Perl NPCs that read %qglobals (fork F123).
+	// Switch npc_types.qglobal on for the 33 Perl-scripted NPCs whose %qglobals
+	// checks read "not set" while the flag was 0 (incl. 394227 and 416062).
+	// Twin: utils/sql/20261226_fork_perl_npc_qglobals_v616.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 616,
+		.description = "20261226_fork_perl_npc_qglobals_v616",
+		.check = "SELECT 1 FROM npc_types WHERE qglobal = 0 AND id IN (21043,85153,216048,277082,279039,279256,294615,294637,294638,294639,294640,392025,392087,393030,393041,394227,401052,408022,408027,408152,408158,409139,413060,414089,416062,448171,705005,999213,2000431,1120001400,1500200076,1500200077,1500200078) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kForkPerlNpcQglobalsV616,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v617 (2026-12-26) -- Utenka trial task 600272 opens (fork F23 follow-up).
+	// Open step 0 and move both activities to zone 394 when task 600272 still
+	// has the preserved two-step shape (10 training dummies; hail 394015).
+	// Twin: utils/sql/20261226_fork_utenka_trial_v617.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 617,
+		.description = "20261226_fork_utenka_trial_v617",
+		.check = "SELECT 1 FROM task_activities WHERE taskid = 600272 AND ((activityid = 0 AND (req_activity_id = 0 OR zones = '55')) OR (activityid = 1 AND zones = '55')) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kForkUtenkaTrialV617,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v618 (2026-12-26) -- Drakkin heritage trophy tasks 600260-600271 open (fork F122/F125).
+	// Clear the self-requirement on activity 0 and set the real zones (404
+	// Vergalid Mines, 401 Valdeholm, 394 Crescent Reach) for each guarded pair.
+	// Twin: utils/sql/20261226_fork_drakkin_heritage_tasks_v618.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 618,
+		.description = "20261226_fork_drakkin_heritage_tasks_v618",
+		.check = "SELECT 1 FROM task_activities WHERE taskid BETWEEN 600260 AND 600271 AND ((activityid = 0 AND req_activity_id = 0) OR zones IN ('425','421','55')) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kForkDrakkinHeritageTasksV618,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v619 (2026-12-26) -- Vrald's Lost Brother (task 302000) ends on its hand-in (fork F115).
+	// Rewrite activity 19 as the delivery to Vrald 443155 and delete activity 20
+	// so the task fits the 20-activity loader and pays on the hand-in.
+	// Twin: utils/sql/20261226_fork_loping_vrald_task_v619.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 619,
+		.description = "20261226_fork_loping_vrald_task_v619",
+		.check = "SELECT 1 FROM task_activities WHERE taskid = 302000 AND (activityid >= 20 OR (activityid = 19 AND activitytype = 3)) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kForkLopingVraldTaskV619,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v620 (2026-12-26) -- Crystallos raid chest loot (fork F146).
+	// Give the ten Crystallos raid chests their own loot tables (1710002000-
+	// 1710002009) and official items, adding Prismatic Faycite 37445 at 50%.
+	// Twin: utils/sql/20261226_fork_crystallos_raid_chests_v620.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 620,
+		.description = "20261226_fork_crystallos_raid_chests_v620",
+		.check = "SELECT 1 FROM npc_types WHERE id BETWEEN 446260 AND 446269 AND name LIKE 'Treasure%' AND loottable_id = 1520007901 + id - 446260 LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kForkCrystallosRaidChestsV620,
 		.content_schema_update = false,
 	},
 };

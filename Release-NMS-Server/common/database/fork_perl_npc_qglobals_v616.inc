@@ -1,0 +1,34 @@
+// Generated 2026-12-26 from utils/sql/20261226_fork_perl_npc_qglobals_v616.sql (keep in sync).
+inline const std::string kForkPerlNpcQglobalsV616 = R"RF616(-- v616 (2026-12-26) -- Quest globals for Perl NPCs that read them (fork F123).
+--
+-- Ported from Russianranger/Triptych-Triumvirate fork fix F123 (fork commit
+-- c1556bbb4; guards hardened in 28666f04a). The server exports %qglobals to a
+-- Perl NPC script only when npc_types.qglobal is 1; the 33 NPCs below run
+-- Perl scripts that test quest globals but had the flag off, so every check
+-- read "not set". Switch qglobal on for those still off. Safe to re-run.
+
+UPDATE `npc_types`
+   SET `qglobal` = 1
+ WHERE `qglobal` = 0
+   AND `id` IN (
+   21043, 85153, 216048, 277082, 279039, 279256, 294615, 294637,
+   294638, 294639, 294640, 392025, 392087, 393030, 393041, 394227,
+   401052, 408022, 408027, 408152, 408158, 409139, 413060, 414089,
+   416062, 448171, 705005, 999213, 2000431, 1120001400, 1500200076, 1500200077,
+   1500200078
+   );
+
+-- VERIFY (read-only): include absent targets.
+SELECT 'F123 missing NPC or flag off' AS `check`, e.id, i.name
+  FROM (SELECT 21043 AS id UNION ALL SELECT 85153 UNION ALL SELECT 216048 UNION ALL SELECT 277082
+        UNION ALL SELECT 279039 UNION ALL SELECT 279256 UNION ALL SELECT 294615 UNION ALL SELECT 294637
+        UNION ALL SELECT 294638 UNION ALL SELECT 294639 UNION ALL SELECT 294640 UNION ALL SELECT 392025
+        UNION ALL SELECT 392087 UNION ALL SELECT 393030 UNION ALL SELECT 393041 UNION ALL SELECT 394227
+        UNION ALL SELECT 401052 UNION ALL SELECT 408022 UNION ALL SELECT 408027 UNION ALL SELECT 408152
+        UNION ALL SELECT 408158 UNION ALL SELECT 409139 UNION ALL SELECT 413060 UNION ALL SELECT 414089
+        UNION ALL SELECT 416062 UNION ALL SELECT 448171 UNION ALL SELECT 705005 UNION ALL SELECT 999213
+        UNION ALL SELECT 2000431 UNION ALL SELECT 1120001400 UNION ALL SELECT 1500200076 UNION ALL SELECT 1500200077
+        UNION ALL SELECT 1500200078) e
+  LEFT JOIN npc_types i ON i.id=e.id
+ WHERE i.id IS NULL OR i.qglobal <> 1;
+)RF616";
