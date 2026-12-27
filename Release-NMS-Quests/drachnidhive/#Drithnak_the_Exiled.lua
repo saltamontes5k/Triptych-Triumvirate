@@ -2,7 +2,7 @@ function event_combat(e)
 if e.joined then
 eq.set_timer("eggs", eq.ChooseRandom(45,65) * 1000);
 eq.set_timer("OOBcheck", 6 * 1000);
-eq.set_timer("agro", 6 * 1000);
+eq.set_timer("aggro", 6 * 1000);
 else
 eq.stop_timer("eggs");
 eq.stop_timer("OOBcheck");
