@@ -1236,7 +1236,7 @@ RULE_BOOL(Custom, 	UseDynamicAATimers, 					true, "Enable using dynamic AA timer
 RULE_BOOL(Custom, 	DedupeAALines, 							true, "Collapse duplicate AA lines that share a name, showing and granting only the strongest line per name.")
 RULE_INT(Custom, 	MaxPlayerClasses, 						3,		"Highest number of classes a character may hold. Read by #multiclass, Client::AddExtraClass, NMS_multiclass_utils.pl and the class trainers; #multiclass forceadd can exceed it.")
 // Class tab (OP_HeroRequest) economy. Staff skip both this fee and the class cap.
-RULE_INT(Custom, 	HeroClassChangeCost, 					40000,	"Platinum charged to a player for one class add or remove through the client Class tab (OP_HeroRequest 0x1401). Default 40000 = the platinum equivalent of Big Bird's 10 Triune of Fate (1 ToF = 4000 plat). Staff (GM flag or GMAdmin+) are exempt from the fee and from MaxPlayerClasses. 0 = free. Quest/guildmaster/Big Bird paths are unaffected.")
+RULE_INT(Custom, 	HeroClassChangeCost, 					0,	"Platinum charged to a player for one class add or remove through the client Class tab (OP_HeroRequest 0x1401). Default 0 = free, matching the guildmasters and Big Bird's free class changes. Staff (GM flag or GMAdmin+) are exempt from the fee and from MaxPlayerClasses. Quest/guildmaster/Big Bird paths are unaffected.")
 
 // Fellowships (native RoF2; see docs/rof2-fellowship.md)
 RULE_BOOL(Custom, 	Fellowships, 						false, 	"Enable the RoF2 fellowship system: membership, roster window, /fsay chat, campsites and vitality.")

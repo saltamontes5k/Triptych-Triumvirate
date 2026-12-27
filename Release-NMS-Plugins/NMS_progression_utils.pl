@@ -1349,11 +1349,22 @@ sub MemoryHail {
 
     if ($written) {
         my $who = $client->GetCleanName();
-        my $display = $MEMORY_CAPSTONES{lc($flag_name)} || $flag_name;
+        # Fabled kills use the fabled_* subflags, which are deliberately not in
+        # %MEMORY_CAPSTONES (they are not first-guild capstones). Give the bird a
+        # proper name for them instead of echoing the raw flag.
+        my %fabled_display = (
+            'fabled_nagafen'    => 'Lord Nagafen',
+            'fabled_vox'        => 'Lady Vox',
+            'fabled_trakanon'   => 'Trakanon',
+            'fabled_gorenaire'  => 'Gorenaire',
+            'fabled_severilous' => 'Severilous',
+            'fabled_talendor'   => 'Talendor',
+        );
+        my $display = $MEMORY_CAPSTONES{lc($flag_name)} || $fabled_display{lc($flag_name)} || $flag_name;
         if ($already_known) {
-            quest::say("A little bird already carries the memory of $display for you, $who.");
+            quest::say("A little bird already carries the rumor of $display for you, $who.");
         } else {
-            quest::say("A little bird has tucked the memory of $display beneath its wing, $who. It is yours to keep.");
+            quest::say("A little bird has tucked the rumor of $display beneath its wing, $who. It is yours to keep.");
         }
     }
 

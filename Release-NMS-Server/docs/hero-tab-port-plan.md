@@ -124,17 +124,18 @@ P1 and P2 can land without the dll; P3 is the first phase that needs a client bu
 | Tab repaint storms (`OP_ServerAuthStats` fires on every HP/mana tick) | Port NMS's dirty-check memo (mask/level/selection/list pointer) rather than redrawing per packet. |
 | Quest door drift: tab adds, guildmasters remove, plugin rules disagree | P4 makes `plugin::HeroRequest` the single entry; the tab only sends and displays. |
 
-## 5.1 Class-tab economy and staff cap (2026-11-29)
+## 5.1 Class-tab economy and staff cap (updated 2026-12-27)
 
 | Rule | Default | Effect |
 |---|---|---|
-| `Custom:HeroClassChangeCost` | `10000` (platinum) | Charged per add or remove through `OP_HeroRequest`. 0 = free. |
+| `Custom:HeroClassChangeCost` | `0` (platinum) | Charged per add or remove through `OP_HeroRequest` when set above 0. Default 0 = free. |
 
+- **Class changes are free** from the Class tab, the Bazaar guildmasters and Big Bird. Big Bird no longer charges Triune of Fate to remove a class; his AA resets and level changes keep their prices.
 - **Staff are exempt** from the fee and from `Custom:MaxPlayerClasses` (`GetGM()` or `Admin()` >= `AccountStatus::GMAdmin`).
-- The fee is charged *before* the change and **refunded** if the change fails, so a refused request never costs anything.
+- When the rule is set above 0, the fee is charged *before* the change and **refunded** if the change fails, so a refused request never costs anything.
 - Preconditions are checked before money moves: already-held on add, not-held and last-class on remove, cap for players.
 - `OP_HeroRequest` op 3 (class_id unused) ends the shroud from the same page (`Hero_RemoveShroudButton`, 120×22 under the shroud detail pane); the server refuses when not shrouded or in combat and otherwise calls `Client::RemoveShroud()`, which restores the legacy snapshot or the native spirit form and reloads the client.
-- The player's own paths stay untouched: guildmasters, class trainers, Big Bird (10 Triune for removal, 500 plat/level for level changes) and quest script calls to `AddExtraClass` do not go through the tab handler.
+- Every successful class add — Class tab, guildmaster, `#hero`/`#multiclass`, or a quest script — runs `Client::AddExtraClass`, which credits tutorial task 3's optional "Gain additional Classes" activity (3, 2) once. The Class tab no longer leaves new players stuck at 0/2 for selecting classes there.
 - To tune without a rebuild, add a `rule_values` row for `Custom:HeroClassChangeCost`; until then the compiled default applies.
 
 ## 6. Open questions

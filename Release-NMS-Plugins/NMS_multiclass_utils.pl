@@ -319,7 +319,9 @@ sub AddClass {
     my $client = shift || plugin::val('$client');
 
     if ($class_id && $class_id > 0 && $class_id < 17 && GetClassesCount($client) < GetMaxClasses()) {
-        $client->AddExtraClass($class_id);
+        if (!$client->AddExtraClass($class_id)) {
+            return;
+        }
         quest::ding();
 
         my $name = $client->GetCleanName();
@@ -328,10 +330,6 @@ sub AddClass {
 
         $client->Message(15, "You have permanently gained access to the $class_name class, and are now a $full_class_name.");
         CommonCharacterUpdate();
-
-        if ($client->IsTaskActivityActive(3, 2)) {
-            $client->UpdateTaskActivity(3, 2, 1);
-        }
 
         if (GetClassesCount() >= GetMaxClasses() && CheckUniqueClass($client->GetClassesBitmask())) {
             my $class_bits          = $client->GetClassesBitmask();

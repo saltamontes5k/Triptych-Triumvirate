@@ -15336,6 +15336,13 @@ bool Client::AddExtraClass(int class_id, bool ignore_limit) {
 		// NMS: owned classes changed, so republish the client list. Reached only on
 		// the success path; both failure returns above bypass it.
 		UpdateWho();
+
+		// Tutorial task 3 ("The journey of a thousand miles...") optional step:
+		// every successful class add counts, whichever path selected it (Class tab,
+		// guildmaster, #hero, Big Bird's randomization).
+		if (IsTaskActivityActive(3, 2)) {
+			UpdateTaskActivity(3, 2, 1);
+		}
 		return true;
 	}
 	return false;
@@ -15360,6 +15367,10 @@ bool Client::RemoveExtraClass(int class_id) {
 
     // Calculate new class bitmask after removal
     auto new_classes = m_pp.classes & ~GetPlayerClassBit(class_id);
+    if (new_classes == 0) {
+        LogDebug("Attempted to remove the last class from player [{}]", GetCleanName());
+        return false;
+    }
 
     // Lambda to check if a spell is usable by any of the given classes
     auto is_spell_usable_by_classes = [this, new_classes](int spell_id) {

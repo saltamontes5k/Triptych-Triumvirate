@@ -42,6 +42,7 @@
 #include "fork_drakkin_heritage_tasks_v618.inc"
 #include "fork_loping_vrald_task_v619.inc"
 #include "fork_crystallos_raid_chests_v620.inc"
+#include "tutorial_class_tab_v621.inc"
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
 // Release-NMS-Quests/bazaar/Epic_Creature.pl.
@@ -76470,6 +76471,23 @@ ManifestEntry{
 		.condition = "not_empty",
 		.match = "",
 		.sql = kForkCrystallosRaidChestsV620,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v621 (2026-12-27) -- Tutorial names, Class-tab class step and rumors.
+	// Task 3 names A Little Bird and A Shimmering Writ and points new players at
+	// the Inventory Class tab instead of guildmasters; task 4 uses rumors for
+	// Lord Nagafen / Lady Vox; Custom:HeroClassChangeCost becomes 0 (free).
+	// Twin: utils/sql/20261227_tutorial_class_tab_v621.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 621,
+		.description = "20261227_tutorial_class_tab_v621",
+		.check = "SELECT 1 FROM tasks WHERE id = 3 AND (description LIKE '%First Ripple%' OR description LIKE '%A Fading Memory%' OR description LIKE '%Guildmasters%') UNION ALL SELECT 1 FROM task_activities WHERE taskid = 3 AND (target_name = 'A Fading Memory' OR item_list = 'Faded Writ' OR description_override LIKE '%speaking to Guildmasters%') UNION ALL SELECT 1 FROM tasks WHERE id = 4 AND (description LIKE '%memories you need%' OR description LIKE '%remembers your victory%' OR description LIKE '%memorable place%') UNION ALL SELECT 1 FROM task_activities WHERE taskid = 4 AND activityid IN (5,6) AND description_override LIKE '%memory%' UNION ALL SELECT 1 FROM rule_values WHERE ruleset_id = 1 AND rule_name = 'Custom:HeroClassChangeCost' AND rule_value <> '0' LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kTutorialClassTabV621,
 		.content_schema_update = false,
 	},
 };

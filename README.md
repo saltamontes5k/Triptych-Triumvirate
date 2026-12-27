@@ -16,7 +16,7 @@ LAN-oriented community server. Everything in this repo is tuned for play on a lo
 ### This update's changes (11/30)
 - more stability fixes esp regarding shroud and evolve code
 - arcade games don't look great but they work, added a slot machine game to the bazaar, plan to add more slot machines/arcade masters with zone specific pot
-- added handy class tab, handles both multiclass (for a price, same as what it costs at a big bird but in plat) and unshrouding
+- added handy class tab, handles both multiclass (free, same as a big bird) and unshrouding
 - various progression fixes up to DoN, mostly regarding GoD
 - various quest fixes, blessing of gods rk 2 should be attainable for agnostics now, rk3-10 should be buyable for everyone (for now)
 - Moved Xeb to his void matching the NMS client loading art/monologue

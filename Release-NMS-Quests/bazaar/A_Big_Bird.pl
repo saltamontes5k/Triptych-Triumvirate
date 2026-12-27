@@ -8,7 +8,6 @@ sub EVENT_SAY {
         return;
     }
 
-    my $remove_class_cost = 10;
     my $reset_aa_cost = 5;
 
     if ($text=~/hail/i) {
@@ -16,11 +15,6 @@ sub EVENT_SAY {
             plugin::NPCTell("Ah. A new arrival. I would offer encouragement, but the wilderness will strip that off you in your first ten minutes. If you would rather leave your fate to chance - and chance is cruel - I offer the [pull of the sky].");
         } else {
             plugin::NPCTell("You again. More classes than sense, which is at least a start. I can [reshape your flight], if you have given up on doing it yourself.");
-        }
-
-        my $free_class_remove = ($client->GetBucket("free_remove_class_used") || 0);
-        if (!$free_class_remove) {
-            plugin::YellowText("You have a free class removal available. You will be given the option to use it by proceeding with the menu.");
         }
 
         my $free_aa_reset_used = ($client->GetBucket("free_aa_reset_used") || 0);
@@ -108,7 +102,7 @@ sub EVENT_SAY {
             my $classes_string = GetClassLinkString();
 
             plugin::NPCTell(
-                "Yes, I am a big bird. No, I will not explain it. I remove classes, reset abilities, and adjust levels - the only honest work in this bazaar, since everything here is just a way to die slightly differently.\n\n"
+                "Yes, I am a big bird. No, I will not explain it. I remove classes for free, reset abilities, and adjust levels - the only honest work in this bazaar, since everything here is just a way to die slightly differently.\n\n"
             . "Pick a class to abandon: $classes_string.\n\n"
             . "Or perhaps you would prefer me to ["
             . quest::saylink("reset_aa", 1, "restore and reallocate your alternate advancement abilities")
@@ -243,41 +237,25 @@ sub EVENT_SAY {
     if ($text =~ /^del_class_(\d+)$/i) {
         my $class_id = $1;
 
-        my $free_class_remove = ($client->GetBucket("free_remove_class_used") || 0);
-        if (!$free_class_remove) {
-            plugin::YellowText("You have a free class removal available. Would you like to [".quest::saylink("free_$class_id", 1, "use it")."]? This will bypass the cost.");
+        if (!plugin::HasClass($client, $class_id)) {
+            return;
         }
-
-        if (plugin::HasClass($client, $class_id)) {
-            if (plugin::GetTriuneOfFate($client) >= $remove_class_cost) {
-                 plugin::YellowText("It will cost $remove_class_cost Triune of Fate in order to remove a class. Would you like to [".quest::saylink("proceed_$class_id", 1, "Proceed")."]?");
-
-            } else {
-                 plugin::YellowText("It costs $remove_class_cost Triune of Fate in order to remove a class. You can obtain
-                                    Triune of Fate through contributions to the server or purchase from other players in the Bazaar.");
-            }
+        if (plugin::GetClassesCount($client) <= 1) {
+            plugin::NPCTell("You cannot abandon your last class. There would be nothing left of you.");
+            return;
         }
+        plugin::YellowText("Removing a class is free. Would you like to [".quest::saylink("proceed_$class_id", 1, "Proceed")."]?");
     }
 
     if ($text =~ /^proceed_(\d+)$/i) {
         #return;
         my $class_id = $1;
 
-        # No cooldown on class removal (2026-11-28); the Triune of Fate cost stays
-        if (plugin::HasClass($client, $class_id)) {
-            if (plugin::SpendTriuneOfFate($client, $remove_class_cost)) {
-                plugin::RemoveClass($class_id, $client);
-            }
-        }
-    }
-
-    if ($text =~ /^free_(\d+)$/i) {
-        #return;
-        my $class_id = $1;
-        my $free_class_remove = ($client->GetBucket("free_remove_class_used") || 0);
-        if (!$free_class_remove && plugin::HasClass($client, $class_id)) {
+        # No cooldown and no charge on class removal; the Class tab is free too.
+        if (plugin::GetClassesCount($client) <= 1) {
+            plugin::NPCTell("You cannot abandon your last class. There would be nothing left of you.");
+        } elsif (plugin::HasClass($client, $class_id)) {
             plugin::RemoveClass($class_id, $client);
-            $client->SetBucket("free_remove_class_used", 1);
         }
     }
 

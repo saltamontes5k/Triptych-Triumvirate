@@ -18903,7 +18903,8 @@ void Client::Handle_OP_HeroRequest(const EQApplicationPacket *app)
 	}
 
 	// Staff bypass both the class cap and the fee; players pay Custom:HeroClassChangeCost
-	// (platinum) per change. Read from rule_values when a row exists, else the compiled default.
+	// (platinum) per change unless the rule is 0 (the default: class changes are free, like
+	// Big Bird's). Read from rule_values when a row exists, else the compiled default.
 	const bool staff = GetGM() || Admin() >= AccountStatus::GMAdmin;
 
 	const uint32_t classes_bits = GetClassesBits();
