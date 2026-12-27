@@ -256,10 +256,19 @@ namespace {
 		c->Message(Chat::White, "%s", line.c_str());
 	}
 
-	bool IsVaultClicky(const EQ::ItemData *item)
+	// Click / Click2 / EquipClick are the peaceful tabs' set. ItemEffectExpendable
+	// (clicktype 3) is a real item click, but its charges are spent when used and the
+	// vault never spends charges: auto-applying an expendable on every zone-in
+	// (potions, the Greater Soul Gem, a summoned orb) would make it infinite. The
+	// BattleClicky page admits expendable clickies explicitly (allow_expendable = true)
+	// because it only fires a hostile click at a live engage target.
+	bool IsVaultClicky(const EQ::ItemData *item, bool allow_expendable = false)
 	{
 		if (!item || !IsValidSpell(item->Click.Effect)) {
 			return false;
+		}
+		if (item->Click.Type == EQ::item::ItemEffectExpendable) {
+			return allow_expendable;
 		}
 		return item->Click.Type == EQ::item::ItemEffectClick
 			|| item->Click.Type == EQ::item::ItemEffectClick2
@@ -272,9 +281,9 @@ namespace {
 	// rule is the switch: when it is false, an item whose Classes mask is not 65535 (all
 	// classes) needs at least one of the character's owned classes (the multiclass
 	// bitmask), not just the base class. Every vault clickable type is gated.
-	bool IsVaultClickyClassBlocked(Client *c, const EQ::ItemData *item)
+	bool IsVaultClickyClassBlocked(Client *c, const EQ::ItemData *item, bool allow_expendable = false)
 	{
-		if (!c || !item || RuleB(Custom, AllowAllClassesClickItems) || !IsVaultClicky(item)) {
+		if (!c || !item || RuleB(Custom, AllowAllClassesClickItems) || !IsVaultClicky(item, allow_expendable)) {
 			return false;
 		}
 		if (item->Classes == Class::ALL_CLASSES_BITMASK) {
@@ -348,9 +357,9 @@ namespace {
 	//     behaviour and stays allowed. The separate vault class lock above
 	//     (IsVaultClickyClassBlocked, active while Custom:AllowAllClassesClickItems is false)
 	//     applies on top of these gates to all three click types.
-	bool CanUseVaultClicky(Client *c, const EQ::ItemData *item)
+	bool CanUseVaultClicky(Client *c, const EQ::ItemData *item, bool allow_expendable = false)
 	{
-		if (!c || !IsVaultClicky(item)) {
+		if (!c || !IsVaultClicky(item, allow_expendable)) {
 			return false;
 		}
 		if (item->Click.Level2 > 0 && c->GetLevel() < item->Click.Level2) {
@@ -360,7 +369,7 @@ namespace {
 			&& !item->IsEquipable(c->GetBaseRace(), static_cast<uint16>(c->GetClassesBits()))) {
 			return false;
 		}
-		if (IsVaultClickyClassBlocked(c, item)) {
+		if (IsVaultClickyClassBlocked(c, item, allow_expendable)) {
 			return false;
 		}
 		return true;
@@ -444,7 +453,7 @@ namespace {
 
 	bool IsBattleClickyItem(const EQ::ItemData *item)
 	{
-		return IsVaultClicky(item)
+		return IsVaultClicky(item, true)
 			&& IsBattleClickySpell(static_cast<uint16>(item->Click.Effect));
 	}
 
@@ -456,13 +465,13 @@ namespace {
 			return false;
 		}
 		if (IsBattleClickyItem(item)) {
-			if (IsVaultClickyClassBlocked(c, item)) {
+			if (IsVaultClickyClassBlocked(c, item, true)) {
 				c->Message(Chat::Red, "[NMS] That clicky is class-locked to another class.");
 				return true;
 			}
 			return false;
 		}
-		if (!IsVaultClicky(item)) {
+		if (!IsVaultClicky(item, true)) {
 			c->Message(Chat::Red, "[NMS] BattleClicky only takes clickable items.");
 		}
 		else if (!IsValidSpell(item->Click.Effect) || !IsDetrimentalSpell(static_cast<uint16>(item->Click.Effect))) {
@@ -577,7 +586,7 @@ namespace {
 				break;
 			}
 			const auto *item = database.GetItem(item_id);
-			if (!item || !IsBattleClickyItem(item) || !CanUseVaultClicky(c, item)) {
+			if (!item || !IsBattleClickyItem(item) || !CanUseVaultClicky(c, item, true)) {
 				continue;
 			}
 			const auto spell_id = static_cast<uint16>(item->Click.Effect);
