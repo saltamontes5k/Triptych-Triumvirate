@@ -13,13 +13,14 @@ sub EVENT_COMBAT {
 sub EVENT_TIMER {
 	#:: Match timer 'dt'
 	if ($timer eq "dt") {
-		$target = $npc->GetHateTop();
+		my $target = $npc->GetHateTop();
+		return unless $target;
 		if ($target->IsPet()) {
 			$owner = $target->GetOwnerID();
 			$npc->CastSpell(982, $owner);
 		}
 		else {
-			$npc->CastSpell(982, $target);
+			$npc->CastSpell(982, $target->GetID());
 		}
 	}
 }
