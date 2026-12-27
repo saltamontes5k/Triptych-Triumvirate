@@ -15,7 +15,7 @@ function event_timer(e)
 	if qglobals.nexus_gfaydark ~= nil and qglobals.spire_gfaydark ~= nil and qglobals.spire_gfaydark == "1" and e.self:HasItem(19720) then
 		eq.SelfCast(2433); -- self only to avoid AE
 		eq.set_global("spire_gfaydark","0",1,"F");
-		eq.del_global("message_gfaydark");
+		eq.delete_global("message_gfaydark");
 		e.self:NukeItem(19720) -- removes stone from inventory.
 	elseif qglobals.nexus_gfaydark ~= nil and qglobals.spire_gfaydark ~= nil and qglobals.spire_gfaydark == "1" and qglobals.message_gfaydark == nil and not e.self:HasItem(19720) then
 		e.self:Message(15, "You don't have the correct component to travel to Luclin.");

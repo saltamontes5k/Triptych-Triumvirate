@@ -20,7 +20,7 @@ function event_trade(e)
 	
 	if(item_lib.check_turn_in(e.trade, {item1 = 18863})) then -- Sealed Letter
 		e.self:Say("Oh! thank you! Now I know she is safe. My sweet Tayla. Here is your reward, as promised. A hero such as yourself deserves a weapon with which to uphold your noble values.");
-		local random_item = eq.RandomNumber({5303,5304,5305,5313,6303,6311,6312,7300,7301,7311,7499});
+		local random_item = eq.ChooseRandom(5303,5304,5305,5313,6303,6311,6312,7300,7301,7311,7499);
 		e.other:SummonItem(random_item);
 		e.other:Ding();
 		e.other:Faction(219,10,0); -- Antonius Bayle

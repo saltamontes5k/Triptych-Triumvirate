@@ -13,7 +13,7 @@ function event_enter(e)
 	eq.set_timer("cast", 2000);
 end
 
-function event_leave(e)
+function event_exit(e) -- was event_leave, which is not a Lua event (proximity exit is event_exit)
 	eq.stop_timer("cast");
 end
 

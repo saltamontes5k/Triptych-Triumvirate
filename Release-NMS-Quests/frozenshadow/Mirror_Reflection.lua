@@ -26,7 +26,7 @@ function clone(e)
       size = e.other:GetSize(),
       haircolor = e.other:GetHairColor(),
       hairstyle = e.other:GetHairStyle(),
-      beard = e.other:GetBeardType(),
+      beard = e.other:GetBeard(),
       beardcolor = e.other:GetBeardColor(),
       eyecolor1 = e.other:GetEyeColor1(),
       eyecolor2 = e.other:GetEyeColor2(),

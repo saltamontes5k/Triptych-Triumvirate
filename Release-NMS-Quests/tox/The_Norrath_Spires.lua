@@ -9,7 +9,7 @@ function event_enter(e)
 end
 
 function event_exit(e)
-	eq.del_global("spire_tox");
+	eq.delete_global("spire_tox");
 end
 
 function event_signal(e)

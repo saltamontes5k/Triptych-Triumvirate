@@ -51,7 +51,7 @@ function WarTimer(e)
 		elseif gnollcount <= #move_waypoints then
 			local spn = GnollSpawnLocation()
 			table.insert(gnolls, spn)
-			if gnolls[#gnolls - 1] and el and el:IsMobSpawnedByEntityID(gnolls[#gnolls - 1]:GetID()) then
+			if gnolls[#gnolls - 1] and el and el:GetMobID(gnolls[#gnolls - 1]:GetID()).valid then
 				gnolls[#gnolls - 1]:CastToNPC():MoveTo(unpack(move_waypoints[gnollcount]))
 			end
 		elseif gnollcount == #move_waypoints + 1 then
