@@ -12,7 +12,7 @@ if($text=~/help you/i) {
 	quest::emote("speaks from within your mind as well as conveys a sense of joy empathically. It is said that the harbringer will find all of our people and unite them. When we join we will know all of our experiences and perhaps then be aware of how to proceed with the next step in our asscention. We implore you to find others like us and make them aware of us. You know the language of the stone and can tell them. We await your return with proof that you have spoken to them.");
 	}
 
-if($veliumfcous == 1 && $text=~/find what/i) { 
+if($veliumfocus == 1 && $text=~/find what/i) {
 	quest::emote("says in the form of thoughts, We must call to it. We must make ourselves heard past these rocks though. A menhir must be constructed to amplify our voice. The stones we will need are not found in this area though. We hear whispers of stones far away that have the ability to channel and amplify our thoughts. We ask you to gather these stones for us harbinger.");
 	}
 
