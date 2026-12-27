@@ -59,7 +59,7 @@ function event_timer(e)
 			eq.zone_emote(13, "Aerius becomes incorporeal! Slay the aery presences to ground him again.")
 			local new = R.spawn_adds(AERY, 3, MY_X, MY_Y, e.self:GetZ(), 90)
 			for _, id in ipairs(new) do presences[#presences + 1] = id end
-			e.self:SetTargetable(1)
+			e.self:SetTargetable(true)
 		end
 		eq.set_timer("presences", 30000)
 	end

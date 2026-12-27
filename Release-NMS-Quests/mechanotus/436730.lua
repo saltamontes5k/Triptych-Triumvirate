@@ -4,7 +4,7 @@
 function event_say(e)
 	if e.message:findi("lumpling") then
 		if e.other:IsTaskActive(300034)
-			and not e.self:GetEntityVariable("provoked") then
+			and e.self:GetEntityVariable("provoked") == "" then
 			e.self:SetEntityVariable("provoked", "1")
 			e.self:Say("*hiss-click* LUMPLING? The little organic pulls my "
 				.. "weeds. She belongs to the BROOD now.")
