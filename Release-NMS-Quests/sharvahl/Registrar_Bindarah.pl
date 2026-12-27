@@ -20,7 +20,7 @@ sub EVENT_SAY {
   if(($text=~/application/i) && ($qglobals{Shar_Vahl_Cit} == 6)){
     quest::say("Luckily for you, someone found this on the floor in the bakery.");
     quest::summonitem(2897);}
-  if(($text=~/acrylia slate/i) && ($qglobals{Shar_Vahl_Cit} => 6)){
+  if(($text=~/acrylia slate/i) && ($qglobals{Shar_Vahl_Cit} >= 6)){
     ## No idea what she says here, so won't bother.
     quest::summonitem(2877);}
   }
