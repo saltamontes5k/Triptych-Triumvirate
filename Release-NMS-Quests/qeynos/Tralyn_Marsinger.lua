@@ -11,7 +11,7 @@ function event_trade(e)
 
 	local item_lib = require("items");
 	
-	if(item_lib.check_turn_in(e.trade, {item1 = (18150 or 18151)})) then
+	if(item_lib.check_turn_in(e.trade, {item1 = 18150}) or item_lib.check_turn_in(e.trade, {item1 = 18151})) then
 		local random_gold = math.random(6);
 		e.self:Say("Incoming mail - very good! Please take this gold for your troubles.");
 		e.other:Ding();
@@ -22,7 +22,7 @@ function event_trade(e)
 		e.other:Faction(285,-1,0); -- Faction: Mayong Mistmoore
 		e.other:AddEXP(1550);
 		e.other:GiveCash(0,0,random_gold,0);
-	elseif(item_lib.check_turn_in(e.trade, {item1 = (18153 or 18154)})) then
+	elseif(item_lib.check_turn_in(e.trade, {item1 = 18153}) or item_lib.check_turn_in(e.trade, {item1 = 18154})) then
 		local random_gold = math.random(12);
 		e.self:Say("Incoming mail - very good! Please take this gold for your troubles.");
 		e.other:Ding();
