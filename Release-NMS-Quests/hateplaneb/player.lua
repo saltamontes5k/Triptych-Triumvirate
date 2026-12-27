@@ -5,7 +5,7 @@ function event_enter_zone(e)
 		eq.set_timer("s1",5000);
 		eq.set_timer("s2",10000);
 		eq.set_timer("s3",15000);
-		eq.set_global("hpb_zone_emote","1",3,"1H");
+		eq.set_global("hpb_zone_emote","1",3,"H1"); -- unit first: "1H" parsed as no duration
 	elseif qglobals["pre_pal"] == "2" then
 			 e.self:Message(15,"Your sword piece reverberates with a low hum. An attraction is felt within it. To the center of this plane you are drawn, towards the direction of that attraction.");
 	end  
