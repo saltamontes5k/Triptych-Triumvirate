@@ -27,21 +27,21 @@ sub EVENT_SAY {
 
 sub EVENT_ITEM {
     if (plugin::check_handin(\%itemcount, 32865 => 1, 32866 => 1, 32867 => 1, 32868 => 1, 32869 => 1, 32870 => 1, 32871 => 1, 32872 => 1, 32873 => 1)) {
-        quest::taskcomplete(600221);
+        quest::completetask(600221);
         quest::say("Excellent! You have collected all nine Sanctuary portal keys. The Sanctuary portals are now active!");
         quest::setglobal("portal_task", "1", 7, "F");
         plugin::return_items(\%itemcount);
         return;
     }
     if (plugin::check_handin(\%itemcount, 32874 => 1, 32875 => 1, 32876 => 1, 32877 => 1, 32878 => 1, 32879 => 1, 32880 => 1, 32881 => 1, 32882 => 1, 32883 => 1, 32884 => 1, 32885 => 1)) {
-        quest::taskcomplete(600222);
+        quest::completetask(600222);
         quest::say("Wonderful! You have collected all twelve Dangerous Ground portal keys and defeated the Shissars. The Dangerous Ground portals are now active!");
         quest::setglobal("portal_task", "2", 7, "F");
         plugin::return_items(\%itemcount);
         return;
     }
     if (plugin::check_handin(\%itemcount, 32866 => 1, 32886 => 1, 32887 => 1, 32889 => 1, 32890 => 1, 32891 => 1, 32892 => 1, 32893 => 1, 32894 => 1)) {
-        quest::taskcomplete(600223);
+        quest::completetask(600223);
         quest::say("Incredible! You have activated all the War Torn Portals! All of Katta Castrum's portals are now at your disposal!");
         quest::setglobal("portal_task", "3", 7, "F");
         plugin::return_items(\%itemcount);
