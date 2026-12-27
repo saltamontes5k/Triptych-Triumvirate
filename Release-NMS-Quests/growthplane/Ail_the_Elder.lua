@@ -19,7 +19,7 @@ function call_zone_to_assist(e_self,e_other)
 	-- grab the entity list
 	local entity_list = eq.get_entity_list();
 	-- move the mobs to the location that is calling to.
-	local include_npc_list = Set {127062,127063,127048,127049,127050,1270451,127052,127058,127059,127060,127062}; -- plant mobs
+	local include_npc_list = Set {127062,127063,127048,127049,127050,127051,127052,127058,127059,127060,127062}; -- plant mobs
 	local npc_list = entity_list:GetNPCList();
 	if (npc_list ~= nil) then
 		for npc in npc_list.entries do
