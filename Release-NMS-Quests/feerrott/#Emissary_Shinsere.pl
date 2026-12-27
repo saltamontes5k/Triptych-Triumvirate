@@ -9,7 +9,9 @@ sub EVENT_ITEM {
 	  quest::attack($name);
       $entid1 = quest::spawn2(47206, 0, 0, -235.64, -374.79, -17.91, 0); # Spawn Thugat_the_Champion
 	  $mob1 = $entity_list->GetMobID($entid1);
-	  $mobnpc1 = $mob->CastToNPC();
-	  $mobnpc1->AddToHateList($npc->GetHateTop());
+	  if ($mob1) {
+	    $mobnpc1 = $mob1->CastToNPC();
+	    $mobnpc1->AddToHateList($client, 1); # Thugat joins the attack on whoever brought the token
+	  }
    }
 }
