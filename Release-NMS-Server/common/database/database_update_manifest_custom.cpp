@@ -34,6 +34,7 @@
 #include "seasonal_floor_v610.inc"
 #include "epic_request_v611.inc"
 #include "merc_repair_v612.inc"
+#include "blessing_doug_models_v613.inc"
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
 // Release-NMS-Quests/bazaar/Epic_Creature.pl.
@@ -76325,6 +76326,27 @@ ManifestEntry{
 		.condition = "match",
 		.match = "0",
 		.sql = kMercRepairV612,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v613 (2026-12-26) -- Blessings of the Gods Rank II: fix the 'doug'
+	// creature hosts. The 23 animal/injured targets (npc 344230-344242,
+	// 344250-344259) plus Innoruuks_Flame (344280) and a_forlorn_spirit
+	// (344306) were inserted with gender 0 / bodytype 1. These creature
+	// races have no male model in the client (the v572 spectre failure), so
+	// the RoF2 client fell back to the human model. Set gender 2 and the
+	// stock per-race bodytype; move the sinewy tiger (344240) off the Wolf
+	// (42) model onto Tiger (63). Twin:
+	// utils/sql/20261226_blessing_doug_models_v613.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 613,
+		.description = "20261226_blessing_doug_models_v613",
+		.check = "SELECT 1 FROM `npc_types` WHERE `id` IN (344230,344231,344232,344233,344234,344235,344236,344237,344238,344239,344240,344241,344242,344250,344251,344252,344253,344254,344255,344256,344257,344258,344259,344280,344306) AND (`gender` <> 2 OR (`id` = 344240 AND `race` <> 63)) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBlessingDougModelsV613,
 		.content_schema_update = false,
 	},
 };
