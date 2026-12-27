@@ -3,7 +3,7 @@
 
 sub EVENT_SPAWN {
 	quest::shout("Grundy smash!");
-	quest::pathto(-782,-1319,-43);
+	quest::moveto(-782, -1319, -43, 0, 1); # was quest::pathto (not a quest function); 1 = keep this as its guard spot
 }
 
 sub EVENT_AGGRO {

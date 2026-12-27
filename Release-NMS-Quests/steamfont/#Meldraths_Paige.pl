@@ -22,8 +22,8 @@ if ($status >= 80 && $text=~/We shall never surrender/i) {
 
 if ($status >= 80 && $text=~/your forces are deafeated/i) {
 	quest::say ("Oh really? Look out unto the battlefield!");
-	quest:emote ("begins to cackle wildly");
-if ($entitylist -> GetMobByNpcTypeId(56173) == undef){
+	quest::emote ("begins to cackle wildly");
+if (!$entity_list->GetMobByNpcTypeID(56173)) { # was $entitylist (undefined) / GetMobByNpcTypeId
 	quest::ze (14, "The scattered and scarred remains of Meldraths minions begin to crawl together twisting and contorting into a new and deadly shape"); 
 	quest::spawn2 (56174,0,0,700,-1224.3,-107.9,125.4); # NPC: #Meldrath`s_melded_minions
 	quest::spawn2 (56174,0,0,600,-1224.3,-108.9,125.4); # NPC: #Meldrath`s_melded_minions
@@ -33,8 +33,8 @@ if ($entitylist -> GetMobByNpcTypeId(56173) == undef){
 
 if ($status >= 80 && $text=~/you shall not break our defense/i) {
 	quest::say ("Now you have done it! Surely the pinicale of tinkering robotics! An Austrian action filmstar shall make you grovel!");
-	quest:emote ("starts to cower under the shadow of the mechanical monster");
-if ($entitylist -> GetMobByNpcTypeId(16174) == undef){
+	quest::emote ("starts to cower under the shadow of the mechanical monster");
+if (!$entity_list->GetMobByNpcTypeID(56174)) { # was 16174; the melded minions spawned above are 56174
 	quest::spawn2 (56175,0,0,600,-1224.3,-108.9,125.4); # NPC: #Arnold_the_Gnomeinator
 	quest::ze (14, "The scrap metal, allthough broken and shattered, begins to form into a terrifying construct of metal and oil");
 	}

@@ -45,7 +45,7 @@ sub EVENT_ITEM {
 		quest::say("Here is your reward. It will blast a foe's brain and hopefully, they may forget their hatred.");
 		quest::summonitem(12968);#Scroll of Brain Bite
 		quest::faction(318, 30);#Add some Venril Sathir faction
-		quest::giveexp(3322176);#3% level 45 xp,
+		quest::exp(3322176);#3% level 45 xp,
 	}
   	plugin::return_items(\%itemcount);
 }#END of FILE Zone:overthere  ID:93116--Dyth_X-Teria.pl

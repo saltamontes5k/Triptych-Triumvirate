@@ -19,7 +19,7 @@ sub EVENT_ITEM {
   }
   else {
     quest::say("I have no need for this, $name.");
-    quest::plugin_returnitems(\%itemcount);
+    plugin::return_items(\%itemcount);
   }
 }
 #EndFile lakeofillomen - Crix_Tzo-mok.pl (85133)

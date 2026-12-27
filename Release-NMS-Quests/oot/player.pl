@@ -28,7 +28,7 @@ sub EVENT_TASK_STAGE_COMPLETE {
 	return unless $task_id == $boat_task_id;
 	my @dock_names = ("the Sister Isle landing", "the Mudtoe landing", "Capt. Surestout's dock", "the Aviak Isle shore", "the East Isle landing");
 	my $dock = ($activity_id >= 0 && $activity_id < scalar(@dock_names)) ? $dock_names[$activity_id] : "a dock";
-	quest::zone_emote(15, $client->GetCleanName() . " glides past " . $dock . ".");
+	quest::ze(15, $client->GetCleanName() . " glides past " . $dock . ".");
 }
 
 sub EVENT_TASK_COMPLETE {

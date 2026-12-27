@@ -4,28 +4,28 @@ sub EVENT_SAY {
     quest::say("Oh hello there, I'm in charge of the docks here and wife to Alton.");
   }
   if ($text=~/ranger/i) {
-    quest:say("Very well. If you want the Woodsman's [Mantle], Woodsman's [Mask], Woodsman's [Cape], Woodsman's [Gauntlets], Woodsman's [Choker], or Woodsman's [Belt] I have some errands that need to be done.");
+    quest::say("Very well. If you want the Woodsman's [Mantle], Woodsman's [Mask], Woodsman's [Cape], Woodsman's [Gauntlets], Woodsman's [Choker], or Woodsman's [Belt] I have some errands that need to be done.");
   }
   if ($text=~/armor/i) {
-    quest:say("Oh you wish to get the armor that Alton's great granddaddy used to wear. If you are a ranger just let me know.");
+    quest::say("Oh you wish to get the armor that Alton's great granddaddy used to wear. If you are a ranger just let me know.");
   }
   if ($text=~/belt/i) {
-    quest:say("If you want the Woodsman's Belt bring me a moon jewel, a mark of the environment, a gold pointer, and a broken ancient blade.");
+    quest::say("If you want the Woodsman's Belt bring me a moon jewel, a mark of the environment, a gold pointer, and a broken ancient blade.");
   }
   if ($text=~/cape/i) {
-    quest:say("If you want the Woodsman's Cape bring me a sky jewel, a mark of creatures, a wondrous stone, and a marble statuette.");
+    quest::say("If you want the Woodsman's Cape bring me a sky jewel, a mark of creatures, a wondrous stone, and a marble statuette.");
   }
   if ($text=~/choker/i) {
-    quest:say("If you want the Woodsman's Choker bring me an astral jewel, a mark of ambidexterity, and a small ancient sculpture.");
+    quest::say("If you want the Woodsman's Choker bring me an astral jewel, a mark of ambidexterity, and a small ancient sculpture.");
   }
   if ($text=~/gauntlets/i) {
-    quest:say("If you want the Woodsman's Gauntlets bring me a meteor jewel, a mark of animals, and a tattered old card.");
+    quest::say("If you want the Woodsman's Gauntlets bring me a meteor jewel, a mark of animals, and a tattered old card.");
   }
   if ($text=~/mantle/i) {
-    quest:say("If you want the Woodsman's Mantle bring me a sun jewel, a mark of rivers, and a temporal sack.");
+    quest::say("If you want the Woodsman's Mantle bring me a sun jewel, a mark of rivers, and a temporal sack.");
   }
   if ($text=~/mask/i) {
-    quest:say("If you want the Woodsman's Mask bring me a cloud jewel, a mark of stone, and a platinum chain.");
+    quest::say("If you want the Woodsman's Mask bring me a cloud jewel, a mark of stone, and a platinum chain.");
   }
 }
 sub EVENT_ITEM {

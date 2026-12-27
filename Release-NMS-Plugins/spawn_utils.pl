@@ -148,6 +148,7 @@ sub FaceBestHeading {
 	my $LoSDistance = plugin::GetMaxLoSDistFromHeading($CurHeading);
 	my $MaxLoSDistance = $LoSDistance;
 	my $EqualHeadings = 0;
+	my $NewHeading = $CurHeading; # fork fix: declared here so the return below sees it
 
 	if ($LoSDistance < $MinLoSDist)
 	{
@@ -180,7 +181,6 @@ sub FaceBestHeading {
 				$EqualHeadings = 0;
 			}
 		}
-		my $NewHeading = $CurHeading;
 		my $BestCount = @BestHeadings;
 
 		# If the Heading Array has entries, use the one in the middle of the array
@@ -191,8 +191,9 @@ sub FaceBestHeading {
 			$NewHeading = $BestHeadings[$ArrayPick];
 		}
 
-		$npc->SetHeading($NewHeading);
-		$npc->SendPosition();
+		# fork fix: Perl has no SendPosition; GMMove in place sets the heading and
+		# sends the position update to clients.
+		$npc->GMMove($npc->GetX(), $npc->GetY(), $npc->GetZ(), $NewHeading);
 	}
 	return $NewHeading;
 
