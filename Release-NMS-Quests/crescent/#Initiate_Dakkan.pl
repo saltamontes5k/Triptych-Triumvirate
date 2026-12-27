@@ -13,7 +13,7 @@ sub EVENT_SAY {
       $client->Message(4,"Dakkan is very grateful for your help as he surely could not have done it alone!");
       quest::summonitem(53483,5); #Dakkan's Tonic x 5
       quest::exp(500);
-      ding();
+      quest::ding();
     }
     else {
       quest::say("Vasha, newcomer. Ah, yes, 'vasha' is what we drakkin say when we greet each other. It is a word taken from the dragon language. There is so much to learn! One of the first things I learned when I awoke from my human-sleep was the ways of nature. Would you like to [" . quest::saylink("learn") . "]?");
