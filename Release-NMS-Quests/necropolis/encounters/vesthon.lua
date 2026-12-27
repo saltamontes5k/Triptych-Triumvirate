@@ -177,7 +177,9 @@ function MinionSignal(e)
 end
 
 function DracDeath(e)
-    eq.set_global("drac_cooldown", "1", 0, "m20") -- unsure
+    -- option 3 (every NPC and player in this zone): player.lua reads it, and it
+    -- cannot see a global set for this NPC only (fork fix F136)
+    eq.set_global("drac_cooldown", "1", 3, "m20")
 end
 
 function event_encounter_load(e)

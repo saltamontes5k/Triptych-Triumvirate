@@ -45,7 +45,9 @@ function event_trade(e)
             --vesthon:Emote("smiles wickedly as he begins a dark spell.") -- not working for some reason
             eq.spawn2(123170, 0, 0, -2638, -225, 12, 310) -- needs_heading_validation
             eq.spawn2(123170, 0, 0, -2639, -233, 12, 310) -- needs_heading_validation
-            eq.set_global("hsagra_cooldown", "1", 0, "m20") -- unsure if there should be one
+            -- option 3 (every NPC and player in this zone): player.lua reads it, and it
+            -- cannot see a global set for this NPC only (fork fix F136)
+            eq.set_global("hsagra_cooldown", "1", 3, "m20")
             eq.depop()
         end
     end
