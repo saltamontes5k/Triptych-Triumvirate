@@ -3,7 +3,8 @@ sub EVENT_TARGET_CHANGE {
 		if ($status < 80) {
 			#:: OrigName + CleanNpcName so the banish also catches the Fabled
 			#:: rename (The_Fabled_Lord_Nagafen) - FABLED-ENCOUNTERS.md 6.6
-			if (plugin::CleanNpcName($client->GetTarget()->GetOrigName()) eq "Lord Nagafen") {
+			my $target = $client->GetTarget(); # undef when the target is cleared
+			if ($target && plugin::CleanNpcName($target->GetOrigName()) eq "Lord Nagafen") {
 				quest::ze(0, "I will not fight you, but I will banish you!");
 				#:: Move the client to Lavastorm at the specified coordinates
 				$client->MovePC(27, 485, 911, 55, 106);
@@ -68,7 +69,7 @@ my %lair_cd; # "name|ability" -> time() of the last cast
 sub EVENT_SAY {
 	return unless $client->GetZoneInstanceVersion() == $lair_version;
 	return unless $client->GetRace() == 49; # only the dragon has a dragon's voice
-	my $say = lc($message);
+	my $say = lc($text);
 	$say =~ s/[^a-z]+//g; # "breath!", "Nuke", "tapthem" all match
 	return unless exists $LAIR_ABILITIES{$say};
 	my $def = $LAIR_ABILITIES{$say};
