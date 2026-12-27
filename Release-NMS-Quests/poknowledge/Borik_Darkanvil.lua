@@ -23,7 +23,7 @@ end
 function event_trade(e)
 	local item_lib = require("items");
 		
-		if(item_lib.check_turn_in(e.trade, {item1 = 29230, item2 = 29229, item3 = 29228, platinum == 3000})) then
+		if(item_lib.check_turn_in(e.trade, {item1 = 29230, item2 = 29229, item3 = 29228, platinum = 3000})) then
 			e.self:Say("Ah ha! Here we go one box of souls!");
 			e.other:SummonItem(29281); -- Box of Souls for HoH alternate Access.
 		elseif(item_lib.check_turn_in(e.trade, {item1 = 9954})) then  -- Turn in Aegis of Chaotic Worship for 1.5 Progress.
