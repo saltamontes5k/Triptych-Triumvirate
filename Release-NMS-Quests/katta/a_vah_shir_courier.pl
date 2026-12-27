@@ -1,12 +1,11 @@
 # Rakshasa Skulls
 
-my $x = $npc->GetX();
- 
-my $y = $npc->GetY();
- 
-my $z = $npc->GetZ(); 
- 
-my $h = $npc->GetHeading();
+# Fork fix (FORK_FIXES.md F113): this file declared "my $x = $npc->GetX()" (and
+# $y, $z, $h) at file scope. That ran when the script loaded, before any event
+# had set $npc, so the load died and none of the subs below ever ran (no death
+# signal, so Roshawna never raised the reanimated Vah Shir); it would also have
+# hidden the per-event $x and $y the server exports. The subs use the exported
+# position now.
 
 
 sub EVENT_WAYPOINT_DEPART {
@@ -26,8 +25,8 @@ sub EVENT_WAYPOINT_DEPART {
 	
 #}
 
-	if($x == 122 && $y == -264) {
-	quest::forcedooropen(); # Open door to leave the room
+	if(abs($x - 122) < 1 && abs($y + 264) < 1) { # waypoint 8 of grid 22
+	quest::forcedooropen(16); # Open door to leave the room (KATDOOR302 at 115, -259)
 #	quest::signalwith(160126,6,0000);  # Signal to have Rhorer Shout, Courier is possessed.
 	
 }
