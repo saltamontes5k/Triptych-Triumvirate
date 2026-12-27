@@ -54,7 +54,7 @@ local function zone_timer(e)
   local mob_list = eq.get_entity_list():GetMobList()
   for mob in mob_list.entries do
     if mob:IsClient() or (mob:IsPet() and mob:GetOwner().valid and mob:GetOwner():IsClient()) then
-      e.self:SpellFinished(6776, mob:GetID()) -- Poison Cloud
+      e.self:SpellFinished(6776, mob) -- Poison Cloud
     end
   end
 

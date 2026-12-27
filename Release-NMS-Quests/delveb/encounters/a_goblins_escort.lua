@@ -9,7 +9,7 @@ local npc_id = { apprentice = 342137, delve = 342134, elder = 342135, elite = 34
 local function aggro_near(goblin)
   -- aggro emote: "%s snarls and moves in to attack."
   -- killing blow emote: %s says, 'I gotz da kill! Look, look! Watch da blood spill!'
-  if not goblin:IsEngaged() and goblin:GetEntityVariable("active") then
+  if not goblin:IsEngaged() and goblin:GetEntityVariable("active") ~= "" then -- "" when unset
     local npc_list = eq.get_entity_list():GetNPCList()
     for npc in npc_list.entries do
       if npc:GetNPCFactionID() ~= goblin:GetNPCFactionID() and goblin:CalculateDistance(npc:GetX(), npc:GetY(), npc:GetZ()) < npc:GetAggroRange() then
@@ -28,7 +28,7 @@ local function has_arrived_dest(npc, escort_state)
 end
 
 local function respond_wrong_state(npc, required_state)
-  if state ~= required_state or npc:GetEntityVariable("active") then
+  if state ~= required_state or npc:GetEntityVariable("active") ~= "" then
     eq.get_entity_list():MessageClose(npc, true, 100, MT.SayEcho, ("%s says, 'I don't trusts you! Get out of here before they see me talking to you!'"):format(npc:GetCleanName()))
     return true
   end
@@ -40,7 +40,7 @@ local function higglin_say(e)
     eq.get_entity_list():MessageClose(e.self, true, 100, MT.SayEcho, "Higglin Diggerchop says, 'It's about time one of you showed up. I've been waiting for hours! Hours! Now, listen, listen!... okay, listen!  I gots to go see me boss and then he will takes you to someone who will talks maybe. See? See? That's how it works. They says I'm a traitor, so this isn't gonna be easy, easy.  Now do whatever yous gots to do and let me know when you are [ready] to move!  I know the way. The way!'")
   elseif e.message:findi("ready") then
     eq.get_entity_list():MessageClose(e.self, true, 100, MT.SayEcho, "Higglin Diggerchop says, 'Okay, now stay close. If I get hurt it's all over for you and I'm not gonna wait!'")
-    if not e.self:GetEntityVariable("active") then
+    if e.self:GetEntityVariable("active") == "" then
       eq.unique_spawn(npc_id.apprentice, 0, 0, -290.0, 616.0, 4.0, 130.0) -- Apprentice_Foreman
       e.self:SetEntityVariable("active", tostring(speak.higglin))
       e.other:UpdateTaskActivity(dz_task_id, speak.higglin, 1)
