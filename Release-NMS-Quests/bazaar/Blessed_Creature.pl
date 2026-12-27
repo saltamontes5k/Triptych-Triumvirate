@@ -706,7 +706,7 @@ sub bc_how {
     my $html = q{<c "#FFD700">The two quested ranks</c><br><br>}
         . q{<c "#FFD700">Rank I - Devotion.</c> The first blessing is an idol you forge yourself. A follower hails the Keeper of Devotion in The Bazaar; an Agnostic must first bind a cause with the Tranquil Keeper in Plane of Tranquility. Sculpt the idol at a pottery wheel, fire it in a kiln, then hand it to your Keeper. Rank I grants 1 blessing point and a 1% blessing proc chance.<br><br>}
         . q{<c "#FFD700">Rank II - the Favor.</c> A follower must earn the favor of their own god, offered by that god's avatar once they hold Rank I. An Agnostic must earn all sixteen favors, in any order. Each favor grants that god's Fireworks Focus; completing your Rank II also grants a Potion of Adventure II.<br><br>}
-        . q{<c "#FFD700">Ranks III-X</c> are not quested. Any Keeper of Devotion sells the next rank for 20,000 platinum or 5 Triune of Fate.<br><br>}
+        . q{<c "#FFD700">Ranks III-X</c> are not quested. Any Keeper of Devotion sells the next rank for } . plugin::BlessingBuyCostText() . q{.<br><br>}
         . q{<c "#FFD700">Rules:</c> You cannot take a god's Rank II favor before Rank I, and a follower cannot take another god's favor. Changing deity - or an Agnostic changing cause - severs all ranks and favor credit and resets the favor handouts; you must earn them again. I only read the roads: the Keepers and avatars assign the tasks and take the hand-ins.<br><br>}
         . q{<c "#AAAAAA">How to read me: all /loc numbers are in your client's /loc order (Y, X, Z). "Roams nearby" marks an anchor, not a fixed spot. [done] and [next] appear only while you have the task in your journal.</c>};
     quest::popup('How the Blessings work', $html);
@@ -911,7 +911,7 @@ sub bc_my_path {
             return;
         }
         plugin::NPCTell(
-            'All sixteen favors are yours. You carry Rank II of your devotion. Ranks III through X are bought from any Keeper of Devotion: 20,000 platinum or 5 Triune of Fate each.'
+            'All sixteen favors are yours. You carry Rank II of your devotion. Ranks III through X are bought from any Keeper of Devotion: ' . plugin::BlessingBuyCostText() . ' each.'
         );
         return;
     }
@@ -957,7 +957,7 @@ sub bc_my_path {
         return;
     }
     plugin::NPCTell(
-        'You follow ' . $name . ' and hold Rank ' . $rank . '. The two quested ranks are done. Ranks III through X are bought from any Keeper of Devotion: 20,000 platinum or 5 Triune of Fate each. '
+        'You follow ' . $name . ' and hold Rank ' . $rank . '. The two quested ranks are done. Ranks III through X are bought from any Keeper of Devotion: ' . plugin::BlessingBuyCostText() . ' each. '
         . bc_sl("rank 1 $key", 'Review Rank I') . '  ' . bc_sl("rank 2 $key", 'Review Rank II') . '.'
     );
 }

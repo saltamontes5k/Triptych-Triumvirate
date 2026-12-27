@@ -225,7 +225,7 @@ sub EVENT_ITEM {
     quest::ding();
 }
 # ---------------------------------------------------------------------------
-# Rank purchases: Rank III onward, 20,000 platinum or five Triune of Fate.
+# Rank purchases: Rank III onward, 100,000 platinum or 20 Triune of Fate.
 # Rank II is always earned; nothing here can buy it.
 # ---------------------------------------------------------------------------
 sub _bless_purchase_offer {

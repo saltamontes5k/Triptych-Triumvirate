@@ -296,13 +296,13 @@ sub BlessingFavorCount {
 my $BLESS_RANK_CAP = 10;
 
 # ---------------------------------------------------------------------------
-# Rank purchases: Rank III onward, 20,000 platinum or five Triune of Fate each
+# Rank purchases: Rank III onward, 100,000 platinum or twenty Triune of Fate each
 # ---------------------------------------------------------------------------
 # Rank II is always earned -- the deity's favor, or all sixteen favors for the
 # unaligned -- and is never sold. Every rank above it may be bought instead of
 # quested, which is the whole point: the higher favors were never authored.
-my $BLESS_BUY_PLAT   = 20000;   # platinum per rank
-my $BLESS_BUY_TRIUNE = 5;       # Triune of Fate (alternate currency 6) per rank
+my $BLESS_BUY_PLAT   = 100000;  # platinum per rank
+my $BLESS_BUY_TRIUNE = 20;      # Triune of Fate (alternate currency 6) per rank
 
 sub _bless_commas {
     my $n = shift;
