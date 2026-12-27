@@ -12,7 +12,7 @@ sub EVENT_ENTER {
 		my $PetID = $client->GetPetID();
 		$PetEnt = $entity_list->GetMobByID($PetID);
 		my $PetName = $PetEnt->GetCleanName();
-			if ( $PetName == "a swamp aligator") {
+			if ( $PetName =~ /^a swamp all?igator/i) { # was ==, which matched any pet
 				$questclient=$name;
 				$client->Message(15, "Not safe!");
 				quest::settimer(1,5);

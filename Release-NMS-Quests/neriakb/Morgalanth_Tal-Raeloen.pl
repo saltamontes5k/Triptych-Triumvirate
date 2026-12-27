@@ -13,7 +13,8 @@ sub EVENT_SAY {
     quest::say("You will be given different combination recipes for whichever armor piece you wish to craft. You will combine the specific items in the Mystical Sewing Kit that I will give to you when you are ready. After you have combined the correct items in your sewing kit you will fashion together a Bloodstained Cloth of the Spurned. At that time you will put the pattern that I will give you for each armor piece you request in the loom along with this cloth to craft your Armor piece. I will also suggest that you craft your Breastplate last due to the difficulty of obtaining the items. Do you [understand] the instructions I have given you?");
   }
   if($text=~/understand/i) {
-     if ((($class == 'wizard') ||($class == 'magician') || ($class == 'enchanter')) && ($race == 'dark elf')){
+     # Wizard, Magician or Enchanter among any of the character's classes; dark elves only.
+     if (($client->HasClassID(12) || $client->HasClassID(13) || $client->HasClassID(14)) && (lc($race) eq 'dark elf')){
     quest::say("'Very well $name, here is your Mystical sewing kit. I have the patterns and recipes necessary to craft Spurned Initiate [Skullcaps], [Bracers], [Sandals], [Sleeves], [Trousers], [Gloves} and [Robes]. When you feel you are ready to gather the items necessary to craft your armor simply tell me which piece you want to craft. The items that you will need to collect will mostly be found in the Forest but some will be here in town. As I said before seek out the Arcane Lightwalkers to collect the cloaks that you will need to make the armor materials. I look forward to seeing what you will make of this opportunity.");
     quest::summonitem(17246);#Mystical Sewing Kit
      }
