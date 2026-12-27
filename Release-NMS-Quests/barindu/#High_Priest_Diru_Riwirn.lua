@@ -54,6 +54,7 @@ function event_say(e)
     if not e.other:IsTaskActive(task_ids.sewers_task) and not e.other:IsTaskCompleted(task_ids.sewers_task) then
       e.other:Message(MT.NPCQuestSay, "High Priest Diru tells you, 'These are sad times. Not only have the invaders taken away all that we own, but our own problems still occur. If only there was someone willing to help our cause. I beg of you, please, help us with all the problems going on in the sewers underneath this city. They have become the breeding grounds for stonemites. These nasty bugs get into everything. They eat our stored food and our crops. We need to terminate the source of the stonemites so that we will have enough food to survive. The invaders do not provide enough for us, and we need these crops to live. Please prepare and talk to me again when you are ready to help.'")
       e.other:AssignTask(task_ids.sewers_task)
+      sewers_progress.sync(e.other)
     else
       sewers_progress.sync(e.other)
       -- Is plant done?
