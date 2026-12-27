@@ -19,7 +19,9 @@ local function aggro_zone(mob)
 	if not cl then
 		return;
 	end
-	for _, c in ipairs(cl.entries) do
+	-- entries is an iterator, not a table: ipairs(cl.entries) raised an error
+	-- here, which also stopped the two legionnaires from spawning (F116).
+	for c in cl.entries do
 		if c.valid then
 			mob:AddToHateList(c, 1);
 		end
