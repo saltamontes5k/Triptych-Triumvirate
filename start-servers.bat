@@ -1,5 +1,5 @@
 @echo off
-setlocal
+setlocal EnableExtensions
 title NMS Server - START ALL
 echo ==============================================
 echo   NMS Server - Starting all server processes
@@ -19,8 +19,10 @@ rem ---- port is bound with SO_REUSEADDR, so it starts, and then it and the live
 rem ---- evict each other from world's single UCS slot roughly 18 times a second.
 rem ---- That floods every zone with UCS status changes (each one forces every client
 rem ---- to re-handshake) and takes chat down until world is restarted.
-for %%P in (loginserver.exe world.exe ucs.exe queryserv.exe eqlaunch.exe) do (
-    "%SystemRoot%\System32\tasklist.exe" /FI "IMAGENAME eq %%P" /NH 2>nul | "%SystemRoot%\System32\findstr.exe" /I /C:"%%P" >nul
+rem ---- zone.exe is included too: leftover zones mean a live inventory writer (and a
+rem ---- respawning eqlaunch) are still around, so a start here is never safe.
+for %%P in (loginserver.exe world.exe ucs.exe queryserv.exe eqlaunch.exe zone.exe) do (
+    "%SystemRoot%\System32\tasklist.exe" /FI "IMAGENAME eq %%P" /NH | "%SystemRoot%\System32\findstr.exe" /I /C:"%%P" >nul
     if not errorlevel 1 (
         echo ERROR: %%P is already running.
         echo        Run stop-servers.bat first, then start-servers.bat.
@@ -28,6 +30,51 @@ for %%P in (loginserver.exe world.exe ucs.exe queryserv.exe eqlaunch.exe) do (
         exit /b 1
     )
 )
+
+rem ---- Housing inventory gate: clear stale sessions/leases BEFORE opening the
+rem ---- server. A forced restart can leave rows owned by a dead writer; login then
+rem ---- waits on "durable inventory writer teardown" forever. Run the helper with
+rem ---- cwd=%BIN% (it calls LoadConfig(".")) and --release-offline. That mode is
+rem ---- idempotent: exit 0 when clean or stale rows are safely released. It refuses
+rem ---- (nonzero) if world/eqlaunch/zone is alive or any blocker is pending or
+rem ---- uncertain -- so a failure must abort the start, not open the server on a
+rem ---- known-dirty inventory state. Evidence is appended to the audit log.
+set "HOUSING_RECOVERY=%BIN%\housing_recovery.exe"
+set "HOUSING_AUDIT_LOG=%BIN%\logs\housing_inventory_audit.log"
+if not exist "%HOUSING_RECOVERY%" (
+    echo ERROR: Housing recovery helper not found: %HOUSING_RECOVERY%
+    echo        Offline inventory recovery did NOT run; refusing to start servers.
+    echo        Rebuild the server binaries, then run start-servers.bat again.
+    echo        Audit log: %HOUSING_AUDIT_LOG%
+    pause
+    exit /b 1
+)
+pushd "%BIN%"
+if errorlevel 1 (
+    echo ERROR: Could not enter %BIN%; offline recovery did NOT run.
+    echo        Refusing to start servers with unresolved housing inventory state.
+    echo        Audit log: %HOUSING_AUDIT_LOG%
+    pause
+    exit /b 1
+)
+echo Running offline housing inventory recovery ...
+"%HOUSING_RECOVERY%" --release-offline
+set "HOUSING_RC=%ERRORLEVEL%"
+popd
+if not "%HOUSING_RC%"=="0" (
+    echo.
+    echo ERROR: housing_recovery.exe --release-offline failed with exit code %HOUSING_RC%.
+    echo        Inventory blockers are unresolved or recovery refused to proceed;
+    echo        see the output above. Refusing to start loginserver/world on a
+    echo        known-dirty housing inventory state. Resolve the blocker reported
+    echo        in the audit log, or run stop-servers.bat so all writers are stopped
+    echo        first, then run start-servers.bat again.
+    echo        Audit log: %HOUSING_AUDIT_LOG%
+    pause
+    exit /b %HOUSING_RC%
+)
+echo Housing inventory offline check OK.
+echo.
 
 rem ---- Stagger the boot. Two traps here, both silent:
 rem ----   * a Unix timeout from MSYS/Git earlier on PATH rejects '/t', so the
@@ -107,4 +154,4 @@ echo ==============================================
 echo.
 echo   To stop everything, run:  stop-servers.bat
 echo.
-endlocal
+endlocal & exit /b 0

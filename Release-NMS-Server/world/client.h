@@ -167,6 +167,9 @@ private:
 	bool inventory_wait_try_bootup = true;
 	uint32 inventory_wait_poll_ms = 250;
 	std::chrono::steady_clock::time_point inventory_wait_next_poll{};
+	// Diagnostics/bounded fail-closed wait only: elapsed time never grants release.
+	std::chrono::steady_clock::time_point inventory_wait_started{};
+	std::chrono::steady_clock::time_point inventory_wait_last_warning{};
 	void WaitForInventoryRelease(uint32 character, const EQApplicationPacket* packet, bool try_bootup);
 	void PollInventoryRelease();
 

@@ -42,6 +42,7 @@
 #include "../common/data_bucket.h"
 #include "../common/housing/admission_guard.h"
 #include "../common/housing/inventory_handoff_auth.h"
+#include "../common/housing/inventory_maintenance.h"
 
 #include "client.h"
 #include "worlddb.h"
@@ -1628,6 +1629,14 @@ void Client::NotifyOfflineReclaimResponse(int8 response)
 	}
 }
 
+namespace {
+// A durable release is still the only thing that admits a queued inventory
+// writer. These bounds only stop an unresolvable ActiveLease from parking a
+// client forever and deny visibly; elapsed time never releases anything.
+constexpr auto kInventoryWaitWarningInterval = std::chrono::seconds(10);
+constexpr auto kInventoryWaitTimeout = std::chrono::seconds(60);
+}
+
 void Client::WaitForInventoryRelease(uint32 character, const EQApplicationPacket *packet, bool try_bootup)
 {
 	if (inventory_wait_character) {
@@ -1647,10 +1656,19 @@ void Client::WaitForInventoryRelease(uint32 character, const EQApplicationPacket
 	inventory_wait_route = !packet;
 	inventory_wait_try_bootup = try_bootup;
 	inventory_wait_poll_ms = 250;
-	inventory_wait_next_poll = std::chrono::steady_clock::now() + std::chrono::milliseconds(inventory_wait_poll_ms);
+	const auto now = std::chrono::steady_clock::now();
+	inventory_wait_next_poll = now + std::chrono::milliseconds(inventory_wait_poll_ms);
+	inventory_wait_started = now;
+	inventory_wait_last_warning = now;
 	autobootup_timeout.Disable();
 	ZSList::Instance()->DropClient(GetLSID(), nullptr);
 	LogInfo("Character [{}] waiting for durable inventory writer teardown", character);
+	const auto blockers = Housing::InventoryMaintenance::InspectInventoryBlockerFacts(database, character);
+	LogWarning(
+		"Character [{}] inventory release wait started; blockers: {}",
+		character,
+		Housing::InventoryMaintenance::FormatInventoryBlocker(blockers)
+	);
 }
 
 void Client::PollInventoryRelease()
@@ -1681,6 +1699,46 @@ void Client::PollInventoryRelease()
 	const bool inventory_enabled = RuleB(Housing, EnablePlayerHousing) || RuleB(Mercs, AllowMercs);
 	const auto admission = Housing::CheckInventoryAdmission(database, inventory_wait_character, inventory_enabled);
 	if (admission != Housing::InventoryAdmission::Allowed) {
+		if (admission == Housing::InventoryAdmission::ActiveLease) {
+			const auto now = std::chrono::steady_clock::now();
+			if (inventory_wait_started == std::chrono::steady_clock::time_point{}) {
+				inventory_wait_started = now;
+				inventory_wait_last_warning = now;
+			}
+			const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - inventory_wait_started);
+			if (elapsed >= kInventoryWaitTimeout) {
+				const auto blockers = Housing::InventoryMaintenance::InspectInventoryBlockerFacts(database, inventory_wait_character);
+				LogWarning(
+					"Character [{}] inventory release wait timed out after [{}s]; denying zone entry; blockers: {}",
+					inventory_wait_character,
+					elapsed.count(),
+					Housing::InventoryMaintenance::FormatInventoryBlocker(blockers)
+				);
+				// Clear the waiting state and deny visibly. No DB row is modified
+				// here and other admission states keep their existing behavior.
+				inventory_wait_packet.reset();
+				inventory_wait_character = 0;
+				inventory_wait_account = 0;
+				inventory_wait_route = false;
+				inventory_wait_try_bootup = true;
+				inventory_wait_poll_ms = 250;
+				inventory_wait_next_poll = std::chrono::steady_clock::time_point{};
+				inventory_wait_started = std::chrono::steady_clock::time_point{};
+				inventory_wait_last_warning = std::chrono::steady_clock::time_point{};
+				TellClientZoneUnavailable();
+				return;
+			}
+			if (now - inventory_wait_last_warning >= kInventoryWaitWarningInterval) {
+				inventory_wait_last_warning = now;
+				const auto blockers = Housing::InventoryMaintenance::InspectInventoryBlockerFacts(database, inventory_wait_character);
+				LogWarning(
+					"Character [{}] still waiting for durable inventory release after [{}s]; blockers: {}",
+					inventory_wait_character,
+					elapsed.count(),
+					Housing::InventoryMaintenance::FormatInventoryBlocker(blockers)
+				);
+			}
+		}
 		// A DB outage or orphan stays quarantined. Polling never releases a lease.
 		return;
 	}
@@ -1690,6 +1748,8 @@ void Client::PollInventoryRelease()
 	inventory_wait_character = 0;
 	inventory_wait_account = 0;
 	inventory_wait_route = false;
+	inventory_wait_started = std::chrono::steady_clock::time_point{};
+	inventory_wait_last_warning = std::chrono::steady_clock::time_point{};
 	if (route) {
 		strn0cpy(char_name, actor.name.c_str(), sizeof(char_name));
 		EnterWorld(try_bootup);
