@@ -1,4 +1,5 @@
 #include "housing_pets.h"
+#include "../common/eqemu_logsys.h"
 #include "client.h"
 #include "entity.h"
 #include "npc.h"
@@ -41,8 +42,8 @@ bool Supported(const NpcRuntime::Profile&p)noexcept{try{return NpcRuntime::Valid
 void Clear()noexcept{try{for(auto& [key,e]:pets)Remove(e);}catch(...){}pets.clear();zone_id=0;instance_id=0;}
 bool Reconcile(uint32_t estate,const std::vector<Binding>& wanted)noexcept{
  try{
-  if(!zone||!zone->GetInstanceID()||!estate||wanted.size()>128)return false;if(!pets.empty()&&!Route())Clear();zone_id=zone->GetZoneID();instance_id=zone->GetInstanceID();
-  std::set<Key> keys;for(const auto&b:wanted){if(b.native_estate_id!=estate||!b.native_item_id||!b.custody_id||!b.owner||!b.pose_revision||!Supported(b.profile)||b.regions.empty()||b.name.empty()||b.name.size()>63||!keys.insert({estate,b.native_item_id}).second)return false;for(const auto&r:b.regions)RegionWire::Detail::ValidateMatrix(r.matrix);}
+  if(!zone||!zone->GetInstanceID()||!estate||wanted.size()>128){LogInfo("Housing pets reconcile shape rejected zone [{}] instance [{}] estate [{}] wanted [{}]",zone?zone->GetZoneID():0,zone?zone->GetInstanceID():0,estate,wanted.size());return false;}if(!pets.empty()&&!Route())Clear();zone_id=zone->GetZoneID();instance_id=zone->GetInstanceID();
+  std::set<Key> keys;for(const auto&b:wanted){if(b.native_estate_id!=estate||!b.native_item_id||!b.custody_id||!b.owner||!b.pose_revision||!Supported(b.profile)||b.regions.empty()||b.name.empty()||b.name.size()>63||!keys.insert({estate,b.native_item_id}).second){LogInfo("Housing pets reconcile rejected binding item [{}] estate [{}] custody [{}] supported [{}] regions [{}] name [{}] owner [{}] pose_rev [{}]",b.native_item_id,b.native_estate_id,b.custody_id,Supported(b.profile),b.regions.size(),b.name.size(),b.owner,b.pose_revision);return false;}for(const auto&r:b.regions)RegionWire::Detail::ValidateMatrix(r.matrix);}
   for(auto it=pets.begin();it!=pets.end();){if(it->first.first!=estate){++it;continue;}const Binding* match=nullptr;for(const auto&b:wanted)if(b.native_item_id==it->first.second)match=&b;if(!match||!Same(it->second.binding,*match)||!Live(it->second)){Remove(it->second);it=pets.erase(it);}else{it->second.binding=*match;++it;}}
   for(const auto&b:wanted){Key key{estate,b.native_item_id};if(pets.count(key))continue;auto type=std::make_unique<NPCType>();std::memset(type.get(),0,sizeof(NPCType));
    std::string name=b.name;for(char&c:name)if(c==' ')c='_';std::memcpy(type->name,name.data(),name.size());type->race=b.profile.race;type->gender=b.profile.gender;type->class_=1;type->bodytype=1;type->level=1;type->current_hp=type->max_hp=1;type->size=NpcNativeHeight::Float(b.frame?b.frame->height_bits:b.profile.allowed_heights.height_bits[0]);type->runspeed=.7f;type->npc_aggro=false;type->skip_global_loot=true;type->skip_auto_scale=true;type->trackable=false;type->show_name=true;

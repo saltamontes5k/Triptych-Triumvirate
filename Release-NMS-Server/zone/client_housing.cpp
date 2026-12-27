@@ -698,7 +698,7 @@ Bytes FurnitureEntry(Client* c,const Housing::LiveItems::Stored& row,const EQ::I
  bytes.insert(bytes.end(),embedded->begin(),embedded->end());return bytes;
 }
 std::optional<Housing::Pets::Binding> FurniturePet(const Housing::LiveItems::Stored& row,const EQ::ItemInstance& item,const Housing::Scene::Snapshot& scene){
- auto profile=FurnitureNpc(item);if(!profile||!Housing::Pets::Supported(*profile)||row.stowed||!row.placement||row.placement->transform.pitch!=0||row.placement->transform.roll!=0||row.placement->transform.scale!=1)return {};
+ auto profile=FurnitureNpc(item);if(!profile){const auto* d=item.GetUnscaledItem();if(d&&(d->HousingNpcMetadataKnown||d->HousingHousepetFilename[0]))LogInfo("Housing pet profile unavailable item [{}] known [{}] scaling [{}] class [{}] bags [{}] stackable [{}] placeable [{}]",d->ID,d->HousingNpcMetadataKnown,item.IsScaling(),d->ItemClass,d->BagSlots,item.IsStackable(),d->Placeable);return {};}if(!Housing::Pets::Supported(*profile)){LogInfo("Housing pet unsupported item [{}] service [{}] respawn [{}] model_default [{}]",profile->item_id,profile->service,profile->respawn_interval,profile->original_model_default);return {};}if(row.stowed||!row.placement){LogInfo("Housing pet placement missing item [{}] stowed [{}]",profile->item_id,row.stowed);return {};}if(row.placement->transform.pitch!=0||row.placement->transform.roll!=0||row.placement->transform.scale!=1){LogInfo("Housing pet pose rejected item [{}] pitch [{}] roll [{}] scale [{}]",profile->item_id,row.placement->transform.pitch,row.placement->transform.roll,row.placement->transform.scale);return {};}
  Housing::Pets::Binding b;b.custody_id=row.custody_id;b.catalog_revision=scene.current_catalog_revision;b.pose_revision=row.placement->pose_revision;b.estate_id=row.estate_id;b.native_estate_id=row.placement->reservation.native_estate_id;b.native_item_id=row.placement->reservation.native_item_id;b.owner=row.row.values.character_id;b.profile=*profile;b.pose=row.placement->transform;b.frame=row.placement->npc_frame;b.name=item.GetUnscaledItem()->Name;b.regions.push_back(scene.region);b.regions.insert(b.regions.end(),scene.additional_regions.begin(),scene.additional_regions.end());return b;
 }
 struct FurnitureScene {uint32_t estate=0;Bytes list;std::map<uint32_t,Session::World> worlds;std::map<uint32_t,Bytes> entries;std::vector<Bytes> list_deltas;};
@@ -777,7 +777,7 @@ std::optional<FurnitureScene> FurnitureReadScene(Client* c,Session& session,Hous
   if(render_world&&!row.stowed&&!pet)scene.worlds.emplace(id,Session::World{FurnitureGuid(*cache->second),Housing::PlacementWire::EncodeActor(FurnitureActor(*cache->second,*row.placement,entry.house.get()))});
  }
  if(!FurnitureVaultEntries(session,scene,snapshot->vault_items))return {};
- if(render_world&&!Housing::Pets::Reconcile(scene.estate,pets))return {};
+ if(render_world&&!Housing::Pets::Reconcile(scene.estate,pets)){LogInfo("Native furniture pets reconcile rejected estate [{}] pets [{}]",scene.estate,pets.size());return {};}
  FurnitureFinalizeList(scene);return scene;
 }
 // Presentation/selection adapter from a freshly authorized typed room scene.

@@ -21,7 +21,7 @@ inline LiveItems::Result<PlacementReview> ReviewDestinationItem(Database& db,Sna
  try{
   auto query=[&](const std::string& sql){auto result=db.QueryDatabase(sql,false);if(!result.Success())throw std::invalid_argument("Room destination review query");return result;};
   const auto& v=expected.values;if(v.augment_one||v.augment_two||v.augment_three||v.augment_four||v.augment_five||v.augment_six)return {{},Error::UnsupportedItem};
-  auto loaded=ItemInputUnderTransaction(db,profile.room,v.item_id,selected_digest,!selected_digest);if(!loaded)return {{},loaded.error};auto input=std::move(loaded.value);const auto& native=input.native_metadata;
+  auto loaded=ItemInputUnderTransaction(db,profile.room,v.item_id,selected_digest,!selected_digest);if(!loaded){LogInfo("Interior destination input rejected item [{}] error [{}] stored [{}]",v.item_id,int(loaded.error),selected_digest.has_value());return {{},loaded.error};}auto input=std::move(loaded.value);const auto& native=input.native_metadata;
   if(input.npc&&!npc_cache){LogInfo("Interior placement review npc-cache mismatch item [{}] slot [{}]",expected.values.item_id,expected.values.slot_id);return {{},Error::Conflict};}
   auto identity=Build(input);if(!identity)return {{},Error::UnsupportedItem};
   if(input.npc&&pose)input.geometry=NpcRuntime::Geometry(*input.npc,npc_frame,*pose);else if(!input.npc&&npc_frame)return {{},Error::InvalidArgument};
@@ -54,6 +54,7 @@ inline LiveItems::Result<PlacementReview> ReviewInventoryAddUnderTransaction(Dat
   auto inventory=query("SELECT "+std::string(InventoryRowDB::Columns)+" FROM inventory WHERE character_id="+std::to_string(lease.actor.character_id)+" AND slot_id="+std::to_string(expected.values.slot_id)+" FOR UPDATE");
   if(inventory.RowCount()!=1||CustodyCodec::Encode(ItemPayload::Complete(db,InventoryRowDB::Decode(inventory.begin()),&expected))!=CustodyCodec::Encode(expected)){LogInfo("Interior add review inventory mismatch item [{}] slot [{}] rows [{}] exp_enclen [{}]",expected.values.item_id,expected.values.slot_id,inventory.RowCount(),CustodyCodec::Encode(expected).size());return {{},Error::Conflict};}
   auto npc=NpcRuntime::Current(db,expected.values.item_id);const bool npc_cache=npc&&fence.NpcProfileMatchesUnderTransaction(db,lease,*npc);
+  LogInfo("Interior add review npc probe item [{}] npc [{}] npc_cache [{}]",expected.values.item_id,npc.has_value(),npc_cache);
   auto reviewed=Detail::ReviewDestinationItem(db,std::move(profile.value),expected,pose,room_capacity,fence,lease,npc_cache,npc_frame,selected_digest);if(!reviewed)LogInfo("Interior add review destination rejected item [{}] error [{}]",expected.values.item_id,int(reviewed.error));return reviewed;
  }catch(...){return {{},Error::DatabaseFailure};}
 }
