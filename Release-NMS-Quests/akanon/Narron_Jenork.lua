@@ -6,6 +6,7 @@
 function event_say(e)
 	if(e.message:findi("hail")) then
 		e.self:Say("Pleased to meet you, " .. e.other:GetName() .. "! I am Narron Jenork, High Watchman of Ak'anon. I am one of the most skilled Watchmans in all of Ak'anon.");
+	end
 end
 
 function event_trade(e)
@@ -22,5 +23,4 @@ function event_trade(e)
 		e.other:GiveCash(0,0,0,4);
 	end
 	item_lib.return_items(e.self, e.other, e.trade)
-end
 end
