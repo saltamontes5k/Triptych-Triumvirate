@@ -1471,7 +1471,7 @@ RULE_BOOL(Custom,   PermanentServerBuffsEnabled,            false,   "Enable or 
 RULE_BOOL(Custom,   GuideAudit,                             true,    "Enable command auditing for guides/GMs of status 80 or higher.")
 RULE_INT(Custom,    FabledDefaultChance,                    50,      "Percent chance used by #fabled on when no chance is given. Read only at command time, never per spawn.")
 RULE_BOOL(Custom,   RaidTradeskillRewards,                  true,    "Master switch for raid-kill tradeskill skill-ups (quests/plugins/NMS_tradeskill_utils.pl, hooked by global_npc.pl EVENT_KILLED_MERIT). Toggle live: #rules setdb Custom:RaidTradeskillRewards false + #reload rules.")
-RULE_BOOL(Custom,   AllowAllClassesClickItems,              false,   "Allow all classes to click all items regardless of class restrictions on click effects.")
+RULE_BOOL(Custom,   AllowAllClassesClickItems,              false,   "Allow all classes to click all items regardless of class restrictions on click effects, including the Nautilus Vault Clicky 1, Clicky 2 and BattleClicky pages. False = vault clickies require one of the character's classes.")
 
 // Legends of Norrath card game (world/lon_service.cpp). The server owns every card; the client's
 // dinput8 relays the card game's local connection here with a one-time token zone hands it.

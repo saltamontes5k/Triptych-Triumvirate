@@ -8,6 +8,7 @@
 #include "../common/eq_packet_structs.h"
 #include "../common/emu_constants.h"
 #include "../common/eq_constants.h"
+#include "../common/classes.h"
 #include "../common/item_instance.h"
 #include "../common/item_data.h"
 #include "../common/spdat.h"
@@ -265,6 +266,74 @@ namespace {
 			|| item->Click.Type == EQ::item::ItemEffectEquipClick;
 	}
 
+	// NMS: class lock for the vault clicky pages. The vault applies clicky effects itself
+	// (SpellOnTarget / ApplySpellBuff / SpellFinished), bypassing the inventory click gate
+	// in spells.cpp, so it needs its own check. The existing AllowAllClassesClickItems
+	// rule is the switch: when it is false, an item whose Classes mask is not 65535 (all
+	// classes) needs at least one of the character's owned classes (the multiclass
+	// bitmask), not just the base class. Every vault clickable type is gated.
+	bool IsVaultClickyClassBlocked(Client *c, const EQ::ItemData *item)
+	{
+		if (!c || !item || RuleB(Custom, AllowAllClassesClickItems) || !IsVaultClicky(item)) {
+			return false;
+		}
+		if (item->Classes == Class::ALL_CLASSES_BITMASK) {
+			return false;
+		}
+		return (item->Classes & static_cast<uint16>(c->GetClassesBits())) == 0;
+	}
+
+	// NMS: the class lock can turn on at any time (AllowAllClassesClickItems rule), and
+	// RemoveExtraClass can drop a class at any time. A parked clicky that was keeping a
+	// permanent buff up then becomes ineligible, so fade only the permanent copies the
+	// vault owns: ticsremaining == PERMANENT_BUFF_DURATION, and only when no still-eligible
+	// parked clicky grants the same spell. A normally cast copy (any other duration) and a
+	// copy another supported clicky still provides are left alone.
+	void FadeStaleVaultClickyBuffs(Client *c, const LockerCache &cache)
+	{
+		if (!c) {
+			return;
+		}
+		std::vector<uint16> supported;
+		std::vector<uint16> blocked;
+		for (const auto item_id : cache.clicky_items) {
+			const auto *item = database.GetItem(item_id);
+			if (!IsVaultClicky(item)) {
+				continue;
+			}
+			const auto spell_id = static_cast<uint16>(item->Click.Effect);
+			if (IsVaultClickyClassBlocked(c, item)) {
+				blocked.push_back(spell_id);
+			}
+			else {
+				supported.push_back(spell_id);
+			}
+		}
+		if (blocked.empty()) {
+			return;
+		}
+		auto *buffs = c->GetBuffs();
+		const int buff_count = c->GetMaxTotalSlots();
+		bool faded = false;
+		for (int slot = 0; slot < buff_count; ++slot) {
+			if (buffs[slot].ticsremaining != PERMANENT_BUFF_DURATION) {
+				continue;
+			}
+			const auto spell_id = buffs[slot].spellid;
+			if (std::find(blocked.begin(), blocked.end(), spell_id) == blocked.end()) {
+				continue;
+			}
+			if (std::find(supported.begin(), supported.end(), spell_id) != supported.end()) {
+				continue;
+			}
+			c->BuffFadeBySlot(slot, false);
+			faded = true;
+		}
+		if (faded) {
+			c->CalcBonuses();
+		}
+	}
+
 	// The autoload previously cast every clicky in slots 61-80 with no checks at all, so a
 	// level-1 character could park a bag of raid clickies and have them all re-applied on
 	// every zone-in.
@@ -276,7 +345,9 @@ namespace {
 	//   - Class/race equipability applies ONLY to EquipClick items, whose effect exists
 	//     solely because the item is worn. A plain inventory clicky (Click / Click2) is
 	//     usable from a bag by classes that could never equip it, which is normal EQ
-	//     behaviour and stays allowed.
+	//     behaviour and stays allowed. The separate vault class lock above
+	//     (IsVaultClickyClassBlocked, active while Custom:AllowAllClassesClickItems is false)
+	//     applies on top of these gates to all three click types.
 	bool CanUseVaultClicky(Client *c, const EQ::ItemData *item)
 	{
 		if (!c || !IsVaultClicky(item)) {
@@ -287,6 +358,9 @@ namespace {
 		}
 		if (item->Click.Type == EQ::item::ItemEffectEquipClick
 			&& !item->IsEquipable(c->GetBaseRace(), static_cast<uint16>(c->GetClassesBits()))) {
+			return false;
+		}
+		if (IsVaultClickyClassBlocked(c, item)) {
 			return false;
 		}
 		return true;
@@ -382,6 +456,10 @@ namespace {
 			return false;
 		}
 		if (IsBattleClickyItem(item)) {
+			if (IsVaultClickyClassBlocked(c, item)) {
+				c->Message(Chat::Red, "[NMS] That clicky is class-locked to another class.");
+				return true;
+			}
 			return false;
 		}
 		if (!IsVaultClicky(item)) {
@@ -394,6 +472,36 @@ namespace {
 			c->Message(Chat::Red, "[NMS] BattleClicky only takes hostile clickies that hit a target or an area (no self, group, ground-ring or direction effects).");
 		}
 		return true;
+	}
+
+	// Refuses a cursor item headed for Clicky 1/2 (slots 61-80) while the class lock is
+	// active and the item -- or a clicky inside a bag being deposited -- is class-locked.
+	// Clicky-slot bag children are applied by NmsVaultApplyClickies, so a bag gets the same
+	// check as a directly deposited clicky. Page 10 is handled by RefuseBattleClickyDeposit.
+	bool RefuseClickyClassLockDeposit(Client *c, int slot, const EQ::ItemInstance *inst)
+	{
+		if (!c || !inst || !inst->GetItem()
+			|| slot < NMS_VAULT_CLICKY_BEGIN || slot > NMS_VAULT_CLICKY_END) {
+			return false;
+		}
+		if (IsVaultClickyClassBlocked(c, inst->GetItem())) {
+			c->Message(Chat::Red, "[NMS] That clicky is class-locked to another class.");
+			return true;
+		}
+		if (!inst->IsClassBag()) {
+			return false;
+		}
+		const auto *contents = inst->GetContents();
+		if (!contents) {
+			return false;
+		}
+		for (const auto &content : *contents) {
+			if (content.second && IsVaultClickyClassBlocked(c, content.second->GetItem())) {
+				c->Message(Chat::Red, "[NMS] That bag contains a clicky class-locked to another class.");
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// The page ships as an option, so a stale vault can hold a page-10 item that no longer
@@ -1825,6 +1933,9 @@ void NmsVaultHandleDeposit(Client *c, int slot)
 	if (RefuseBattleClickyDeposit(c, slot, cursor->GetItem())) {
 		return;
 	}
+	if (RefuseClickyClassLockDeposit(c, slot, cursor)) {
+		return;
+	}
 	if (slot >= NMS_VAULT_MOD_BEGIN && cursor->IsClassBag()) {
 		c->Message(Chat::Red, "[NMS] Cannot deposit a container into that slot.");
 		return;
@@ -1986,6 +2097,9 @@ void NmsVaultHandleDepositBagItem(Client *c, int slot, int bag_slot)
 	}
 	if (inst->IsClassBag()) {
 		c->Message(Chat::Red, "[NMS] Cannot deposit a container into a vault bag.");
+		return;
+	}
+	if (RefuseClickyClassLockDeposit(c, slot, inst)) {
 		return;
 	}
 
@@ -2287,7 +2401,9 @@ void NmsVaultApplyClickies(Client *c)
 
 // Runs on the client's buff tic. Brings back vault clicky buffs lost to a dispel or death, and
 // picks up an item as soon as it is deposited, since depositing rebuilds the cache. Songs pulse
-// on every tic (that is what a song does); the rest only needs the 60-second sweep.
+// on every tic (that is what a song does); the rest only needs the 60-second sweep. Also drops
+// vault-owned permanent buffs whose clicky just became class-locked (rule turned on or a class
+// was removed) - see FadeStaleVaultClickyBuffs.
 void NmsVaultKeepClickies(Client *c)
 {
 	if (!c) {
@@ -2301,6 +2417,11 @@ void NmsVaultKeepClickies(Client *c)
 	const bool sweep = now >= cached->second.next_clicky_check;
 	if (sweep) {
 		cached->second.next_clicky_check = now + 60;
+	}
+
+	// NMS: clean up vault-owned permanent buffs whose clicky just became class-locked.
+	if (!RuleB(Custom, AllowAllClassesClickItems)) {
+		FadeStaleVaultClickyBuffs(c, cached->second);
 	}
 
 	for (const auto item_id : cached->second.clicky_items) {
@@ -2369,6 +2490,17 @@ void NmsVaultOnZoneIn(Client *c)
 	}
 
 	NmsVaultApplyClickies(c);
+
+	// NMS: zone-in also loads persisted buffs (LoadBuffs runs before CompleteConnect), so a
+	// permanent vault clicky that is class-locked now would stay up until the next buff tic.
+	// Fade it here too rather than leaving a stale copy for up to 6 seconds.
+	if (!RuleB(Custom, AllowAllClassesClickItems)) {
+		auto zonein = locker_cache.find(c->CharacterID());
+		if (zonein != locker_cache.end()) {
+			FadeStaleVaultClickyBuffs(c, zonein->second);
+		}
+	}
+
 	NmsVaultGrantArmory(c);
 }
 
