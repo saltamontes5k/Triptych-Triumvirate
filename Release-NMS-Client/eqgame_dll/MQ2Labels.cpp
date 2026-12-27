@@ -337,6 +337,7 @@ typedef enum eStatEntry
 	eStatClassLevel15,
 	eStatClassLevel16,
 	eStatCorrup, // mirrors the server's statCorrup, before the sentinel in both enums
+	eStatPerSkillCombatTimers, // server: Custom:ServerAuthStats && Custom:MulticlassingEnabled
 	eStatDummyValue,
 	eStatMax
 };
@@ -1184,6 +1185,16 @@ PLUGIN_API BOOL OnRecvServerAuthStatLabelPacket(DWORD Type, PVOID Packet, DWORD 
 			continue;
 
 		statEntries[(eStatEntry)key] = val;
+	}
+
+	// A bulk push (count > 2; HP/Mana/Endurance pushes only carry 2) is the
+	// authoritative statement of whether this server runs per-skill combat
+	// timers. Older servers simply lack the key, which leaves the stock
+	// two-slot client behaviour in place.
+	if (incValues->count > 2)
+	{
+		auto itPerSkill = statEntries.find(eStatPerSkillCombatTimers);
+		g_nmsPerSkillCombatTimers = (itPerSkill != statEntries.end() && itPerSkill->second != 0);
 	}
 
 	HeroTab_OnStatsUpdated();

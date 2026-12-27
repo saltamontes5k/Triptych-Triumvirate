@@ -2600,6 +2600,11 @@ unsigned char __fastcall HandleWorldMessage_Detour(DWORD *con, DWORD edx,
     OnRecvServerAuthStatLabelPacket(opcode, buf, size);
     break;
   case 0x1339: {
+      // New per-skill combat timer payload (magic 'NMSK'): consume it for the
+      // per-skill timer table. Anything else keeps the legacy banker handling.
+      if (NMS_CombatTimers_OnPacket(buf, (uint32_t)size)) {
+          return 1;
+      }
       OnRecvInitBankerPacket(opcode, buf, size);
       HandleWorldMessage_Trampoline(con, edx, unk, opcode, buf, size);
       return 1;

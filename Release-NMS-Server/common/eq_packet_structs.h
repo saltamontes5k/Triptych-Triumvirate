@@ -1579,6 +1579,10 @@ enum StatEntry
 	// statDummyValue for the same reason as the class levels above -- SendBulkStatsUpdate
 	// transmits keys 0..statMax-2, so a key after the dummy is never sent.
 	statCorrup,
+	// Multiclass per-skill combat timers: 1 when the server sends the CombatSkillTimers_Struct
+	// OP_SkillTimers payload (Custom:ServerAuthStats && Custom:MulticlassingEnabled). Inserted
+	// before statDummyValue so SendBulkStatsUpdate (keys 0..statMax-2) transmits it.
+	statPerSkillCombatTimers,
 	statDummyValue,
 	statMax
 };
@@ -1598,6 +1602,24 @@ struct Stat_Struct
 {
 	uint32_t count;
 	StatEntry_Struct entries[0];
+};
+
+// Multiclass per-skill combat timers (OP_SkillTimers payload). Sent instead of the legacy
+// SkillTimers_Struct when Custom:ServerAuthStats and Custom:MulticlassingEnabled are both on;
+// the leading magic word tells the client which layout it is. remaining_ms is milliseconds.
+#define NMS_COMBAT_SKILL_TIMERS_MAGIC    0x4E4D534Bu   // 'NMSK'
+
+struct CombatSkillTimerEntry_Struct {
+	uint32_t skill;
+	uint32_t remaining_ms;
+};
+
+struct CombatSkillTimers_Struct {
+	uint32_t magic;
+	uint32_t count;
+	uint32_t autoskill_bitmask;
+	uint32_t reserved;
+	CombatSkillTimerEntry_Struct entries[0];
 };
 
 struct SkillTimers_Struct {

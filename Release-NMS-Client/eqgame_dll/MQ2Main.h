@@ -321,6 +321,9 @@ PLUGIN_API VOID SetMapGameState(DWORD GameState);
 PLUGIN_API VOID SetEdgeDPSGameState(DWORD GameState);
 PLUGIN_API BOOL OnRecvEdgeDPSPacket(DWORD Type, PVOID Packet, DWORD Size);
 PLUGIN_API BOOL OnRecvServerAuthStatLabelPacket(DWORD Type, PVOID Packet, DWORD Size);
+// NMS: multiclass per-skill combat timers (Hooks.cpp; set from ServerAuthStats and OP_SkillTimers).
+extern bool g_nmsPerSkillCombatTimers;
+bool NMS_CombatTimers_OnPacket(const void* buf, uint32_t size);
 LEGACY_API VOID InitializeMQ2ItemDisplay();
 LEGACY_API VOID InitializeMQ2Labels();
 LEGACY_API VOID ShutdownMQ2Commands();

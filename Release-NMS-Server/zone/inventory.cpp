@@ -3728,6 +3728,8 @@ int64_t Client::GetStatEntryValue(StatEntry label)
 		case statCorrup:
 			// Same value the resist roll uses (Mob::GetResist -> GetCorrup).
 			return GetCorrup();
+		case statPerSkillCombatTimers:
+			return (RuleB(Custom, ServerAuthStats) && RuleB(Custom, MulticlassingEnabled)) ? 1 : 0;
 		case statHPRegen:
 			return CalcHPRegen(true);
 		case statManaRegen:

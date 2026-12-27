@@ -1129,6 +1129,11 @@ void Client::CompleteConnect()
 
 	TotalKarma = database.GetKarma(AccountID());
 	SendDisciplineTimers();
+	if (RuleB(Custom, ServerAuthStats) && RuleB(Custom, MulticlassingEnabled)) {
+		// Multiclass per-skill timers: send initial remaining times on zone-in. Rule-off servers
+		// keep the old packet flow (no legacy OP_SkillTimers here).
+		SendCombatAbilityTimers();
+	}
 
 	if (parse->PlayerHasQuestSub(EVENT_ENTER_ZONE)) {
 		parse->EventPlayer(EVENT_ENTER_ZONE, this, "", 0);

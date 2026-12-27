@@ -400,9 +400,11 @@ pTimerType Client::GetCombatTimer(uint32 skill) {
 	if (RuleB(Custom, ServerAuthStats) && RuleB(Custom, MulticlassingEnabled)) {
 		switch (skill) {
 			case EQ::skills::SkillKick:
-			case EQ::skills::SkillRoundKick:
-			case EQ::skills::SkillFlyingKick:
 				return pTimerKick;
+			case EQ::skills::SkillRoundKick:
+				return pTimerRoundKick;
+			case EQ::skills::SkillFlyingKick:
+				return pTimerFlyingKick;
 			case EQ::skills::SkillBash:
 				return pTimerBashSlam;
 			case EQ::skills::SkillBackstab:
@@ -428,6 +430,60 @@ pTimerType Client::GetCombatTimer(uint32 skill) {
 }
 
 void Client::SendCombatAbilityTimers() {
+	uint32 autoskill_bitmask = 0;
+	if (GetAutoSkillStatus(EQ::skills::SkillBackstab))    autoskill_bitmask |= (1 << 0);
+	if (GetAutoSkillStatus(EQ::skills::SkillBash))        autoskill_bitmask |= (1 << 1);
+	if (GetAutoSkillStatus(EQ::skills::SkillKick))        autoskill_bitmask |= (1 << 2);
+	if (GetAutoSkillStatus(EQ::skills::SkillFrenzy))      autoskill_bitmask |= (1 << 3);
+	if (GetAutoSkillStatus(EQ::skills::SkillTaunt))       autoskill_bitmask |= (1 << 4);
+	if (GetAutoSkillStatus(EQ::skills::SkillDragonPunch)) autoskill_bitmask |= (1 << 5);
+	if (GetAutoSkillStatus(EQ::skills::SkillEagleStrike)) autoskill_bitmask |= (1 << 6);
+	if (GetAutoSkillStatus(EQ::skills::SkillFlyingKick))  autoskill_bitmask |= (1 << 7);
+	if (GetAutoSkillStatus(EQ::skills::SkillRoundKick))   autoskill_bitmask |= (1 << 8);
+	if (GetAutoSkillStatus(EQ::skills::SkillTigerClaw))   autoskill_bitmask |= (1 << 9);
+
+	if (RuleB(Custom, ServerAuthStats) && RuleB(Custom, MulticlassingEnabled)) {
+		// Multiclass: one persistent timer per combat skill. The client uses this table to
+		// resync a skill whose local timer expired early (or never started) to the server.
+		const uint32 count = 9;
+		const uint32_t skill_ids[count] = {
+			static_cast<uint32_t>(EQ::skills::SkillBackstab),    // 8
+			static_cast<uint32_t>(EQ::skills::SkillBash),        // 10
+			static_cast<uint32_t>(EQ::skills::SkillFrenzy),      // 74
+			static_cast<uint32_t>(EQ::skills::SkillKick),        // 30
+			static_cast<uint32_t>(EQ::skills::SkillRoundKick),   // 38
+			static_cast<uint32_t>(EQ::skills::SkillFlyingKick),  // 26
+			static_cast<uint32_t>(EQ::skills::SkillDragonPunch), // 21
+			static_cast<uint32_t>(EQ::skills::SkillEagleStrike), // 23
+			static_cast<uint32_t>(EQ::skills::SkillTigerClaw)    // 52
+		};
+
+		EQApplicationPacket* outapp = new EQApplicationPacket(
+			OP_SkillTimers,
+			sizeof(CombatSkillTimers_Struct) + count * sizeof(CombatSkillTimerEntry_Struct)
+		);
+		auto* timers = (CombatSkillTimers_Struct*)outapp->pBuffer;
+
+		timers->magic = NMS_COMBAT_SKILL_TIMERS_MAGIC;
+		timers->count = count;
+		timers->autoskill_bitmask = autoskill_bitmask;
+		timers->reserved = 0;
+
+		for (uint32 i = 0; i < count; ++i) {
+			// Same mapping as GetCombatTimer(), so the payload agrees with the timer the
+			// server actually gates each skill on.
+			pTimerType timer = GetCombatTimer(skill_ids[i]);
+			uint32 remaining = (p_timers.Enabled(timer) ? p_timers.GetRemainingTime(timer) : 0);
+			timers->entries[i].skill = skill_ids[i];
+			timers->entries[i].remaining_ms = remaining * 1000;
+		}
+
+		QueuePacket(outapp);
+		safe_delete(outapp);
+		return;
+	}
+
+	// Legacy (rules off): the original fixed 5-skill SkillTimers_Struct payload.
 	time_t current_time = time(nullptr);
 	EQApplicationPacket* outapp = nullptr;
 	SkillTimers_Struct* timers = nullptr;
@@ -458,17 +514,7 @@ void Client::SendCombatAbilityTimers() {
 		if (timers->strike == 0 && ClientVersion() < EQ::versions::ClientVersion::RoF2) timers->strike = combat_time;
 	}
 
-	timers->autoskill_bitmask = 0;
-	if (GetAutoSkillStatus(EQ::skills::SkillBackstab))   timers->autoskill_bitmask |= (1 << 0);
-	if (GetAutoSkillStatus(EQ::skills::SkillBash))       timers->autoskill_bitmask |= (1 << 1);
-	if (GetAutoSkillStatus(EQ::skills::SkillKick))       timers->autoskill_bitmask |= (1 << 2);
-	if (GetAutoSkillStatus(EQ::skills::SkillFrenzy))     timers->autoskill_bitmask |= (1 << 3);
-	if (GetAutoSkillStatus(EQ::skills::SkillTaunt))      timers->autoskill_bitmask |= (1 << 4);
-	if (GetAutoSkillStatus(EQ::skills::SkillDragonPunch)) timers->autoskill_bitmask |= (1 << 5);
-	if (GetAutoSkillStatus(EQ::skills::SkillEagleStrike)) timers->autoskill_bitmask |= (1 << 6);
-	if (GetAutoSkillStatus(EQ::skills::SkillFlyingKick))  timers->autoskill_bitmask |= (1 << 7);
-	if (GetAutoSkillStatus(EQ::skills::SkillRoundKick))   timers->autoskill_bitmask |= (1 << 8);
-	if (GetAutoSkillStatus(EQ::skills::SkillTigerClaw))   timers->autoskill_bitmask |= (1 << 9);
+	timers->autoskill_bitmask = autoskill_bitmask;
 
 	QueuePacket(outapp);
 	safe_delete(outapp);
@@ -590,6 +636,11 @@ void Client::OPCombatAbility(const CombatAbility_Struct *ca_atk, bool is_riposte
 	if (!p_timers.Expired(&database, timer, false) && !is_riposte) {
 		if (!is_autoskill) {
 			Message(Chat::Red, "Ability recovery time not yet met.");
+			// Resync the client's per-skill timers to the server-authoritative remaining time.
+			// Multiclass only: rule-off servers keep the old flow (no legacy OP_SkillTimers here).
+			if (RuleB(Custom, ServerAuthStats) && RuleB(Custom, MulticlassingEnabled)) {
+				SendCombatAbilityTimers();
+			}
 		}
 		return;
 	}

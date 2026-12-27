@@ -11,6 +11,7 @@
 #include <iterator>
 #include <map>
 #include <string>
+#include <cstring>
 
 #include "RenderHooks.h"
 #include "Hooks.h"
@@ -1316,6 +1317,276 @@ BYTE GetSpoofClassForSkill(int skillId)
 	return 0;
 }
 
+// ============================================================
+// NMS: Multiclass per-skill combat timers
+// ------------------------------------------------------------
+// The stock RoF2 client keeps two combat-skill timer slots on the local
+// player (CombatSkillTicks/Used at +0x368/+0x390); GetCombatSkillTimerIndex
+// gives Tiger Claw (0x34) slot 1 and every other combat skill slot 0, so
+// using any skill blocks all the others for the last-used skill's full
+// reuse. That is the shared pTimerCombatSkill behaviour: the server can
+// split its persistent timers, but the client never sends the next
+// OP_CombatAbility while its two-slot timer says no.
+//
+// On a multiclass server (Custom:ServerAuthStats + Custom:MulticlassingEnabled)
+// the server keeps a separate persistent timer per combat skill and sends
+// OP_SkillTimers (0x1339) with each skill's remaining time. This module
+// replaces the two shared client slots with a per-skill table while that
+// server mode is announced (ServerAuthStats statPerSkillCombatTimers) and
+// feeds it from OP_SkillTimers. Slam (skill 111) is Bash (10) in DoAttack,
+// so 111 is aliased onto key 10 for the CSkillMgr accessors.
+// Addresses checked against the RoF2 eqgame.exe (same build hailstone-client's
+// decomp model uses: UseSkill @0x45B2D0, DoAttack @0x5A5000).
+// ============================================================
+#define NMS_PlayerZoneClient__DoAttack_x            0x5A5000
+#define NMS_PlayerZoneClient__ModifyAttackSpeed_x   0x5A2C20
+#define NMS_CSkillMgr__GetSkillLastUsed_x           0x5BACA0
+#define NMS_CSkillMgr__SetSkillLastUsed_x           0x5BAC50
+#define NMS_CSkillMgr__SetSkillTimerDuration_x      0x5BACF0
+#define NMS_CSkillMgr__GetSkillTimerDuration_x      0x5BAD40
+#define NMS_CSkillMgr__SetSkillCanUse_x             0x5BADA0
+// Indexed (0 = every combat skill but Tiger Claw, 1 = Tiger Claw) accessors used by
+// DoPassageOfTime's timer loop and by the reset paths; only the index-based setters
+// that clear timers matter here.
+#define NMS_CSkillMgr__SetCombatSkillLastUsed_x         0x5BA190
+#define NMS_CSkillMgr__SetCombatSkillTimerDuration_x    0x5BA1C0
+#define NMS_COMBAT_SKILL_TIMERS_MAGIC               0x4E4D534Bu // 'NMSK'
+
+// Set from ServerAuthStats (statPerSkillCombatTimers) and from the new
+// OP_SkillTimers payload; false keeps the stock two-slot timer everywhere.
+bool g_nmsPerSkillCombatTimers = false;
+
+namespace {
+	struct NmsPerSkillTimer {
+		uint32_t last_used = 0;   // EQGetTime ms
+		uint32_t duration = 0;    // raw reuse ms, or server remaining ms when from_server
+		bool from_server = false; // duration is already haste-adjusted remaining from the server
+	};
+	NmsPerSkillTimer g_nmsSkillTimers[100];
+
+	// Skill ids with SkillCombatType == 2 in the client skill table, plus Slam (111).
+	inline bool NMS_PerSkillSkillId(uint32_t skill) {
+		switch (skill) {
+			case 8:   // Backstab
+			case 10:  // Bash (also used by Slam)
+			case 21:  // Dragon Punch / Tail Rake
+			case 23:  // Eagle Strike
+			case 26:  // Flying Kick
+			case 30:  // Kick
+			case 38:  // Round Kick
+			case 52:  // Tiger Claw
+			case 74:  // Frenzy
+			case 111: // Slam
+				return true;
+			default:
+				return false;
+		}
+	}
+	inline int NMS_PerSkillKey(uint32_t skill) { return skill == 111 ? 10 : static_cast<int>(skill); }
+	inline uint32_t NMS_PerSkillNow() { return static_cast<uint32_t>(EQGetTime()); }
+
+	uint32_t NMS_HastedCombatDuration(uint32_t raw, void* player) {
+		if (raw == 0 || !player) return raw;
+		typedef uint32_t(__fastcall* ModifyAttackSpeedFn)(void*, void*, uint32_t, uint32_t);
+		ModifyAttackSpeedFn modify = (ModifyAttackSpeedFn)
+			(baseAddress + (NMS_PlayerZoneClient__ModifyAttackSpeed_x - 0x400000));
+		return modify(player, nullptr, raw, 0);
+	}
+
+	bool NMS_PerSkillReady(int key, uint32_t now, void* player) {
+		const NmsPerSkillTimer& t = g_nmsSkillTimers[key];
+		if (t.duration == 0) return true;
+		const uint32_t effective = t.from_server ? t.duration : NMS_HastedCombatDuration(t.duration, player);
+		return static_cast<uint32_t>(now - t.last_used) >= effective;
+	}
+
+	void NMS_PerSkillClear(int key) {
+		NmsPerSkillTimer& t = g_nmsSkillTimers[key];
+		t.last_used = 0;
+		t.duration = 0;
+		t.from_server = false;
+	}
+} // namespace
+
+using NMS_GetSkillLastUsed_t = uint32_t(__fastcall*)(void*, void*, int);
+DETOUR_TRAMPOLINE_EMPTY(uint32_t __fastcall NMS_GetSkillLastUsed_Trampoline(void*, void*, int));
+using NMS_SetSkillLastUsed_t = void(__fastcall*)(void*, void*, int, uint32_t);
+DETOUR_TRAMPOLINE_EMPTY(void __fastcall NMS_SetSkillLastUsed_Trampoline(void*, void*, int, uint32_t));
+using NMS_SetSkillTimerDuration_t = void(__fastcall*)(void*, void*, int, uint32_t);
+DETOUR_TRAMPOLINE_EMPTY(void __fastcall NMS_SetSkillTimerDuration_Trampoline(void*, void*, int, uint32_t));
+using NMS_GetSkillTimerDuration_t = uint32_t(__fastcall*)(void*, void*, int);
+DETOUR_TRAMPOLINE_EMPTY(uint32_t __fastcall NMS_GetSkillTimerDuration_Trampoline(void*, void*, int));
+using NMS_SetSkillCanUse_t = void(__fastcall*)(void*, void*, int, int);
+DETOUR_TRAMPOLINE_EMPTY(void __fastcall NMS_SetSkillCanUse_Trampoline(void*, void*, int, int));
+using NMS_SetCombatSkillByIndex_t = void(__fastcall*)(void*, void*, uint32_t, int);
+DETOUR_TRAMPOLINE_EMPTY(void __fastcall NMS_SetCombatSkillLastUsedByIndex_Trampoline(void*, void*, uint32_t, int));
+DETOUR_TRAMPOLINE_EMPTY(void __fastcall NMS_SetCombatSkillTimerDurationByIndex_Trampoline(void*, void*, uint32_t, int));
+using NMS_DoAttack_t = int(__fastcall*)(void*, void*, uint32_t, uint32_t, void*);
+DETOUR_TRAMPOLINE_EMPTY(int __fastcall NMS_DoAttack_Trampoline(void*, void*, uint32_t, uint32_t, void*));
+
+static uint32_t __fastcall NMS_GetSkillLastUsed_Detour(void* pThis, void* pEdx, int skill) {
+	if (g_nmsPerSkillCombatTimers && skill >= 0 && NMS_PerSkillSkillId(static_cast<uint32_t>(skill))) {
+		return g_nmsSkillTimers[NMS_PerSkillKey(static_cast<uint32_t>(skill))].last_used;
+	}
+	return NMS_GetSkillLastUsed_Trampoline(pThis, pEdx, skill);
+}
+
+static int g_nmsSkipLastUsedKey = -1;
+
+static void __fastcall NMS_SetSkillLastUsed_Detour(void* pThis, void* pEdx, int skill, uint32_t when) {
+	const int pending_alt_key = g_nmsSkipLastUsedKey;
+	g_nmsSkipLastUsedKey = -1; // any SetSkillLastUsed consumes the AltAttack skip
+	if (g_nmsPerSkillCombatTimers && skill >= 0 && NMS_PerSkillSkillId(static_cast<uint32_t>(skill))) {
+		const int key = NMS_PerSkillKey(static_cast<uint32_t>(skill));
+		// An AltAttack use skips stamping CombatSkillUsed; its success path still
+		// calls SetSkillLastUsed with the stale array value. Do not let that move
+		// or clear the per-skill timer the attack bypassed.
+		if (pending_alt_key == key) {
+			return;
+		}
+		g_nmsSkillTimers[key].last_used = when;
+		return;
+	}
+	NMS_SetSkillLastUsed_Trampoline(pThis, pEdx, skill, when);
+}
+
+static void __fastcall NMS_SetSkillTimerDuration_Detour(void* pThis, void* pEdx, int skill, uint32_t ms) {
+	if (g_nmsPerSkillCombatTimers && skill >= 0 && NMS_PerSkillSkillId(static_cast<uint32_t>(skill))) {
+		NmsPerSkillTimer& t = g_nmsSkillTimers[NMS_PerSkillKey(static_cast<uint32_t>(skill))];
+		t.duration = ms;
+		t.from_server = false;
+		return;
+	}
+	NMS_SetSkillTimerDuration_Trampoline(pThis, pEdx, skill, ms);
+}
+
+static uint32_t __fastcall NMS_GetSkillTimerDuration_Detour(void* pThis, void* pEdx, int skill) {
+	if (g_nmsPerSkillCombatTimers && skill >= 0 && NMS_PerSkillSkillId(static_cast<uint32_t>(skill))) {
+		const NmsPerSkillTimer& t = g_nmsSkillTimers[NMS_PerSkillKey(static_cast<uint32_t>(skill))];
+		if (t.from_server) return t.duration; // already haste-adjusted remaining from the server
+		// The stock getter applies ModifyAttackSpeed to the stored raw reuse.
+		return NMS_HastedCombatDuration(t.duration, (void*)pLocalPlayer);
+	}
+	return NMS_GetSkillTimerDuration_Trampoline(pThis, pEdx, skill);
+}
+
+// The stock client's reset/init paths clear combat timers through the two
+// index-based setters instead of the skill-based ones, so mirror a zero clear
+// onto every per-skill entry in that bucket. (The index-based getters/loop in
+// DoPassageOfTime only touch the shared slots, which this module ignores.)
+static void NMS_ClearCombatBucket(int index) {
+	for (int k = 0; k < 100; ++k) {
+		if (!NMS_PerSkillSkillId(static_cast<uint32_t>(k))) continue;
+		if ((k == 0x34 ? 1 : 0) == index) NMS_PerSkillClear(NMS_PerSkillKey(static_cast<uint32_t>(k)));
+	}
+}
+
+// Note the native stack order: stack arg1 is the value, stack arg2 is the index
+// (0x5BA190/0x5BA1C0 read [esp+4] as the value and [esp+8] as the slot index).
+static void __fastcall NMS_SetCombatSkillLastUsedByIndex_Detour(void* pThis, void* pEdx, uint32_t value, int index) {
+	if (g_nmsPerSkillCombatTimers && (index == 0 || index == 1) && value == 0) {
+		NMS_ClearCombatBucket(index);
+	}
+	NMS_SetCombatSkillLastUsedByIndex_Trampoline(pThis, pEdx, value, index);
+}
+
+static void __fastcall NMS_SetCombatSkillTimerDurationByIndex_Detour(void* pThis, void* pEdx, uint32_t value, int index) {
+	if (g_nmsPerSkillCombatTimers && (index == 0 || index == 1) && value == 0) {
+		NMS_ClearCombatBucket(index);
+	}
+	NMS_SetCombatSkillTimerDurationByIndex_Trampoline(pThis, pEdx, value, index);
+}
+
+static void __fastcall NMS_SetSkillCanUse_Detour(void* pThis, void* pEdx, int skill, int can) {
+	if (g_nmsPerSkillCombatTimers && skill >= 0 && NMS_PerSkillSkillId(static_cast<uint32_t>(skill))) {
+		if (can) {
+			NMS_PerSkillClear(NMS_PerSkillKey(static_cast<uint32_t>(skill)));
+		}
+		return;
+	}
+	NMS_SetSkillCanUse_Trampoline(pThis, pEdx, skill, can);
+}
+
+// PlayerZoneClient::DoAttack(slot, skill, target), this in ECX, ret 0xc.
+// Slot 100 is the combat-skill path; the stock gate reads the shared player
+// arrays at +0x368/+0x390 and stamps them before the stance/CanHit checks.
+static int __fastcall NMS_DoAttack_Detour(void* pThis, void* pEdx, uint32_t slot, uint32_t skill, void* target) {
+	g_nmsSkipLastUsedKey = -1; // stale AltAttack marker cannot survive into a new attack
+	// DoAttack compares only the low byte of the skill argument (UseSkill hands
+	// it the whole dword, which may carry garbage above the skill id).
+	const uint32_t skill_id = skill & 0xFFu;
+	if (!g_nmsPerSkillCombatTimers || slot != 100 || !NMS_PerSkillSkillId(skill_id) || !pThis) {
+		return NMS_DoAttack_Trampoline(pThis, pEdx, slot, skill, target);
+	}
+
+	const int key = NMS_PerSkillKey(skill_id);
+	const uint32_t now = NMS_PerSkillNow();
+	const uint32_t alt_attack = *(uint32_t*)((char*)pThis + 0x340);
+	if (alt_attack == 0 && !NMS_PerSkillReady(key, now, pThis)) {
+		return 0; // stock local timer refusal: no packet, no chat line
+	}
+
+	// Neutralize the shared slot for this call so the original timer gate and
+	// stamp cannot block/arm it. Its stamp is copied into our per-skill table
+	// below; UseSkill's success path still reads CombatSkillUsed for SetSkillLastUsed.
+	uint32_t* ticks = (uint32_t*)((char*)pThis + 0x368);
+	uint32_t* used = (uint32_t*)((char*)pThis + 0x390);
+	const int idx = (skill_id == 0x34) ? 1 : 0; // GetCombatSkillTimerIndex
+	ticks[idx] = 0;
+	const int ret = NMS_DoAttack_Trampoline(pThis, pEdx, slot, skill, target);
+	const uint32_t stamped_ticks = ticks[idx];
+	const uint32_t stamped_used = used[idx];
+	ticks[idx] = 0; // never leave the shared two-slot timer armed
+	// An AltAttack use intentionally skips the timer in the original; leave any
+	// prior per-skill timer state alone in that case (matching stock).
+	if (ret) {
+		if (alt_attack == 0) {
+			NmsPerSkillTimer& t = g_nmsSkillTimers[key];
+			t.last_used = stamped_used;
+			t.duration = stamped_ticks;
+			t.from_server = false;
+		} else {
+			// UseSkill's success path will call SetSkillLastUsed with the un-stamped
+			// player timestamp; skip that one update (see NMS_SetSkillLastUsed_Detour).
+			g_nmsSkipLastUsedKey = key;
+		}
+	}
+	return ret;
+}
+
+// OP_SkillTimers (0x1339) per-skill payload:
+//   uint32 magic ('NMSK'), uint32 count, uint32 autoskill_bitmask, uint32 reserved,
+//   count x { uint32 skill, uint32 remaining_ms }.
+// Returns false for anything else so the legacy 0x1339 handler still sees old payloads.
+bool NMS_CombatTimers_OnPacket(const void* buf, uint32_t size) {
+	struct Header { uint32_t magic; uint32_t count; uint32_t autoskill_bitmask; uint32_t reserved; };
+	struct Entry { uint32_t skill; uint32_t remaining_ms; };
+	if (!buf || size < sizeof(Header)) return false;
+	Header h;
+	memcpy(&h, buf, sizeof(h));
+	if (h.magic != NMS_COMBAT_SKILL_TIMERS_MAGIC) return false;
+	if (h.count > 64 || size < sizeof(Header) + h.count * sizeof(Entry)) return false;
+	// A valid per-skill payload is itself proof the server runs the split.
+	g_nmsPerSkillCombatTimers = true;
+	const uint32_t now = NMS_PerSkillNow();
+	const char* base = (const char*)buf + sizeof(Header);
+	for (uint32_t i = 0; i < h.count; ++i) {
+		Entry e;
+		memcpy(&e, base + i * sizeof(Entry), sizeof(e));
+		if (!NMS_PerSkillSkillId(e.skill)) continue;
+		const int key = NMS_PerSkillKey(e.skill);
+		if (e.remaining_ms == 0) {
+			NMS_PerSkillClear(key);
+		} else {
+			NmsPerSkillTimer& t = g_nmsSkillTimers[key];
+			t.last_used = now;
+			t.duration = e.remaining_ms;
+			t.from_server = true;
+		}
+	}
+	return true;
+}
+
 // NMS: CSkillMgr::IsAvailable Detour
 static bool __fastcall CSkillMgr__IsAvailable_Detour(void* pThis, void* pEdx, int skillId)
 {
@@ -1341,6 +1612,16 @@ static bool __fastcall CSkillMgr__IsAvailable_Detour(void* pThis, void* pEdx, in
 			bool canTrack = (g_cauth_bitmask & 0xA8u) != 0; // Ranger (Bit 3), Druid (Bit 5), Bard (Bit 7)
 			if (!canTrack) return false;
 		}
+	}
+
+	// Per-skill combat timers: the server split these abilities; answer the
+	// UI/availability query from our per-skill table instead of the two shared
+	// slots. The original only checks the shared ready flag, so replacing the
+	// result here keeps every CSkillMgr::IsAvailable caller consistent.
+	if (g_nmsPerSkillCombatTimers && skillId >= 0 &&
+		NMS_PerSkillSkillId(static_cast<uint32_t>(skillId))) {
+		return NMS_PerSkillReady(NMS_PerSkillKey(static_cast<uint32_t>(skillId)),
+			NMS_PerSkillNow(), (void*)pLocalPlayer);
 	}
 
 	BYTE spoofClass = GetSpoofClassForSkill(skillId);
@@ -2257,6 +2538,60 @@ bool InstallD3D9Hooks()
 					(IsAvailable_t)CSkillMgr__IsAvailable_Detour,
 					(IsAvailable_t)CSkillMgr__IsAvailable_Trampoline,
 					"CSkillMgr::IsAvailable");
+
+				// -------------------------------
+				// NMS: Multiclass per-skill combat timers
+				// CSkillMgr accessors + DoAttack slot 100 -> per-skill timer table
+				// instead of the shared two-slot timer (enabled by ServerAuthStats
+				// statPerSkillCombatTimers / the OP_SkillTimers per-skill payload).
+				// -------------------------------
+				InstallDetour(
+					NMS_CSkillMgr__GetSkillLastUsed_x - 0x400000 + baseAddress,
+					(NMS_GetSkillLastUsed_t)NMS_GetSkillLastUsed_Detour,
+					(NMS_GetSkillLastUsed_t)NMS_GetSkillLastUsed_Trampoline,
+					"CSkillMgr::GetSkillLastUsed");
+
+				InstallDetour(
+					NMS_CSkillMgr__SetSkillLastUsed_x - 0x400000 + baseAddress,
+					(NMS_SetSkillLastUsed_t)NMS_SetSkillLastUsed_Detour,
+					(NMS_SetSkillLastUsed_t)NMS_SetSkillLastUsed_Trampoline,
+					"CSkillMgr::SetSkillLastUsed");
+
+				InstallDetour(
+					NMS_CSkillMgr__SetSkillTimerDuration_x - 0x400000 + baseAddress,
+					(NMS_SetSkillTimerDuration_t)NMS_SetSkillTimerDuration_Detour,
+					(NMS_SetSkillTimerDuration_t)NMS_SetSkillTimerDuration_Trampoline,
+					"CSkillMgr::SetSkillTimerDuration");
+
+				InstallDetour(
+					NMS_CSkillMgr__GetSkillTimerDuration_x - 0x400000 + baseAddress,
+					(NMS_GetSkillTimerDuration_t)NMS_GetSkillTimerDuration_Detour,
+					(NMS_GetSkillTimerDuration_t)NMS_GetSkillTimerDuration_Trampoline,
+					"CSkillMgr::GetSkillTimerDuration");
+
+				InstallDetour(
+					NMS_CSkillMgr__SetSkillCanUse_x - 0x400000 + baseAddress,
+					(NMS_SetSkillCanUse_t)NMS_SetSkillCanUse_Detour,
+					(NMS_SetSkillCanUse_t)NMS_SetSkillCanUse_Trampoline,
+					"CSkillMgr::SetSkillCanUse");
+
+				InstallDetour(
+					NMS_CSkillMgr__SetCombatSkillLastUsed_x - 0x400000 + baseAddress,
+					(NMS_SetCombatSkillByIndex_t)NMS_SetCombatSkillLastUsedByIndex_Detour,
+					(NMS_SetCombatSkillByIndex_t)NMS_SetCombatSkillLastUsedByIndex_Trampoline,
+					"CSkillMgr::SetCombatSkillLastUsed(index)");
+
+				InstallDetour(
+					NMS_CSkillMgr__SetCombatSkillTimerDuration_x - 0x400000 + baseAddress,
+					(NMS_SetCombatSkillByIndex_t)NMS_SetCombatSkillTimerDurationByIndex_Detour,
+					(NMS_SetCombatSkillByIndex_t)NMS_SetCombatSkillTimerDurationByIndex_Trampoline,
+					"CSkillMgr::SetCombatSkillTimerDuration(index)");
+
+				InstallDetour(
+					NMS_PlayerZoneClient__DoAttack_x - 0x400000 + baseAddress,
+					(NMS_DoAttack_t)NMS_DoAttack_Detour,
+					(NMS_DoAttack_t)NMS_DoAttack_Trampoline,
+					"PlayerZoneClient::DoAttack");
 
 				// -------------------------------
 				// NMS: Discipline/Skill reuse-timer system
