@@ -12,6 +12,9 @@ Faydwer, plus the data fixes those quests need. No fix here depends on Voidforge
 against a Voidforged content snapshot: zero Voidforged-only ids referenced by these changes). The
 server-side port is described in [fork-server-fixes-2026-12.md](fork-server-fixes-2026-12.md).
 
+A second pass adds the fork's custom-shroud-mission fixes and the pre-PoP (Classic, Kunark, Velious and Luclin)
+quest fixes: see [fork-prepop-shroud-fixes-2026-12.md](fork-prepop-shroud-fixes-2026-12.md).
+
 ## Ported
 
 ### LDoN, DoN, DoDH
@@ -87,7 +90,7 @@ boot) runs these through the normal custom manifest.
 
 | Item | Files | Why |
 |------|-------|-----|
-| F05 (Hemfar) | `crescent/394227.pl`, `crescent/#Librarian_Hemfar.pl` | Deferred as a bundle: needs the fork's data-bucket write-through and Perl `TrySetBucket`, the 20-step task 3666 rewrite (SQL), the new charm scale script and the deletion of 394227.pl. Our two files are identical; do not take the delete alone. |
+| F05 (Hemfar) | `crescent/394227.pl`, `crescent/#Librarian_Hemfar.pl` | Deferred as a bundle: needs the fork's data-bucket write-through and Perl `TrySetBucket`, the 20-step task 3666 rewrite (SQL), the new charm scale script and the deletion of 394227.pl. Our two files are identical; do not take the delete alone. Also checked nightstalker6669/EQEmu develop (`73ab277b61c20d3e180264d8df7fbd6eeb4de2a6`, 2026-12-26): it has no Lore/Wanderlust plugin (its crescent Hemfar is the pre-Lore PEQ stub) and its mesa override calls missing `plugin::achievement_lore_*`, so it is not a substitute implementation. |
 | F125 SoF | `steamfontmts/Godbin_Strumharp.lua`, `steamfontmts/player.lua` | Would restore class gates our `eb26132fd` deliberately removed for the epic unlocks. |
 | F11 | `guildhall/player.pl` | Dead file while `player.lua` exists; `player.lua` also carries newer housing edits. |
 | F52 | `corathus/#Duke_Rumith.pl`, `corathus/an_unstable_spark.pl` | The premise does not hold on this server's perlbind (boolean converters read bareword `false` as 0, like `0`); harmless text cleanup only. |
