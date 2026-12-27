@@ -1,5 +1,6 @@
 #include <string>
 #include <chrono>
+#include <thread>
 #include <cereal/archives/json.hpp>
 #include <cereal/types/map.hpp>
 #include "npc.h"
@@ -765,6 +766,85 @@ inline void SaveNPCState(NPC *n, ZoneStateSpawnsRepository::ZoneStateSpawns &s)
 	s.created_at       = std::time(nullptr);
 }
 
+// One attempt to replace the stored state of a zone. Returns what went wrong, empty on success.
+static std::string ReplaceZoneState(
+	std::vector<ZoneStateSpawnsRepository::ZoneStateSpawns> &spawns,
+	uint32 zone_id,
+	uint32 instance_id,
+	bool &row_locks_only
+)
+{
+	// Russianranger fork F157: zones that stop together save at the same moment. At the default isolation level the
+	// DELETE also locks the gaps around its rows, in a nearly empty table up to the table's end.
+	// The INSERTs of two zones then wait for each other and the database ends one of them (error
+	// 1213). READ COMMITTED, for this transaction only, locks the zone's own rows and no gaps.
+	if (row_locks_only) {
+		database.QueryDatabase("SET TRANSACTION ISOLATION LEVEL READ COMMITTED");
+	}
+
+	// delete + insert must land as one atomic unit, otherwise an interruption between the two
+	// persists a truncated/zeroed zone state (observed as nexus 304 -> 0 on a killed process)
+	auto begin_result = database.TransactionBegin();
+	if (!begin_result.Success()) {
+		return fmt::format("begin failed [{}]", begin_result.ErrorMessage());
+	}
+
+	auto delete_result = database.QueryDatabase(
+		fmt::format(
+			"DELETE FROM {} WHERE `zone_id` = {} AND `instance_id` = {}",
+			ZoneStateSpawnsRepository::TableName(),
+			zone_id,
+			instance_id
+		)
+	);
+
+	if (!delete_result.Success()) {
+		// 1665: a database with binlog_format=STATEMENT refuses writes at this level
+		if (delete_result.ErrorNumber() == 1665) {
+			row_locks_only = false;
+		}
+
+		database.TransactionRollback();
+		return fmt::format("delete failed [{}]", delete_result.ErrorMessage());
+	}
+
+	const char *clear_reason = nullptr;
+
+	if (!IsZoneStateValid(spawns)) {
+		clear_reason = "No valid zone state data to save";
+	}
+	else if (spawns.empty()) {
+		clear_reason = "No zone state data to save";
+	}
+
+	if (!clear_reason) {
+		auto inserted_rows = ZoneStateSpawnsRepository::InsertMany(database, spawns);
+		if (inserted_rows != static_cast<int>(spawns.size())) {
+			database.TransactionRollback();
+			return fmt::format(
+				"inserted [{}] of [{}]",
+				Strings::Commify(static_cast<int64>(inserted_rows)),
+				Strings::Commify(static_cast<int64>(spawns.size()))
+			);
+		}
+	}
+
+	auto commit_result = database.TransactionCommit();
+	if (!commit_result.Success()) {
+		database.TransactionRollback();
+		return fmt::format("commit failed [{}]", commit_result.ErrorMessage());
+	}
+
+	if (clear_reason) {
+		LogInfo("{}", clear_reason);
+	}
+	else {
+		LogInfo("Saved [{}] zone state spawns", Strings::Commify(spawns.size()));
+	}
+
+	return {};
+}
+
 void Zone::SaveZoneState()
 {
 	// spawns
@@ -864,95 +944,34 @@ void Zone::SaveZoneState()
 		spawns.emplace_back(z);
 	}
 
-	// delete + insert must land as one atomic unit, otherwise an interruption between the two
-	// persists a truncated/zeroed zone state (observed as nexus 304 -> 0 on a killed process)
-	auto begin_result = database.TransactionBegin();
-	if (!begin_result.Success()) {
-		LogError(
-			"Zone state save aborted (begin failed) zone [{}] instance [{}] error [{}] - previous state preserved",
-			GetZoneID(),
-			GetInstanceID(),
-			begin_result.ErrorMessage()
-		);
-		return;
-	}
+	// Russianranger fork F157: a save that did not go through left the previous state in place, so try again. A
+	// handful of short pauses is enough for a collision; the time limit is for a database that
+	// makes every attempt wait.
+	constexpr int MAX_ATTEMPTS   = 10;
+	const auto    give_up        = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+	bool          row_locks_only = true;
+	std::string   failure;
 
-	auto delete_result = database.QueryDatabase(
-		fmt::format(
-			"DELETE FROM {} WHERE `zone_id` = {} AND `instance_id` = {}",
-			ZoneStateSpawnsRepository::TableName(),
-			GetZoneID(),
-			GetInstanceID()
-		)
-	);
-
-	if (!delete_result.Success()) {
-		database.TransactionRollback();
-
-		LogError(
-			"Zone state save aborted (delete failed) zone [{}] instance [{}] error [{}] - previous state preserved",
-			GetZoneID(),
-			GetInstanceID(),
-			delete_result.ErrorMessage()
-		);
-		return;
-	}
-
-	const char *clear_reason = nullptr;
-
-	if (!IsZoneStateValid(spawns)) {
-		clear_reason = "No valid zone state data to save";
-	}
-	else if (spawns.empty()) {
-		clear_reason = "No zone state data to save";
-	}
-
-	if (clear_reason) {
-		LogInfo("{}", clear_reason);
-
-		auto clear_commit = database.TransactionCommit();
-		if (!clear_commit.Success()) {
-			database.TransactionRollback();
-
-			LogError(
-				"Zone state clear aborted (commit failed) zone [{}] instance [{}] error [{}] - previous state preserved",
-				GetZoneID(),
-				GetInstanceID(),
-				clear_commit.ErrorMessage()
-			);
+	for (int attempt = 1; attempt <= MAX_ATTEMPTS; ++attempt) {
+		failure = ReplaceZoneState(spawns, GetZoneID(), GetInstanceID(), row_locks_only);
+		if (failure.empty()) {
+			return;
 		}
 
-		return;
+		if (attempt == MAX_ATTEMPTS || std::chrono::steady_clock::now() >= give_up) {
+			break;
+		}
+
+		LogInfo("Zone state save did not go through ({}), trying again [{}]", failure, attempt);
+		std::this_thread::sleep_for(std::chrono::milliseconds(random.Int(20, 100)));
 	}
 
-	auto inserted_rows = ZoneStateSpawnsRepository::InsertMany(database, spawns);
-	if (inserted_rows != static_cast<int>(spawns.size())) {
-		database.TransactionRollback();
-
-		LogError(
-			"Zone state save aborted (inserted [{}] of [{}]) zone [{}] instance [{}] - previous state preserved",
-			Strings::Commify(static_cast<int64>(inserted_rows)),
-			Strings::Commify(static_cast<int64>(spawns.size())),
-			GetZoneID(),
-			GetInstanceID()
-		);
-		return;
-	}
-
-	auto commit_result = database.TransactionCommit();
-	if (!commit_result.Success()) {
-		database.TransactionRollback();
-
-		LogError(
-			"Zone state save aborted (commit failed) zone [{}] instance [{}] error [{}] - previous state preserved",
-			GetZoneID(),
-			GetInstanceID(),
-			commit_result.ErrorMessage()
-		);
-		return;
-	}
-
-	LogInfo("Saved [{}] zone state spawns", Strings::Commify(spawns.size()));
+	LogError(
+		"Zone state save aborted ({}) zone [{}] instance [{}] - previous state preserved",
+		failure,
+		GetZoneID(),
+		GetInstanceID()
+	);
 }
 
 void Zone::ClearZoneState(uint32 zone_id, uint32 instance_id)
