@@ -28,18 +28,19 @@ void ExplainContentPolicy(Client& client,Housing::OwnershipTransfer::Error error
 std::string Key(const std::array<uint8_t,20>& nonce){const char*hex="0123456789abcdef";std::string key="transfer:";for(auto x:nonce){key+=hex[x>>4];key+=hex[x&15];}return key;}
 }
 void Client::Handle_OP_RealEstateTransfer(const EQApplicationPacket*app){
- if(!Ready(*this)||!app)return;
+ if(!app)return;
+ if(!Ready(*this)){LogInfo("Native plot transfer request actor [{}] rejected: client not ready",CharacterID());return;}
  try{
-  auto decoded=Housing::OwnershipTransfer::Decode(app->pBuffer,app->size);if(!decoded)return;
+  auto decoded=Housing::OwnershipTransfer::Decode(app->pBuffer,app->size);if(!decoded){LogInfo("Native plot transfer request actor [{}] rejected: body [{} bytes] is not a transfer offer",CharacterID(),app->size);return;}
   auto*target=GetTarget();Client*recipient=target&&target->IsClient()?target->CastToClient():nullptr;
-  if(!recipient||recipient==this||!Ready(*recipient)){TransferResult(*this,1);return;}
+  if(!recipient||recipient==this||!Ready(*recipient)){LogInfo("Native plot transfer request actor [{}] rejected: target [{}] not ready (self [{}])",CharacterID(),recipient?recipient->CharacterID():0,recipient==this);TransferResult(*this,1);return;}
   if(m_housing_transfer_outgoing&&m_housing_transfer_outgoing->Expired())m_housing_transfer_outgoing.reset();
   if(recipient->m_housing_transfer_incoming&&recipient->m_housing_transfer_incoming->Expired())recipient->m_housing_transfer_incoming.reset();
-  if(m_housing_transfer_outgoing||recipient->m_housing_transfer_incoming){TransferResult(*this,1);return;}
-  auto*bridge=GetHousingInventoryBridge();if(!bridge){TransferResult(*this,1);return;}
+  if(m_housing_transfer_outgoing||recipient->m_housing_transfer_incoming){LogInfo("Native plot transfer request actor [{}] rejected: transfer already pending with [{}]",CharacterID(),recipient->CharacterID());TransferResult(*this,1);return;}
+  auto*bridge=GetHousingInventoryBridge();if(!bridge){LogInfo("Native plot transfer request actor [{}] rejected: inventory bridge unavailable",CharacterID());TransferResult(*this,1);return;}
   std::array<uint8_t,20> nonce{};if(RAND_bytes(nonce.data(),nonce.size())!=1){TransferResult(*this,1);return;}
   auto inspected=bridge->InspectPersonalPlotTransfer(Key(nonce),decoded->source);
-  if(!inspected){ExplainContentPolicy(*this,inspected.error);TransferResult(*this,FailureStatus(inspected.error));SendHousingZoneCatalog();return;}
+  if(!inspected){LogInfo("Native plot transfer request rejected actor [{}] error [{}]",CharacterID(),int(inspected.error));ExplainContentPolicy(*this,inspected.error);TransferResult(*this,FailureStatus(inspected.error));SendHousingZoneCatalog();return;}
   auto body=Housing::TransferConsentWire::Offer(decoded->source,GetName(),nonce);if(!body)return;
   auto pending=std::make_shared<Housing::TransferConsent::Pending>();pending->inspected=std::move(inspected.value);pending->offer=*body;
   pending->sender_connection=Connection();pending->recipient_connection=recipient->Connection();
@@ -63,15 +64,15 @@ void Client::Handle_OP_RealEstateTransferConsent(const EQApplicationPacket*app){
  // Consume before any commit/refresh. An unsolicited or repeated reply never
  // reaches TransferPersonalPlot. Opaque packet fields supply no actor authority.
  m_housing_transfer_incoming.reset();if(sender&&sender->m_housing_transfer_outgoing==pending)sender->m_housing_transfer_outgoing.reset();
- if(!current){if(sender&&Ready(*sender))TransferResult(*sender,1);return;}
+ if(!current){LogInfo("Native plot transfer consent actor [{}] sender [{}] stale or expired",CharacterID(),sender?sender->CharacterID():0);if(sender&&Ready(*sender))TransferResult(*sender,1);return;}
  if(!*reply){sender->MessageString(Chat::Yellow,7638);LogInfo("Native plot transfer declined actor [{}] recipient [{}]",sender->CharacterID(),CharacterID());return;}
  bool committed=false;
  try{
-  auto*bridge=sender->GetHousingInventoryBridge();if(!bridge){TransferResult(*sender,1);return;}
+  auto*bridge=sender->GetHousingInventoryBridge();if(!bridge){LogInfo("Native plot transfer consent actor [{}] rejected: inventory bridge unavailable",sender->CharacterID());TransferResult(*sender,1);return;}
   // Fresh current-owner/recipient/plot-limit/route/position/target/ACL/catalog
   // checks and receipt recovery remain under the existing sender inventory fence.
   auto result=bridge->TransferPersonalPlot(pending->inspected.request.key,pending->inspected.request.wire,pending->inspected.source);
-  if(!result){ExplainContentPolicy(*sender,result.error);TransferResult(*sender,FailureStatus(result.error));sender->SendHousingZoneCatalog();return;}
+  if(!result){LogInfo("Native plot transfer consent rejected actor [{}] error [{}]",sender->CharacterID(),int(result.error));ExplainContentPolicy(*sender,result.error);TransferResult(*sender,FailureStatus(result.error));sender->SendHousingZoneCatalog();return;}
   committed=true;TransferResult(*sender,0);
   sender->MessageString(Chat::Yellow,736,result.value.source.address.c_str(),GetName());
   MessageString(Chat::Yellow,735,sender->GetName(),result.value.source.address.c_str());
