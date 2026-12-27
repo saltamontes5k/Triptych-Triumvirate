@@ -18,6 +18,7 @@ public:
 			m_connection->Handle()->Disconnect();
 			m_connection.reset();
 		}
+		m_is_qs_connected = false;
 	}
 	bool SendPacket(ServerPacket *pack);
 	void HandleMessage(uint16 opcode, const EQ::Net::Packet &p);

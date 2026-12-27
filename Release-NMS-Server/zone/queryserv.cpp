@@ -22,12 +22,14 @@ void QueryServ::SendQuery(std::string Query)
 	auto pack = new ServerPacket(ServerOP_QSSendQuery, Query.length() + 5);
 	pack->WriteUInt32(Query.length()); /* Pack Query String Size so it can be dynamically broken out at queryserv */
 	pack->WriteString(Query.c_str());  /* Query */
-	worldserver.SendPacket(pack);
+	// World has no ServerOP_QSSendQuery handler; use the zone's direct QueryServ connection.
+	SendPacket(pack);
 	safe_delete(pack);
 }
 
 void QueryServ::Connect()
 {
+	m_is_qs_connected = false;
 	m_connection = std::make_unique<EQ::Net::ServertalkClient>(
 		Config->QSHost,
 		Config->QSPort,
