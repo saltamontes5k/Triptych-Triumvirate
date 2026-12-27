@@ -7,7 +7,7 @@ sub EVENT_SPAWN {
 }
 
 sub EVENT_TIMER {
-	if($timer=="yay") {
+	if($timer eq "yay") {
 		quest::depop();
 	}
 }

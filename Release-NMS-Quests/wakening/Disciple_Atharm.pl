@@ -3,7 +3,7 @@ sub EVENT_SPAWN {
 }
 
 sub EVENT_TIMER {
-	if($timer=="onset3") {
+	if($timer eq "onset3") {
 		quest::moveto(-4357,-715,-183,-2,1);
 		quest::stoptimer("onset3");
 	}

@@ -70,7 +70,7 @@ sub EVENT_TIMER {
   elsif ($timer == 2) {
 	$eventstart=0;
   }
-  elsif ($timer == "wallecho") {
+  elsif ($timer eq "wallecho") {
 	$beenonjob=0;
   }  
 }

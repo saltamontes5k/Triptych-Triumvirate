@@ -4,11 +4,11 @@ sub EVENT_SPAWN {
 }
 
 sub EVENT_TIMER {
-	if($timer=="onset") {
+	if($timer eq "onset") {
 		quest::moveto(-4341,-748,-183,-2,1);
 		quest::stoptimer("onset");
 	}
-	if(($timer=="readygo") && ($x==-4341 && $y==-748)) {
+	if(($timer eq "readygo") && ($x==-4341 && $y==-748)) {
 		quest::say("Onward men, the eyes of Zek are upon us.");
 		quest::stoptimer("readygo");
 		quest::signalwith(119167,1,300); # NPC: Berzerker_Voldak
