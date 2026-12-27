@@ -39,6 +39,17 @@ namespace {
 		uint32 aug[6] = {0, 0, 0, 0, 0, 0};
 	};
 
+	// One parked clicky row. The charge count travels with the entry so the buff-tic
+	// and BattleClicky paths can gate and spend charges without re-reading the whole
+	// vault, while slot/bag_slot let a spend debit exactly the row that fired (two
+	// copies of the same item in different slots must not share a charge count).
+	struct VaultClickyEntry {
+		uint32 item_id = 0;
+		int slot = 0;
+		int bag_slot = 0;
+		int16 charges = 0;
+	};
+
 	struct LockerCache {
 		uint32 primary = 0;
 		uint32 primary_aug[6] = {0, 0, 0, 0, 0, 0};
@@ -49,11 +60,11 @@ namespace {
 		uint32 ranged = 0;
 		uint32 ranged_aug[6] = {0, 0, 0, 0, 0, 0};
 		LockerModItem mods[4];
-		std::vector<uint32> clicky_items;
+		std::vector<VaultClickyEntry> clicky_items;
 		time_t next_clicky_check = 0;
 		// BattleClicky page items, in slot order. Kept apart from clicky_items so the
 		// peaceful sweep never buffs a hostile clicky.
-		std::vector<uint32> battle_items;
+		std::vector<VaultClickyEntry> battle_items;
 	};
 
 	std::unordered_map<uint32, LockerCache> locker_cache;
@@ -257,11 +268,11 @@ namespace {
 	}
 
 	// Click / Click2 / EquipClick are the peaceful tabs' set. ItemEffectExpendable
-	// (clicktype 3) is a real item click, but its charges are spent when used and the
-	// vault never spends charges: auto-applying an expendable on every zone-in
-	// (potions, the Greater Soul Gem, a summoned orb) would make it infinite. The
-	// BattleClicky page admits expendable clickies explicitly (allow_expendable = true)
-	// because it only fires a hostile click at a live engage target.
+	// (clicktype 3) is a real item click whose charges are consumed on use; the peaceful
+	// tabs still refuse it because their autoload fires everything parked there on
+	// zone-in. The BattleClicky page admits expendable clickies explicitly
+	// (allow_expendable = true) because it only fires a hostile click at a live engage
+	// target - and it bills the charge on each fire just like a manual click.
 	bool IsVaultClicky(const EQ::ItemData *item, bool allow_expendable = false)
 	{
 		if (!item || !IsValidSpell(item->Click.Effect)) {
@@ -273,6 +284,40 @@ namespace {
 		return item->Click.Type == EQ::item::ItemEffectClick
 			|| item->Click.Type == EQ::item::ItemEffectClick2
 			|| item->Click.Type == EQ::item::ItemEffectEquipClick;
+	}
+
+	// Stock item-click charge rules, mirrored from spells.cpp GetItemSlotToConsumeCharge
+	// and inventory_profile.cpp DeleteItem: MaxCharges == -1 is unlimited, every other
+	// value is finite; a finite item with no charges left cannot be used; and a depleted
+	// item is destroyed at zero only when it is stackable, maxcharges 0, or expendable
+	// (clicktype 3 / potion). Other finite clickies park at 0 charges, as stock does.
+	bool VaultItemUsesCharges(const EQ::ItemData *item)
+	{
+		return item && item->MaxCharges > -1;
+	}
+
+	bool VaultClickyHasCharge(const EQ::ItemData *item, int16 charges)
+	{
+		if (!item) {
+			return false;
+		}
+		// Unlimited items never run out. MakeInstance normalizes a stored 0 on a
+		// MaxCharges == -1 item to 1 via CreateBaseItem, so a raw 0 still means usable.
+		if (!VaultItemUsesCharges(item)) {
+			return true;
+		}
+		return charges > 0;
+	}
+
+	bool VaultClickyDestroyedAtZero(const EQ::ItemData *item)
+	{
+		if (!item) {
+			return false;
+		}
+		return item->Stackable
+			|| item->MaxCharges == 0
+			|| item->Click.Type == EQ::item::ItemEffectExpendable
+			|| item->ItemType == EQ::item::ItemTypePotion;
 	}
 
 	// NMS: class lock for the vault clicky pages. The vault applies clicky effects itself
@@ -305,14 +350,22 @@ namespace {
 		}
 		std::vector<uint16> supported;
 		std::vector<uint16> blocked;
-		for (const auto item_id : cache.clicky_items) {
-			const auto *item = database.GetItem(item_id);
+		for (const auto &entry : cache.clicky_items) {
+			const auto *item = database.GetItem(entry.item_id);
 			if (!IsVaultClicky(item)) {
 				continue;
 			}
 			const auto spell_id = static_cast<uint16>(item->Click.Effect);
 			if (IsVaultClickyClassBlocked(c, item)) {
 				blocked.push_back(spell_id);
+			}
+			else if (!VaultClickyHasCharge(item, entry.charges)) {
+				// A spent finite clicky must not hold up a vault-frozen buff. A spell that
+				// is naturally permanent (formula 50/51) is not a vault extension, so leave
+				// that copy alone.
+				if (IsBuffSpell(spell_id) && c->CalcBuffDuration(c, c, spell_id) > 0) {
+					blocked.push_back(spell_id);
+				}
 			}
 			else {
 				supported.push_back(spell_id);
@@ -357,9 +410,9 @@ namespace {
 	//     behaviour and stays allowed. The separate vault class lock above
 	//     (IsVaultClickyClassBlocked, active while Custom:AllowAllClassesClickItems is false)
 	//     applies on top of these gates to all three click types.
-	bool CanUseVaultClicky(Client *c, const EQ::ItemData *item, bool allow_expendable = false)
+	bool CanUseVaultClicky(Client *c, const EQ::ItemData *item, int16 charges, bool allow_expendable = false)
 	{
-		if (!c || !IsVaultClicky(item, allow_expendable)) {
+		if (!c || !IsVaultClicky(item, allow_expendable) || !VaultClickyHasCharge(item, charges)) {
 			return false;
 		}
 		if (item->Click.Level2 > 0 && c->GetLevel() < item->Click.Level2) {
@@ -371,6 +424,125 @@ namespace {
 		}
 		if (IsVaultClickyClassBlocked(c, item, allow_expendable)) {
 			return false;
+		}
+		return true;
+	}
+
+	// Keep the hot-path locker cache in step after a charge is spent, without rebuilding
+	// the whole cache (and without erasing locker_cache, which would invalidate the
+	// callers that already hold references or iterate a snapshot of its vectors).
+	void UpdateCachedVaultClickyCharges(Client *c, int slot, int bag_slot, uint32 item_id, int16 charges, bool row_exists)
+	{
+		if (!c) {
+			return;
+		}
+		auto it = locker_cache.find(c->CharacterID());
+		if (it == locker_cache.end()) {
+			return;
+		}
+		auto update = [&](std::vector<VaultClickyEntry> &entries) {
+			for (auto eit = entries.begin(); eit != entries.end();) {
+				if (eit->slot == slot && eit->bag_slot == bag_slot && eit->item_id == item_id) {
+					if (!row_exists) {
+						eit = entries.erase(eit);
+						continue;
+					}
+					eit->charges = charges;
+				}
+				++eit;
+			}
+		};
+		update(it->second.clicky_items);
+		update(it->second.battle_items);
+	}
+
+	// Deleting a top-level bag row also deletes its children (NmsVaultDeleteItem with
+	// bag_slot 0 removes the whole slot), so drop every cached entry for that slot.
+	void EraseCachedVaultSlot(Client *c, int slot)
+	{
+		if (!c) {
+			return;
+		}
+		auto it = locker_cache.find(c->CharacterID());
+		if (it == locker_cache.end()) {
+			return;
+		}
+		auto erase_slot = [&](std::vector<VaultClickyEntry> &entries) {
+			entries.erase(
+				std::remove_if(entries.begin(), entries.end(), [slot](const VaultClickyEntry &entry) {
+					return entry.slot == slot;
+				}),
+				entries.end()
+			);
+		};
+		erase_slot(it->second.clicky_items);
+		erase_slot(it->second.battle_items);
+	}
+
+	// Spend one charge from the exact vault row a clicky effect came from. Returns false
+	// only when a finite item cannot be billed (row gone, empty, or persistence failed),
+	// in which case the caller must not cast: fail closed rather than allow a free use.
+	// Unlimited (MaxCharges == -1) items are a no-op and never touch the database.
+	bool ConsumeVaultClickyCharge(Client *c, int slot, int bag_slot, const EQ::ItemData *item, int16 &charges)
+	{
+		if (!c || !item) {
+			return false;
+		}
+		if (!VaultItemUsesCharges(item)) {
+			return true;
+		}
+		if (charges <= 0) {
+			return false;
+		}
+
+		std::vector<NmsVaultItem> items;
+		if (!NmsVaultLoad(c->CharacterID(), items)) {
+			LogError(
+				"NmsVault: could not load the vault to spend a charge from item {} for character {}",
+				item->ID,
+				c->CharacterID()
+			);
+			return false;
+		}
+		const auto *found = NmsVaultFind(items, slot, bag_slot);
+		if (!found || found->item_id != item->ID || found->charges <= 0) {
+			// The cache was stale (row withdrawn, moved, or already spent). Update it to
+			// the truth so the same dead entry is not retried every tick.
+			UpdateCachedVaultClickyCharges(c, slot, bag_slot, item->ID, 0, false);
+			return false;
+		}
+
+		const int16 left = static_cast<int16>(found->charges - 1);
+		const bool destroyed = left <= 0 && VaultClickyDestroyedAtZero(item);
+		bool saved = false;
+		if (destroyed) {
+			saved = NmsVaultDeleteItem(c->CharacterID(), slot, bag_slot);
+		}
+		else {
+			NmsVaultItem updated = *found;
+			updated.charges = left;
+			saved = NmsVaultSaveItem(c->CharacterID(), updated);
+		}
+		if (!saved) {
+			LogError(
+				"NmsVault: could not spend a charge from item {} slot {} bag {} for character {}",
+				item->ID,
+				slot,
+				bag_slot,
+				c->CharacterID()
+			);
+			return false;
+		}
+
+		charges = left;
+		if (destroyed && bag_slot == 0 && item->IsClassBag()) {
+			EraseCachedVaultSlot(c, slot);
+		}
+		else {
+			UpdateCachedVaultClickyCharges(c, slot, bag_slot, item->ID, left, !destroyed);
+		}
+		if (left <= 0) {
+			c->Message(Chat::Yellow, "[NMS] %s has no charges left.", item->Name);
 		}
 		return true;
 	}
@@ -581,12 +753,17 @@ namespace {
 		// triggering action, or a volley suppressed above, leaves the one shot unspent.
 		it->second.latch = target_id;
 
-		for (const auto item_id : cached->second.battle_items) {
+		// Snapshot the page: spending a charge can update or drop a cache entry, and a
+		// spell fired below may re-enter vault code. Iterating the live vector could
+		// invalidate the reference mid-volley.
+		const std::vector<VaultClickyEntry> battle_entries = cached->second.battle_items;
+		for (const auto &cached_entry : battle_entries) {
 			if (target->HasDied() || target->IsDestroying()) {
 				break;
 			}
-			const auto *item = database.GetItem(item_id);
-			if (!item || !IsBattleClickyItem(item) || !CanUseVaultClicky(c, item, true)) {
+			VaultClickyEntry entry = cached_entry;
+			const auto *item = database.GetItem(entry.item_id);
+			if (!item || !IsBattleClickyItem(item) || !CanUseVaultClicky(c, item, entry.charges, true)) {
 				continue;
 			}
 			const auto spell_id = static_cast<uint16>(item->Click.Effect);
@@ -617,6 +794,14 @@ namespace {
 				if (!c->CheckLosFN(target)) {
 					continue;
 				}
+			}
+
+			// A fired charged clicky is a real item use: spend the charge only after every
+			// guard above passed, so recast-blocked or out-of-range attempts stay free.
+			// Unlimited (MaxCharges == -1) items are a no-op here. A failed debit skips the
+			// cast rather than granting a free one.
+			if (!ConsumeVaultClickyCharge(c, entry.slot, entry.bag_slot, item, entry.charges)) {
+				continue;
 			}
 
 			// Area spells have to go through the cast pipeline to spread. Every form uses
@@ -844,12 +1029,99 @@ namespace {
 		}
 	}
 
-	void ApplyVaultClicky(Client *c, const EQ::ItemData *item)
+	// True when another parked, unlimited clicky still grants this spell. Used to leave
+	// that item's permanent buff alone when a charged copy of the same spell is also
+	// parked: the permanent copy belongs to the unlimited provider, not to the charged one.
+	bool VaultHasUnlimitedClickyProvider(Client *c, uint16 spell_id, int except_slot, int except_bag_slot)
 	{
-		if (!CanUseVaultClicky(c, item)) {
+		if (!c) {
+			return false;
+		}
+		auto it = locker_cache.find(c->CharacterID());
+		if (it == locker_cache.end()) {
+			return false;
+		}
+		for (const auto &entry : it->second.clicky_items) {
+			if (entry.slot == except_slot && entry.bag_slot == except_bag_slot) {
+				continue;
+			}
+			const auto *item = database.GetItem(entry.item_id);
+			if (!IsVaultClicky(item) || VaultItemUsesCharges(item)) {
+				continue;
+			}
+			if (static_cast<uint16>(item->Click.Effect) != spell_id || IsVaultClickyClassBlocked(c, item)) {
+				continue;
+			}
+			return true;
+		}
+		return false;
+	}
+
+	// Finite-charge buffs must not inherit the unlimited-only permanent duration that
+	// pre-fix builds could freeze onto a charged item's buff. Convert such a legacy copy
+	// back to its natural duration once, so it expires normally and the next keep pass
+	// bills a fresh charge. Naturally permanent click effects (formula 50/51) stay put.
+	void NormalizeLegacyChargedVaultClickyBuff(Client *c, uint16 spell_id, int slot, int bag_slot)
+	{
+		if (!c || !IsBuffSpell(spell_id)) {
 			return;
 		}
+		auto *buffs = c->GetBuffs();
+		const int buff_count = c->GetMaxTotalSlots();
+		int legacy_slot = -1;
+		for (int buff_slot = 0; buff_slot < buff_count; ++buff_slot) {
+			if (buffs[buff_slot].spellid != spell_id
+				|| buffs[buff_slot].ticsremaining != PERMANENT_BUFF_DURATION) {
+				continue;
+			}
+			legacy_slot = buff_slot;
+			break;
+		}
+		if (legacy_slot < 0 || VaultHasUnlimitedClickyProvider(c, spell_id, slot, bag_slot)) {
+			return;
+		}
+		const int natural = c->CalcBuffDuration(c, c, spell_id);
+		if (natural <= 0) {
+			return;
+		}
+		const int full = std::max(1, static_cast<int>(c->GetActSpellDuration(spell_id, natural)));
+		if (full <= 0 || full == PERMANENT_BUFF_DURATION) {
+			return;
+		}
+		buffs[legacy_slot].ticsremaining = full;
+		buffs[legacy_slot].InitExpirationTimer();
+		c->SendBuffDurationPacket(buffs[legacy_slot], legacy_slot);
+	}
+
+	// Apply one parked clicky. Unlimited clickies keep the original autoload/keep
+	// behaviour (permanent buffs, pulsing songs, one-shots). Finite-charge clickies are
+	// still autoloaded and auto-reapplied, but each actual cast spends one charge and
+	// runs the spell's normal duration: spending the last charge leaves the normal
+	// effect running and then lets it lapse, instead of freezing a finite-charge buff
+	// up forever. Skips (already-buffed, blocked stack, depleted row) never bill.
+	bool ApplyVaultClicky(Client *c, VaultClickyEntry &entry, const EQ::ItemData *item)
+	{
+		if (!CanUseVaultClicky(c, item, entry.charges)) {
+			return false;
+		}
 		const auto spell_id = static_cast<uint16>(item->Click.Effect);
+		if (VaultItemUsesCharges(item)) {
+			const bool is_buff = IsPulsingVaultClicky(spell_id) || IsPermanentVaultClicky(spell_id);
+			if (is_buff) {
+				NormalizeLegacyChargedVaultClickyBuff(c, spell_id, entry.slot, entry.bag_slot);
+				if (FindVaultClickyBuff(c, spell_id, nullptr)) {
+					return true;
+				}
+				if (c->CanBuffStack(spell_id, c->GetCasterLevel(spell_id)) < 0) {
+					return false;
+				}
+			}
+			if (!ConsumeVaultClickyCharge(c, entry.slot, entry.bag_slot, item, entry.charges)) {
+				return false;
+			}
+			ApplyVaultClickyOnce(c, spell_id);
+			return true;
+		}
 		if (IsPulsingVaultClicky(spell_id)) {
 			PulseVaultClickySong(c, spell_id);
 		}
@@ -860,6 +1132,7 @@ namespace {
 		else {
 			ApplyVaultClickyOnce(c, spell_id);
 		}
+		return true;
 	}
 
 	void CollectClickySpells(const std::vector<NmsVaultItem> &items, int slot, std::vector<uint16> &out)
@@ -1421,14 +1694,24 @@ void NmsVaultRefreshCache(Client *c)
 	}
 	for (const auto &row : items) {
 		if (row.slot >= NMS_VAULT_CLICKY_BEGIN && row.slot <= NMS_VAULT_CLICKY_END) {
-			cache.clicky_items.push_back(row.item_id);
+			VaultClickyEntry entry;
+			entry.item_id = row.item_id;
+			entry.slot = row.slot;
+			entry.bag_slot = row.bag_slot;
+			entry.charges = row.charges;
+			cache.clicky_items.push_back(entry);
 		}
 		// Top-level only: a BattleClicky slot holds one clicky, never a bag, so a bag slot
 		// row in that range is stale data and must not fire.
 		if (row.bag_slot == 0
 			&& row.slot >= NMS_VAULT_BATTLE_BEGIN
 			&& row.slot <= NMS_VAULT_BATTLE_END) {
-			cache.battle_items.push_back(row.item_id);
+			VaultClickyEntry entry;
+			entry.item_id = row.item_id;
+			entry.slot = row.slot;
+			entry.bag_slot = row.bag_slot;
+			entry.charges = row.charges;
+			cache.battle_items.push_back(entry);
 		}
 	}
 	locker_cache[c->CharacterID()] = cache;
@@ -1697,12 +1980,13 @@ static bool NmsVaultRefreshWindowPanel(Client *c, int open_page, const std::vect
 	if (open_page == 9) {
 		hint = "Boxes 1-3 override your proc/shield. Boxes 4-7 (Foci/Skill Mod) lend skill mods, instrument mods and focus effects.";
 	} else if (open_page == 7 || open_page == 8) {
-		hint = "Clicky buffs parked in these boxes re-apply automatically on zone-in.";
+		hint = "Clicky buffs parked in these boxes re-apply automatically on zone-in. "
+			"Charged clickies spend one charge each time they apply.";
 	} else if (open_page == 10) {
 		hint = "Hostile clickies only, single-target or area. They fire at a new target on your "
 			"first melee, ranged, ability or damaging-spell action against it, if the target is not "
 			"mezzed, charmed, feared or fleeing. Area clickies land on everything they reach. "
-			"Each clicky respects its own item recast.";
+			"Each clicky respects its own item recast; charged clickies spend one charge per fire.";
 	}
 	wins.AddText(wid, fmt::format("{}: {}/{} slots used. {}", VaultWindowPageLabel(open_page), used,
 		VaultWindowPageSlots(open_page), hint), "#D9A641", true);
@@ -2398,12 +2682,24 @@ void NmsVaultApplyClickies(Client *c)
 			|| row.slot > NMS_VAULT_CLICKY_END) {
 			continue;
 		}
-		ApplyVaultClicky(c, database.GetItem(row.item_id));
+		auto apply_row = [&](const NmsVaultItem &vault_row) {
+			const auto *item = database.GetItem(vault_row.item_id);
+			if (!item) {
+				return;
+			}
+			VaultClickyEntry entry;
+			entry.item_id = vault_row.item_id;
+			entry.slot = vault_row.slot;
+			entry.bag_slot = vault_row.bag_slot;
+			entry.charges = vault_row.charges;
+			ApplyVaultClicky(c, entry, item);
+		};
+		apply_row(row);
 		for (const auto &inner : items) {
 			if (inner.slot != row.slot || inner.bag_slot <= 0) {
 				continue;
 			}
-			ApplyVaultClicky(c, database.GetItem(inner.item_id));
+			apply_row(inner);
 		}
 	}
 }
@@ -2415,7 +2711,7 @@ void NmsVaultApplyClickies(Client *c)
 // was removed) - see FadeStaleVaultClickyBuffs.
 void NmsVaultKeepClickies(Client *c)
 {
-	if (!c) {
+	if (!c || !NmsVaultEnabled()) {
 		return;
 	}
 	auto cached = locker_cache.find(c->CharacterID());
@@ -2428,17 +2724,33 @@ void NmsVaultKeepClickies(Client *c)
 		cached->second.next_clicky_check = now + 60;
 	}
 
-	// NMS: clean up vault-owned permanent buffs whose clicky just became class-locked.
-	if (!RuleB(Custom, AllowAllClassesClickItems)) {
-		FadeStaleVaultClickyBuffs(c, cached->second);
-	}
+	// Clean up vault-owned permanent buffs whose clicky became class-locked or ran out
+	// of charges, and make sure a finite item never inherits a stale permanent copy.
+	FadeStaleVaultClickyBuffs(c, cached->second);
 
-	for (const auto item_id : cached->second.clicky_items) {
-		const auto *item = database.GetItem(item_id);
-		if (!CanUseVaultClicky(c, item)) {
+	// Snapshot the list: ApplyVaultClicky can spend a charge and update/remove cache
+	// entries, so iterating the live vector could invalidate the reference.
+	const std::vector<VaultClickyEntry> clicky_entries = cached->second.clicky_items;
+	for (const auto &cached_entry : clicky_entries) {
+		VaultClickyEntry entry = cached_entry;
+		const auto *item = database.GetItem(entry.item_id);
+		if (!CanUseVaultClicky(c, item, entry.charges)) {
 			continue;
 		}
 		const auto spell_id = static_cast<uint16>(item->Click.Effect);
+		if (VaultItemUsesCharges(item)) {
+			// Finite-charge clickies keep autoloading/keeping while charges remain, but
+			// each application (or re-application after a dispel/death) is a real cast:
+			// ApplyVaultClicky bills one charge and casts at the spell's natural duration.
+			// Affecting an already-running buff is free and does not extend it.
+			if (IsPulsingVaultClicky(spell_id)) {
+				ApplyVaultClicky(c, entry, item);
+			}
+			else if (sweep && IsPermanentVaultClicky(spell_id)) {
+				ApplyVaultClicky(c, entry, item);
+			}
+			continue;
+		}
 		if (IsPulsingVaultClicky(spell_id)) {
 			PulseVaultClickySong(c, spell_id);
 		}
@@ -2500,10 +2812,10 @@ void NmsVaultOnZoneIn(Client *c)
 
 	NmsVaultApplyClickies(c);
 
-	// NMS: zone-in also loads persisted buffs (LoadBuffs runs before CompleteConnect), so a
-	// permanent vault clicky that is class-locked now would stay up until the next buff tic.
-	// Fade it here too rather than leaving a stale copy for up to 6 seconds.
-	if (!RuleB(Custom, AllowAllClassesClickItems)) {
+	// Zone-in also loads persisted buffs (LoadBuffs runs before CompleteConnect), so a
+	// permanent vault clicky that is class-locked or depleted now would stay up until the
+	// next buff tic. Fade it here too rather than leaving a stale copy for up to 6 seconds.
+	{
 		auto zonein = locker_cache.find(c->CharacterID());
 		if (zonein != locker_cache.end()) {
 			FadeStaleVaultClickyBuffs(c, zonein->second);
