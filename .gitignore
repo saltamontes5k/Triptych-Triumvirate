@@ -65,6 +65,8 @@ desktop.ini
 /*.py
 /tmp/
 /tmp*/
+/.tmp-*/
+/.tmp-*
 /Temp/
 /export-client-files.ini
 *.patch
