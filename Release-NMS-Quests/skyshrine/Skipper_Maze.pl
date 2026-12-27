@@ -1,5 +1,5 @@
 
-$instanceid = quest::GetInstanceID();
+# $instanceid is set by the server for every event (the old quest::GetInstanceID() call had no arguments and died at load)
 
 
 sub EVENT_SAY {

@@ -1,4 +1,4 @@
-$zoneid = quest::GetZoneID();
+# $zoneid is set by the server for every event (the old quest::GetZoneID() call had no arguments and died at load)
 
 sub EVENT_ZONE {
 	$ssfkey = $client->AccountID() . "ssf";
