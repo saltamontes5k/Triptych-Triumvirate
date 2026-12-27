@@ -3,8 +3,11 @@
 local TASKS = {302001, 302002, 302003, 302004, 302005, 302006, 302007, 302008, 302009}
 local REQUIRES = {[302002] = 302001, [302003] = 302002, [302004] = 302003, [302005] = 302004, [302006] = 302005, [302007] = 302006, [302008] = 302007, [302009] = 302008}
 
+local loping_aa = require("sof_loping_aa")
+
 function event_say(e)
 	if e.message:findi("hail") then
+		loping_aa.catch_up(e.other, 302009) -- see lopingplains/player.lua
 		e.self:Say("Hail, " .. e.other:GetCleanName() .. ". There is work to be done if you would lend a hand. Ask me about a [task].")
 	elseif e.message:findi("task") or e.message:findi("work") or e.message:findi("offer") or e.message:findi("jobs") then
 		e.self:Say("These are the duties I can entrust to you, " .. e.other:GetCleanName() .. ".")
@@ -19,11 +22,8 @@ function event_say(e)
 	end
 end
 
-function event_task_complete(e)
-	if e.task_id == 302009 then
-		e.other:AddAAPoints(3)
-	end
-end
+-- The 3 ability points for 302009 are granted by lopingplains/player.lua:
+-- EVENT_TASK_COMPLETE never reaches an NPC script (FORK_FIXES.md F115).
 
 function event_trade(e)
 	local item_lib = require("items")
