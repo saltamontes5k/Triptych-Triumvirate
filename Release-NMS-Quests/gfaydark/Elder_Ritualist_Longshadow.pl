@@ -6,7 +6,8 @@ sub EVENT_SAY {
 		return;
 	}
 	if ($text=~/hail/i) {
-		if (quest::istaskactive(620016) && quest::istaskactivityactive(620016, 1)) {
+		# Step 2 is this hail; it opens once the true Skinwalker (step 1) dies (F124, second pass).
+		if (quest::istaskactive(620016) && quest::istaskactivityactive(620016, 2)) {
 			quest::updatetaskactivity(620016, 2, 1);
 			quest::say("The circle holds. What wore those skins is unmade - and its stolen shape returns to the moon. Take this vial; a sliver of the wild moon swims in it.");
 			# neutralize the true/fake pick and clear any leftover fakes

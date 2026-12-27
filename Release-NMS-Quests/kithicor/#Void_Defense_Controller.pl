@@ -3,10 +3,31 @@
 #   signal 1  = start (from A_Silly_Puppet)
 #   signal 2  = wave mob died
 #   signal 99 = The Legion Commander of the Void died
+# Second pass (F124): the signals arrive with no player attached, so each step
+# is credited to the players the puppet recorded in "participants". After the
+# commander dies the controller goes back to idle, so another defense can start
+# without a zone restart, and a timeout also clears a commander still standing.
 # Waves spawn near the Rivervale trail at ~(1068, 1250).
+# Halloween ids are 1500200xxx: commander 080, legionnaire 081, bloodmage 082,
+# ravager 083 (the old 600200xx ids were one higher and no longer exist).
 sub EVENT_SPAWN {
+	reset_defense();
+}
+
+sub reset_defense {
 	$npc->SetEntityVariable("state", "0");
 	$npc->SetEntityVariable("kills", "0");
+	$npc->SetEntityVariable("participants", "");
+}
+
+# Credits every recorded participant who is in the zone, on the task and at this step.
+sub credit_step {
+	my $step = shift;
+	foreach my $id (split(/,/, $npc->GetEntityVariable("participants") || "")) {
+		my $c = $entity_list->GetClientByCharID($id);
+		next unless $c && $c->IsTaskActive(620017) && $c->IsTaskActivityActive(620017, $step);
+		$c->UpdateTaskActivity(620017, $step, 1);
+	}
 }
 
 sub spawn_wave1 {
@@ -31,7 +52,10 @@ sub spawn_wave3 {
 }
 
 sub cleanup_wave {
-	foreach my $tid (1500200081, 1500200082, 1500200083) {
+	my $with_commander = shift;
+	my @types = (1500200081, 1500200082, 1500200083);
+	push @types, 1500200080 if $with_commander;
+	foreach my $tid (@types) {
 		for (my $tries = 0; $tries < 24; $tries++) {
 			my $m = $entity_list->GetNPCByNPCTypeID($tid);
 			last if !$m;
@@ -55,35 +79,35 @@ sub EVENT_SIGNAL {
 		$kills++;
 		$npc->SetEntityVariable("kills", $kills);
 		if ($state eq "1" && $kills >= 4) {
-			quest::updatetaskactivity(620017, 0, 1);
+			credit_step(0);
 			$npc->SetEntityVariable("state", "2");
 			$npc->SetEntityVariable("kills", "0");
 			spawn_wave2();
 		}
 		elsif ($state eq "2" && $kills >= 5) {
-			quest::updatetaskactivity(620017, 1, 1);
+			credit_step(1);
 			$npc->SetEntityVariable("state", "3");
 			$npc->SetEntityVariable("kills", "0");
 			spawn_wave3();
 		}
 	}
 	elsif ($signal == 99) {
-		quest::updatetaskactivity(620017, 2, 1);
+		return unless $state eq "3";
+		credit_step(2);
 		quest::ze(15, "The Legion Commander falls, and the mist recoils!");
-		$npc->SetEntityVariable("state", "4");
 		quest::stoptimer("notd_wave");
 		cleanup_wave();
+		reset_defense();
 	}
 }
 
 sub EVENT_TIMER {
 	if ($timer eq "notd_wave") {
 		quest::stoptimer("notd_wave");
-		if (($npc->GetEntityVariable("state") || "0") ne "4") {
+		if (($npc->GetEntityVariable("state") || "0") ne "0") {
 			quest::ze(15, "The mist withdraws, taking its legion with it. The tale waits for braver souls.");
-			cleanup_wave();
-			$npc->SetEntityVariable("state", "0");
-			$npc->SetEntityVariable("kills", "0");
+			cleanup_wave(1);
+			reset_defense();
 		}
 	}
 }

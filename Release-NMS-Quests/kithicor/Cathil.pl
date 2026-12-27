@@ -10,7 +10,9 @@ sub EVENT_SAY {
 	}
 	if ($text=~/hail/i) {
 		quest::say("Sit, sit! Tonight I tell the [tale] of the Void Legion - the night they marched on Rivervale.");
-		if (quest::istaskactive(620017)) { quest::updatetaskactivity(620017, 3, 1); }
+		# The last step is giving her the Void Artifact; a hail no longer
+		# finishes it (F124, second pass).
+		if (quest::istaskactivityactive(620017, 3)) { quest::say("You lived it! Show me the Void Artifact the Commander carried."); }
 	}
 	elsif ($text=~/tale/i) {
 		quest::say("It was the night of the dead, long ago. The Void Legion poured out of the mist to burn Rivervale - and only six strange heroes stood against them. My puppet remembers it better than I do. Give him Bristlebane's Ticket of Admission and he will make you live it.");
@@ -18,7 +20,7 @@ sub EVENT_SAY {
 }
 
 sub EVENT_ITEM {
-	if ($itemcount{3001014} >= 1 && quest::istaskactive(620017)) {
+	if ($itemcount{3001014} >= 1 && quest::istaskactivityactive(620017, 3) && plugin::check_handin(\%itemcount, 3001014 => 1)) {
 		quest::updatetaskactivity(620017, 3, 1);
 		quest::say("The Artifact of the Legion... and the tale ends the way Bristlebane likes them - the little folk still standing. Go on, tell Zigan Ribshard in the Plane of Knowledge what you saw. Wear a face that isn't yours when you do.");
 	}
