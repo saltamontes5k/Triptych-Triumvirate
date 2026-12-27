@@ -27,7 +27,7 @@ quest::say("If you want the Greaves of Concealment go gather for me a star jewel
 
 if($text=~/what deals/i){
 
-quest::say("Ah $nameyou fancy yerself to be a rogue.  Well I can cut ya a deal on some armor if you be wantin' some.");
+quest::say("Ah $name you fancy yerself to be a rogue.  Well I can cut ya a deal on some armor if you be wantin' some.");
 
 }
 
