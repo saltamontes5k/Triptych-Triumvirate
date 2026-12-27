@@ -936,8 +936,18 @@ bool Client::TrainDiscipline(uint32 itemid) {
 		return false;
 	}
 
+	// GetClass() is only the base class. With multiclassing a Wizard/Warrior may learn Warrior tomes, and the
+	// item and spell checks below already look at every class.
 	const auto player_class = GetClass();
-	if (player_class == Class::Wizard || player_class == Class::Enchanter || player_class == Class::Magician || player_class == Class::Necromancer) {
+	if (
+		!RuleB(Custom, MulticlassingEnabled) &&
+		(
+			player_class == Class::Wizard ||
+			player_class == Class::Enchanter ||
+			player_class == Class::Magician ||
+			player_class == Class::Necromancer
+		)
+	) {
 		Message(Chat::Red, "Your class cannot learn from this tome.");
 		//summon them the item back...
 		SummonItem(itemid);
