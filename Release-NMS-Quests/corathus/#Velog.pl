@@ -6,7 +6,7 @@ sub EVENT_COMBAT
 {
 	if($combat_state == 0)
 	{
-		quest::stoptimer("enrage");
+		quest::stoptimer("enrage_up"); # was "enrage", which is never set
 		quest::stoptimer("cleave");
 		quest::modifynpcstat("min_hit", 1800);
 		quest::modifynpcstat("max_hit", 2200);

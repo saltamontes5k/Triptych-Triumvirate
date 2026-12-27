@@ -6,7 +6,7 @@ sub EVENT_COMBAT
 	}
 	else
 	{
-		quest::stoptimer("spawn_spawn");
+		quest::stoptimer("spark_spawn"); # was "spawn_spawn", which is never set
 	}
 }
 
