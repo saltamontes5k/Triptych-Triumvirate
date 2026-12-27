@@ -6,7 +6,7 @@ sub EVENT_SAY {
   quest::say("Welcome to the Guide Program, $name. I am sure you will enjoy your time here. Do not worry about being only an apprentice right now, I'm sure that in time you will be ready for promotion. This is truly the best place to be in the world. Good luck to you, $name!");
  }
  elsif($text=~/guide/i){
-  quest::emote("cracks her whip in $name's direction and says, 'Well, if you are a guide, then what the heck are you doing here!?! Get to work on the queue, it's not going to be under 20 all day!.'");
+  quest::emote("cracks her whip in ${name}'s direction and says, 'Well, if you are a guide, then what the heck are you doing here!?! Get to work on the queue, it's not going to be under 20 all day!.'");
  }
  elsif($text=~/miss you/i){
   quest::say("I miss you, too, $name! But don't worry about me. I am in a good place now, watching over all of you.");
