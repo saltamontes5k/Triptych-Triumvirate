@@ -1,3 +1,4 @@
+-- Named exactly as the NPC (fork fix F122): as Forager_Grik.lua it never loaded.
 -- items: 13375, 13376
 function event_say(e)
 	if(e.message:findi("hail")) then

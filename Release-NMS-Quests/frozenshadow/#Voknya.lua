@@ -1,3 +1,4 @@
+-- Named exactly as the NPC (fork fix F122): as Voknya.lua it never loaded.
 function event_death_complete(e)
     local random_result = math.random(100);
 	if random_result <= 5 then

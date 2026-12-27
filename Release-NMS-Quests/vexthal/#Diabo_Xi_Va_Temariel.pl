@@ -1,3 +1,4 @@
+# Named exactly as the NPC (fork fix F122): as #Diablo_Xi_Va_Temariel.pl it never loaded.
 # Warder control for 2nd raid target(s) on 2nd floor of vexthal
 
 sub EVENT_SPAWN {

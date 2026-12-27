@@ -1,3 +1,4 @@
+# Named exactly as the NPC (fork fix F122): as #a_savage_drogan_spider.pl it never loaded.
 # NPC: Droga Mobs
 # Angelox
 

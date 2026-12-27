@@ -1,3 +1,4 @@
+-- Named exactly as the NPC (fork fix F122): as Nerdala_Darkcloud.lua it never loaded.
 ---- Quest:Jaggedpine Recipes
 function event_say(e)
 	if(e.message:findi("hail")) then
@@ -16,7 +17,7 @@ function event_trade(e)
     local item_lib = require("items");
     if(item_lib.check_turn_in(e.trade, {item1 = 8272})) then -- Empty Lunch Bag
         e.self:Say("Oh why thank you dear. Here's the pasta recipes as I promised.");
-        e.other:QuestReward(e.self,0,0,0,0,184270,100); -- Book: Pasta for All
+        e.other:QuestReward(e.self,0,0,0,0,18427,100); -- Book: Pasta For All (was 184270, which no item has)
     end
     item_lib.return_items(e.self, e.other, e.trade)
 end

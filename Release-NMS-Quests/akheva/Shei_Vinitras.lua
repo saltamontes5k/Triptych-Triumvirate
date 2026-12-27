@@ -1,3 +1,4 @@
+-- Named exactly as the NPC (fork fix F122): as #Shei_Vinitras_.lua it never loaded.
 --This version of Shei is a simple non-aggro merchant. When killed, the true version of Shei will spawn.
 
 function event_death_complete(e)

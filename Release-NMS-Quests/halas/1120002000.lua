@@ -1,3 +1,4 @@
+-- Named by NPC id (fork fix F122): as Lebounde_ab_Dolmen.lua it never loaded, because no NPC has that name.
 -- Lebounde ab Dolmen [Artisan] -- Halas
 -- Recreation of Live quest "The Artisan's Prize" (Allakhazam quest 8120).
 --

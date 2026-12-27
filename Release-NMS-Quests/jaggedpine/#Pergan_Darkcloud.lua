@@ -1,3 +1,4 @@
+-- Named exactly as the NPC (fork fix F122): as Pergan_Darkcloud.lua it never loaded.
 ---- Quest:Jaggedpine Recipes
 function event_say(e)
 	if(e.message:findi("hail")) then

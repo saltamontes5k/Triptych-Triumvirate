@@ -1,3 +1,4 @@
+# The server looks this NPC up with ` turned into - (fork fix F122): as Guard_D`Unnar.pl it never loaded.
 sub EVENT_SAY {
 	if ($text=~/who.*king/i) {
 		quest::say("The mighty empire of the Teir'Dal is ruled by King Naythox Thex.  All hail Thex!");

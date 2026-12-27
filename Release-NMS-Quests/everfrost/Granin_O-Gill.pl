@@ -1,3 +1,4 @@
+# Named exactly as the NPC (fork fix F122): as Granin_O'Gill.pl it never loaded.
 #nilbog
 # items: 13005
 
