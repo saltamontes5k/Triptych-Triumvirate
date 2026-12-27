@@ -24,7 +24,12 @@ sub EVENT_ITEM {
   foreach my $f (87206, 87207, 87208) {{
     $frags += $itemcount{$f} if exists $itemcount{$f};
   }}
-  if ($frags >= 3) {
+  if ($frags >= 3 && quest::get_data('portal_of_war_active') >= 1) {
+    quest::say("The enemy pours through even now. Fight!"); # already open: the fragments go back
+    return 1;
+  }
+  # take one of each fragment (extras come back); testing $itemcount alone took nothing
+  if ($frags >= 3 && plugin::check_handin(\%itemcount, 87206 => 1, 87207 => 1, 87208 => 1)) {
     quest::set_data('portal_of_war_active', '1', '14400');
     quest::emote("swallows the three fragments whole. Its runes flare white-hot, and the air begins to scream.");
     quest::ze(15, "The Portal of War blazes to life! Something huge is pushing through!");
