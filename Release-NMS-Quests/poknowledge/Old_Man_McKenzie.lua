@@ -17,6 +17,8 @@ local SPACE_TASK_ID   = 800007
 local SPACE_EXPEDITION = "Old Man McKenzie's Derelict Space Station"
 local LAIR_TASK_ID    = 800008
 local LAIR_EXPEDITION = "Old Man McKenzie's Defending the Lair"
+local BRAINS_TASK_ID    = 800009
+local BRAINS_EXPEDITION = "Old Man McKenzie's Brains!"
 local MIN_LEVEL       = 40 -- shrouds only go down, never up
 local LAIR_MIN_LEVEL  = 55 -- the Nagafen hallucination wears level-55 scales
 
@@ -27,6 +29,7 @@ local MOORS_ZONEIN  = { x = -1378, y = -612, z = 25, h = 0 } -- moors, beside th
 local SKYSHRINE_ZONEIN = { x = -669.7, y = 1068.2, z = 402.8, h = 0 } -- skyshrine maze level (z 373-409)
 local STATION_ZONEIN = { x = 74, y = -696, z = 4.1, h = 2 } -- netherbian, the Dawnshroud arrival pocket
 local LAIR_ZONEIN    = { x = -871, y = -1420, z = 104.88, h = 0 } -- soldungb, Nagafen's own hoard spot
+local BRAINS_ZONEIN  = { x = -296.12, y = -364.9, z = 4, h = 390 } -- rivervale, the Kithicor gate
 
 local compass    = { zone = "poknowledge", x = MCKENZIE_HOME.x, y = MCKENZIE_HOME.y, z = MCKENZIE_HOME.z }
 local safereturn = { zone = "poknowledge", x = MCKENZIE_HOME.x, y = MCKENZIE_HOME.y, z = MCKENZIE_HOME.z, h = MCKENZIE_HOME.h }
@@ -79,8 +82,18 @@ local defending_the_lair = {
 	zonein     = { x = LAIR_ZONEIN.x, y = LAIR_ZONEIN.y, z = LAIR_ZONEIN.z, h = LAIR_ZONEIN.h }
 }
 
+-- The outbreak: one to six zombies loose in Rivervale. The controller
+-- (#Brains_Controller, rivervale v60) runs the six districts and Sheriff.
+local brains_outbreak = {
+	expedition = { name = BRAINS_EXPEDITION, min_players = 1, max_players = 6 },
+	instance   = { zone = "rivervale", version = 60, duration = eq.seconds("2h") },
+	compass    = compass,
+	safereturn = safereturn,
+	zonein     = { x = BRAINS_ZONEIN.x, y = BRAINS_ZONEIN.y, z = BRAINS_ZONEIN.z, h = BRAINS_ZONEIN.h }
+}
+
 -- Mission roster: task ids offered in the select window.
-local MISSION_TASKS = { BOAT_TASK_ID, HUNT_TASK_ID, SNACK_TASK_ID, SPACE_TASK_ID, LAIR_TASK_ID }
+local MISSION_TASKS = { BOAT_TASK_ID, HUNT_TASK_ID, SNACK_TASK_ID, SPACE_TASK_ID, LAIR_TASK_ID, BRAINS_TASK_ID }
 
 local function on_boat_expedition(client)
 	local dz = client:GetExpedition()
@@ -107,9 +120,14 @@ local function on_lair_expedition(client)
 	return dz.valid and dz:GetName() == LAIR_EXPEDITION
 end
 
+local function on_brains_expedition(client)
+	local dz = client:GetExpedition()
+	return dz.valid and dz:GetName() == BRAINS_EXPEDITION
+end
+
 function event_say(e)
 	if e.message:findi("^ready$") then
-		if on_boat_expedition(e.other) or on_hunt_expedition(e.other) or on_snack_expedition(e.other) or on_space_expedition(e.other) or on_lair_expedition(e.other) then
+		if on_boat_expedition(e.other) or on_hunt_expedition(e.other) or on_snack_expedition(e.other) or on_space_expedition(e.other) or on_lair_expedition(e.other) or on_brains_expedition(e.other) then
 			e.other:MovePCDynamicZone(e.other:GetExpedition():GetZoneID())
 		end
 		return
@@ -146,13 +164,22 @@ function event_say(e)
 		e.self:Say("Say [" .. eq.say_link("ready") .. "] when the window is open, and don't come back crying about the golem. The golem is the honest part.")
 		return
 	end
+	if e.message:findi("brains") or e.message:findi("fedora") or e.message:findi("militia") or e.message:findi("outbreak") then
+		-- the Brains! monologue: the militia's fedora super-soldier program.
+		e.self:Say("You want to know what really happened in Rivervale? The militia. The little fellows in the fedoras. Super-soldier program. Secret lab under the guildhall, funding from the Fool's Gold, the whole bit. They called it Project FEDORA. I said that's just a hat. They said I wasn't cleared for that conversation. I was THERE. Well -- I was across the street. But I heard the screaming.")
+		e.self:Emote("shakes the empty bottle and watches the little bubbles run the wrong way.")
+		e.self:Say("Then they drank the prototype. Now half the vale's chewing on the other half and the militia's calling it a 'contained incident.' I'll hand you a dead body to wear. You're the outbreak now. Work through the streets, the watch, the guildhall, the Fool's Gold and the town hall, then finish it with the Sheriff. Mind his fedora -- it's the only thing holding him together.")
+		e.self:Say("Say [" .. eq.say_link("ready") .. "] when the window is open and I'll drop you at the Kithicor gate. Level forty and up, one to six. If the militia puts you down, don't fret; the hunger picks its soldiers back up. Try not to get better.")
+		return
+	end
 	if e.message:findi("hail") then
 		e.self:Say(string.format(
 			"Hmph. %s, is it? In my day the sight of a boat on the horizon stopped a war cold. " ..
 			"Never mind an old man's grumbling -- the lessons are in the window. And if you want to hear about the [" ..
 			eq.say_link("maze") .. "], ask me about the maze. Everyone asks eventually. The [" ..
 			eq.say_link("space") .. "] story is extra, and the [" ..
-			eq.say_link("dragon") .. "] story is the best one.",
+			eq.say_link("dragon") .. "] story is the best one, and the [" ..
+			eq.say_link("brains") .. "] story is the one the militia would rather I didn't tell.",
 			e.other:GetCleanName()))
 		-- Offer through McKenzie himself. Plain TaskSelector records the
 		-- *client's* entity id as the task giver, and CanAcceptNewTask
@@ -235,6 +262,15 @@ function event_task_accepted(e)
 		local dz = e.other:CreateExpedition(defending_the_lair)
 		if dz.valid then
 			e.self:Say("So you'll wear the scales. Say [" .. eq.say_link("ready") .. "] and I'll drop you in Nagafen's Lair as the dragon himself -- all of you at once, like I said, don't ask. Lie on the hoard a moment. Feel how warm the gold is. Then eight greedy treasure-hunters come up the hall, and you'll find out what a dragon's afternoon looks like. It looks like TOAST.")
+		end
+	elseif task_id == BRAINS_TASK_ID then
+		if on_brains_expedition(e.other) then
+			e.other:Message(15, "Your outbreak is already loose! Say '[" .. eq.say_link("ready") .. "]' to return to Rivervale.")
+			return
+		end
+		local dz = e.other:CreateExpedition(brains_outbreak)
+		if dz.valid then
+			e.self:Say("So you'll wear the hunger. Say [" .. eq.say_link("ready") .. "] and I'll drop you at the Kithicor gate. Infect the streets, the watch, the guild, the Fool's Gold and the town hall -- and finish it with the Sheriff. If the militia puts you down, don't fret; the hunger picks its soldiers back up. Mind the hats.")
 		end
 	end
 end

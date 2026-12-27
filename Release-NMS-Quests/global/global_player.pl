@@ -178,6 +178,16 @@ sub EVENT_ENTERZONE {
         && !($zonesn eq 'soldungb' && $client->GetZoneInstanceVersion() == 44)) {
         $client->RemoveShroudSilent();
     }
+
+    # NMS: Brains! cleanup. The zombie shroud (race 70, spirit template 140640)
+    # that leaves rivervale v60 -- zone-out, release after a wipe, instance
+    # expiry -- is restored here. The shroud is only ever worn inside the
+    # version 60 expedition (kept in sync with rivervale/#Brains_Controller.lua).
+    if (!$client->GetGM()
+        && $client->GetShroudID() == 140640
+        && !($zonesn eq 'rivervale' && $client->GetZoneInstanceVersion() == 60)) {
+        $client->RemoveShroudSilent();
+    }
 }
 
 sub EVENT_RESPAWN {

@@ -43,6 +43,8 @@
 #include "fork_loping_vrald_task_v619.inc"
 #include "fork_crystallos_raid_chests_v620.inc"
 #include "tutorial_class_tab_v621.inc"
+#include "mckenzie_brains_v622.inc"
+#include "mckenzie_brains_activities_v623.inc"
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
 // Release-NMS-Quests/bazaar/Epic_Creature.pl.
@@ -76490,4 +76492,46 @@ ManifestEntry{
 		.sql = kTutorialClassTabV621,
 		.content_schema_update = false,
 	},
+	// ------------------------------------------------------------------
+	// v622 (2026-12-27) -- Old Man McKenzie's Brains! (rivervale v60 monster
+	// mission). The sixth McKenzie hallucination: the militia's fedora
+	// super-soldier program turns Rivervale into a contained incident. Adds
+	// rivervale v60 (zone row + cloned v0 doors, empty except the controller),
+	// npc band 1520002020-1520002028, the Hallucinations branch 6 / template
+	// 140640 zombie form, Lesion + Creeping Plague AA kit (48206/48207,
+	// ranks 48216/48217, strings 93506/93507), and task 800009 with eight
+	// activities (zone-in explore + 20/20/20/17/1/1/1 kill counters).
+	// Twin: utils/sql/20261227_mckenzie_brains_v622.sql (keep in sync).
+	// Rollback: utils/sql/20261227_mckenzie_brains_v622_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 622,
+		.description = "20261227_mckenzie_brains_v622",
+		.check = "SELECT 1 FROM tasks WHERE id = 800009 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kMckenzieBrainsV622,
+		.content_schema_update = true,
+	},
+	// ------------------------------------------------------------------
+	// v623 (2026-12-27) -- Brains! task 800009 activities fix.
+	// v622 led with an explore gate at the zone-in box; with every activity on
+	// step 0 the task system runs sequentially, so only that explore row was
+	// Active and the seven kill counters stayed Hidden. v623 replaces the
+	// eight activities with seven sequential kill activities in district order
+	// (20/20/20/17/1/1/1); each district unlocks the next and the task
+	// completes when Sheriff Roglio falls. Controller remains win authority.
+	// Twin: utils/sql/20261227_mckenzie_brains_activities_v623.sql (keep in sync).
+	// Rollback: utils/sql/20261227_mckenzie_brains_activities_v623_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 623,
+		.description = "20261227_mckenzie_brains_activities_v623",
+		.check = "SELECT 1 FROM task_activities WHERE taskid = 800009 AND activityid = 0 AND activitytype = 2 LIMIT 1",
+		.condition = "empty",
+		.match = "",
+		.sql = kMckenzieBrainsActivitiesV623,
+		.content_schema_update = true,
+	},
+
 };
