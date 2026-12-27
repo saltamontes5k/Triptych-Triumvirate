@@ -45,6 +45,7 @@
 #include "tutorial_class_tab_v621.inc"
 #include "mckenzie_brains_v622.inc"
 #include "mckenzie_brains_activities_v623.inc"
+#include "mage_summon_weapon_v624.inc"
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
 // Release-NMS-Quests/bazaar/Epic_Creature.pl.
@@ -76532,6 +76533,28 @@ ManifestEntry{
 		.match = "",
 		.sql = kMckenzieBrainsActivitiesV623,
 		.content_schema_update = true,
+	},
+
+	// ------------------------------------------------------------------
+	// v624 (2026-12-27) -- Magician pet-weapon summons under Summon Weapon.
+	// Blade of Walnan (61), Fist of Ixiblat (62), Blade of The Kedge (63),
+	// Summon Fireblade (66), Summon Staff of the North Wind (67) and Summon
+	// Dagger of the Deep (67) were stored as Create Item -> Misc
+	// (effectdescnum 64, spell_category 61), so the spell gem right-click
+	// menu's Summon Weapon list stopped at 55 for Magicians. Re-tag them
+	// Summon Weapon (18/110, spell_category 217) like the classic line and
+	// the level 73+ Armaments.
+	// Twin: utils/sql/20261227_mage_summon_weapon_v624.sql (keep in sync).
+	// Rollback: utils/sql/20261227_mage_summon_weapon_v624_rollback.sql
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 624,
+		.description = "20261227_mage_summon_weapon_v624",
+		.check = "SELECT 1 FROM spells_new WHERE id IN (3041,3042,3043,5465,5467,5477) AND (effectdescnum <> 110 OR spell_category <> 217) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kMageSummonWeaponV624,
+		.content_schema_update = false,
 	},
 
 };
