@@ -24,7 +24,9 @@ local function get_npcs(pred)
   local exclude_npcs = { [zone_controller_id] = true, [holy_hour_invis_id] = true }
   local npc_list = eq.get_entity_list():GetNPCList()
   for npc in npc_list.entries do
-    if not exclude_npcs[npc:GetNPCTypeID()] and not npc:IsPet() then
+    -- Only real temple NPCs count as remaining worshipers or get moved to the
+    -- bridge; player pets/mercs/bots are never part of the Holy Hour event.
+    if npc:GetOwnerID() == 0 and not npc:IsPet() and not npc:IsMerc() and not exclude_npcs[npc:GetNPCTypeID()] then
       if not pred or pred(npc) then
         npcs[#npcs+1] = npc
       end
@@ -104,7 +106,7 @@ local function check_failed()
 end
 
 local function zone_death(e)
-  if not e.killed:IsPet() then
+  if e.killed:GetOwnerID() == 0 and not e.killed:IsPet() and not e.killed:IsMerc() then
     killed_count = killed_count + 1 -- shared task state would be more reliable
   end
 end

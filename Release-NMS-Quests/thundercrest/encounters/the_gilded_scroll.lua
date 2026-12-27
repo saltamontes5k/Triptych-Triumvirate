@@ -52,7 +52,7 @@ local function get_npc_count()
   local npc_list = eq.get_entity_list():GetNPCList()
   for npc in npc_list.entries do
     -- live might count npcs beyond locked door but doesn't allow them to drop scrolls
-    if not npc:IsPet() and not exclude[npc:GetNPCTypeID()] and not is_behind_locked_door(npc) then
+    if npc:GetOwnerID() == 0 and not npc:IsPet() and not npc:IsMerc() and not exclude[npc:GetNPCTypeID()] and not is_behind_locked_door(npc) then
       remaining = remaining + 1
     end
   end
@@ -79,7 +79,7 @@ end
 
 function zone_npc_death(e)
   -- prevent npcs that spawn beyond locked door from dropping scrolls (live does this but can bug mission)
-  if e.killed:IsPet() or exclude[e.killed:GetNPCTypeID()] or is_behind_locked_door(e.killed) then
+  if e.killed:GetOwnerID() ~= 0 or e.killed:IsPet() or e.killed:IsMerc() or exclude[e.killed:GetNPCTypeID()] or is_behind_locked_door(e.killed) then
     return
   end
 

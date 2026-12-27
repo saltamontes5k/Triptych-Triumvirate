@@ -835,8 +835,9 @@ function depop_except(except, timer)
 	if (npc_list ~= nil) then
 		for npc in npc_list.entries do
 			if (exclude_npc_list[npc:GetNPCTypeID()] == nil) then
-				-- npc.valid will be true if the NPC is actually spawned - also skips pets
-				if npc.valid and not npc:IsPet() and npc:GetRace() ~= 216 then
+				-- npc.valid will be true if the NPC is actually spawned; never sweep up
+				-- player-owned pets, mercs, or bots.
+				if npc.valid and npc:GetOwnerID() == 0 and not npc:IsPet() and not npc:IsMerc() and npc:GetRace() ~= 216 then
 					if timer then
 						npc:Depop(true)
 					else
