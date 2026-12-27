@@ -46,8 +46,13 @@ inline bool Matches(const EQEmu::SharedCore::InventoryRow& row,EQ::ItemInstance&
   for(const auto& child:row.children){auto found=item.GetContents()->find(uint8_t(child.values.slot_id));if(child.values.slot_id>=data->BagSlots||found==item.GetContents()->end()||!found->second||!Matches(child,*found->second,scope))return false;}
  }else if(!row.children.empty()||item.GetContents()->size()!=augment_count)return false;
  auto fields=Custom(r.custom_data);if(!fields)return false;
+ // A saved legacy scaling state that recorded the pre-F131 zero experience
+ // compares equal to the initialised full scale (see LegacyScaling::SameState).
+ const auto current_fields=Custom(item.GetCustomDataString());if(!current_fields||current_fields->size()!=fields->size())return false;
+ for(const auto& [key,value]:*fields){auto found=current_fields->find(key);if(found==current_fields->end())return false;
+  if(key==LegacyScaling::Key){if(!LegacyScaling::SameState(value,found->second))return false;}else if(found->second!=value)return false;}
  return item.GetCharges()==Charges(row,*data)&&item.GetColor()==Color(row,*data)&&item.IsAttuned()==bool(r.instnodrop)&&
-  item.GetCustomDataString()==Canonical(*fields)&&item.GetOrnamentationIcon()==r.ornament_icon&&item.GetOrnamentationIDFile()==r.ornament_idfile&&item.GetOrnamentHeroModel()==uint32_t(r.ornament_hero_model);
+  item.GetOrnamentationIcon()==r.ornament_icon&&item.GetOrnamentationIDFile()==r.ornament_idfile&&item.GetOrnamentHeroModel()==uint32_t(r.ornament_hero_model);
 }
 inline bool RestoreEvolution(const EQEmu::SharedCore::InventoryRow& row,EQ::ItemInstance& item){
  if(!EvolvingItemCustody::Restore(row.evolving_payload,item,row.values.character_id))return false;

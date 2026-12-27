@@ -13,6 +13,12 @@ namespace EQEmu::SharedCore::LegacyScaling {
 // Kept in existing per-instance custom_data so normal saves, custody capsules
 // and parcel/offline returns carry one identical, transactional representation.
 inline constexpr const char* Key="eqemu.housing.legacy_scaling.v1";
+// F131: a scaling item starts at full scale (10000) in ItemInstance::Initialize
+// when its charm script has not set a scale. A state saved before that fix can
+// hold the old initialisation value 0, which cannot be told apart from an
+// unscripted default. Restore keeps the freshly initialised scale for that
+// zero; a charm script that wants 0 sets it again in EVENT_SCALE_CALC.
+inline constexpr uint32_t InitialExperience=10000;
 struct State {uint32_t component=0,item=0,experience=0;bool operator==(const State& o)const{return component==o.component&&item==o.item&&experience==o.experience;}};
 inline EQ::ItemInstance* Component(EQ::ItemInstance& item,unsigned n){return n==0?&item:(item.GetUnscaledItem()&&item.GetUnscaledItem()->IsClassCommon()?item.GetAugment(uint8_t(n-1)):nullptr);}
 inline std::vector<State> Current(const EQ::ItemInstance& value){
@@ -50,10 +56,25 @@ inline bool Restore(EQ::ItemInstance& item,const std::string& custom){
  std::optional<std::vector<State>> states;if(!Saved(custom,states))return false;if(!states)return true;
  const auto current=Current(item);if(current.size()!=states->size())return false;
  for(size_t i=0;i<current.size();++i)if(current[i].component!=(*states)[i].component||current[i].item!=(*states)[i].item)return false;
- for(const auto& state:*states){auto* p=Component(item,state.component);p->SetExp(state.experience);p->ScaleItem();}return true;
+ for(const auto& state:*states){auto* p=Component(item,state.component);if(state.experience==0)continue;p->SetExp(state.experience);p->ScaleItem();}return true;
 }
 
-inline bool Matches(const std::string& custom,const EQ::ItemInstance& item){std::optional<std::vector<State>> saved;if(!Saved(custom,saved))return false;const auto current=Current(item);return current.empty()?!saved:(saved&&*saved==current);}
+inline bool Matches(const std::string& custom,const EQ::ItemInstance& item){
+ std::optional<std::vector<State>> saved;if(!Saved(custom,saved))return false;
+ const auto current=Current(item);if(current.empty())return !saved;
+ if(!saved||saved->size()!=current.size())return false;
+ for(size_t i=0;i<current.size();++i)if((*saved)[i].component!=current[i].component||(*saved)[i].item!=current[i].item||
+    ((*saved)[i].experience!=current[i].experience&&!((*saved)[i].experience==0&&current[i].experience==InitialExperience)))return false;
+ return true;
+}
+// Two saved state strings are equivalent when every state matches exactly, or
+// when the saved state is the pre-F131 zero for the initialised full scale.
+inline bool SameState(const std::string& saved,const std::string& current){
+ auto s=Decode(saved);const auto c=Decode(current);if(!s||!c||s->size()!=c->size())return false;
+ for(size_t i=0;i<s->size();++i)if((*s)[i].component!=(*c)[i].component||(*s)[i].item!=(*c)[i].item||
+    ((*s)[i].experience!=(*c)[i].experience&&!((*s)[i].experience==0&&(*c)[i].experience==InitialExperience)))return false;
+ return true;
+}
 inline bool Metadata(const std::string& custom,const std::array<uint32_t,7>& required){std::optional<std::vector<State>> saved;if(!Saved(custom,saved))return false;size_t count=0;for(unsigned i=0;i<required.size();++i)if(required[i]){++count;if(!saved)return false;auto found=std::find_if(saved->begin(),saved->end(),[&](const State& st){return st.component==i&&st.item==required[i];});if(found==saved->end())return false;}return count==(saved?saved->size():0);}
 }
 #endif
