@@ -1,3 +1,6 @@
+#:: Fork fix: renamed from player.pl. dreadlands/player.lua takes priority over
+#:: player.pl, so this per-member FSoV gate never ran; player_v2.pl is checked
+#:: before player.lua for instance version 2 only (see FORK_FIXES.md).
 sub EVENT_ENTERZONE {
 	$expedition = $client->GetExpedition();
 
