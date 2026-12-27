@@ -178,17 +178,19 @@ local GROW_TARGET_3 = SHROUD_SIZE * 1.69 * 0.95 -- stage 3+: two growths
 -- Cast what the stage expects and repair what faded (toughening buffs recast
 -- when FindBuff fails, cake-style; grow/illusion re-applied when missing).
 local function dress_golem(client, stage)
+	-- the controller casts; there is no `e` in this helper (it errored at stage 2)
+	local caster = eq.get_owner()
 	dismiss_pets(client)
 	if stage >= 2 and not client:FindBuff(TOUGHEN_1) then
-		e.self:CastSpell(TOUGHEN_1, client:GetID())
+		caster:CastSpell(TOUGHEN_1, client:GetID())
 	end
 	if stage >= 3 and not client:FindBuff(TOUGHEN_2) then
-		e.self:CastSpell(TOUGHEN_2, client:GetID())
+		caster:CastSpell(TOUGHEN_2, client:GetID())
 	end
 	if stage >= 3 and client:GetSize() < GROW_TARGET_3 then
-		e.self:CastSpell(GROW_SPELL, client:GetID())
+		caster:CastSpell(GROW_SPELL, client:GetID())
 	elseif stage == 2 and client:GetSize() < GROW_TARGET_2 then
-		e.self:CastSpell(GROW_SPELL, client:GetID())
+		caster:CastSpell(GROW_SPELL, client:GetID())
 	end
 	if stage >= 3 and not illusion_sent[client:CharacterID()] then
 		-- Race-only illusion: the grown size survives because the size key is
