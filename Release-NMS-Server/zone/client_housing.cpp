@@ -614,7 +614,7 @@ bool FurnitureCurrentCatalog(const Housing::LiveItems::Stored& row,const Furnitu
  return p.native_estate_id==target.node.native_id.value && p.estate_id==target.node.ownership_estate_id && p.catalog_key==target.key &&
         (p.content_binding || p.catalog_revision==target.revision);
 }
-std::optional<FurnitureTarget> FurniturePlot(Client* c,const HousingView& view,const EQ::ItemInstance& item,uint32_t requested=0,const Housing::Scene::InteriorSnapshot* attached=nullptr){
+std::optional<FurnitureTarget> FurniturePlot(Client* c,const HousingView& view,const EQ::ItemInstance& item,uint32_t requested=0,const Housing::Scene::InteriorSnapshot* attached=nullptr,bool require_here_fit=true){
  if(item.GetID()==54250&&(view.interior||attached))return {};
  if(view.interior||attached){
   const auto& current=view.interior?*view.interior:*attached;
@@ -661,7 +661,13 @@ std::optional<FurnitureTarget> FurniturePlot(Client* c,const HousingView& view,c
   // also permits preview from beside the plot; Commit checks the submitted
   // object pose, and backend Reserve/Store freshly authorize the chosen plot.
   context.geometry_only=true; // Candidate selection, no mutation.
-  if(!house_type||!requested){bool fits=false;if(auto npc=FurnitureNpc(item)){for(auto bits:npc->allowed_heights.height_bits){auto frame=Housing::NpcNativeFrame::FromSubmitted(npc->allowed_heights,here.position[2],Housing::NpcNativeHeight::Float(bits));if(frame&&Housing::PlacementPolicy::Check(context,FurnitureMetadata(item),Housing::NpcRuntime::Geometry(*npc,frame,here),*r,here,Housing::PlacementPolicy::Operation::Add))fits=true;}}else fits=bool(Housing::PlacementPolicy::Check(context,FurnitureMetadata(item,house_type),FurnitureGeometry(item),*r,here,Housing::PlacementPolicy::Operation::Add));if(!fits)continue;}
+  // Candidate selection (requested==0) filters on the player's position; a
+  // requested estate is normally resolved by identity. The 5s pet authority
+  // validator passes require_here_fit=false: the owner may have zoned in at the
+  // neighborhood safe point, entered a house, or stepped to another plot, and
+  // the validator must not delete a placed yard pet over the player's location.
+  // Submitted placements still go through Check.
+  if(!requested||(require_here_fit&&!house_type)){bool fits=false;if(auto npc=FurnitureNpc(item)){for(auto bits:npc->allowed_heights.height_bits){auto frame=Housing::NpcNativeFrame::FromSubmitted(npc->allowed_heights,here.position[2],Housing::NpcNativeHeight::Float(bits));if(frame&&Housing::PlacementPolicy::Check(context,FurnitureMetadata(item),Housing::NpcRuntime::Geometry(*npc,frame,here),*r,here,Housing::PlacementPolicy::Operation::Add))fits=true;}}else fits=bool(Housing::PlacementPolicy::Check(context,FurnitureMetadata(item,house_type),FurnitureGeometry(item),*r,here,Housing::PlacementPolicy::Operation::Add));if(!fits)continue;}
   if(found)return {};found=FurnitureTarget{n,*d,*r,view.root,view.data.catalog.key,view.data.catalog.revision,house_type};
  }
  if(found)return found;
@@ -2092,17 +2098,20 @@ bool HandleHousingPlotFind(Client*c,const EQApplicationPacket* app){
 // the ordinary furniture bridge. Runtime spawn IDs confer no item authority.
 bool Client::ValidateHousingPet(const Housing::Pets::Binding& expected,bool command){
  try{
-  if(!NativeFurniture(this)||!Connected()||!ClientDataLoaded()||!HasInventorySessionReservation()||!m_housing_placement_session)return false;
-  auto& session=*m_housing_placement_session;auto cached=session.presentations.find(expected.native_item_id);if(cached==session.presentations.end()||!cached->second)return false;
-  auto view=LoadHousingView(this);auto* bridge=GetHousingInventoryBridge();if(!view||!bridge)return false;auto target=FurniturePlot(this,*view,*cached->second,expected.native_estate_id);if(!target)return false;
-  auto fresh=FurnitureSnapshot(this,*bridge,*target);if(!fresh||fresh->current_catalog_revision!=expected.catalog_revision)return false;
-  auto regions=fresh->additional_regions;regions.insert(regions.begin(),fresh->region);if(regions.size()!=expected.regions.size())return false;for(size_t i=0;i<regions.size();++i)if(regions[i].id!=expected.regions[i].id||regions[i].matrix!=expected.regions[i].matrix)return false;
-  const auto rent=Housing::RentState::Plot(database,fresh->estate_id,fresh->native_plot_id,false);if(!rent.Active())return false;
+  const auto rejected=[&](const char* stage){LogInfo("Native housing pet validation rejected actor [{}] item [{}] native [{}] stage [{}]",CharacterID(),expected.native_item_id,expected.native_estate_id,stage);return false;};
+  if(!NativeFurniture(this)||!Connected()||!ClientDataLoaded()||!HasInventorySessionReservation()||!m_housing_placement_session)return rejected("client-state");
+  auto& session=*m_housing_placement_session;auto cached=session.presentations.find(expected.native_item_id);if(cached==session.presentations.end()||!cached->second)return rejected("presentation");
+  auto view=LoadHousingView(this);auto* bridge=GetHousingInventoryBridge();if(!view||!bridge)return rejected("view-bridge");auto target=FurniturePlot(this,*view,*cached->second,expected.native_estate_id,nullptr,false);if(!target)return rejected("target");
+  auto fresh=FurnitureSnapshot(this,*bridge,*target);if(!fresh||fresh->current_catalog_revision!=expected.catalog_revision)return rejected("snapshot");
+  auto regions=fresh->additional_regions;regions.insert(regions.begin(),fresh->region);if(regions.size()!=expected.regions.size())return rejected("region-count");for(size_t i=0;i<regions.size();++i)if(regions[i].id!=expected.regions[i].id||regions[i].matrix!=expected.regions[i].matrix)return rejected("region-shape");
+  const auto rent=Housing::RentState::Plot(database,fresh->estate_id,fresh->native_plot_id,false);if(!rent.Active())return rejected("rent");
   for(const auto& entry:fresh->items){const auto& row=entry.stored;if(row.custody_id!=expected.custody_id||!row.placement||row.stowed||entry.contained_in_crate||row.estate_id!=expected.estate_id||row.row.values.character_id!=expected.owner||row.placement->pose_revision!=expected.pose_revision||row.placement->reservation.native_estate_id!=expected.native_estate_id||row.placement->reservation.native_item_id!=expected.native_item_id)continue;
-   if(!FurnitureCurrentCatalog(row,*target,fresh->current_catalog_revision)||!Housing::InventoryBridge::MatchesProjection(row.row,*cached->second)||!FurnitureSameTransform(row.placement->transform,expected.pose))return false;
-   auto p=FurnitureNpc(*cached->second);if(!p||!Housing::Pets::Supported(*p)||!Housing::NpcRuntime::Same(*p,expected.profile))return false;
+   if(!FurnitureCurrentCatalog(row,*target,fresh->current_catalog_revision))return rejected("row-catalog");
+   if(!Housing::InventoryBridge::MatchesProjection(row.row,*cached->second))return rejected("row-projection");
+   if(!FurnitureSameTransform(row.placement->transform,expected.pose))return rejected("row-pose");
+   auto p=FurnitureNpc(*cached->second);if(!p||!Housing::Pets::Supported(*p)||!Housing::NpcRuntime::Same(*p,expected.profile))return rejected("row-profile");
    return !command||fresh->access.Allows(Housing::AccessPolicy::Capability::InteractItem);
-  }return false;
+  }return rejected("row-missing");
  }catch(...){return false;}
 }
 void Client::Handle_OP_RealEstateCustomInteraction(const EQApplicationPacket* app){
