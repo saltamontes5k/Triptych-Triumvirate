@@ -13,7 +13,7 @@ M.SIG = { fire = 1001, earth = 1002, ice = 1003, air = 1004, brood = 1005, keraf
 
 -- chest npc types
 M.CHEST = {
-	fire = 446260, earth = 446261, ice = 446263, air = 446263,
+	fire = 446260, earth = 446261, ice = 446262, air = 446263,
 	brood = 446268, kerafyrm = 446269,
 }
 
