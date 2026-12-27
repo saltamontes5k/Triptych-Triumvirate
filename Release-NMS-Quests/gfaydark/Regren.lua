@@ -29,7 +29,7 @@ end
 function event_trade(e)
 	local item_lib = require("items");
 	if item_lib.check_turn_in(e.trade, {item1 = 18782}) then -- Item: Recruitment Letter
-		e.self:Say("Welcome to the Emerald Warriors. Hmmm, you have a lot of training to do, so let's get started right away. Here's our guild tunic, represent us well, young $name. Once you are ready to begin your training please make sure that you see Josylyn Greenblade, she can assist you in developing your hunting and gathering skills. Return to me when you have become more experienced in our art, I will be able to further instruct you on how to progress through your early ranks, as well as in some of the various [trades] you will have available to you.");
+		e.self:Say("Welcome to the Emerald Warriors. Hmmm, you have a lot of training to do, so let's get started right away. Here's our guild tunic, represent us well, young " .. e.other:GetCleanName() .. ". Once you are ready to begin your training please make sure that you see Josylyn Greenblade, she can assist you in developing your hunting and gathering skills. Return to me when you have become more experienced in our art, I will be able to further instruct you on how to progress through your early ranks, as well as in some of the various [trades] you will have available to you.");
 		e.other:QuestReward(e.self,{exp = 100});
 		e.other:SummonItem(13533);	-- Item: Old Green Tunic
 		e.other:Faction(326,100);	-- Faction: Emerald Warriors

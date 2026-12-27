@@ -17,7 +17,7 @@ function event_trade(e)
 			e.self:Emote("pulls out a large knife and begins to carve at the tooth. After a few minutes he pulls out a length of rope and fashions it into a very large necklace. 'Here is his payment. Tell him the spear is fine, and that I might reconsider his last offer to me. He will know what I mean.'");
             e.other:QuestReward(e.self,0,0,0,0,25130,100); 
 		elseif(item_lib.check_turn_in(e.trade, {item1 = 25266})) then -- # Giant Sack of Supplies
-			e.self:Say("Supplies from Svekk?  Where are the rest of them little one!  There must be more, we are here pushing the Coldain back into their hole in the wall and Svekk sends a $race to deliver a small portion of supplies.  Take this note back to that fool.  Leave quickly before I take my rage out upon you.");
+			e.self:Say("Supplies from Svekk?  Where are the rest of them little one!  There must be more, we are here pushing the Coldain back into their hole in the wall and Svekk sends a " .. e.other:GetRaceName() .. " to deliver a small portion of supplies.  Take this note back to that fool.  Leave quickly before I take my rage out upon you.");
 		    e.other:Faction(189,10); -- # Kromzek
 		    e.other:Faction(188,10); -- # Kromrif
 		    e.other:Faction(49,-30); -- # Coldain

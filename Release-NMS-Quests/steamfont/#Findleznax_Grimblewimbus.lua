@@ -14,6 +14,6 @@ function event_say(e)
 			e.self:Emote("stops digging and sits down to rest. 'Hmph, nay. There's nothing here after all. Sorry to have troubled you.");
 		end
 	elseif(e.message:findi("favor")) then
-		e.self:Say("Let's get one thing straight, right now, $name. I do NOT work for Stanos, and I do NOT work for you. It's a simple matter of repaying a favor, and I'd suggest you not press the issue lest I change my mind.");
+		e.self:Say("Let's get one thing straight, right now, " .. e.other:GetCleanName() .. ". I do NOT work for Stanos, and I do NOT work for you. It's a simple matter of repaying a favor, and I'd suggest you not press the issue lest I change my mind.");
 	end
 end

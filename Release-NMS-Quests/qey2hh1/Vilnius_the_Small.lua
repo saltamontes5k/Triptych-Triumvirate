@@ -8,7 +8,7 @@ function event_say(e)
 		e.self:Say("My pleasure to oblige you then. Shall I start on the left side or the right side?");
 		eq.attack(e.other:GetName());
 	elseif(e.message:findi("you")) then
-		e.self:Say("Vilnius, as I have told you. And yes, I am not as large as most of my kin. But that is a blessing, because my brain is bigger than that of an $race. <grin> I am a Facilitator. I.. facilitate.. jobs. You want something somebody else has, I can arrange for you to have it.. even if that something is their life. That is why I am here now, waiting on something to turn up in my hands before I pass it on to my client. Though I am a bit tired of waiting. My hired help seem to be delayed.");
+		e.self:Say("Vilnius, as I have told you. And yes, I am not as large as most of my kin. But that is a blessing, because my brain is bigger than that of an " .. e.other:GetRaceName() .. ". <grin> I am a Facilitator. I.. facilitate.. jobs. You want something somebody else has, I can arrange for you to have it.. even if that something is their life. That is why I am here now, waiting on something to turn up in my hands before I pass it on to my client. Though I am a bit tired of waiting. My hired help seem to be delayed.");
 	elseif(e.message:findi("malka")) then
 		e.self:Say("Malka Rale works for me from time to time. One of the best thieves I have ever met, and damn handy with a blade. She is long overdue to meet me here. I'm afraid she may have run into trouble in Qeynos.");
 	elseif(e.message:findi("delayed")) then

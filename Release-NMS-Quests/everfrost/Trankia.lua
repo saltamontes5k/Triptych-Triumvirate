@@ -18,7 +18,7 @@ function event_trade(e)
 		e.other:Ding();
 		e.other:AddEXP(500);
 	elseif(item_lib.check_turn_in(e.trade, {item1 = 10556})) then
-		e.self:Say("Oh Wulfthan, look what has become of you. I told you that you should not have trusted Martar.  $name, as a final service, I want you to kill Martar IceBear for me. He is known to roam these parts. Bring me the Warthread Kilt that he wears and my two reminder notes, and I will give to you Tishan's Kilt.");
+		e.self:Say("Oh Wulfthan, look what has become of you. I told you that you should not have trusted Martar.  " .. e.other:GetCleanName() .. ", as a final service, I want you to kill Martar IceBear for me. He is known to roam these parts. Bring me the Warthread Kilt that he wears and my two reminder notes, and I will give to you Tishan's Kilt.");
 		e.other:SummonItem(18798); -- Item: Tattered Note
 		e.other:Ding();
 		e.other:AddEXP(500);
