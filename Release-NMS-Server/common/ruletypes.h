@@ -1519,11 +1519,12 @@ RULE_BOOL(Custom,   HousingPets,                            false,   "RoF2 housi
 
 	// Heroic robes: the eight playable races whose Luclin model has no classic
 	// robe mesh receive a Hero's Forge robe model instead; the other eight
-	// playable races keep their classic robes. Players and robe-textured NPCs.
-	RULE_BOOL(Custom,   HeroicRobeFallback,                   false,  "Enable the Heroic robe fallback: chest items with material 10-16 on the eight robe-less races (barbarian, wood elf, half elf, dwarf, troll, ogre, halfling, Vah Shir) are sent a Hero's Forge robe model. The eight robe-capable races never enter the path. Rollback: set false.")
-	RULE_BOOL(Custom,   HeroicRobeColorMatch,                  true,   "Pick the Heroic robe model nearest to the item's tint colour (weighted RGB). false = always use Custom:HeroicRobeModel, which is useful for catalogue screenshots.")
-	RULE_INT(Custom,    HeroicRobeModel,                       11607,  "Heroic robe model used when Custom:HeroicRobeColorMatch is false or the item has no tint. 11607 = Heroic Argent (gold/cream in game), 11707 Sable, 11807 Purpure, 11907 Azure, 12007 Vert, 12107 Gules.")
-	RULE_BOOL(Custom,   HeroicRobeNpcFallback,                 true,   "Apply the same fallback to NPCs of the eight robe-less races whose npc_types.texture is 10-16 (robe texture). npc_types.herosforgemodel still wins.")
+	// playable races keep their classic robes. In-game, character select, and
+	// robe-textured NPCs share common/heroic_robe.h.
+	RULE_BOOL(Custom,   HeroicRobeFallback,                   false,  "Enable the Heroic robe fallback: chest items with material 10-16 on the eight robe-less races (barbarian, wood elf, half elf, dwarf, troll, ogre, halfling, Vah Shir) are sent a Hero's Forge robe model in the zone and on character select. The eight robe-capable races never enter the path. Rollback: set false.")
+	RULE_BOOL(Custom,   HeroicRobeColorMatch,                  true,   "Pick the Heroic robe model nearest to the item's tint colour (weighted RGB); untinted robes and NPCs use the classic robe material's natural look (11 FBR = Sable, 13 Oracle = Azure, 12/16 = Argent, etc). false = always use Custom:HeroicRobeModel, which is useful for catalogue screenshots.")
+	RULE_INT(Custom,    HeroicRobeModel,                       11607,  "Heroic robe model used when Custom:HeroicRobeColorMatch is false or an untinted robe's material has no classic mapping. 11607 = Heroic Argent (gold/cream in game), 11707 Sable, 11807 Purpure, 11907 Azure, 12007 Vert, 12107 Gules.")
+	RULE_BOOL(Custom,   HeroicRobeNpcFallback,                 true,   "Apply the same fallback to NPCs of the eight robe-less races whose npc_types.texture is 10-16 (robe texture); untinted NPCs pick by texture material (11 FBR = Sable, 13 Oracle = Azure). npc_types.herosforgemodel still wins.")
 
 RULE_CATEGORY_END()
 

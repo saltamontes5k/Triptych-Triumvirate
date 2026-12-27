@@ -23,6 +23,7 @@
 #include "../common/item_data.h"
 #include "../common/spdat.h"
 #include "../common/strings.h"
+#include "../common/heroic_robe.h"
 
 #include "mob.h"
 #include "quest_parser_collection.h"
@@ -30,90 +31,6 @@
 
 #include "bot.h"
 
-namespace {
-
-/**
- * Races whose Luclin-era model has no classic robe mesh. Only these eight get
- * the Heroic robe fallback; the other eight playable races render classic
- * robes and must keep them. Keep in sync with the v533 rule migration notes.
- */
-bool IsHeroicRobeRace(uint16 race)
-{
-	switch (race) {
-		case Race::Barbarian:
-		case Race::WoodElf:
-		case Race::HalfElf:
-		case Race::Dwarf:
-		case Race::Troll:
-		case Race::Ogre:
-		case Race::Halfling:
-		case Race::VahShir:
-			return true;
-		default:
-			return false;
-	}
-}
-
-bool IsRobeMaterial(uint32 material)
-{
-	return material >= 10 && material <= 16;
-}
-
-struct HeroicRobePaletteEntry {
-	uint32 model;
-	uint8  red;
-	uint8  green;
-	uint8  blue;
-};
-
-// Reference colours for the six Heroic robe models in the RoF2 client.
-// 11607 is the gold/cream "Argent" set in game (sampled in Phase 0); the
-// other five follow their names and are tuned from screenshots.
-constexpr HeroicRobePaletteEntry kHeroicRobePalette[] = {
-	{ 11607, 205, 185, 140 }, // Heroic Argent
-	{ 11707,  28,  28,  28 }, // Heroic Sable
-	{ 11807, 120,  16, 120 }, // Heroic Purpure
-	{ 11907,  32,  76, 176 }, // Heroic Azure
-	{ 12007,  24, 120,  48 }, // Heroic Vert
-	{ 12107, 176,  32,  32 }, // Heroic Gules
-};
-
-uint32 PickHeroicRobeModel(uint32 color)
-{
-	if (!RuleB(Custom, HeroicRobeColorMatch)) {
-		return static_cast<uint32>(RuleI(Custom, HeroicRobeModel));
-	}
-
-	const uint8 red   = (color >> 16) & 0xFF;
-	const uint8 green = (color >> 8) & 0xFF;
-	const uint8 blue  = color & 0xFF;
-
-	// Untinted robes carry no colour information; use the configured default.
-	if (!red && !green && !blue) {
-		return static_cast<uint32>(RuleI(Custom, HeroicRobeModel));
-	}
-
-	uint32 best_model    = static_cast<uint32>(RuleI(Custom, HeroicRobeModel));
-	uint32 best_distance = 0xFFFFFFFFu;
-
-	for (const auto& entry : kHeroicRobePalette) {
-		const int dr = static_cast<int>(red) - static_cast<int>(entry.red);
-		const int dg = static_cast<int>(green) - static_cast<int>(entry.green);
-		const int db = static_cast<int>(blue) - static_cast<int>(entry.blue);
-
-		// Weighted to approximate luminance sensitivity.
-		const uint32 distance = static_cast<uint32>((dr * dr * 30) + (dg * dg * 59) + (db * db * 11));
-
-		if (distance < best_distance) {
-			best_distance = distance;
-			best_model    = entry.model;
-		}
-	}
-
-	return best_model;
-}
-
-} // namespace
 
 void Mob::SetMobTextureProfile(
 	uint8 material_slot,
@@ -448,11 +365,11 @@ uint32 Mob::GetHerosForgeModel(uint8 material_slot) const
 				!heros_forge_model &&
 				IsClient() &&
 				material_slot == EQ::textures::armorChest &&
-				IsRobeMaterial(item->Material) &&
+				HeroicRobe::IsRobeMaterial(item->Material) &&
 				RuleB(Custom, HeroicRobeFallback) &&
-				IsHeroicRobeRace(GetRace())
+				HeroicRobe::IsRobeRace(GetRace())
 			) {
-				heros_forge_model = PickHeroicRobeModel(GetEquipmentColor(material_slot));
+				heros_forge_model = HeroicRobe::PickModel(GetEquipmentColor(material_slot), item->Material);
 			}
 		}
 
@@ -464,10 +381,12 @@ uint32 Mob::GetHerosForgeModel(uint8 material_slot) const
 				!heros_forge_model &&
 				material_slot == EQ::textures::armorChest &&
 				RuleB(Custom, HeroicRobeNpcFallback) &&
-				IsHeroicRobeRace(GetRace()) &&
-				IsRobeMaterial(GetTexture())
+				HeroicRobe::IsRobeRace(GetRace()) &&
+				HeroicRobe::IsRobeMaterial(GetTexture())
 			) {
-				heros_forge_model = PickHeroicRobeModel(GetEquipmentColor(material_slot));
+				// Untinted NPCs use the classic robe texture's base colour
+				// (e.g. texture 11 FBR -> Sable, 13 Oracle -> Azure).
+				heros_forge_model = HeroicRobe::PickModel(GetEquipmentColor(material_slot), GetTexture());
 			}
 
 			/**

@@ -21,6 +21,7 @@
 #include "../common/eq_packet_structs.h"
 #include "../common/inventory_profile.h"
 #include "../common/rulesys.h"
+#include "../common/heroic_robe.h"
 #include <iostream>
 #include <algorithm>
 #include <cstdlib>
@@ -43,6 +44,43 @@ WorldDatabase database;
 WorldDatabase content_db;
 extern std::vector<RaceClassAllocation> character_create_allocations;
 extern std::vector<RaceClassCombos> character_create_race_class_combos;
+
+namespace {
+
+// Character select has no Mob to ask for a Hero's Forge model, so resolve it
+// from the loaded inventory the same way Mob::GetHerosForgeModel does: an
+// ornament augment wins, then the item/slot's ornament Hero's Forge model,
+// then the item's own model. Shorthand models (1-999) are expanded into the
+// full per-slot tag.
+uint32 ResolveCharSelectHerosForgeModel(const EQ::ItemInstance *inst, const EQ::ItemData *item, uint32 material_slot)
+{
+	auto normalize = [material_slot](uint32 model) -> uint32 {
+		if (model >= 1 && model <= 999) {
+			return model * 100 + material_slot;
+		}
+		return model;
+	};
+
+	uint32 model = 0;
+	if (inst) {
+		const auto augment = inst->GetOrnamentationAugment();
+		if (augment) {
+			const auto augment_item = augment->GetItem();
+			if (augment_item) {
+				model = normalize(augment_item->HerosForgeModel);
+			}
+		} else {
+			// GetOrnamentHeroModel already expands shorthand models.
+			model = inst->GetOrnamentHeroModel(static_cast<int32>(material_slot));
+		}
+	}
+	if (!model && item) {
+		model = normalize(item->HerosForgeModel);
+	}
+	return model;
+}
+
+} // namespace
 
 void WorldDatabase::GetCharSelectInfo(uint32 account_id, EQApplicationPacket **out_app, uint32 client_version_bit, std::vector<CharacterDataRepository::CharacterData> character_set)
 {
@@ -367,11 +405,13 @@ void WorldDatabase::GetCharSelectInfo(uint32 account_id, EQApplicationPacket **o
 		}
 
 		for (auto &cm : character_materials) {
+			if (cm.id != e.id) {
+				continue;
+			}
 			pp.item_tint.Slot[cm.slot].Red     = cm.red;
 			pp.item_tint.Slot[cm.slot].Green   = cm.green;
 			pp.item_tint.Slot[cm.slot].Blue    = cm.blue;
 			pp.item_tint.Slot[cm.slot].UseTint = cm.use_tint;
-			pp.item_tint.Slot[cm.slot].Color   = cm.color;
 		}
 
 		if (GetCharSelInventory(inventories, e, &inv)) {
@@ -452,11 +492,31 @@ void WorldDatabase::GetCharSelectInfo(uint32 account_id, EQApplicationPacket **o
 							pp.item_tint.Slot[matslot].Color :
 							inst->GetColor()
 					);
+					uint32 heros_forge_model = ResolveCharSelectHerosForgeModel(inst, item, matslot);
+					if (
+						!heros_forge_model &&
+						matslot == EQ::textures::armorChest &&
+						HeroicRobe::IsRobeMaterial(item->Material) &&
+						HeroicRobe::IsRobeRace(static_cast<uint16>(cse->Race)) &&
+						RuleB(Custom, HeroicRobeFallback)
+					) {
+						heros_forge_model = HeroicRobe::PickModel(color, item->Material);
+					}
 					cse->Equip[matslot].Material        = item->Material;
 					cse->Equip[matslot].EliteModel      = item->EliteMaterial;
-					cse->Equip[matslot].HerosForgeModel = inst->GetOrnamentHeroModel(matslot);
+					cse->Equip[matslot].HerosForgeModel = heros_forge_model;
 					cse->Equip[matslot].Color           = color;
 				}
+			}
+
+			// A Hero's Forge robe (tag ending in 7) covers arms, wrists and legs
+			// as well as the chest; mirror Mob::GetHerosForgeModel's robe spread
+			// so the character-select preview draws the complete robe.
+			const uint32 chest_hero_model = cse->Equip[EQ::textures::armorChest].HerosForgeModel;
+			if (chest_hero_model % 10 == 7) {
+				cse->Equip[EQ::textures::armorArms].HerosForgeModel  = chest_hero_model;
+				cse->Equip[EQ::textures::armorWrist].HerosForgeModel = chest_hero_model;
+				cse->Equip[EQ::textures::armorLegs].HerosForgeModel  = chest_hero_model;
 			}
 
 			// After processing all slots, override weapon display for attack_mode 2 characters
@@ -977,7 +1037,7 @@ bool WorldDatabase::GetCharSelInventory(
 		if (item->IsClassCommon()) {
 			for (int i = EQ::invaug::SOCKET_BEGIN; i <= EQ::invaug::SOCKET_END; i++) {
 				if (augment_ids[i]) {
-					inst->PutAugment(this, i, augment_ids[i]);
+					inst->PutAugment(&content_db, i, augment_ids[i]);
 				}
 			}
 		}
