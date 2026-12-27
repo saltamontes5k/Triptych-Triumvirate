@@ -23,7 +23,7 @@ sub EVENT_ITEM {
    }
 }
 
-sub EVENT_SIGNAL  {
+sub EVENT_TIMER {
    if ($timer eq "avatarshawl") {
       quest::stoptimer("avatarshawl");
       quest::depop();
