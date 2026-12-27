@@ -3,7 +3,8 @@ sub EVENT_TARGET_CHANGE {
 		if ($status < 80) {
 			#:: OrigName + CleanNpcName so the banish also catches the Fabled
 			#:: rename (The_Fabled_Lady_Vox) - FABLED-ENCOUNTERS.md 6.6
-			if (plugin::CleanNpcName($client->GetTarget()->GetOrigName()) eq "Lady Vox") {
+			my $target = $client->GetTarget(); # undef when the target is cleared
+			if ($target && plugin::CleanNpcName($target->GetOrigName()) eq "Lady Vox") {
 				quest::ze(0, "I will not fight you, but I will banish you!");
 				#:: Move the client to Everfrost Peaks at the specified coordinates
 				$client->MovePC(30, -7024, 2020, -60.7, 0);
