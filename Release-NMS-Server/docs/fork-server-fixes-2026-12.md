@@ -50,7 +50,30 @@ used: it would also bring the fork's own rules defaults and a TRASC content migr
   or need fork-only content, as expected.
 - `git -c core.whitespace=cr-at-eol diff --check` is clean; each changed file keeps its line endings
   (the repo mixes LF and CRLF files) and all three changed Lua scripts parse with luajit.
-- No database write, server restart or live client probe was performed for this pass. F131 is a
-  gameplay change: the current database has 3,834 charm items, 3,817 of them with `scriptfileid = 0`,
-  and about 2,832 with no matching charm-script file found under the quest tree. F17's AA data was
+- The port pass itself wrote no database rows, restarted no service and ran no client probe. F131 is
+  a gameplay change: the database has 3,834 charm items, 3,817 of them with `scriptfileid = 0`, and
+  about 2,832 with no matching charm-script file found under the quest tree. F17's AA data was
   checked with SELECT: all 16 Speed of the Knight ranks are effect 266.
+
+## Live charm check (December 26, after the 22:42 deploy)
+
+The deployed build (zone.exe 22:37, schema 9332/620) was checked as Betty (status-250 tester) in the
+Bazaar with `#show stats`, `#summonitem 100085` (Tinmyn's Oil Can, charm file CHRMWealth3Squared with
+no script) and a move into charm slot 0:
+
+| state | Health | Mana max | End max | Mitigation AC |
+|---|---:|---:|---:|---:|
+| baseline, no charm | 3,768 | 3,441 | 3,018 | 8 |
+| fresh 100085 after F131 | 4,457 | 4,229 | 3,947 | 48 |
+| 100085 saved before F131 | 3,768 | 3,441 | 3,018 | 8 |
+
+The last row exposed an interaction: the housing port's `eqemu.housing.legacy_scaling.v1` state
+recorded the pre-fix initialisation value 0, and `LegacyScaling::Restore` applied it after
+`Initialize` had set 10000. Commit `5808b008c` makes `Restore` keep the initialised scale for a
+saved 0 (a script that wants 0 sets it again in `EVENT_SCALE_CALC`) and tells the legacy-state
+comparisons in `LegacyScaling` and `InventoryProjection` that the pre-fix zero equals the
+initialised 10000 until the next save rewrites the state. Reloading with a synthetic legacy-zero
+state then gave HP 4,457 / AC 48, and the zone-in save wrote experience 10000.
+
+The test items were removed (`#nukeitem 100085`, `#save`); Betty's inventory was back to its two
+original items and no permanent database change was left.
