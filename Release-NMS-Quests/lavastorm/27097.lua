@@ -250,6 +250,7 @@ function event_trade(e)
       end
 
       if not return_item then -- item turned in succesfully, remove from return list
+        item_lib.check_turn_in(e.trade, {item1 = item_id}) -- consume it, or return_items hands it back
         e.trade["item" .. i] = ItemInst()
         e.other:QuestReward(e.self)
       end
