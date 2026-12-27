@@ -13,7 +13,7 @@ function event_trade(e)
 		e.self:Say("Ha ha ha!! Fool! I have what I need. Now you are granted an audience with a noble sarnak lord, not my master. I am quite sure he shall do away with you. Ha ha ha!!");
 		e.other:Ding();
 		e.other:AddEXP(5000);
-		e.other:MovePC(87,-4039,6280,-53); -- Atheling Plague's Tower
+		e.other:MovePC(87,-4039,6280,-53,0); -- Atheling Plague's Tower
 	end
 	item_lib.return_items(e.self, e.other, e.trade)
 end
