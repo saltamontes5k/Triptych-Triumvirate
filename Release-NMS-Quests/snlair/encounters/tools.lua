@@ -146,9 +146,13 @@ local function trigger_spawn(e)
   -- depop all except us and alej -- eq.depop_zone(false
   local npc_list = eq.get_entity_list():GetNPCList()
   for npc in npc_list.entries do
-    local npc_id = npc:GetNPCTypeID()
-    if npc.valid and npc_id ~= e.self:GetNPCTypeID() and npc_id ~= 286098 then -- Alej_Leraji
-      npc:Depop(false)
+    if npc.valid then
+      local npc_id = npc:GetNPCTypeID()
+      -- Pets, mercs and bots are NPC entities too; never sweep up player-owned mobs.
+      local player_owned = npc:GetOwnerID() ~= 0 or npc:IsPet() or npc:IsMerc()
+      if npc_id ~= e.self:GetNPCTypeID() and npc_id ~= 286098 and not player_owned then -- Alej_Leraji
+        npc:Depop(false)
+      end
     end
   end
 
