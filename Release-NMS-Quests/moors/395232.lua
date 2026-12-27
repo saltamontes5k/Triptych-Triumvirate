@@ -7,27 +7,27 @@ local function graveyard_say(e)
 	local done_msg = "De dead sleep quiet now. Gubjak thanks you, mon, and de moors breathe easier."
 	if text:find("hail", 1, true) then
 		e.self:Say("Hnnn. You walk soft among the dead, mon. Gubjak remembers de old ways, and de dead here remember nothin'.")
-		if quest.istaskactive(600446) then e.self:Say("Five bone shards, mon. De dead be waitin'.")
-		elseif quest.istaskactive(600447) then e.self:Say("Twelve thralls still walkin'. Lay dem down.")
-		elseif not quest.istaskcompleted(600446) then e.self:Say("De [spirits] here be restless for want of bone. Bring me shards from de blightfire dead and Gubjak will call dem proper.")
-		elseif not quest.istaskcompleted(600447) then e.self:Say("De [thralls] walk dat should sleep. Lay dem down, mon.")
+		if e.other:IsTaskActive(600446) then e.self:Say("Five bone shards, mon. De dead be waitin'.")
+		elseif e.other:IsTaskActive(600447) then e.self:Say("Twelve thralls still walkin'. Lay dem down.")
+		elseif not e.other:IsTaskCompleted(600446) then e.self:Say("De [spirits] here be restless for want of bone. Bring me shards from de blightfire dead and Gubjak will call dem proper.")
+		elseif not e.other:IsTaskCompleted(600447) then e.self:Say("De [thralls] walk dat should sleep. Lay dem down, mon.")
 		else e.self:Say(done_msg) end
 	end
 	if text:find("spirits", 1, true) then
-		if not quest.istaskactive(600446) and not quest.istaskcompleted(600446) then
+		if not e.other:IsTaskActive(600446) and not e.other:IsTaskCompleted(600446) then
 			e.self:Say("Five Blightfire Bone Shards, from de witchlamps and de treants and de crocs. Den Gubjak calls.")
-			quest.assigntask(600446)
-		elseif quest.istaskactive(600446) then
+			e.other:AssignTask(600446, e.self:GetID())
+		elseif e.other:IsTaskActive(600446) then
 			e.self:Say("Five bone shards, mon. De dead be waitin'.")
 		else
 			e.self:Say(done_msg)
 		end
 	end
 	if text:find("rest", 1, true) then
-		if not quest.istaskactive(600447) and not quest.istaskcompleted(600447) then
+		if not e.other:IsTaskActive(600447) and not e.other:IsTaskCompleted(600447) then
 			e.self:Say("Twelve thralls. Lay dem to rest and come back to Gubjak.")
-			quest.assigntask(600447)
-		elseif quest.istaskactive(600447) then
+			e.other:AssignTask(600447, e.self:GetID())
+		elseif e.other:IsTaskActive(600447) then
 			e.self:Say("Twelve thralls still walkin'. Lay dem down.")
 		else
 			e.self:Say(done_msg)
@@ -36,7 +36,7 @@ local function graveyard_say(e)
 end
 
 local function graveyard_trade(e)
-	if not quest.istaskactive(600446) then return end
+	if not e.other:IsTaskActive(600446) then return end
 	local given, items = {}, {}
 	for i = 1, 4 do
 		local it = e.trade["item" .. i]

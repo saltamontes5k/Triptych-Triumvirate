@@ -16,8 +16,8 @@ end
 -- Becoming a Hero: credit a completed seed cast only; native task completion
 -- owns rewards. Shimmering Parchment (spell 8699) seeds task 3039603.
 local function becoming_hero_seed_cast(e)
-	if e.spell_id ~= 8699 then return end
-	if not quest.istaskactivityactive(3039603, 0) then return end
+	if e.spell:ID() ~= 8699 then return end -- EVENT_CAST passes e.spell, not e.spell_id
+	if not e.self:IsTaskActivityActive(3039603, 0) then return end
 	local seed_slot = -1
 	for slot = 23, 32 do
 		if e.self:GetItemIDAt(slot) == 84231 then seed_slot = slot; break end
@@ -36,8 +36,8 @@ local function becoming_hero_seed_cast(e)
 		if dx * dx + dy * dy < 1 then return end
 	end
 	e.self:SetBucket(key, string.format("%s,%s", sx, sy))
-	quest.updatetaskactivity(3039603, 0, 1)
-	quest.spawn2(394933, 0, 0, sx, sy, sz, 0)
+	e.self:UpdateTaskActivity(3039603, 0, 1)
+	eq.spawn2(394933, 0, 0, sx, sy, sz, 0)
 	if e.self:GetTaskActivityDoneCount(3039603, 0) >= 10 then
 		e.self:RemoveItem(84231, 1)
 		e.self:DeleteBucket(key)
@@ -47,13 +47,15 @@ end
 -- Becoming a Hero: the throne door summons Master_Vanguard_Regan's echo for
 -- task 3039606. Dated guide X-225,Y-1250; native throne Z 123.218.
 local function becoming_hero_throne_click(e)
-	if e.door_id ~= 18 then return end
-	if not quest.istaskactive(3039606) then return end
+	-- EVENT_CLICK_DOOR hands the player script e.door, not a door id.
+	if e.door:GetDoorID() ~= 18 then return end
+	if not e.self:IsTaskActive(3039606) then return end
 	if math.abs(e.self:GetX() + 226.163) > 60 or math.abs(e.self:GetY() + 1239.01) > 60 or math.abs(e.self:GetZ() - 123.218) > 25 then
 		return
 	end
-	if eq.get_entity_list():GetNPCByNPCTypeID(394930) then return end
-	quest.spawn2(394930, 0, 0, -225, -1250, 123.218, 0)
+	-- GetNPCByNPCTypeID returns a wrapper even when no NPC is up (always truthy).
+	if eq.get_entity_list():IsMobSpawnedByNpcTypeID(394930) then return end
+	eq.spawn2(394930, 0, 0, -225, -1250, 123.218, 0)
 end
 
 function event_connect(e)
@@ -80,8 +82,8 @@ end
 -- casting dispatcher in this core. Credit the actual completed cast only.
 function event_cast(e)
 	becoming_hero_seed_cast(e)
-	if e.spell_id == 8691 and quest.istaskactivityactive(6020, 1) and e.self:CountItem(84220) > 0 then
-		quest.updatetaskactivity(6020, 1, 1)
+	if e.spell:ID() == 8691 and e.self:IsTaskActivityActive(6020, 1) and e.self:CountItem(84220) > 0 then
+		e.self:UpdateTaskActivity(6020, 1, 1)
 	end
 end
 
@@ -96,39 +98,39 @@ end
 -- Task 10645 - Thrills and Quills - Jinkin
 function event_task_stage_complete(e)
 	if e.task_id == 5431 and e.activity_id == 1 then
-		quest.summonitem(53481, 5) -- Potion of Minor Relief x 5
-		quest.signal(394147)
+		e.self:SummonItem(53481, 5) -- Potion of Minor Relief x 5
+		eq.signal(394147, 0)
 		e.self:Message(4, "Dakkan is one step further in his quest to learn about nature and could use your help.")
-		quest.exp(500)
-		quest.ding()
+		e.self:AddEXP(500)
+		e.self:Ding()
 	end
 	if e.task_id == 5427 and e.activity_id == 1 then
-		quest.summonitem(53482, 5) -- Potion of Quickened Thought x 5
-		quest.signal(394147)
+		e.self:SummonItem(53482, 5) -- Potion of Quickened Thought x 5
+		eq.signal(394147, 0)
 		e.self:Message(4, "Dakkan is getting closer to learning all he needs to know about poison, but he still has more to learn.")
-		quest.exp(500)
-		quest.ding()
+		e.self:AddEXP(500)
+		e.self:Ding()
 	end
 	if e.task_id == 10644 and e.activity_id == 1 then
-		quest.summonitem(53485, 10) -- Sporeling Essence Potion x 10
+		e.self:SummonItem(53485, 10) -- Sporeling Essence Potion x 10
 		e.self:Message(4, "Jinkin now has a full supply of dye, but as diligently as she works, it won't last long.")
-		quest.exp(500)
-		quest.ding()
+		e.self:AddEXP(500)
+		e.self:Ding()
 	end
 	if e.task_id == 6800 and e.activity_id == 2 then
-		quest.summonitem(53484, 10) -- Jinkin's Hearty Elixir x 10
+		e.self:SummonItem(53484, 10) -- Jinkin's Hearty Elixir x 10
 		e.self:Message(4, "Jinkin has enough fangs now to complete her necklace, but she still has a lot of work to do!")
-		quest.exp(500)
-		quest.ding()
+		e.self:AddEXP(500)
+		e.self:Ding()
 	end
 	if e.task_id == 10645 and e.activity_id == 3 then
-		quest.summonitem(53486) -- Quill-Studded Bracer
+		e.self:SummonItem(53486) -- Quill-Studded Bracer
 		e.self:Message(4, "Jinkin has enough hides to make many bracelets now. Hopefully, someone will buy them . . .")
-		quest.exp(500)
-		quest.ding()
+		e.self:AddEXP(500)
+		e.self:Ding()
 	end
 	if e.task_id == 505746 and e.activity_id == 1 then
-		quest.summonitem(57974) -- Crescent Reach City Charter
+		e.self:SummonItem(57974) -- Crescent Reach City Charter
 		e.self:Message(4, "You pull the city charter from the bookshelf and your heart begins to beat just a little faster. You feel just a bit more at home in Crescent Reach.")
 	end
 	welcome.player_event(e)

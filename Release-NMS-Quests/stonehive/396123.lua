@@ -7,21 +7,21 @@ local function warwing_say(e)
 	local text = e.message:lower()
 	local done_msg = "You have destroyed the queen! The bixie threat has been contained, for now. . . but there may be a future queen being raised among the grubs. How long will it be until a new threat emerges?"
 	if text:find("hail", 1, true) then
-		if quest.istaskactive(600584) then
+		if e.other:IsTaskActive(600584) then
 			e.self:Say("Find [Neezzee] in the war council chamber, two elevators up. Do not trust her - she will know why you have come.")
-		elseif quest.istaskactive(600585) then
+		elseif e.other:IsTaskActive(600585) then
 			e.self:Say("The [war plans] lie in the council chamber, not far from where Neezzee held court. Grab them and bring them to me.")
-		elseif quest.istaskactive(600586) then
+		elseif e.other:IsTaskActive(600586) then
 			e.self:Say("Wings, flesh, a scent gland, antennae, and an [insignia]. Bring me all of it and I will disguise you.")
-		elseif quest.istaskactive(600587) then
+		elseif e.other:IsTaskActive(600587) then
 			e.self:Say("Suit up and slay [Queen Pelzia]. Off with her head!")
-		elseif not quest.istaskcompleted(600584) then
+		elseif not e.other:IsTaskCompleted(600584) then
 			e.self:Say("Who sent you? Was it [Vreshnar]? I suppose it must have been.. my whereabouts are secret, and a scout of Crescent Reach would not have given up my position willingly. Listen here, I've discovered the key to unhinging Stone Hive. Their military genius lies in the mind of one particular strategist by the name of [Neezzee], but her room is well guarded.")
-		elseif not quest.istaskcompleted(600585) then
+		elseif not e.other:IsTaskCompleted(600585) then
 			e.self:Say("I. . . don't know what happened, it must have been a powerful enchantment. How mortifying! Neezzee is gone, you say? Now our only hope is to find her [plans].")
-		elseif not quest.istaskcompleted(600586) then
+		elseif not e.other:IsTaskCompleted(600586) then
 			e.self:Say("Most interesting. They are nearly.. gibberish. It seems our Bixies are more caught up in the idea of war than any idea of whom they want to war upon! I fear this may be some form of misdirection. We must get you [disguised] as well. It requires many components to escape notice around here!")
-		elseif not quest.istaskcompleted(600587) then
+		elseif not e.other:IsTaskCompleted(600587) then
 			e.self:Say("That should do nicely! When you are ready, [suit up] so you will be able to approach the queen's chambers without arousing suspicion. We can make no mistakes, the safety of Crescent Reach lays on our very shoulders!")
 		else
 			e.self:Say(done_msg)
@@ -34,9 +34,9 @@ local function warwing_say(e)
 		{ "queen",    600587, "It's the only way to be sure. Once you suit up, dispatch Queen Pelzia in her chamber beyond the council room. Off with her head!" },
 	}
 	for _, entry in ipairs(board) do
-		if text:find(entry[1], 1, true) and not quest.istaskactive(entry[2]) and not quest.istaskcompleted(entry[2]) then
+		if text:find(entry[1], 1, true) and not e.other:IsTaskActive(entry[2]) and not e.other:IsTaskCompleted(entry[2]) then
 			e.self:Say(entry[3])
-			quest.assigntask(entry[2])
+			e.other:AssignTask(entry[2], e.self:GetID())
 		end
 	end
 end
@@ -53,8 +53,8 @@ local function warwing_trade(e)
 		end
 	end
 	local wanted = {}
-	if quest.istaskactive(600585) then wanted["21793"] = 1 end
-	if quest.istaskactive(600586) then
+	if e.other:IsTaskActive(600585) then wanted["21793"] = 1 end
+	if e.other:IsTaskActive(600586) then
 		wanted["54616"] = 2; wanted["54617"] = 2; wanted["54618"] = 1; wanted["54619"] = 2; wanted["54620"] = 1
 	end
 	for id, count in pairs(wanted) do

@@ -16,19 +16,19 @@ local function mucktail_say(e)
 	if text:find("hail", 1, true) then
 		e.self:Say("Hmph. Another soft-handed adventurer. Ordunn needs hard workers - or hard fighters. Same thing down here.")
 		for _, entry in ipairs(board) do
-			if quest.istaskactive(entry[2]) then e.self:Say(entry[4]) return end
+			if e.other:IsTaskActive(entry[2]) then e.self:Say(entry[4]) return end
 		end
 		for _, entry in ipairs(board) do
-			if not quest.istaskcompleted(entry[2]) and not quest.istaskactive(entry[2]) then return end
+			if not e.other:IsTaskCompleted(entry[2]) and not e.other:IsTaskActive(entry[2]) then return end
 		end
 		e.self:Say(done_msg)
 	end
 	for _, entry in ipairs(board) do
 		if text:find(entry[1], 1, true) then
-			if not quest.istaskactive(entry[2]) and not quest.istaskcompleted(entry[2]) then
+			if not e.other:IsTaskActive(entry[2]) and not e.other:IsTaskCompleted(entry[2]) then
 				e.self:Say(entry[3])
-				quest.assigntask(entry[2])
-			elseif quest.istaskactive(entry[2]) then
+				e.other:AssignTask(entry[2], e.self:GetID())
+			elseif e.other:IsTaskActive(entry[2]) then
 				e.self:Say(entry[4])
 			else
 				e.self:Say(done_msg)

@@ -7,34 +7,34 @@ local S=require('achievement_quest_bixie_scenes')
 local function makesn_say(e)
 	local text = e.message:lower()
 	if text:find("hail", 1, true) then
-		e.self:Say("Hail to you, traveler, and welcome to my humble store. I pray that your [" .. quest.saylink("adventures") .. "] have brought you more luck than mine.")
+		e.self:Say("Hail to you, traveler, and welcome to my humble store. I pray that your [" .. eq.say_link("adventures") .. "] have brought you more luck than mine.")
 	end
 	if text:find("adventures", 1, true) then
-		e.self:Say("Not long ago, after the death of my husband, my daughter and I decided to start anew. Unfortunately, during our journey here our caravan was attacked by [" .. quest.saylink("gnolls") .. "].")
+		e.self:Say("Not long ago, after the death of my husband, my daughter and I decided to start anew. Unfortunately, during our journey here our caravan was attacked by [" .. eq.say_link("gnolls") .. "].")
 	end
 	if text:find("gnolls", 1, true) then
-		if not quest.istaskactive(600211) and not quest.istaskcompleted(600211) then
+		if not e.other:IsTaskActive(600211) and not e.other:IsTaskCompleted(600211) then
 			e.self:Say("They took little of value - except a small trinket my dear husband gave me before his passing. They headed south toward their mines. Would you recover it for me?")
-			quest.assigntask(600211)
+			e.other:AssignTask(600211, e.self:GetID())
 		else
 			e.self:Say("The gnolls headed south toward their mines. My locket, please.")
 		end
 	end
 	if text:find("jumjum", 1, true) then
-		if not quest.istaskactive(600450) and not quest.istaskcompleted(600450) then
+		if not e.other:IsTaskActive(600450) and not e.other:IsTaskCompleted(600450) then
 			e.self:Say("The bixies of Stone Hive grow a strange [jumjum]. A scholar would pay well for the research: their honey-covered journal, and some of the raw honey itself.")
-			quest.assigntask(600450)
-		elseif quest.istaskactive(600450) then
+			e.other:AssignTask(600450, e.self:GetID())
+		elseif e.other:IsTaskActive(600450) then
 			e.self:Say("The journal, and the raw honey. The hive workers carry both.")
 		else
 			e.self:Say("The research was well received, they tell me. My thanks again.")
 		end
 	end
 	if text:find("buzz", 1, true) then
-		if not quest.istaskactive(600483) and not quest.istaskcompleted(600483) then
+		if not e.other:IsTaskActive(600483) and not e.other:IsTaskCompleted(600483) then
 			e.self:Say("The whole hive has a [buzz] about it lately - warriors and drones on the move. Thin them out before they decide the farm is theirs.")
-			quest.assigntask(600483)
-		elseif quest.istaskactive(600483) then
+			e.other:AssignTask(600483, e.self:GetID())
+		elseif e.other:IsTaskActive(600483) then
 			e.self:Say("The buzz, friend. Warriors and drones alike.")
 		else
 			e.self:Say("Quieter, isn't it? The farm thanks you.")
@@ -55,8 +55,8 @@ local function makesn_trade(e)
 		end
 	end
 	local wanted = {}
-	if quest.istaskactive(600211) then wanted["52644"] = 1 end
-	if quest.istaskactive(600450) then wanted["54639"] = 1; wanted["52639"] = 5 end
+	if e.other:IsTaskActive(600211) then wanted["52644"] = 1 end
+	if e.other:IsTaskActive(600450) then wanted["54639"] = 1; wanted["52639"] = 5 end
 	for id, count in pairs(wanted) do
 		if (given[id] or 0) >= count then
 			e.self:CheckHandin(e.other, given, { [id] = count }, items)

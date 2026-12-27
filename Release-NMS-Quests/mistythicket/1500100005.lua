@@ -37,7 +37,7 @@ function event_trade(e)
 		ED.upd(c, ALL, 7, 1)
 		c:QuestReward(e.self, 0, 0, 0, 0, 0, 3000)
 		c:Message(15, "You have brought the gifts Deputy Mims and Deputy Ranen spoke of.")
-		quest.complete_task(ALL)
+		eq.complete_task(ALL)
 		e.self:Say("Ah, the very gifts we discussed! How thoughtful. Thank you, " .. c:GetName() .. ".")
 
 	elseif c:IsTaskActive(FOOL) and item_lib.check_turn_in(e.trade, {item1 = ED.ITEM.HEARTFELT_LETTER}) then

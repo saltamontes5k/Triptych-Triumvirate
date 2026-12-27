@@ -15,19 +15,19 @@ local function kitchen_say(e)
 	if text:find("hail", 1, true) then
 		e.self:Say("Hmph. You look like you can carry a pot without spilling it. Idriak [needs] ingredients, and the moors provide - if you provide the labor.")
 		for _, entry in ipairs(board) do
-			if quest.istaskactive(entry[2]) then e.self:Say(entry[4]) return end
+			if e.other:IsTaskActive(entry[2]) then e.self:Say(entry[4]) return end
 		end
 		for _, entry in ipairs(board) do
-			if not quest.istaskcompleted(entry[2]) and not quest.istaskactive(entry[2]) then return end
+			if not e.other:IsTaskCompleted(entry[2]) and not e.other:IsTaskActive(entry[2]) then return end
 		end
 		e.self:Say(done_msg)
 	end
 	for _, entry in ipairs(board) do
 		if text:find(entry[1], 1, true) then
-			if not quest.istaskactive(entry[2]) and not quest.istaskcompleted(entry[2]) then
+			if not e.other:IsTaskActive(entry[2]) and not e.other:IsTaskCompleted(entry[2]) then
 				e.self:Say(entry[3])
-				quest.assigntask(entry[2])
-			elseif quest.istaskactive(entry[2]) then
+				e.other:AssignTask(entry[2], e.self:GetID())
+			elseif e.other:IsTaskActive(entry[2]) then
 				e.self:Say(entry[4])
 			else
 				e.self:Say(done_msg)
@@ -49,8 +49,8 @@ local function kitchen_trade(e)
 		end
 	end
 	local wanted = {}
-	if quest.istaskactive(600465) then wanted["13408"] = 6 end
-	if quest.istaskactive(600466) then wanted["97305"] = 4 end
+	if e.other:IsTaskActive(600465) then wanted["13408"] = 6 end
+	if e.other:IsTaskActive(600466) then wanted["97305"] = 4 end
 	for id, count in pairs(wanted) do
 		if (given[id] or 0) >= count then
 			local required = { [id] = count }

@@ -6,10 +6,10 @@ local quests = require("achievement_quest_npcs")
 local function revenge_say(e)
 	local text = e.message:lower()
 	if text:find("revenge", 1, true) or text:find("vengeance", 1, true) then
-		if not quest.istaskactive(600565) and not quest.istaskcompleted(600565) then
+		if not e.other:IsTaskActive(600565) and not e.other:IsTaskCompleted(600565) then
 			e.self:Say("Since you mention [vengeance] - the crevice spiderlings of the Hollows nibble at my collections while I meditate. Eight of them, and my collections will know peace.")
 			e.other:AssignTask(600565)
-		elseif quest.istaskactive(600565) then
+		elseif e.other:IsTaskActive(600565) then
 			e.self:Say("Eight crevice spiderlings, little one. My collections are patient, but I am not.")
 		else
 			e.self:Say("My collections are at peace, thanks to you.")

@@ -61,7 +61,7 @@ end
 function event_task_complete(e)
 	-- NMS King of the Monsters completion signal.
 	if e.self:GetZoneInstanceVersion() == hunt_version and e.task_id == hunt_task_id then
-		quest.signal(hunt_controller, 1)
+		eq.signal(hunt_controller, 1)
 	end
 	blightfire.task_complete(e)
 	welcome.task_complete(e)
@@ -92,6 +92,6 @@ function event_death(e)
 	-- net for any other exit path.
 	if e.self:GetZoneInstanceVersion() == hunt_version then
 		e.self:RemoveShroudSilent()
-		quest.signal(hunt_controller, 2)
+		eq.signal(hunt_controller, 2)
 	end
 end

@@ -14,19 +14,19 @@ local function botany_say(e)
 	if text:find("hail", 1, true) then
 		e.self:Say("Vasha! You are just in time - the moors grow things that grow nowhere else, and I [need] samples of all of them.")
 		for _, entry in ipairs(board) do
-			if quest.istaskactive(entry[2]) then e.self:Say(entry[4]) return end
+			if e.other:IsTaskActive(entry[2]) then e.self:Say(entry[4]) return end
 		end
 		for _, entry in ipairs(board) do
-			if not quest.istaskcompleted(entry[2]) and not quest.istaskactive(entry[2]) then return end
+			if not e.other:IsTaskCompleted(entry[2]) and not e.other:IsTaskActive(entry[2]) then return end
 		end
 		e.self:Say(done_msg)
 	end
 	for _, entry in ipairs(board) do
 		if text:find(entry[1], 1, true) then
-			if not quest.istaskactive(entry[2]) and not quest.istaskcompleted(entry[2]) then
+			if not e.other:IsTaskActive(entry[2]) and not e.other:IsTaskCompleted(entry[2]) then
 				e.self:Say(entry[3])
-				quest.assigntask(entry[2])
-			elseif quest.istaskactive(entry[2]) then
+				e.other:AssignTask(entry[2], e.self:GetID())
+			elseif e.other:IsTaskActive(entry[2]) then
 				e.self:Say(entry[4])
 			else
 				e.self:Say(done_msg)
@@ -47,10 +47,10 @@ local function botany_trade(e)
 		end
 	end
 	local wanted = {}
-	if quest.istaskactive(600460) then wanted["97048"] = 5 end
-	if quest.istaskactive(600461) then wanted["54656"] = 4 end
-	if quest.istaskactive(600462) then wanted["97054"] = 5 end
-	if quest.istaskactive(600463) then wanted["85758"] = 4 end
+	if e.other:IsTaskActive(600460) then wanted["97048"] = 5 end
+	if e.other:IsTaskActive(600461) then wanted["54656"] = 4 end
+	if e.other:IsTaskActive(600462) then wanted["97054"] = 5 end
+	if e.other:IsTaskActive(600463) then wanted["85758"] = 4 end
 	for id, count in pairs(wanted) do
 		if (given[id] or 0) >= count then
 			e.self:CheckHandin(e.other, given, { [id] = count }, items)

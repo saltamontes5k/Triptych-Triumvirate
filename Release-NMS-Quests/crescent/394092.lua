@@ -6,24 +6,24 @@ local M=require('achievement_quest_blightfire_champion')
 local function pewdri_say(e)
 	local text = e.message:lower()
 	if text:find("hail", 1, true) then
-		e.self:Say("Hello there, adventurer. Are you by any chance heading out into the [" .. quest.saylink("Moors") .. "]?")
+		e.self:Say("Hello there, adventurer. Are you by any chance heading out into the [" .. eq.say_link("Moors") .. "]?")
 	end
 	if text:find("moors", 1, true) then
-		e.self:Say("I am researching the ogres that once lived here in Nokk. I have had luck finding a relic here and there, but could really use more. There is a ruined [" .. quest.saylink("tower") .. "] in particular that may hold an item or two.")
+		e.self:Say("I am researching the ogres that once lived here in Nokk. I have had luck finding a relic here and there, but could really use more. There is a ruined [" .. eq.say_link("tower") .. "] in particular that may hold an item or two.")
 	end
 	if text:find("tower", 1, true) then
-		if not quest.istaskactive(600210) and not quest.istaskcompleted(600210) then
+		if not e.other:IsTaskActive(600210) and not e.other:IsTaskCompleted(600210) then
 			e.self:Say("A watchtower out in the Moors, overrun by its guardian. Bring me whatever relics you recover.")
-			quest.assigntask(600210)
+			e.other:AssignTask(600210, e.self:GetID())
 		end
 	end
-	if text:find("relic", 1, true) and quest.istaskcompleted(600210) then
+	if text:find("relic", 1, true) and e.other:IsTaskCompleted(600210) then
 		e.self:Say("Thanks so much for your help, " .. e.other:GetName() .. ". This tells us a great deal about the old ogre kingdom.")
 	end
 end
 
 local function pewdri_trade(e)
-	if not quest.istaskactive(600210) then return end
+	if not e.other:IsTaskActive(600210) then return end
 	local given, items = {}, {}
 	for i = 1, 4 do
 		local it = e.trade["item" .. i]
