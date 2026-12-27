@@ -6089,7 +6089,13 @@ bool NPC::CheckHandin(
 
 		// reset the hand-in items to the state prior to processing the hand-in
 		// if we failed to fulfill the requirement
-		if (!items_met) {
+		//
+		// Russianranger fork F38: the money has to match too. Restoring only
+		// on an item mismatch left matched stacks decremented when the coin was
+		// wrong, so the failed trade handed back a short stack (3 skins offered with
+		// 20 gold instead of 21 came back as 2). Multi-quest items are never
+		// decremented and their contribution flags are part of the snapshot.
+		if (!items_met || !money_met) {
 			handin_items = before_handin_state;
 			items_to_remove.clear();
 		}
