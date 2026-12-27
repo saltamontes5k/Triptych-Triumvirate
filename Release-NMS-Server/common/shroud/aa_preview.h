@@ -64,6 +64,10 @@ const RankPresentation* CapturedPresentation(const Template& form, const Rank* r
 
 // Definitions retain every purchasable rank. Selection lists show each
 // ability once: its free entry rank, or its first rank when not granted.
+// A malformed entry (an id outside the native range, an unknown rank, or a
+// rank PreviewRange cannot reach from its ability's first rank, which includes
+// an ability with no ranks) rejects the whole preview with invalid_argument.
+// Both callers catch it and send no preview (Russianranger fork F44).
 template<class GetRank>
 std::vector<PreviewAbility> SelectionAbilities(const Template& form, GetRank get_rank)
 {
@@ -76,7 +80,10 @@ std::vector<PreviewAbility> SelectionAbilities(const Template& form, GetRank get
   auto range = PreviewRange(form, rank);
   if (!range.valid) throw std::invalid_argument("invalid shroud preview rank");
   if (!seen.insert(rank->base_ability->id).second) continue;
+  // A valid range was found by walking from first, so first is set here; the
+  // check keeps that invariant explicit and rejects like the checks above.
   const auto* display = rank->base_ability->first;
+  if (!display) throw std::invalid_argument("shroud preview ability has no ranks");
   const auto* candidate = display;
   for (int i = 0; candidate && i < range.maximum; ++i, candidate = candidate->next)
    if (free.count(candidate->id)) display = candidate;
