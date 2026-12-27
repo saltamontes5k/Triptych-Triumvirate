@@ -2815,6 +2815,11 @@ void Mob::DoMeleeSkillAttackDmg(Mob *other, int32 weapon_damage, EQ::skills::Ski
 		return;
 	}
 
+	// SE_SkillAttack's melee branch (and script callers of this helper) skip CombatRange; apply the melee height reach here.
+	if (!WithinMeleeZReach(other)) {
+		return;
+	}
+
 	/*
 		For spells using skill value 98 (feral swipe ect) server sets this to 67 automatically.
 		Kayen: This is unlikely to be completely accurate but use OFFENSE skill value for these effects.

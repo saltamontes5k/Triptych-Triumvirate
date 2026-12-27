@@ -136,6 +136,43 @@ void EntityList::DescribeAggro(Client *to_who, NPC *from_who, float d, bool verb
 	}
 }
 
+float Mob::GetZReachSize() const
+{
+	float size_mod = GetSize();
+
+	if (GetRace() == Race::LavaDragon || GetRace() == Race::Wurm || GetRace() == Race::GhostDragon) { //For races with a fixed size
+		size_mod = 60.0f;
+	}
+	else if (size_mod < 6.0) {
+		size_mod = 8.0f;
+	}
+
+	return size_mod;
+}
+
+// Vertical reach: melee and aggro ignored height, so a mob on a ledge or the floor above could hit or notice you.
+// The gap is measured feet to feet (each model's z offset taken off) and may be at most base plus the bigger
+// combatant's effective reach size. GetZReachSize() unifies the race-specific fixed size and the minimum size
+// used by the melee range calculation so aggro and melee measure the same combatants the same way. A base of
+// 0 or less turns the check off.
+bool Mob::WithinZReach(const Mob *other, float base) const
+{
+	if (!other) {
+		return false;
+	}
+	if (base <= 0.0f) {
+		return true;
+	}
+
+	const float gap = std::abs((GetZ() - GetZOffset()) - (other->GetZ() - other->GetZOffset()));
+	return gap <= base + std::max(GetZReachSize(), other->GetZReachSize());
+}
+
+bool Mob::WithinMeleeZReach(const Mob *other) const
+{
+	return WithinZReach(other, RuleR(Combat, MeleeZReach));
+}
+
 void NPC::DescribeAggro(Client *to_who, Mob *mob, bool verbose) {
 	//this logic is duplicated from below, try to keep it up to date.
 	float aggro_range = GetAggroRange();
@@ -156,6 +193,18 @@ void NPC::DescribeAggro(Client *to_who, Mob *mob, bool verbose) {
 				y_range,
 				z_range,
 				aggro_range
+			).c_str()
+		);
+		return;
+	}
+
+	if (!WithinZReach(mob, RuleR(Aggro, MaxZDiff))) {
+		to_who->Message(
+			Chat::White,
+			fmt::format(
+				"{} is on a different level (more than {} feet above or below, feet to feet).",
+				to_who->GetTargetDescription(mob),
+				RuleR(Aggro, MaxZDiff) + std::max(GetZReachSize(), mob->GetZReachSize())
 			).c_str()
 		);
 		return;
@@ -437,6 +486,7 @@ bool Mob::CheckWillAggro(Mob *mob) {
 		x_range > aggro_range ||
 		y_range > aggro_range ||
 		z_range > aggro_range ||
+		!WithinZReach(mob, RuleR(Aggro, MaxZDiff)) ||
 		mob->IsInvisible(this) ||
 		(
 			mob->IsClient() &&
@@ -1160,26 +1210,8 @@ bool Mob::CombatRange(Mob* other, float fixed_size_mod, bool aeRampage, ExtraAtt
 		return(false);
 	}
 
-	float size_mod = GetSize();
-	float other_size_mod = other->GetSize();
-
-	if (GetRace() == Race::LavaDragon || GetRace() == Race::Wurm || GetRace() == Race::GhostDragon) { //For races with a fixed size
-		size_mod = 60.0f;
-	}
-	else if (size_mod < 6.0) {
-		size_mod = 8.0f;
-	}
-
-	if (other->GetRace() == Race::LavaDragon || other->GetRace() == Race::Wurm || other->GetRace() == Race::GhostDragon) { //For races with a fixed size
-		other_size_mod = 60.0f;
-	}
-	else if (other_size_mod < 6.0) {
-		other_size_mod = 8.0f;
-	}
-
-	if (other_size_mod > size_mod) {
-		size_mod = other_size_mod;
-	}
+	float size_mod = std::max(GetZReachSize(), other->GetZReachSize());
+	const bool z_in_reach = WithinMeleeZReach(other);
 
 	// this could still use some work, but for now it's an improvement....
 
@@ -1244,11 +1276,18 @@ bool Mob::CombatRange(Mob* other, float fixed_size_mod, bool aeRampage, ExtraAtt
 			min_distance = min_distance * min_distance;
 		}
 
-		if ((DoLoSCheck && CheckLastLosState()) && (_DistNoRoot >= min_distance && _DistNoRoot <= max_dist)) {
+		// A target out of vertical reach is not a chase-distance hold; clear the pseudo-root so the mob can pursue.
+		if (z_in_reach && (DoLoSCheck && CheckLastLosState()) && (_DistNoRoot >= min_distance && _DistNoRoot <= max_dist)) {
 			SetPseudoRoot(true);
 		} else {
 			SetPseudoRoot(false);
 		}
+	}
+
+	// Vertical reach: a target too far above or below is out of melee (and AE rampage) range, line of sight or not.
+	// This runs after the NPCChaseDistance pseudo-root update so the pseudo-root state is refreshed even when z fails.
+	if (!z_in_reach) {
+		return false;
 	}
 
 	if (aeRampage) {

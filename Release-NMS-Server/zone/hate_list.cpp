@@ -773,6 +773,11 @@ int HateList::AreaRampage(Mob *caster, Mob *target, int count, ExtraAttackOption
 	// tank will be hit ONLY if they are the only target on the hate list
 	// if there is anyone else on the hate list, the tank will not be hit, even if those others aren't hit either
 	if (list.size() == 1) {
+		// The one-target early return skips the CombatRange loop below; apply the same melee height reach here.
+		if (!caster->WithinMeleeZReach(target)) {
+			return 0;
+		}
+
 		caster->ProcessAttackRounds(target, opts);
 		return 1;
 	}

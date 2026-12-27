@@ -2413,7 +2413,7 @@ void Bot::AI_Process()
 
 				ranged_timer.Start();
 			}
-			else if (!IsBotRanged() && !stop_melee_level) {
+			else if (!IsBotRanged() && !stop_melee_level && WithinMeleeZReach(tar)) {
 				if (
 					IsTaunting() ||
 					!GetMaxMeleeRange() ||
@@ -3037,28 +3037,7 @@ bool Bot::TryEvade(Mob* tar) {
 CombatRangeOutput Bot::EvaluateCombatRange(const CombatRangeInput& input) {
 	CombatRangeOutput o;
 
-	float size_mod = GetSize();
-	float other_size_mod = input.target->GetSize();
-
-	// For races with a fixed size
-	if (GetRace() == Race::LavaDragon || GetRace() == Race::Wurm || GetRace() == Race::GhostDragon) {
-		size_mod = 60.0f;
-	}
-	else if (size_mod < 6.0f) {
-		size_mod = 8.0f;
-	}
-
-	// For races with a fixed size
-	if (input.target->GetRace() == Race::LavaDragon || input.target->GetRace() == Race::Wurm || input.target->GetRace() == Race::GhostDragon) {
-		other_size_mod = 60.0f;
-	}
-	else if (other_size_mod < 6.0f) {
-		other_size_mod = 8.0f;
-	}
-
-	if (other_size_mod > size_mod) {
-		size_mod = other_size_mod;
-	}
+	float size_mod = std::max(GetZReachSize(), input.target->GetZReachSize());
 
 	if (size_mod > 29.0f) {
 		size_mod *= size_mod;
@@ -3122,6 +3101,11 @@ CombatRangeOutput Bot::EvaluateCombatRange(const CombatRangeInput& input) {
 	}
 
 	o.at_combat_range = (input.target_distance <= o.melee_distance);
+
+	// Melee bots must respect the same vertical reach as Mob::CombatRange; ranged and caster bots are not height-limited.
+	if (!IsBotRanged() && !input.stop_melee_level && !WithinMeleeZReach(input.target)) {
+		o.at_combat_range = false;
+	}
 
 	return o;
 }

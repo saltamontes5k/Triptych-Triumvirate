@@ -2263,7 +2263,7 @@ bool Mob::Rampage(ExtraAttackOptions *opts)
 				continue;
 			}
 
-			if (DistanceSquaredNoZ(GetPosition(), m_target->GetPosition()) <= NPC_RAMPAGE_RANGE2) {
+			if (WithinMeleeZReach(m_target) && DistanceSquaredNoZ(GetPosition(), m_target->GetPosition()) <= NPC_RAMPAGE_RANGE2) {
 				ProcessAttackRounds(m_target, opts, true);
 				index_hit++;
 			}
@@ -2271,7 +2271,7 @@ bool Mob::Rampage(ExtraAttackOptions *opts)
 	}
 
 	if (RuleB(Combat, RampageHitsTarget)) {
-		if (index_hit < rampage_targets)
+		if (index_hit < rampage_targets && GetTarget() && WithinMeleeZReach(GetTarget()))
 			ProcessAttackRounds(GetTarget(), opts, true);
 	} else { // let's do correct behavior here, if they set above rule we can assume they want non-live like behavior
 		if (index_hit < rampage_targets) {
@@ -2289,6 +2289,11 @@ bool Mob::Rampage(ExtraAttackOptions *opts)
 					}
 
 					if (RuleB(Custom, ConditionalPetRampageImmunity) && m_target->IsPetOwnerClient() && !m_target->CastToNPC()->IsTaunting()) {
+						continue;
+					}
+
+					// Rampage's range check is skipped by design here, but vertical reach still applies.
+					if (!WithinMeleeZReach(m_target)) {
 						continue;
 					}
 

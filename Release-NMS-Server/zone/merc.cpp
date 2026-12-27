@@ -1105,7 +1105,7 @@ void Merc::AI_Process() {
 			if(IsMercCasterCombatRange(GetTarget()))
 				atCombatRange = true;
 		}
-		else if(DistanceSquared(m_Position, GetTarget()->GetPosition()) <= meleeDistance) {
+		else if(WithinMeleeZReach(GetTarget()) && DistanceSquared(m_Position, GetTarget()->GetPosition()) <= meleeDistance) {
 			atCombatRange = true;
 		}
 
@@ -4053,26 +4053,7 @@ float Merc::GetMaxMeleeRangeToTarget(Mob* target) {
 	float result = 0;
 
 	if (target) {
-		float size_mod = GetSize();
-		float other_size_mod = target->GetSize();
-
-		if (GetRace() == Race::LavaDragon || GetRace() == Race::Wurm || GetRace() == Race::GhostDragon) //For races with a fixed size
-		{
-			size_mod = 60.0f;
-		} else if (size_mod < 6.0) {
-			size_mod = 8.0f;
-		}
-
-		if (target->GetRace() == Race::LavaDragon || target->GetRace() == Race::Wurm || target->GetRace() == Race::GhostDragon) //For races with a fixed size
-		{
-			other_size_mod = 60.0f;
-		} else if (other_size_mod < 6.0) {
-			other_size_mod = 8.0f;
-		}
-
-		if (other_size_mod > size_mod) {
-			size_mod = other_size_mod;
-		}
+		float size_mod = std::max(GetZReachSize(), target->GetZReachSize());
 
 		// this could still use some work, but for now it's an improvement....
 

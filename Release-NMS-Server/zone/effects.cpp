@@ -1684,11 +1684,13 @@ void EntityList::AEAttack(
 			continue;
 		}
 
+		// AE rampage and spell-driven AE attacks are still melee-range attacks: enforce the same vertical reach as CombatRange.
 		if (
 			current_mob->IsNPC() &&
 			current_mob != attacker &&
 			attacker->IsAttackAllowed(current_mob) &&
 			!current_mob->IsHorse() &&
+			attacker->WithinMeleeZReach(current_mob) &&
 			DistanceSquared(current_mob->GetPosition(), attacker->GetPosition()) <= distance_squared
 		) {
 			for (int i = 0; i < attack_rounds; i++) {
