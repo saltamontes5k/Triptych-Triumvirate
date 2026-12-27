@@ -1501,6 +1501,19 @@ void Client::CheckIncreaseTradeskill(int16 bonusstat, int16 stat_modifier, float
 	LogTradeskills("Stage2 chance was: [{}] percent. 0 percent means stage1 failed", chance_stage2);
 }
 
+// Russianranger fork F152: the id a recipe knows an ingredient by. Enchanted and Legendary copies are the base item's id plus
+// 1000000 or 2000000, and small or world containers accept them. Items numbered from 3000000 up are
+// upstream's imports, not tiers: 9011049 % 1000000 is some other item, so those keep their own id.
+static uint32 GetCombineItemID(const EQ::ItemInstance* container, const EQ::ItemInstance* inst)
+{
+	const uint32 item_id = inst->GetItem()->ID;
+	if (item_id >= 3000000 || (container->GetItem() && container->GetItem()->BagSlots >= 10)) {
+		return item_id;
+	}
+
+	return item_id % 1000000;
+}
+
 bool ZoneDatabase::GetTradeRecipe(
 	const EQ::ItemInstance* container,
 	uint8 c_type,
@@ -1540,7 +1553,7 @@ bool ZoneDatabase::GetTradeRecipe(
 			continue;
 		}
 
-		int item_id = (container->GetItem() && container->GetItem()->BagSlots >= 10) ? inst->GetItem()->ID : inst->GetItem()->ID % 1000000;
+		int item_id = GetCombineItemID(container, inst);
 
 		if (inst->IsAugmented()) {
 			*is_augmented = true;
@@ -1712,7 +1725,7 @@ bool ZoneDatabase::GetTradeRecipe(
 				return false;
 			}
 
-			int item_id = (container->GetItem() && container->GetItem()->BagSlots >= 10) ? inst->GetItem()->ID : inst->GetItem()->ID % 1000000;
+			int item_id = GetCombineItemID(container, inst);
 
 			const auto item = database.GetItem(item_id);
 			if (!item) {
