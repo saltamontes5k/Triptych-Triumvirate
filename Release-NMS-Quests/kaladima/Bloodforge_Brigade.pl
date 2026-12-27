@@ -18,7 +18,7 @@ sub EVENT_COMBAT {
 sub EVENT_TIMER {
 	#:: Match timer 'despawn'
 	if ($timer eq "despawn") {
-		if ($combat_state == 0) {
+		if (!$npc->IsEngaged()) { # $combat_state is the last EVENT_COMBAT of any NPC of this type
 			quest::stoptimer("despawn");
 			quest::depop();
 		}
