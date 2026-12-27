@@ -229,12 +229,6 @@ void command_invsnapshot(Client *c, const Seperator *sep)
 			return;
 		}
 
-		if (Housing::CheckInventoryMaintenance(RuleB(Housing, EnablePlayerHousing)) !=
-			Housing::InventoryAdmission::Allowed) {
-			c->Message(Chat::Red, "Inventory restore is unavailable while housing is enabled: a transaction-safe offline maintenance adapter is required. No items were changed.");
-			return;
-		}
-
 		uint32 timestamp = Strings::ToUnsignedInt(sep->arg[2]);
 
 		if (!database.ValidateCharacterInvSnapshotTimestamp(tc->CharacterID(), timestamp)) {
@@ -365,6 +359,13 @@ void command_invsnapshot(Client *c, const Seperator *sep)
 			return;
 		}
 
+		if (Housing::CheckHousingCharacterMaintenance(
+				database, tc->CharacterID(), RuleB(Housing, EnablePlayerHousing)
+			) != Housing::InventoryAdmission::Allowed) {
+			c->Message(Chat::Red, "Inventory restore is unavailable while this character has live housing state; return or Move Out of the property first. No items were changed.");
+			return;
+		}
+
 		uint32 timestamp = Strings::ToUnsignedInt(sep->arg[2]);
 
 		if (!database.ValidateCharacterInvSnapshotTimestamp(tc->CharacterID(), timestamp)) {
@@ -407,4 +408,3 @@ void command_invsnapshot(Client *c, const Seperator *sep)
 		return;
 	}
 }
-

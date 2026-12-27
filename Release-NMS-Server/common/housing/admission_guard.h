@@ -40,10 +40,41 @@ inline InventoryAdmission CheckInventoryAdmission(Database& db,uint32_t characte
 // Snapshot checks have TOCTOU, so experimental housing mode withholds the entire
 // deletion/restore operation. Rule-off preserves legacy behavior.
 inline InventoryAdmission CheckInventoryMaintenance(bool enabled) noexcept {
- return enabled?InventoryAdmission::MaintenanceRequired:InventoryAdmission::Allowed;
+	return enabled?InventoryAdmission::MaintenanceRequired:InventoryAdmission::Allowed;
 }
-inline InventoryAdmission CheckHousingCharacterDeletion(Database&,uint32_t,bool enabled) noexcept {
- return CheckInventoryMaintenance(enabled);
+// Character deletion and inventory-snapshot restore are safe only while the
+// character has no live housing state. Historical rows (inactive leases,
+// retired estates, session/receipt history) must not block a later delete.
+// Any live ownership/custody, active or pending operation, or upkeep contract
+// still requires the Move Out / return flow first; fail closed on DB errors.
+inline InventoryAdmission CheckHousingCharacterMaintenance(Database& db,uint32_t character,bool enabled) noexcept {
+ if(!enabled)return InventoryAdmission::Allowed;
+ if(!character||db.GetStatus()!=DBcore::Connected)return InventoryAdmission::Unavailable;
+ try{
+  const auto admission=CheckInventoryAdmission(db,character,true);
+  if(admission!=InventoryAdmission::Allowed)return admission;
+  const auto id=std::to_string(character);
+  const std::string sql=
+   "SELECT 1 FROM housing_estates WHERE owner_kind=1 AND owner_id="+id+" AND active=1"
+   " UNION ALL SELECT 1 FROM housing_live_item_custody WHERE owner_character_id="+id+
+   " UNION ALL SELECT 1 FROM housing_live_placement_reservations WHERE character_id="+id+" AND state IN (0,1)"
+   " UNION ALL SELECT 1 FROM housing_house_locations WHERE location_kind=1 AND character_id="+id+
+   " UNION ALL SELECT 1 FROM housing_crate_locations WHERE location_kind=1 AND character_id="+id+
+   " UNION ALL SELECT 1 FROM housing_upkeep_contracts k JOIN housing_estates e ON e.id=k.estate_id AND e.active=1 WHERE k.owner_kind=1 AND k.owner_id="+id+
+   " UNION ALL SELECT 1 FROM housing_upkeep_selection k JOIN housing_estates e ON e.id=k.estate_id AND e.active=1 WHERE k.owner_kind=1 AND k.owner_id="+id+
+   " UNION ALL SELECT 1 FROM housing_native_plot_purchase_pending WHERE character_id="+id+
+   " UNION ALL SELECT 1 FROM housing_live_escrow_pending WHERE character_id="+id+
+   " UNION ALL SELECT 1 FROM housing_house_inventory_pending WHERE character_id="+id+
+   " UNION ALL SELECT 1 FROM housing_live_item_receipts WHERE character_id="+id+" AND (completed=0 OR applied=0)"
+   " UNION ALL SELECT 1 FROM housing_trophy_benefit_state WHERE character_id="+id+" AND enabled=1"
+   " LIMIT 1";
+  const auto rows=db.QueryDatabase(sql,false);
+  if(!rows.Success())return InventoryAdmission::Unavailable;
+  return rows.RowCount()?InventoryAdmission::MaintenanceRequired:InventoryAdmission::Allowed;
+ }catch(...){return InventoryAdmission::Unavailable;}
+}
+inline InventoryAdmission CheckHousingCharacterDeletion(Database& db,uint32_t character,bool enabled) noexcept {
+ return CheckHousingCharacterMaintenance(db,character,enabled);
 }
 }
 #endif

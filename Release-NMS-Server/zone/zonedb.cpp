@@ -1606,9 +1606,10 @@ void ZoneDatabase::DivergeCharacterInventoryFromInvSnapshot(uint32 character_id,
 }
 
 bool ZoneDatabase::RestoreCharacterInvSnapshot(uint32 character_id, uint32 timestamp) {
-	if (Housing::CheckInventoryMaintenance(RuleB(Housing, EnablePlayerHousing)) !=
-		Housing::InventoryAdmission::Allowed) {
-		LogError("Inventory restore for character [{}] refused before deletion: housing requires an atomic offline maintenance adapter", character_id);
+	if (Housing::CheckHousingCharacterMaintenance(
+			*this, character_id, RuleB(Housing, EnablePlayerHousing)
+		) != Housing::InventoryAdmission::Allowed) {
+		LogError("Inventory restore for character [{}] refused: live housing state must be cleared first", character_id);
 		return false;
 	}
 

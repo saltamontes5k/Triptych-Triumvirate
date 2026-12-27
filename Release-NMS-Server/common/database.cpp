@@ -387,6 +387,20 @@ bool Database::DeleteCharacter(const std::string& name)
 		return false;
 	}
 
+	// Check housing before any fellowship mutation: a refused deletion must not
+	// promote a fellowship leader or clear vitality as a side effect.
+	const auto housing_admission = Housing::CheckHousingCharacterMaintenance(
+		*this, e.id, RuleB(Housing, EnablePlayerHousing)
+	);
+	if (housing_admission != Housing::InventoryAdmission::Allowed) {
+		LogError(
+			"Character [{}] deletion withheld: live housing state must be cleared first (admission [{}])",
+			e.id,
+			static_cast<int>(housing_admission)
+		);
+		return false;
+	}
+
 	// Fellowship membership must not retain a deleted leader or consume a slot.
 	// The service promotes a surviving member or removes an empty fellowship.
 	if (RuleB(Custom, Fellowships)) {
@@ -401,12 +415,6 @@ bool Database::DeleteCharacter(const std::string& name)
 			LogError("Character [{}] deletion withheld: fellowship vitality cleanup failed", e.id);
 			return false;
 		}
-	}
-
-	if (Housing::CheckHousingCharacterDeletion(*this, e.id, RuleB(Housing, EnablePlayerHousing)) !=
-		Housing::InventoryAdmission::Allowed) {
-		LogError("Character [{}] deletion withheld: housing requires an atomic maintenance/archive adapter", e.id);
-		return false;
 	}
 
 	std::string delete_type = "hard-deleted";
