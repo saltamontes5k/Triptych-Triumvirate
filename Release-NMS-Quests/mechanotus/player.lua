@@ -1,11 +1,15 @@
--- mechanotus/player.lua -- the Majestic Mansion entrance (doorid 300).
+-- mechanotus/player.lua -- the Majestic Mansion entrance (door id 120).
 -- Faithful 8-tooth puzzle: clicking the door reports how many teeth of
 -- the configurable Clockwork Key (36445) are aligned; the key is slid
 -- one tooth per click (global/items/8838.lua) with a 6s tooth advance.
 -- At 8/8 the key is keyringed and the door zones you into the Mansion.
 local prog = require("sof_progression")
 
-local MANSION_DOOR = 300
+-- Fork fix (FORK_FIXES.md F26): the door row used doorid 300, which the
+-- server truncates to its 8-bit id 44, already OBJ_HANDLE_B, so clicks never
+-- reached this script. utils/sql/fork/2026_12_16_mechanotus_mansion_door_id.sql
+-- moves the door to the unused id 120.
+local MANSION_DOOR = 120
 
 -- mansion static zone-in, main entry hall (TUNABLE)
 local MANSION_IN = { x = 0, y = 430, z = 52, h = 0 }
@@ -16,23 +20,33 @@ function event_click_door(e)
 	end
 
 	-- key already on the keyring: just go in
-	if e.other:KeyRingCheck(prog.ITEM.key_configurable) then
-		e.other:MovePC(437, MANSION_IN.x, MANSION_IN.y, MANSION_IN.z, MANSION_IN.h)
+	if e.self:KeyRingCheck(prog.ITEM.key_configurable) then
+		e.self:MovePC(437, MANSION_IN.x, MANSION_IN.y, MANSION_IN.z, MANSION_IN.h)
 		return
 	end
 
 	-- carrying the unconfigured key: report alignment, admit at 8/8
-	if e.other:CountItem(prog.ITEM.key_configurable) > 0 then
-		local teeth, tooth, _ = prog.lock_load(e.other)
+	if e.self:CountItem(prog.ITEM.key_configurable) > 0 then
+		local teeth, tooth, _ = prog.lock_load(e.self)
 		local aligned = prog.lock_aligned(teeth)
 		if aligned >= 8 then
-			e.other:KeyRingAdd(prog.ITEM.key_configurable)
-			e.other:Message(15, "All eight teeth align. With a satisfying "
+			e.self:KeyRingAdd(prog.ITEM.key_configurable)
+			e.self:Message(15, "All eight teeth align. With a satisfying "
 				.. "clunk the great door recognizes your key -- it is "
 				.. "yours forever.")
-			e.other:MovePC(437, MANSION_IN.x, MANSION_IN.y, MANSION_IN.z, MANSION_IN.h)
+			e.self:MovePC(437, MANSION_IN.x, MANSION_IN.y, MANSION_IN.z, MANSION_IN.h)
+		elseif tooth < 1 or tooth > 8 then
+			-- No slide yet (fork fix F26, second pass): the tooth index is 0,
+			-- which named no tooth and stopped the script with a Lua error.
+			e.self:Message(15, string.format(
+				"The great clockwork door hums as you press the key "
+				.. "against it. %d of the eight teeth appear properly "
+				.. "aligned. Right-click the key to slide its first tooth; "
+				.. "wait six seconds between slides to move on to the next "
+				.. "tooth, and press the key to the door again to check.",
+				aligned))
 		else
-			e.other:Message(15, string.format(
+			e.self:Message(15, string.format(
 				"The great clockwork door hums as you press the key "
 				.. "against it. %d of the eight teeth appear properly "
 				.. "aligned. (You are adjusting the %s tooth.)", aligned,
@@ -43,7 +57,7 @@ function event_click_door(e)
 	end
 
 	-- no key at all
-	e.other:Message(13, "The door is sealed by a clockwork lock with "
+	e.self:Message(13, "The door is sealed by a clockwork lock with "
 		.. "eight movable teeth. It wants a very particular key.")
 end
 

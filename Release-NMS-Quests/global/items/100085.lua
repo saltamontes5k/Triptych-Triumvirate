@@ -4,7 +4,7 @@
 
 function event_item_click(e)
 	if e.owner == nil then return end
-	local plat = math.floor(e.other:GetCarriedMoney() / 1000) -- 1pp = 1000c
+	local plat = math.floor(e.owner:GetCarriedMoney() / 1000) -- 1pp = 1000c
 	local tuned = false
 	local p = 243
 	while p <= plat do
@@ -12,8 +12,8 @@ function event_item_click(e)
 		p = p * 3
 	end
 	if tuned then
-		e.other:Message(15, "Tinmyn's Oil Can hums in perfect resonance with your coinpurse. It has never run smoother.")
+		e.owner:Message(15, "Tinmyn's Oil Can hums in perfect resonance with your coinpurse. It has never run smoother.")
 	else
-		e.other:Message(15, "The Oil Can sputters. It likes exactly 243 platinum (or 243x3, x9...) and you carry " .. plat .. ".")
+		e.owner:Message(15, "The Oil Can sputters. It likes exactly 243 platinum (or 243x3, x9...) and you carry " .. plat .. ".")
 	end
 end
