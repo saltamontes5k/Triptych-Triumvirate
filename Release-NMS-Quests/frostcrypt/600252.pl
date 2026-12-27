@@ -7,7 +7,7 @@ sub EVENT_SPAWN {
 
 sub EVENT_AGGRO {
   quest::shout("As Harfange calls to his guards sealed in the walls the icy coffins begin to open.");
-  $npc->SetSpecialAbility(3, 100); $npc->SetSpecialAbility(5, 100);
+  $npc->NPCSpecialAttacks("RF", 0, 0); # rampage+flurry; reset=0 keeps DB abilities
 }
 
 sub EVENT_HP {

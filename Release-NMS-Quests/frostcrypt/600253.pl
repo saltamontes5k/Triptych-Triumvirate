@@ -6,7 +6,7 @@ sub EVENT_SPAWN {
 
 sub EVENT_AGGRO {
   quest::shout("Guards! Come deal with these pests!");
-  $npc->SetSpecialAbility(3, 100);
+  $npc->NPCSpecialAttacks("R", 0, 0); # rampage; reset=0 keeps DB abilities
 }
 
 sub EVENT_HP {

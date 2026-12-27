@@ -11,7 +11,7 @@ sub EVENT_SAY {
   if ($text =~ /we won.?t be quiet/i) {
     quest::say("Then perish in your arrogance, intruders!");
     quest::shout("Blasphemers! Shades of the crypt, SILENCE THEM!");
-    $npc->SetSpecialAbility(5, 100);
+    $npc->NPCSpecialAttacks("F", 0, 0); # flurry; reset=0 keeps DB abilities
     $npc->AddToHateList($client, 10000, 0);
     quest::settimer("wakeshade", 15);
   }
@@ -35,7 +35,7 @@ sub EVENT_TIMER {
 sub EVENT_HP {
   if ($hpevent == 50) {
     quest::shout("My flesh fails... but my will hardens! Come, finish it!");
-    $npc->SetSpecialAbility(3, 100); $npc->SetSpecialAbility(5, 100);
+    $npc->NPCSpecialAttacks("RF", 0, 0); # rampage+flurry; reset=0 keeps DB abilities
     quest::setnexthpevent(-1);
   }
 }

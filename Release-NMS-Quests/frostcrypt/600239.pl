@@ -2,5 +2,5 @@
 
 sub EVENT_AGGRO {
   quest::shout("Frost to slash, slash to frost!");
-  $npc->SetSpecialAbility(5, 100);
+  $npc->NPCSpecialAttacks("F", 0, 0); # flurry; reset=0 keeps DB abilities
 }

@@ -9,7 +9,8 @@ sub EVENT_SAY {
   if ($text=~/awaken/i) {
     quest::shout("Awaken? I have never slept, little mortal.");
     quest::emote("rises from the lava, and the chamber trembles.");
-    $npc->SetSpecialAttacks("silence");
+    # Removed $npc->SetSpecialAttacks("silence"): no such method or "silence"
+    # special ability exists, so the call only raised a script error.
   }
 }
 

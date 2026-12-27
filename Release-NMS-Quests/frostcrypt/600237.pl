@@ -7,5 +7,5 @@ sub EVENT_SPAWN {
 }
 
 sub EVENT_AGGRO {
-  $npc->SetSpecialAbility(5, 100);
+  $npc->NPCSpecialAttacks("F", 0, 0); # flurry; reset=0 keeps DB abilities
 }

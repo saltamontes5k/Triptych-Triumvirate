@@ -50,7 +50,7 @@ sub EVENT_AGGRO {
     return;
   }
   quest::shout("Brothers! To arms! None shall pass!");
-  $npc->SetSpecialAbility(5, 100);
+  $npc->NPCSpecialAttacks("F", 0, 0); # flurry; reset=0 keeps DB abilities
 }
 
 sub EVENT_DEATH_COMPLETE {

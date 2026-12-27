@@ -2,5 +2,5 @@
 
 sub EVENT_AGGRO {
   quest::shout("The fury of the dead fumes within us!");
-  $npc->SetSpecialAbility(3, 100);
+  $npc->NPCSpecialAttacks("R", 0, 0); # rampage; reset=0 keeps DB abilities
 }

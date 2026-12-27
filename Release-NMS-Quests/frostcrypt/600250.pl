@@ -7,7 +7,7 @@ sub EVENT_SPAWN {
 
 sub EVENT_AGGRO {
   quest::shout("Fans, witness me! This is my arena!");
-  $npc->SetSpecialAbility(3, 100); $npc->SetSpecialAbility(5, 100);
+  $npc->NPCSpecialAttacks("RF", 0, 0); # rampage+flurry; reset=0 keeps DB abilities
 }
 
 sub EVENT_HP {

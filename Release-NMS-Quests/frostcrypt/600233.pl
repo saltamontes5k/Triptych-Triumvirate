@@ -2,5 +2,5 @@
 
 sub EVENT_AGGRO {
   quest::shout("We were told to meditate... we were not told to forgive!");
-  $npc->SetSpecialAbility(3, 100);
+  $npc->NPCSpecialAttacks("R", 0, 0); # rampage; reset=0 keeps DB abilities
 }

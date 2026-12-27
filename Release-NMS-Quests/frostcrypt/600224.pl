@@ -16,7 +16,7 @@ sub EVENT_AGGRO {
     return;
   }
   quest::shout("Freeze where you stand!");
-  $npc->SetSpecialAbility(3, 100);
+  $npc->NPCSpecialAttacks("R", 0, 0); # rampage; reset=0 keeps DB abilities
 }
 
 sub EVENT_HP {
@@ -29,7 +29,8 @@ sub EVENT_HP {
     if ($m) {
       $m->SetEntityVariable("chain", 1);
       $m->SetEntityVariable("final", 1);
-      $m->SetNextHPEvent(70);
+      # Haevnar's own "checkhp" timer drives the 70% phase once "final" is set
+      # (Perl has no NPC SetNextHPEvent; calling it killed this handler).
     }
   }
 }

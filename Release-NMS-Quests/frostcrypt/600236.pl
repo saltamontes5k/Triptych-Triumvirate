@@ -9,7 +9,7 @@ sub EVENT_SPAWN {
 
 sub EVENT_AGGRO {
   quest::shout("You carry your shadows with you. Let them serve ME.");
-  $npc->SetSpecialAbility(3, 100);
+  $npc->NPCSpecialAttacks("R", 0, 0); # rampage; reset=0 keeps DB abilities
   quest::settimer("dopple", 20);
 }
 
