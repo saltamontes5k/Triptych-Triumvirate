@@ -72,7 +72,7 @@ sub EVENT_SAY {
 
     elsif ($text=~/experience gain/i) {        
         my $buff_id = 43002;
-        if (ApplyWorldWideBuff($buff_id)) {
+        if (plugin::SpendTriuneOfFate($client, 5) && plugin::ApplyWorldWideBuff($buff_id)) {
             $response = "Excellent! Your fellow adventurers will appreciate this!";
         } else {
             $response = "You do not have enough [Triune of Fate] to afford that.";
@@ -80,7 +80,7 @@ sub EVENT_SAY {
     }
     elsif ($text=~/hit points and armor class/i) {
         my $buff_id = 43003;
-        if (ApplyWorldWideBuff($buff_id)) {
+        if (plugin::SpendTriuneOfFate($client, 5) && plugin::ApplyWorldWideBuff($buff_id)) {
             $response = "Excellent! Your fellow adventurers will appreciate this!";
             $ww_buff = 1;
         } else {
@@ -89,7 +89,7 @@ sub EVENT_SAY {
     }
     elsif ($text=~/combat statistics/i) {
         my $buff_id = 43004;
-        if (ApplyWorldWideBuff($buff_id)) {
+        if (plugin::SpendTriuneOfFate($client, 5) && plugin::ApplyWorldWideBuff($buff_id)) {
             $response = "Excellent! Your fellow adventurers will appreciate this!";
             $ww_buff = 1;
         } else {
@@ -98,7 +98,7 @@ sub EVENT_SAY {
     }
     elsif ($text=~/movement speed/i) {
         my $buff_id = 43005;
-        if (ApplyWorldWideBuff($buff_id)) {
+        if (plugin::SpendTriuneOfFate($client, 5) && plugin::ApplyWorldWideBuff($buff_id)) {
             $response = "Excellent! Your fellow adventurers will appreciate this!";
             $ww_buff = 1;
         } else {
@@ -107,7 +107,7 @@ sub EVENT_SAY {
     }
     elsif ($text=~/mana regeneration/i) {
         my $buff_id = 43006;
-        if (ApplyWorldWideBuff($buff_id)) {
+        if (plugin::SpendTriuneOfFate($client, 5) && plugin::ApplyWorldWideBuff($buff_id)) {
             $response = "Excellent! Your fellow adventurers will appreciate this!";
             $ww_buff = 1;
         } else {
@@ -116,7 +116,7 @@ sub EVENT_SAY {
     }
     elsif ($text=~/attack speed/i) {
         my $buff_id = 43007;
-        if (ApplyWorldWideBuff($buff_id)) {
+        if (plugin::SpendTriuneOfFate($client, 5) && plugin::ApplyWorldWideBuff($buff_id)) {
             $response = "Excellent! Your fellow adventurers will appreciate this!";
             $ww_buff = 1;
         } else {
@@ -125,7 +125,7 @@ sub EVENT_SAY {
     }
     elsif ($text=~/health regeneration/i) {
         my $buff_id = 43008;
-        if (ApplyWorldWideBuff($buff_id)) {
+        if (plugin::SpendTriuneOfFate($client, 5) && plugin::ApplyWorldWideBuff($buff_id)) {
             $response = "Excellent! Your fellow adventurers will appreciate this!";
             $ww_buff = 1;
         } else {
@@ -138,7 +138,7 @@ sub EVENT_SAY {
             $response = "Excellent! Your fellow adventurers will appreciate this!";
             $client->SetAlternateCurrencyValue(6, $triune_of_fate_avail - 25);
             for my $value (43002 .. 43008) {
-                ApplyWorldWideBuff($value, 1);                
+                plugin::ApplyWorldWideBuff($value); # already paid above; the 2nd argument is a duration in seconds
             }
             $ww_buff = 1;
         } else {
