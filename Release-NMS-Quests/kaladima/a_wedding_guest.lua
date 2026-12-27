@@ -45,9 +45,15 @@ local function signal(n)
 	eq.signal(CONTROLLER_ID, n)
 end
 
-function event_spell_effect(e)
+-- EVENT_CAST_ON reaches the NPC's own script once for every spell that lands
+-- on it, area spells included (FORK_FIXES.md F111). event_spell_effect, used
+-- here before, is dispatched to the spell's script (global/spells/<id>), never
+-- to an NPC's, so no signal was ever sent; the controller's buff poll covered
+-- checkpoints 1-4, but Keg Blast (Gale Force, an instant stun) leaves no buff,
+-- so the seven objectors could never be counted and the wedding never won.
+function event_cast_on(e)
 	local t     = e.self:GetNPCTypeID()
-	local spell = e.spell_id
+	local spell = e.spell:ID()
 	local out   = 0
 
 	if t == MATRON and spell == MALAISE then
