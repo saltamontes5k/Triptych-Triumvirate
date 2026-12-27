@@ -30,7 +30,7 @@ function event_trade(e)
 		c:SummonItem(ED.ITEM.CANDY_SASSY, 6)
 		c:QuestReward(e.self, 0, 0, 0, 0, 0, 5000)
 		c:Message(15, "Toxon Frennor pockets the extracts with a grin.")
-		quest.complete_task(T)
+		eq.complete_task(T)
 		ED.upd(c, ONLY, 2, 1)
 		e.self:Say("Excellent! The extracts are just what I needed. Take this Nut Your Day Cookie and these candy hearts.")
 	elseif c:IsTaskActive(T) and item_lib.check_turn_in(e.trade, {item1 = ED.ITEM.POISON_VIAL}) then

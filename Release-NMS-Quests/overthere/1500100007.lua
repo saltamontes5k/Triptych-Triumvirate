@@ -35,7 +35,7 @@ function event_trade(e)
 		c:SummonItem(ED.ITEM.CANDY_SULTRY, 6)
 		c:QuestReward(e.self, 0, 0, 0, 0, 0, 5000)
 		c:Message(15, "Muku Wolfeetz accepts the Totem of Love and Ocean.")
-		quest.complete_task(T)
+		eq.complete_task(T)
 		ED.upd(c, ONLY, 1, 1)
 		e.self:Say("The spirits are calm. Take this Squeezed Glee and these candy hearts, with my thanks.")
 	end

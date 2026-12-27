@@ -30,7 +30,7 @@ function event_trade(e)
 		c:SummonItem(ED.ITEM.CANDY_SWEET, 6)
 		c:QuestReward(e.self, 0, 0, 0, 0, 0, 5000)
 		c:Message(15, "Lithxn eagerly takes the extracts.")
-		quest.complete_task(T)
+		eq.complete_task(T)
 		ED.upd(c, ONLY, 3, 1)
 		e.self:Say("Perfect. Take this Frisky Fudge Brownie and these candy hearts.")
 	end

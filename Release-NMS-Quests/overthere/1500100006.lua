@@ -26,7 +26,7 @@ function event_trade(e)
 		ED.upd(c, T, 4, 1)
 		c:SummonItem(ED.ITEM.GUMDROP_FAM)
 		c:Message(15, "You have gathered the gifts of love for Darenne K`Reil.")
-		quest.complete_task(T)
+		eq.complete_task(T)
 		e.self:Say("You have done what I could not. Take this Lovely Gumdrop Familiar - may it remind you of the love you have kindled here.")
 	end
 	item_lib.return_items(e.self, e.other, e.trade)
