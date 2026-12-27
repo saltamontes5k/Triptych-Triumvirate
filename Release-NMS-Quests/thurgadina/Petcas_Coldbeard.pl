@@ -12,10 +12,10 @@ sub EVENT_SAY {
 }
 
 sub EVENT_ITEM {
-  if ($gold == 350) {
+  if (plugin::check_handin(\%itemcount, gold => 350)) {
     quest::say("Here ya go!");
     quest::summonitem(60290); # Item: Special Beans
-  } elsif ($gold == 5) {
+  } elsif (plugin::check_handin(\%itemcount, gold => 5)) {
     quest::say("Here ya go!");
     quest::summonitem(30145); #The Icy Mug Souvenir Stein
   }

@@ -13,7 +13,7 @@ sub EVENT_ITEM {
     quest::emote("Hmmm, not sure why you're giving me all this. <cough> 50 pieces <cough> of platinum <cough> Whew, wow, I may be coming down with <cough> and the note <cough> something.");
     quest::setglobal("shipment",1,0,"D1");
   }
-  elsif (($shipment == 1) && ($platinum >= 50)) {
+  elsif (($shipment == 1) && plugin::check_handin(\%itemcount, platinum => 50)) {
     quest::emote("darts his eyes about the room before retrieving a large box from under the table. He takes the platinum and the note, then hands you the box without a word. ");
     quest::summonitem(29064); # Item: Shipment of Velium Ore
     quest::delglobal("shipment");

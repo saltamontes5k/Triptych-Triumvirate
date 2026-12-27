@@ -45,7 +45,7 @@ sub EVENT_ITEM {
 			quest::setglobal("beast_turnin", "1", 5, "F");
 		}
   }
-  if ($platinum >= 2000) {
+  if (plugin::check_handin(\%itemcount, platinum => 2000)) {
     quest::say("I wasn't sure you would part with such a great amount of coin. I am impressed. Here is your statuette to work with. You will need to tailor the leather adornments you create and work with them into the statue itself, making it your own.");
     quest::summonitem(52931); # Item: Plain Beastlord Statuette
   }

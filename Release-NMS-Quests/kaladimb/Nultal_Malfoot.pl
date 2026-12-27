@@ -12,7 +12,7 @@ sub EVENT_SAY {
 }
 
 sub EVENT_ITEM {
-  if($gold == 3) {
+  if (plugin::check_handin(\%itemcount, gold => 3)) {
     quest::say("Be healed!");
     $npc->CastSpell(17,$userid); #Light Healing
   }

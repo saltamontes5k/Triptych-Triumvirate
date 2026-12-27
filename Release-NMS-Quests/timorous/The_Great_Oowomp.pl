@@ -48,7 +48,7 @@ sub EVENT_SAY {
 }
 
 sub EVENT_ITEM {
-  if($gold == 5) {
+  if (plugin::check_handin(\%itemcount, gold => 5)) {
     quest::emote("flings the coins into the air and they all fall neatly into his oversized coin pouch. <Tink, tink, tink, tink, TINK!!>");
     quest::say("Gaze upon my awsome powers of the arcane!! You, a simple $race, shall see my power. Allakabam!!");
     quest::spawn2("96088","0","0","3122.8","5725.2","7.9","13.0");

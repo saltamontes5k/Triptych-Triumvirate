@@ -32,7 +32,7 @@ sub EVENT_SAY {
 }
 
 sub EVENT_ITEM {
-    if ($gold >= 50) {
+    if (quest::handin({"gold" => 50})) { # Cash: Gold x 50
         quest::say("You will need to give the following components to a tailor: a Shadow Wolf Pelt, a Silk Swatch and a Scroll of Gather Shadows. Have the tailor weave them together and she will make you Shadow Silk. To make large shadow silk add an extra shadow wolf pelt. To make inky shadow silk, add an extra scroll.");
         quest::faction(415, 15);
         quest::faction(416, -15);

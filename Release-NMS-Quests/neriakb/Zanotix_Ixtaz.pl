@@ -17,7 +17,7 @@ if($text=~/ritual/i){
 
 sub EVENT_ITEM {
 # 75pp
-if ($platinum == 75) {
+if (plugin::check_handin(\%itemcount, platinum => 75)) {
   quest::emote("quickly pockets the coins and says, 'Go see the Librarian, Nallar. Tell him Denouncer Ixtaz sent you. Do not return here for at least 3 days, now go, $race.");
   quest::exp(26555);   # 0.5% @ level 30
   }

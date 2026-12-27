@@ -11,17 +11,12 @@ sub EVENT_SAY {
 }
 
 sub EVENT_ITEM {
-  my $cash = 0;
-  $cash = ($platinum * 1000) + ($gold * 100) + ($silver * 10) + $copper;
-  if ($cash == 1000000) { #1000 Platinum
+  if (quest::handin({"platinum" => 1000})) { #1000 Platinum
     quest::say("Okay, enjoy me drink!");
     quest::faction(236,5); #Dark Bargainers
     quest::faction(334,5); #Dreadguard Outer
     quest::faction(370,5); #Dreadguard Inner
     quest::summonitem(14365); #Cough Elixir
-  }
-  else {
-    quest::givecash($copper, $silver, $gold, $platinum);
   }
     plugin::return_items(\%itemcount);
 }
