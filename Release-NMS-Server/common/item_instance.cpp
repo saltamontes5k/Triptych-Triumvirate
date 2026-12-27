@@ -1137,6 +1137,13 @@ void EQ::ItemInstance::Initialize(SharedDatabase *db) {
 	// initialize scaling items
 	if (m_item->CharmFileID != 0) {
 		m_scaling = true;
+		// Russianranger fork F131: start at full scale. A charm script sets its own
+		// scale on the next scaling pass (Client::CalcItemScale), but an item
+		// with no charm script never gets one, and at scale 0 it gave none of
+		// its stats and refused its click effect.
+		if (m_exp == 0) {
+			m_exp = 10000;
+		}
 		ScaleItem();
 	}
 
