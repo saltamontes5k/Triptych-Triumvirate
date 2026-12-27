@@ -14,11 +14,12 @@ sub EVENT_SAY {
 }
 
 sub EVENT_ITEM {
-  if (defined $itemcount{88195} && $itemcount{88195} >= 1) {
+  # Fork fix F126: take the key. The old check only counted it, so the server
+  # handed it back and one key could start the fight again and again.
+  if (plugin::check_handin(\%itemcount, 88195 => 1)) { # Jagged Ice Key
     quest::emote("clutches the jagged key. His eyes go clear - and then red. 'MY HOME. MINE!' Grenrik the Addled swells into a towering frost giant!");
     quest::shout("GUARDS! GUARDS OF THE ICE! THE MAZE IS BREACHED!");
     quest::attack($name);
-    return 1;
   }
   plugin::return_items(\%itemcount);
 }
