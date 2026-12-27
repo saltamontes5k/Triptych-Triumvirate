@@ -7,20 +7,10 @@ local DEFS = {
 	[301206] = { name = "The Broodmother", max = 12 },
 }
 
-local BUCKET = "sof.loping.missions"
-local BUCKET_TOTAL = 7
 
-function event_task_complete(e)
-	for _, tid in ipairs(MISSIONS) do
-		if e.task_id == tid then
-			local n = tonumber(e.other:GetBucket(BUCKET)) or 0
-			if n < BUCKET_TOTAL then
-				e.other:SetBucket(BUCKET, tostring(n + 1))
-			end
-			return
-		end
-	end
-end
+-- (Fork fix F127: an event_task_complete handler here counted finished missions
+-- into the "sof.loping.missions" bucket. EVENT_TASK_COMPLETE only reaches player
+-- scripts, so it never ran, and nothing reads that bucket; it was removed.)
 
 function event_say(e)
 	if e.message:findi("hail") then

@@ -74,9 +74,6 @@ function event_trade(e)
 	item_lib.return_items(e.self, e.other, e.trade)
 end
 
-function event_task_complete(e)
-	if e.task_id == prog.TASK_SEARCH then
-		e.other:Message(15, "Gimblefixx's story is proven. The Mansion "
-			.. "awaits its key.")
-	end
-end
+-- (Fork fix F127: an event_task_complete handler here printed a line when The
+-- Search for the Ultimate Story finished. That event only reaches player
+-- scripts, so it never ran, and it was removed.)

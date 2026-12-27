@@ -10,8 +10,6 @@ local DEFS = {
 	[301202] = { name = "BronzeBeard's Fate", max = 6 },
 }
 
-local BUCKET = "sof.loping.missions"
-local BUCKET_TOTAL = 7
 
 local RAIDS = {
 	["dangerous"] = { name = "Bloodmoon: Crazok Moonfang", version = 2, bucket = "sof.bm.raid.fanged_moon" },
@@ -24,17 +22,9 @@ local function bucket_ge(c, name, v)
 	return (tonumber(c:GetBucket(name)) or 0) >= v
 end
 
-function event_task_complete(e)
-	for _, tid in ipairs(MISSIONS) do
-		if e.task_id == tid then
-			local n = tonumber(e.other:GetBucket(BUCKET)) or 0
-			if n < BUCKET_TOTAL then
-				e.other:SetBucket(BUCKET, tostring(n + 1))
-			end
-			return
-		end
-	end
-end
+-- (Fork fix F127: an event_task_complete handler here counted finished missions
+-- into the "sof.loping.missions" bucket. EVENT_TASK_COMPLETE only reaches player
+-- scripts, so it never ran, and nothing reads that bucket; it was removed.)
 
 function event_say(e)
 	local c = e.other
