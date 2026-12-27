@@ -1,8 +1,8 @@
 sub EVENT_SAY { 
-if ($text=~/Hail/i && $signal == 801){
+if ($text=~/Hail/i){ # was gated on $signal 801, which nothing sends ($signal only exists in EVENT_SIGNAL)
 quest::say("Greetings, $name. I'm troubled that we have not yet been able to fully clear out the remaining Grimlings from the camps they still hold, I know [which camps] we have to assault to proceed, and it'll be just a matter of time before we can move forth with our plans.");
 }
-if ($text=~/which camps/i && $signal == 802){
+if ($text=~/which camps/i){
 quest::say("My scouts report the following to me. . .");
 quest::say("We have not yet cleared camp one, to the North, of enemy forces.");
 quest::say("We have not yet cleared camp two, to the North, of enemy forces.");

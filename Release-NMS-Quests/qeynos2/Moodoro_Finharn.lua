@@ -23,7 +23,7 @@ function event_waypoint_arrive(e)
 end
 
 function event_signal(e)
-	if(e.wp == 14) then
+	if(e.signal == 1) then -- Flynn_Merrington answers his wp-6 complaint with signal 1
 		e.self:Say("Ooooh.. Bllaughhh.. Ooh.. I need some tonic.");
 	end
 end
