@@ -123,7 +123,7 @@ sub EVENT_SAY {
 
 sub EVENT_ITEM {
    # Silent Fist Clansman Hand Wraps require Sironans Head ID-27425, Yalroens Head ID-27426, and 1 High Quality Gnoll Fur ID-27427
-   if(plugin::check_handin(\%itemcount, 27425 => 1) && plugin::check_handin(\%itemcount, 27426 => 1) && plugin::check_handin(\%itemcount, 27427 => 1)) {
+   if(plugin::check_handin(\%itemcount, 27425 => 1, 27426 => 1, 27427 => 1)) { # one check: separate checks took the heads before a missing one failed
       # Silent Fist Clansman Hand Wraps ID-27494
       quest::summonitem("27494");
       # Silent Fist Clan faction
