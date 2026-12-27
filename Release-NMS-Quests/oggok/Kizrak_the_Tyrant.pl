@@ -8,7 +8,7 @@ sub EVENT_SAY {
   if($text=~/fools/i){
     quest::say("The ogres, of course! I am not even sure if that is such a fitting name of these monstrous, fleshy bags of stupidity. Before the curse of Zek, the ogres were the strongest of the gods' creations upon Norrath. I am a product of our greatest years of glory, and it was then that I [ascended] to take my place within the Realm of Heroes. I am sure that my lack of third person speech had you a bit confused as to my origins.");
   }
-  if($text=~/how ascended?/i){
+  if($text=~/ascended/i){
     quest::say("I led a mighty army for several decades serving the powers of war. My deeds were recognized by The Warlord himself, and in return for my strengthening of his name in battle, I was chosen to walk the Realm of Heroes. Now, I find that I have returned to a nation of slobbering buffoons who have allied with the Teir`Dal, of all creatures. It is almost painful to be subjected to the witnessing of it, but, as The [Warlord commands], it shall be done.");
   }
   if($text=~/Warlord/i){
