@@ -1,3 +1,4 @@
+# The server looks this NPC up with ` turned into - (fork fix F122): as #Commander_Drenkith_Zon`tak.pl it never loaded.
 #Commander_Drenkith_Zon`tak.pl
 # Commander Drenkith Zon`Tak - The Steppes (far northern cave)
 # The Serpent's Spine :: Finding Felena #4 (600413).

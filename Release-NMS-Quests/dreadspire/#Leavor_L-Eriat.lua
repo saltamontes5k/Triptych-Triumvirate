@@ -1,3 +1,4 @@
+-- The server looks this NPC up with ` turned into - (fork fix F122): as #Leavor_L`Eriat.lua it never loaded.
 function event_say(e)
 	if(e.message:findi("hail")) then
 		e.self:Say("Hello there, friend.  Perhaps I can offer you something from my inventory? There may be something you'll find interesting, though you aren't the [usual customer] I get around here. But, if you got in here then I'll assume you're welcome.");

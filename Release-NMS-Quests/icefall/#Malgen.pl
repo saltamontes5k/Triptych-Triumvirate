@@ -1,3 +1,4 @@
+# Named exactly as the NPC (fork fix F122): as Malgen.pl it never loaded.
 # Malgen - Icefall Glacier
 # The Serpent's Spine :: Thinning the Pack (task 600711)
 # Reward: Direwolf Totem of Spirit 53688

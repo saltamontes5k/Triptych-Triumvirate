@@ -1,3 +1,4 @@
+# Named exactly as the NPC (fork fix F122): as Ironskull.pl it never loaded.
 # Ironskull - Icefall Glacier
 # The Serpent's Spine :: Skullcups (task 600720)
 # Reward: Skullcup Charm 53636

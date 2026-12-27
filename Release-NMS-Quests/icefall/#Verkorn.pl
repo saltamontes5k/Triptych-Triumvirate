@@ -1,3 +1,4 @@
+# Named exactly as the NPC (fork fix F122): as Verkorn.pl it never loaded.
 # Verkorn - Icefall Glacier
 # The Serpent's Spine :: Charming My Dear (600702), Prized Leopard (600707)
 

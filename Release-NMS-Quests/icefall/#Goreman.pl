@@ -1,3 +1,4 @@
+# Named exactly as the NPC (fork fix F122): as Goreman.pl it never loaded.
 # Goreman - Icefall Glacier
 # The Serpent's Spine :: Goreman's Supplies (600704 bear, 600705 leopard, 600706 mammoth)
 

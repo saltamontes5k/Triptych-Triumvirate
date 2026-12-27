@@ -1,3 +1,4 @@
+# Named exactly as the NPC (fork fix F122): as Kregnad.pl it never loaded.
 # Kregnad - Icefall Glacier
 # The Serpent's Spine :: Kregnad's Supplies (600717 bear, 600718 leopard, 600719 mammoth)
 

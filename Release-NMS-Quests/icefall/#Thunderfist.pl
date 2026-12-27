@@ -1,3 +1,4 @@
+# Named exactly as the NPC (fork fix F122): as Thunderfist.pl it never loaded.
 # Thunderfist - Icefall Glacier
 # The Serpent's Spine :: The Stonefed Shaman (task 600709)
 # Reward: Nightmoon Stone 53692

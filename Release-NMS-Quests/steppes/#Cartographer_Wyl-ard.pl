@@ -1,3 +1,4 @@
+# The server looks this NPC up with ` turned into - (fork fix F122): as #Cartographer_Wyl`ard.pl it never loaded.
 # Cartographer Wyl`ard - The Steppes
 # The Serpent's Spine :: Wanderlust Guild mapping chain
 # 600201 #12 Meet Your Map Maker, 600202 #13 Looking for Landmarks,

@@ -1,3 +1,4 @@
+# The server looks this NPC up with ` turned into - (fork fix F122): as Y`ssuria_the_Elder.pl it never loaded.
 # Y`ssuria the Elder - Crescent Reach
 # The Serpent's Spine :: Infiltrators and Traitors of Ashengate faction arc (1135)
 # tasks: 600300 The Sanctity of the Scale, 600301 The Agony of Uncertainty,

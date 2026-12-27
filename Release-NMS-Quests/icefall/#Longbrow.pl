@@ -1,3 +1,4 @@
+# Named exactly as the NPC (fork fix F122): as Longbrow.pl it never loaded.
 # Longbrow - Icefall Glacier
 # The Serpent's Spine :: Claws of War (600703), Skinning the Mammoth (600708),
 #                        Tusks of Battle (600710)

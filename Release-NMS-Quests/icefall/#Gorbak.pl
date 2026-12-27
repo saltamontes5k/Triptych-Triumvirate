@@ -1,3 +1,4 @@
+# Named exactly as the NPC (fork fix F122): as Gorbak.pl it never loaded.
 # Gorbak - Icefall Glacier
 # The Serpent's Spine :: Gorbak's Supplies (600713 claws, 600714 hides, 600715 tusks)
 

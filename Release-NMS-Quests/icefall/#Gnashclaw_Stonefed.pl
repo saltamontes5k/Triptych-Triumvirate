@@ -1,3 +1,4 @@
+# Named exactly as the NPC (fork fix F122): as Gnashclaw_Stonefed.pl it never loaded.
 # Gnashclaw Stonefed - Icefall Glacier
 # The Serpent's Spine :: The Kobold Hearthstone (task 600716)
 # Items: Chunk of the Sacred Stone 36203
