@@ -773,7 +773,7 @@ sub EVENT_ITEM_CLICK_CAST_CLIENT {
         $client->SummonFixedItem($reward);
 
         # consume the clicked egg so it can't be re-cracked forever
-        $client->DeleteItemInInventory($slot_id, 0, 1, 1);
+        $client->DeleteItemInInventory($slot_id, 0, 1); # (slot, 0 = whole item, update client); Perl takes at most 3 args
 
         my $reward_name = quest::getitemname($reward);
         $client->Message(15, "You crack the egg and find: $reward_name.");
