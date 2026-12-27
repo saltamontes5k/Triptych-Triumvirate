@@ -1363,7 +1363,8 @@ bool ZoneDatabase::SaveCharacterInvSnapshot(uint32 character_id) {
 		" `ornament_icon`,"
 		" `ornament_idfile`,"
 		" `ornament_hero_model`,"
-		" `guid`"
+		" `guid`,"
+		" `item_unique_id`"
 		") "
 		"SELECT"
 		" %u,"
@@ -1383,7 +1384,8 @@ bool ZoneDatabase::SaveCharacterInvSnapshot(uint32 character_id) {
 		" `ornament_icon`,"
 		" `ornament_idfile`,"
 		" `ornament_hero_model`,"
-		" `guid` "
+		" `guid`, "
+		" `item_unique_id` "
 		"FROM"
 		" `inventory` "
 		"WHERE"
@@ -1606,10 +1608,10 @@ void ZoneDatabase::DivergeCharacterInventoryFromInvSnapshot(uint32 character_id,
 }
 
 bool ZoneDatabase::RestoreCharacterInvSnapshot(uint32 character_id, uint32 timestamp) {
-	if (Housing::CheckHousingCharacterMaintenance(
+	if (Housing::CheckHousingCharacterInventoryRestore(
 			*this, character_id, RuleB(Housing, EnablePlayerHousing)
 		) != Housing::InventoryAdmission::Allowed) {
-		LogError("Inventory restore for character [{}] refused: live housing state must be cleared first", character_id);
+		LogError("Inventory restore for character [{}] refused: live housing or pending housing state must be cleared first", character_id);
 		return false;
 	}
 
@@ -1617,6 +1619,11 @@ bool ZoneDatabase::RestoreCharacterInvSnapshot(uint32 character_id, uint32 times
 	// this is to prevent inventory deletions where no timestamp entries exists
 	if (!ValidateCharacterInvSnapshotTimestamp(character_id, timestamp)) {
 		LogError("called for id: [{}] without valid snapshot entries @ [{}]", character_id, timestamp);
+		return false;
+	}
+
+	if (!TransactionBegin().Success()) {
+		LogError("Inventory restore for character [{}] could not begin a transaction", character_id);
 		return false;
 	}
 
@@ -1628,9 +1635,12 @@ bool ZoneDatabase::RestoreCharacterInvSnapshot(uint32 character_id, uint32 times
 		" `character_id` = %u",
 		character_id
 	);
-	auto results = database.QueryDatabase(query);
-	if (!results.Success())
+	auto results = QueryDatabase(query);
+	if (!results.Success()) {
+		TransactionRollback();
+		LogError("Inventory restore for character [{}] failed deleting the current inventory", character_id);
 		return false;
+	}
 
 	query = StringFormat(
 		"INSERT "
@@ -1652,7 +1662,8 @@ bool ZoneDatabase::RestoreCharacterInvSnapshot(uint32 character_id, uint32 times
 		" `ornament_icon`,"
 		" `ornament_idfile`,"
 		" `ornament_hero_model`,"
-		" `guid` "
+		" `guid`,"
+		" `item_unique_id` "
 		") "
 		"SELECT"
 		" `character_id`,"
@@ -1671,7 +1682,8 @@ bool ZoneDatabase::RestoreCharacterInvSnapshot(uint32 character_id, uint32 times
 		" `ornament_icon`,"
 		" `ornament_idfile`,"
 		" `ornament_hero_model`, "
-		" `guid` "
+		" `guid`, "
+		" `item_unique_id` "
 		"FROM"
 		" `inventory_snapshots` "
 		"WHERE"
@@ -1681,12 +1693,61 @@ bool ZoneDatabase::RestoreCharacterInvSnapshot(uint32 character_id, uint32 times
 		character_id,
 		timestamp
 	);
-	results = database.QueryDatabase(query);
+	results = QueryDatabase(query);
+	if (!results.Success()) {
+		TransactionRollback();
+		LogError("Inventory restore for character [{}] @ [{}] failed inserting snapshot rows", character_id, timestamp);
+		return false;
+	}
 
-	LogInventory("[{}] snapshot for [{}] @ [{}]",
-		(results.Success() ? "restored" : "failed to restore"), character_id, timestamp);
+	// Snapshots taken before item_unique_id was copied into the snapshot have
+	// NULL unique ids. Give those restored rows a reserved id instead of leaving
+	// them without a usable item identity.
+	results = QueryDatabase(StringFormat(
+		"SELECT `slot_id` FROM `inventory` "
+		"WHERE `character_id` = %u AND (`item_unique_id` IS NULL OR `item_unique_id` = '') "
+		"ORDER BY `slot_id` FOR UPDATE",
+		character_id
+	));
+	if (!results.Success()) {
+		TransactionRollback();
+		LogError("Inventory restore for character [{}] failed reading missing item_unique_id rows", character_id);
+		return false;
+	}
 
-	return results.Success();
+	std::vector<uint32> missing_slots;
+	for (auto row : results) {
+		missing_slots.push_back(Strings::ToUnsignedInt(row[0]));
+	}
+	for (auto slot_id : missing_slots) {
+		auto item_unique_id = ReserveNewItemUniqueId();
+		if (item_unique_id.empty()) {
+			TransactionRollback();
+			LogError("Inventory restore for character [{}] failed reserving item_unique_id for slot [{}]", character_id, slot_id);
+			return false;
+		}
+
+		auto update = QueryDatabase(fmt::format(
+			"UPDATE `inventory` SET `item_unique_id` = '{}' "
+			"WHERE `character_id` = {} AND `slot_id` = {} AND (`item_unique_id` IS NULL OR `item_unique_id` = '')",
+			Strings::Escape(item_unique_id),
+			character_id,
+			slot_id
+		));
+		if (!update.Success() || update.RowsAffected() != 1) {
+			TransactionRollback();
+			LogError("Inventory restore for character [{}] failed assigning item_unique_id to slot [{}]", character_id, slot_id);
+			return false;
+		}
+	}
+
+	if (!TransactionCommit().Success()) {
+		LogError("Inventory restore for character [{}] @ [{}] failed to commit", character_id, timestamp);
+		return false;
+	}
+
+	LogInventory("restored snapshot for [{}] @ [{}]", character_id, timestamp);
+	return true;
 }
 
 const NPCType *ZoneDatabase::LoadNPCTypesData(uint32 npc_type_id, bool bulk_load /*= false*/)

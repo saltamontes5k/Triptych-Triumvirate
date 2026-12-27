@@ -42,17 +42,14 @@ inline InventoryAdmission CheckInventoryAdmission(Database& db,uint32_t characte
 inline InventoryAdmission CheckInventoryMaintenance(bool enabled) noexcept {
 	return enabled?InventoryAdmission::MaintenanceRequired:InventoryAdmission::Allowed;
 }
-// Character deletion and inventory-snapshot restore are safe only while the
-// character has no live housing state. Historical rows (inactive leases,
-// retired estates, session/receipt history) must not block a later delete.
-// Any live ownership/custody, active or pending operation, or upkeep contract
-// still requires the Move Out / return flow first; fail closed on DB errors.
-inline InventoryAdmission CheckHousingCharacterMaintenance(Database& db,uint32_t character,bool enabled) noexcept {
- if(!enabled)return InventoryAdmission::Allowed;
+// Live housing state that makes destructive maintenance unsafe: active personal
+// estate ownership, custody, active/pending placement or purchase/escrow state,
+// upkeep obligations, carried house/crate, pending receipts, pending lease
+// operations, or enabled trophy state. Historical/retired rows are ignored.
+// Fail closed on DB errors.
+inline InventoryAdmission CheckHousingCharacterLiveState(Database& db,uint32_t character) noexcept {
  if(!character||db.GetStatus()!=DBcore::Connected)return InventoryAdmission::Unavailable;
  try{
-  const auto admission=CheckInventoryAdmission(db,character,true);
-  if(admission!=InventoryAdmission::Allowed)return admission;
   const auto id=std::to_string(character);
   const std::string sql=
    "SELECT 1 FROM housing_estates WHERE owner_kind=1 AND owner_id="+id+" AND active=1"
@@ -67,11 +64,27 @@ inline InventoryAdmission CheckHousingCharacterMaintenance(Database& db,uint32_t
    " UNION ALL SELECT 1 FROM housing_house_inventory_pending WHERE character_id="+id+
    " UNION ALL SELECT 1 FROM housing_live_item_receipts WHERE character_id="+id+" AND (completed=0 OR applied=0)"
    " UNION ALL SELECT 1 FROM housing_trophy_benefit_state WHERE character_id="+id+" AND enabled=1"
+   " UNION ALL SELECT 1 FROM housing_live_item_leases WHERE character_id="+id+" AND pending_key IS NOT NULL"
    " LIMIT 1";
   const auto rows=db.QueryDatabase(sql,false);
   if(!rows.Success())return InventoryAdmission::Unavailable;
   return rows.RowCount()?InventoryAdmission::MaintenanceRequired:InventoryAdmission::Allowed;
  }catch(...){return InventoryAdmission::Unavailable;}
+}
+// Character deletion can only run while the character is offline, so any live
+// inventory admission state is also disqualifying.
+inline InventoryAdmission CheckHousingCharacterMaintenance(Database& db,uint32_t character,bool enabled) noexcept {
+ if(!enabled)return InventoryAdmission::Allowed;
+ if(!character||db.GetStatus()!=DBcore::Connected)return InventoryAdmission::Unavailable;
+ const auto admission=CheckInventoryAdmission(db,character,true);
+ if(admission!=InventoryAdmission::Allowed)return admission;
+ return CheckHousingCharacterLiveState(db,character);
+}
+// #invsnapshot restore runs inside the live zone for an online target, whose own
+// inventory lease/session is expected. Only live housing assets/pending state block.
+inline InventoryAdmission CheckHousingCharacterInventoryRestore(Database& db,uint32_t character,bool enabled) noexcept {
+ if(!enabled)return InventoryAdmission::Allowed;
+ return CheckHousingCharacterLiveState(db,character);
 }
 inline InventoryAdmission CheckHousingCharacterDeletion(Database& db,uint32_t character,bool enabled) noexcept {
  return CheckHousingCharacterMaintenance(db,character,enabled);

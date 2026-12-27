@@ -359,10 +359,10 @@ void command_invsnapshot(Client *c, const Seperator *sep)
 			return;
 		}
 
-		if (Housing::CheckHousingCharacterMaintenance(
+		if (Housing::CheckHousingCharacterInventoryRestore(
 				database, tc->CharacterID(), RuleB(Housing, EnablePlayerHousing)
 			) != Housing::InventoryAdmission::Allowed) {
-			c->Message(Chat::Red, "Inventory restore is unavailable while this character has live housing state; return or Move Out of the property first. No items were changed.");
+			c->Message(Chat::Red, "Inventory restore is unavailable while this character has live housing or pending housing state; return or Move Out of the property first. No items were changed.");
 			return;
 		}
 
