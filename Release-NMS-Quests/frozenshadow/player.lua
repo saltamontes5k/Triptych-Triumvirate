@@ -51,9 +51,10 @@ function PortChars(e, distance, dest_x, dest_y, dest_z, dest_h)
 	end
 
 	if player_list ~= nil then
-		for i = 0, player_list_count - 1, 1 do --Uses a 0-n group memembers
-			local client_v = player_list:GetMember(i):CastToClient();
-			if client_v.valid then --valid client
+		for i = 0, 5 do -- all six slots: a departed member can leave a gap below GroupCount()
+			local mob_v = player_list:GetMember(i);
+			local client_v = mob_v.valid and mob_v:IsClient() and mob_v:CastToClient(); -- mercs and bots can be group members
+			if client_v and client_v.valid then --valid client
 				if client_v:CalculateDistance(e.self:GetX(), e.self:GetY(), e.self:GetZ()) <= distance then
 			        --check distance and port up
 					client_v:MovePCInstance(111, instance_id, dest_x, dest_y, dest_z, dest_h);
