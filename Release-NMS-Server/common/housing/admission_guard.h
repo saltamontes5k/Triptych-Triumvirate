@@ -53,8 +53,8 @@ inline InventoryAdmission CheckHousingCharacterLiveState(Database& db,uint32_t c
   const auto id=std::to_string(character);
   const std::string sql=
    "SELECT 1 FROM housing_estates WHERE owner_kind=1 AND owner_id="+id+" AND active=1"
-   " UNION ALL SELECT 1 FROM housing_live_item_custody WHERE owner_character_id="+id+
-   " UNION ALL SELECT 1 FROM housing_live_placement_reservations WHERE character_id="+id+" AND state IN (0,1)"
+   " UNION ALL SELECT 1 FROM housing_live_item_custody c JOIN housing_estates e ON e.id=c.estate_id AND e.active=1 WHERE c.owner_character_id="+id+
+   " UNION ALL SELECT 1 FROM housing_live_placement_reservations r JOIN housing_estates e ON e.id=r.estate_id AND e.active=1 WHERE r.character_id="+id+" AND r.state IN (0,1)"
    " UNION ALL SELECT 1 FROM housing_house_locations WHERE location_kind=1 AND character_id="+id+
    " UNION ALL SELECT 1 FROM housing_crate_locations WHERE location_kind=1 AND character_id="+id+
    " UNION ALL SELECT 1 FROM housing_upkeep_contracts k JOIN housing_estates e ON e.id=k.estate_id AND e.active=1 WHERE k.owner_kind=1 AND k.owner_id="+id+

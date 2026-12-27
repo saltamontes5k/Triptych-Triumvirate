@@ -29,6 +29,7 @@
 #include <algorithm>
 #include <mysqld_error.h>
 #include "housing/admission_guard.h"
+#include "housing/character_abandon.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -392,11 +393,25 @@ bool Database::DeleteCharacter(const std::string& name)
 	const auto housing_admission = Housing::CheckHousingCharacterMaintenance(
 		*this, e.id, RuleB(Housing, EnablePlayerHousing)
 	);
-	if (housing_admission != Housing::InventoryAdmission::Allowed) {
+	auto effective_admission = housing_admission;
+	if (effective_admission == Housing::InventoryAdmission::MaintenanceRequired &&
+		RuleB(Housing, EnablePlayerHousing)) {
+		// Owner-approved destructive cleanup: abandon active personal estates
+		// (including their contents) before deleting the character. The helper
+		// rolls back if anything else still blocks deletion.
+		if (Housing::CharacterAbandon::PersonalEstates(*this, e.id, true) ==
+			Housing::CharacterAbandon::Result::Abandoned) {
+			LogInfo("Character [{}] personal housing abandoned before deletion", e.id);
+			effective_admission = Housing::CheckHousingCharacterMaintenance(
+				*this, e.id, RuleB(Housing, EnablePlayerHousing)
+			);
+		}
+	}
+	if (effective_admission != Housing::InventoryAdmission::Allowed) {
 		LogError(
 			"Character [{}] deletion withheld: live housing state must be cleared first (admission [{}])",
 			e.id,
-			static_cast<int>(housing_admission)
+			static_cast<int>(effective_admission)
 		);
 		return false;
 	}
