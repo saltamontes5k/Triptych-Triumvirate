@@ -76,14 +76,34 @@ function M.stage_key_static(stage)
     return stage
 end
 
+-- Mirrors plugin::GetProgressFlag (NMS_progression_utils.pl): a seasonal character
+-- (Custom:EnableSeasonalCharacters set and the character's SeasonalCharacter
+-- bucket equal to it) keeps progress under a per-season account key, or in its
+-- character bucket when that is longer. Fork fix: this used to read only the
+-- non-seasonal key, so Lua gates disagreed with Perl for seasonal characters.
+local function raw_progress(client, stage)
+    local season = tonumber(eq.get_rule("Custom:EnableSeasonalCharacters")) or 0
+    if season > 0 and tonumber(client:GetBucket("SeasonalCharacter")) == season then
+        local account_flag = eq.get_data(tostring(client:AccountID()) .. "-season-" .. season .. "-progress-flag-" .. tostring(stage)) or ""
+        local character_flag = client:GetBucket("progress-flag-" .. tostring(stage)) or ""
+        if #character_flag > #account_flag then
+            return character_flag
+        end
+        return account_flag
+    end
+    return eq.get_data(tostring(client:AccountID()) .. "-progress-flag-" .. tostring(stage))
+end
+
+-- Objective names are lowercased on read, as plugin::is_stage_complete and
+-- plugin::GetSubflag do (FORK_FIXES.md F13). SetSubflag writes them in lower
+-- case, but an imported or older save can hold "Saryrn=1".
 function M.get_stage_progress(client, stage)
-    local key = tostring(client:AccountID()) .. "-progress-flag-" .. tostring(stage)
-    local raw = eq.get_data(key)
+    local raw = raw_progress(client, stage)
     local out = {}
     if raw and raw ~= "" then
         for pair in raw:gmatch("[^;]+") do
             local k, v = pair:match("^([^=]+)=(.*)$")
-            if k then out[k] = v end
+            if k then out[k:lower()] = v end
         end
     end
     return out
@@ -97,7 +117,7 @@ function M.stage_complete(client, stage)
     end
     local prog = M.get_stage_progress(client, stage)
     for _, r in ipairs(reqs) do
-        if prog[r] ~= "1" then
+        if prog[r:lower()] ~= "1" then
             return false
         end
     end
@@ -116,6 +136,16 @@ function M.gate_stage(client, stage, deny_message)
     if deny_message then
         eq.get_entity_list():MessageClose(client, true, 100, MT.SayEcho, deny_message)
     end
+    return false
+end
+
+-- For travel NPCs (fork fix): like gate_stage, but a denial gets the same
+-- message plugin::is_eligible_for_zone($client, $zone, 1) gives in Perl.
+function M.gate_travel(client, stage)
+    if M.gate_stage(client, stage) then
+        return true
+    end
+    client:Message(263, "You are not yet ready to experience that memory.")
     return false
 end
 

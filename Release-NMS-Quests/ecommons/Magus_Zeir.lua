@@ -1,4 +1,5 @@
 -- ecommons\Magus_Zeir.lua NPCID 22114
+local prog = require("nms_progression"); -- fork fix: GoD gate on Nedaria/Natimbi, as the shadowed .pl had (FORK_FIXES.md)
 
 function event_say(e)
 	if(e.other:KeyRingCheck(41000) or e.other:HasItem(41000)) then
@@ -9,6 +10,7 @@ function event_say(e)
 		elseif(e.message:findi("everfrost")) then
 			e.self:CastSpell(4180,e.other:GetID(),0,1); -- Spell: Teleport: Everfrost
 		elseif(e.message:findi("nedaria")) then
+			if not prog.gate_travel(e.other, "GoD") then return end
 			e.self:CastSpell(4580,e.other:GetID(),0,1); -- Spell: Teleport: Nedaria
 		elseif(e.message:findi("north ro")) then
 		  e.self:CastSpell(4177,e.other:GetID(),0,1); -- Spell: Teleport: North Ro
@@ -21,6 +23,7 @@ function event_say(e)
 		if(e.message:findi("hail")) then
 			e.self:Say("You will have to excuse me, I am quite busy studying this Farstone and the possibility of using the magic stored inside of it.  Perhaps you should talk to those at the Wayfarer camps to see if they have any use for you.  I have enough time to send you to [" .. eq.say_link("Nedaria's Landing") .. "], if you'd like.");
 		elseif(e.message:findi("nedaria")) then
+			if not prog.gate_travel(e.other, "GoD") then return end
 			e.self:CastSpell(4580,e.other:GetID(),0,1); -- Spell: Teleport: Nedaria
 		end
 	end
