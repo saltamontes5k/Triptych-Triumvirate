@@ -48,7 +48,7 @@ sub EVENT_ITEM {
   }
   elsif (plugin::check_handin(\%itemcount, 2030507 => 1)) {
     quest::say("Thank you, $name. Please accept this Helm as a token of our gratitude for your service to the Shrine.");
-    quest::summonfixeditem(202610); # Item: Custom Frostreaver's Velium Crown
+    quest::summonfixeditem(2002610); # Item: Custom Frostreaver's Velium Crown (Legendary; was 202610, which no item has)
   }
   elsif (plugin::check_handin(\%itemcount, 1031140 => 1)) {
     quest::say("Thank you, $name. Please accept this Helm as a token of our gratitude for your service to the Shrine.");

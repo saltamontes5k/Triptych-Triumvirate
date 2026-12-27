@@ -5,6 +5,6 @@ function event_signal(e)
 	-- signal from Broodmother to repop as quest version and run!
 	elseif (e.signal == 2) then
 		eq.depop_with_timer();
-		eq.spawn2(118333,0,0,e.self:GetX(),e.self:GetY(),e.self:GetZ(),e.self:GetHeading());
+		eq.spawn2(118207,0,0,e.self:GetX(),e.self:GetY(),e.self:GetZ(),e.self:GetHeading()); -- #Fergul_Frostsky (118333 is no NPC here)
 	end
 end
