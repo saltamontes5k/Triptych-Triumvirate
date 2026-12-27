@@ -33,7 +33,7 @@ end
 function event_trade(e)
 	local fac = e.other:GetFaction(e.self);
 	local item_lib =require("items");
-	if(item_lib.check_turn_in(e.trade, {gold = 20}) and (fac < 5)) then
+	if((fac < 5) and item_lib.check_turn_in(e.trade, {gold = 20})) then
 		e.self:Say("This should help you remain safe.");
 		e.other:SelfCast(11);
 	elseif(item_lib.check_turn_in(e.trade, {item1 = 13395})) then -- Beetle Eye Chest (closed)

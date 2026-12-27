@@ -20,7 +20,7 @@ sub EVENT_SAY {
 }
 
 sub EVENT_ITEM { 
-   if(plugin::check_handin(\%itemcount,12312 => 1) && $faction <=4 ){
+   if($faction <=4 && plugin::check_handin(\%itemcount,12312 => 1)){
       quest::say("Thank you my friend.  It is good to see him free at last.  I shall miss him.  Here now is the mold of gauntlets as promised. Go and speak with Thomas for information about [Lord Searfire].");
       quest::summonitem("12302");
       quest::faction("281","1"); #Knights of Truth

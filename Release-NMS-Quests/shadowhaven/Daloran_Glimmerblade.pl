@@ -25,7 +25,7 @@ sub EVENT_SAY {
 }
 
 sub EVENT_ITEM {
-  if (plugin::check_handin(\%itemcount, 4762 => 1) && defined($qglobals{swordhilt}) && ($qglobals{swordhilt} == 2)) { #Gemmed Sword Hilt
+  if (defined($qglobals{swordhilt}) && ($qglobals{swordhilt} == 2) && plugin::check_handin(\%itemcount, 4762 => 1)) { #Gemmed Sword Hilt
     quest::say("Fantastic work, $name. It would seem that this hilt is fit to be attached to a blade and distributed amongst my guards. I have many other hilts that I need delivered to Yaeorat should you choose to courier another in the future. Until then good luck to you.");
     quest::exp(1000);
     quest::faction(1510,10); #house of fordel

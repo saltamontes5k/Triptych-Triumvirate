@@ -34,7 +34,7 @@ sub EVENT_ITEM {
 		quest::ding();
 		quest::setglobal("krofer_assignment", 1, 0, "F");
 	}
-	if((plugin::check_handin(\%itemcount, 22851 => 2, 22852 =>1, 1703 =>1))&& (defined $qglobals{krofer_assignment})) { # 2x panther meat, raptor meat, Tar Goo Strand
+	if((defined $qglobals{krofer_assignment}) && (plugin::check_handin(\%itemcount, 22851 => 2, 22852 =>1, 1703 =>1))) { # 2x panther meat, raptor meat, Tar Goo Strand
 		quest::say("Well, I suppose you may be worth something more than fodder after all. Here is your payment. Speak to me again when you are ready for your next assignment. For now, get some rest, you will need it.");
 		quest::ding();
 		quest::faction(448,10); # Faction: Kromzek
@@ -46,7 +46,7 @@ sub EVENT_ITEM {
 		quest::delglobal("krofer_assignment");
 		quest::setglobal("tunarean_regiment", 1, 0, "F");
 	}
-	if((plugin::check_handin(\%itemcount, 1704 =>1))&& (defined $qglobals{tunarean_regiment})) { # Sifaye messenger's report
+	if((defined $qglobals{tunarean_regiment}) && (plugin::check_handin(\%itemcount, 1704 =>1))) { # Sifaye messenger's report
 		quest::say("Excellent, $name. With this we can plan an attack that might actually accomplish something. Here is your payment. You have also earned this cloak, it should help protect you from the clawing undergrowth of this savage land. Your next mission will be more complex and dangerous, however we may be able to spare a laborer or two to assist you. Rest now, and tell me when you are prepared.");
 		quest::ding();
 		quest::faction(448,10); # Faction: Kromzek

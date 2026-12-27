@@ -46,7 +46,7 @@ sub EVENT_ITEM {
       quest::faction(274,100); # Kazon Stormhammer
       quest::faction(293,75); # Miners Guild 249
 	  quest::exp(100);
-   } elsif (plugin::check_handin(\%itemcount,12106=>4) && ($faction < 5)) {  # Fairy Dust -- NOT Fairy Princess Dust
+   } elsif (($faction < 5) && plugin::check_handin(\%itemcount,12106=>4)) {  # Fairy Dust -- NOT Fairy Princess Dust
       quest::say("May the mighty power of Brell saturate this soil with his divinity.  Here you are, my noble friend.  You may have a pouch of the soil of Underfoot.");
       quest::summonitem(12282);  # Soil of Underfoot
       quest::faction(227,2); # Clerics of Underfoot

@@ -60,7 +60,7 @@ sub EVENT_ITEM {
       quest::summonitem(1727); # Item: Bracer of Hammerfal
     }
   }
-  if (plugin::check_handin(\%itemcount, 29065 => 1) && ($friendofthekin == 1)) {
+  if (($friendofthekin == 1) && plugin::check_handin(\%itemcount, 29065 => 1)) {
     quest::say("You have shown us yet again your loyalty to our people. Please accept this token of our gratitude.");
     quest::summonitem(29050); # Item: Dragon Tooth Choker
     quest::exp(32500);

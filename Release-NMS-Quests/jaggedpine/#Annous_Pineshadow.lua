@@ -43,7 +43,7 @@ function event_trade(e)
             e.other:Faction(302,5); -- Protectors of Pine
             e.other:Faction(262,1); -- Guards of Qeynos
 			eq.set_global("galeweaver","1",0,"F"); -- Globals
-		elseif(item_lib.check_turn_in(e.trade, {item1 = 8964,item2 = 8963,item3 = 8962}) and tonumber(qglobals.galeweaver) == 1) then -- The Rainkeepers Writ, Dormant Crystal Sphere & Ancient White Scroll
+		elseif(tonumber(qglobals.galeweaver) == 1 and item_lib.check_turn_in(e.trade, {item1 = 8964,item2 = 8963,item3 = 8962})) then -- The Rainkeepers Writ, Dormant Crystal Sphere & Ancient White Scroll
 			e.self:Say("You have done well, my child. The ancient scroll has impressed upon it a small mirror of your faith. As it was with you through your travels, the runes have changed to reflect your own heart and what lies within it. I have woven for you the Orb of the Gale -- your Orb of the Gale, but do not think that your journey ends here. It is still hollow -- the winds are dormant and the clouds lie in wait. Their lifeblood is missing, and you must seek it. To do this, you must venture to the realm where the Gale thrives -- the Plane of Sky. There are ethereal creatures known as Gale Weavers that dwell there. You must extinguish their temporary tangible form and from that, take the essence of the Gale that they have woven. Do not feel remorse for destroying these planar creatures, for you do not truly destroy them. Once you have obtained the Essence of the Gale, place it into the orb and seal it, creating the Orb of the Gale that must be returned to me.");
 			e.other:Faction(1597,10); -- Residents of Jaggedpine
             e.other:Faction(272,5); -- Jaggedpine Treefolk
@@ -51,7 +51,7 @@ function event_trade(e)
             e.other:Faction(262,1); -- Guards of Qeynos
 			eq.set_global("galeweaver","2",0,"F"); -- Globals
 			e.other:QuestReward(e.self,0,0,0,0,17135,10000); -- Dormant Gale Stone
-		elseif(item_lib.check_turn_in(e.trade, {item1 = 8966}) and tonumber(qglobals.galeweaver) == 2) then -- Orb of the Gale
+		elseif(tonumber(qglobals.galeweaver) == 2 and item_lib.check_turn_in(e.trade, {item1 = 8966})) then -- Orb of the Gale
 			e.self:Say("You astound me, my child. Well done indeed, and I am very pleased to know that you have been successful in these endeavors. It is an honor to bestow upon you this, our sacred symbol, and welcome you into the order of The Gale Weavers. Bear it proudly, but do not flaunt pride. Keep your sacred duties to The Rainkeeper first and foremost in your thoughts and actions -- the Gale Weaver shall guide you when you need guidance most, and it shall protect you when your time for failure has not yet come. The idol shall remain with me, where I shall bury it at the Shrine of Karana in honor of your coming into our ranks. When the time comes for you to pass beyond, it shall be unearthed by another who has taken my place as high priest of our order, for I will likely have passed into the Eye of Karana's Storm before your final day.");
                 e.other:Faction(1597,10); -- Residents of Jaggedpine
                 e.other:Faction(272,5); -- Jaggedpine Treefolk
