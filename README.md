@@ -553,7 +553,7 @@ On the Bazaar's upper terrace, the **Spoiled Creature** ("Keeper of the Lost Age
   riker — dinput8 MQ2 crash fixes
   Rockin-Vik — dinput8 crash patch + NMS_WaypointsWnd.xml fix
   thezerodivide - 1440 spell expansion
-  Russianranger - various server fixes; December 2026 server fixes ported from the fork (Release-NMS-Server/docs/fork-server-fixes-2026-12.md)
+  Russianranger - various server and quest fixes; December 2026 server and quest fixes ported from the fork (Release-NMS-Server/docs/fork-server-fixes-2026-12.md, Release-NMS-Server/docs/fork-quest-fixes-2026-12.md)
   GreyMouser69 - various server fixes
   nightstalker6669 - expanded housing, shroud, fellowship, TSS non raid zone achievement code and complete quests
   
