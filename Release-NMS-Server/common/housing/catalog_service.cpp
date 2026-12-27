@@ -18,7 +18,7 @@ void Require(bool ok){if(!ok)throw std::invalid_argument("Invalid housing catalo
 bool Key(const std::string& s){if(s.empty()||s.size()>96)return false;for(unsigned char c:s)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='-'||c=='_'||c=='.'||c==':'))return false;return true;}
 std::string Quote(Database& d,const std::string& s){return "'"+d.Escape(s)+"'";}
 MySQLRequestResult Query(Database& d,const std::string& s){auto r=d.QueryDatabase(s,false);if(!r.Success())throw Failure{Error::DatabaseFailure};return r;}
-struct Tx { Database& db;bool active=true;explicit Tx(Database& d):db(d){Query(db,"START TRANSACTION");}~Tx(){if(active)try{db.QueryDatabase(std::string("ROLLBACK"),false);}catch(...){}}void Commit(){try{Query(db,"COMMIT");active=false;}catch(...){throw Failure{Error::CommitUncertain};}} };
+struct Tx { Database& db;bool active=true;explicit Tx(Database& d,bool snapshot=false):db(d){Query(db,snapshot?"START TRANSACTION WITH CONSISTENT SNAPSHOT":"START TRANSACTION");}~Tx(){if(active)try{db.QueryDatabase(std::string("ROLLBACK"),false);}catch(...){}}void Commit(){try{Query(db,"COMMIT");active=false;}catch(...){throw Failure{Error::CommitUncertain};}} };
 std::string Hex(const std::vector<uint8_t>& bytes){std::string s;const char* h="0123456789abcdef";s.reserve(bytes.size()*2);for(uint8_t b:bytes){s+=h[b>>4];s+=h[b&15];}return s;}
 std::vector<uint8_t> Unhex(const std::string& s,size_t maximum=NeighborhoodWire::MaximumPayload){Require(!(s.size()%2)&&s.size()<=2*maximum);auto digit=[](char c)->uint8_t{if(c>='0'&&c<='9')return c-'0';if(c>='a'&&c<='f')return c-'a'+10;if(c>='A'&&c<='F')return c-'A'+10;throw std::invalid_argument("Bad hex");};std::vector<uint8_t>b;for(size_t i=0;i<s.size();i+=2)b.push_back(uint8_t((digit(s[i])<<4)|digit(s[i+1])));return b;}
 struct Reader {
@@ -57,18 +57,18 @@ void Graph(const Bundle& b){
  // Definition cycles are independently forbidden even if no instantiated node uses them.
  std::map<uint32_t,uint32_t> depths;std::set<uint32_t> visiting;std::function<uint32_t(uint32_t)> depth=[&](uint32_t id){if(depths.count(id))return depths.at(id);Require(visiting.insert(id).second);uint32_t result=1;for(uint32_t child:definitions.at(id)->children)result=std::max(result,1+depth(child));Require(result<=11);visiting.erase(id);return depths.emplace(id,result).first->second;};for(const auto& d:b.definitions)depth(d.id);
 }
-void Domain(Database& db,const Bundle& b){
+void Domain(Database& db,const Bundle& b,bool lock=true){
  auto defs=DefinitionMap(b);std::set<uint32_t> neighborhoods;
  for(const auto& n:b.nodes)neighborhoods.insert(n.neighborhood_id);
  for(uint32_t id:neighborhoods){
-  auto q=Query(db,"SELECT zone_id,zone_version,instance_id FROM housing_neighborhoods WHERE id="+std::to_string(id)+" FOR UPDATE");if(q.RowCount()!=1)throw Failure{Error::InvalidRoute};auto row=q.begin();const auto zone=std::stoul(row[0]),version=std::stoul(row[1]),instance=std::stoul(row[2]);
-  auto route=Query(db,"SELECT zone,version,never_expires FROM instance_list WHERE id="+std::to_string(instance)+" FOR UPDATE");if(!instance||instance>32000||route.RowCount()!=1||std::stoul(route.begin()[0])!=zone||std::stoul(route.begin()[1])!=version||std::stoul(route.begin()[2])!=1)throw Failure{Error::InvalidRoute};
+  auto q=Query(db,"SELECT zone_id,zone_version,instance_id FROM housing_neighborhoods WHERE id="+std::to_string(id)+(lock?" FOR UPDATE":""));if(q.RowCount()!=1)throw Failure{Error::InvalidRoute};auto row=q.begin();const auto zone=std::stoul(row[0]),version=std::stoul(row[1]),instance=std::stoul(row[2]);
+  auto route=Query(db,"SELECT zone,version,never_expires FROM instance_list WHERE id="+std::to_string(instance)+(lock?" FOR UPDATE":""));if(!instance||instance>32000||route.RowCount()!=1||std::stoul(route.begin()[0])!=zone||std::stoul(route.begin()[1])!=version||std::stoul(route.begin()[2])!=1)throw Failure{Error::InvalidRoute};
   for(const auto& n:b.nodes)if(n.neighborhood_id==id&&n.parent_key.empty()&&defs.at(n.definition_id)->zone_id!=zone)throw Failure{Error::InvalidRoute};
-  auto other=Query(db,"SELECT native_id FROM housing_native_estates WHERE neighborhood_id="+std::to_string(id)+" AND active=1 AND parent_native_id IS NULL AND catalog_key<>"+Quote(db,b.key)+" FOR UPDATE");if(other.RowCount())throw Failure{Error::Conflict};
+  auto other=Query(db,"SELECT native_id FROM housing_native_estates WHERE neighborhood_id="+std::to_string(id)+" AND active=1 AND parent_native_id IS NULL AND catalog_key<>"+Quote(db,b.key)+(lock?" FOR UPDATE":""));if(other.RowCount())throw Failure{Error::Conflict};
  }
  for(const auto& n:b.nodes)if(n.plot_id){
-  auto p=Query(db,"SELECT neighborhood_id FROM housing_plot_definitions WHERE id="+std::to_string(n.plot_id)+" FOR UPDATE");if(p.RowCount()!=1||std::stoul(p.begin()[0])!=n.neighborhood_id)throw Failure{Error::InvalidRoute};
-  if(n.ownership_estate_id){auto e=Query(db,"SELECT plot_id FROM housing_current_estates WHERE id="+std::to_string(n.ownership_estate_id)+" FOR UPDATE");if(e.RowCount()!=1||std::stoul(e.begin()[0])!=n.plot_id)throw Failure{Error::InvalidRoute};}
+  auto p=Query(db,"SELECT neighborhood_id FROM housing_plot_definitions WHERE id="+std::to_string(n.plot_id)+(lock?" FOR UPDATE":""));if(p.RowCount()!=1||std::stoul(p.begin()[0])!=n.neighborhood_id)throw Failure{Error::InvalidRoute};
+  if(n.ownership_estate_id){auto e=Query(db,"SELECT plot_id FROM housing_current_estates WHERE id="+std::to_string(n.ownership_estate_id)+(lock?" FOR UPDATE":""));if(e.RowCount()!=1||std::stoul(e.begin()[0])!=n.plot_id)throw Failure{Error::InvalidRoute};}
  }
 }
 void ExperimentalDatabase(Database& db){auto name=Query(db,"SELECT DATABASE()");if(name.RowCount()!=1||!name.begin()[0])throw Failure{Error::Unauthorized};const std::string n=name.begin()[0];if(!Housing::RuntimeActivation::AllowsReconstructedContent(db))throw Failure{Error::Unauthorized};}
@@ -84,18 +84,18 @@ uint64_t Number(const char* p){if(!p||!*p)throw Failure{Error::DatabaseFailure};
 // persisted catalog/neighborhood can be historical after the hosting house
 // moves. Validate their typed ledger first, then omit them from the generic
 // neighborhood view; never publish or silently forgive an orphan allocation.
-std::set<uint32_t> RoomCrateNodes(Database& db,const std::string& key){
+std::set<uint32_t> RoomCrateNodes(Database& db,const std::string& key,bool lock=true){
  std::set<uint32_t> out;if(!CrateBinding::Installed(db))return out;
  auto tables=Query(db,"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND engine='InnoDB' AND table_name IN ('housing_house_item_scopes','housing_house_interiors','housing_interior_placement_reservations')");if(tables.RowCount()!=1||Number(tables.begin()[0])!=3)throw Failure{Error::DatabaseFailure};
- auto rows=Query(db,"SELECT n.native_id FROM housing_native_estates n LEFT JOIN housing_crate_estates e ON e.native_estate_id=n.native_id LEFT JOIN housing_crate_locations l ON l.crate_id=e.crate_id AND l.location_kind=2 LEFT JOIN housing_house_item_scopes scope ON scope.custody_id=l.custody_id LEFT JOIN housing_house_interiors room ON room.native_estate_id=n.parent_native_id WHERE n.catalog_key="+Quote(db,key)+" AND n.active=1 AND (scope.house_id IS NOT NULL OR (room.house_id IS NOT NULL AND n.node_key LIKE 'crate:%')) ORDER BY n.native_id LIMIT 1001 FOR UPDATE");
+ auto rows=Query(db,"SELECT n.native_id FROM housing_native_estates n LEFT JOIN housing_crate_estates e ON e.native_estate_id=n.native_id LEFT JOIN housing_crate_locations l ON l.crate_id=e.crate_id AND l.location_kind=2 LEFT JOIN housing_house_item_scopes scope ON scope.custody_id=l.custody_id LEFT JOIN housing_house_interiors room ON room.native_estate_id=n.parent_native_id WHERE n.catalog_key="+Quote(db,key)+" AND n.active=1 AND (scope.house_id IS NOT NULL OR (room.house_id IS NOT NULL AND n.node_key LIKE 'crate:%')) ORDER BY n.native_id LIMIT 1001"+(lock?" FOR UPDATE":""));
  if(rows.RowCount()>1000)throw Failure{Error::Conflict};
  for(auto row=rows.begin();row.operator!=(rows.end());++row){const auto id=Number(row[0]);if(!id||id>=UINT32_MAX||!out.insert(uint32_t(id)).second)throw Failure{Error::Conflict};auto current=CrateBinding::ReadInteriorNativeUnderTransaction(db,uint32_t(id));if(!current||current.value.binding.catalog_key!=key)throw Failure{Error::Conflict};}
  return out;
 }
-void LiveHouseView(Database& db,Bundle& b){
+void LiveHouseView(Database& db,Bundle& b,bool lock=true){
  if(!HouseSchema(db))return;
  auto engines=Query(db,"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND engine='InnoDB' AND table_name IN ('inventory','housing_live_item_custody','housing_live_placed_items','housing_live_placement_reservations')");if(engines.RowCount()!=1||Number(engines.begin()[0])!=4)throw Failure{Error::DatabaseFailure};
- auto rows=Query(db,"SELECT i.native_estate_id,i.house_id,i.definition_id,i.zone_id,i.instance_id,i.zone_version,i.catalog_revision,h.house_id,h.item_template_id,h.pending_request_key,l.location_kind,l.character_id,l.slot_id,l.custody_id,c.custody_id,c.estate_id,c.owner_character_id,HEX(c.row_blob),placed.native_item_id,r.native_estate_id,r.estate_id,r.catalog_key,r.state,r.content_binding_version,HEX(r.source_row),instance.zone,instance.version,instance.never_expires,HEX(r.content_binding_digest) FROM housing_house_interiors i LEFT JOIN housing_house_instances h ON h.house_id=i.house_id LEFT JOIN housing_house_locations l ON l.house_id=i.house_id LEFT JOIN housing_live_item_custody c ON c.custody_id=l.custody_id LEFT JOIN housing_live_placed_items placed ON placed.custody_id=c.custody_id LEFT JOIN housing_live_placement_reservations r ON r.native_item_id=placed.native_item_id LEFT JOIN instance_list instance ON instance.id=i.instance_id WHERE i.catalog_key="+Quote(db,b.key)+" FOR UPDATE");
+ auto rows=Query(db,"SELECT i.native_estate_id,i.house_id,i.definition_id,i.zone_id,i.instance_id,i.zone_version,i.catalog_revision,h.house_id,h.item_template_id,h.pending_request_key,l.location_kind,l.character_id,l.slot_id,l.custody_id,c.custody_id,c.estate_id,c.owner_character_id,HEX(c.row_blob),placed.native_item_id,r.native_estate_id,r.estate_id,r.catalog_key,r.state,r.content_binding_version,HEX(r.source_row),instance.zone,instance.version,instance.never_expires,HEX(r.content_binding_digest) FROM housing_house_interiors i LEFT JOIN housing_house_instances h ON h.house_id=i.house_id LEFT JOIN housing_house_locations l ON l.house_id=i.house_id LEFT JOIN housing_live_item_custody c ON c.custody_id=l.custody_id LEFT JOIN housing_live_placed_items placed ON placed.custody_id=c.custody_id LEFT JOIN housing_live_placement_reservations r ON r.native_item_id=placed.native_item_id LEFT JOIN instance_list instance ON instance.id=i.instance_id WHERE i.catalog_key="+Quote(db,b.key)+(lock?" FOR UPDATE":""));
  if(rows.RowCount()>1000)throw Failure{Error::DatabaseFailure};
  auto definitions=DefinitionMap(b);std::set<uint32_t> managed,hidden;
  for(auto r=rows.begin();r.operator!=(rows.end());++r){
@@ -110,7 +110,7 @@ void LiveHouseView(Database& db,Bundle& b){
   const auto kind=Number(r[10]);
   if(kind==1){
    if(!Number(r[11])||!r[12]||r[13]||r[14]||r[18])throw Failure{Error::Conflict};
-   auto inventory=Query(db,"SELECT item_id FROM inventory WHERE character_id="+std::to_string(Number(r[11]))+" AND slot_id="+std::to_string(Number(r[12]))+" FOR UPDATE");
+   auto inventory=Query(db,"SELECT item_id FROM inventory WHERE character_id="+std::to_string(Number(r[11]))+" AND slot_id="+std::to_string(Number(r[12]))+(lock?" FOR UPDATE":""));
    if(inventory.RowCount()!=1||Number(inventory.begin()[0])!=Number(r[8]))throw Failure{Error::Conflict};
    hidden.insert(uint32_t(id));continue;
   }
@@ -122,7 +122,7 @@ void LiveHouseView(Database& db,Bundle& b){
   // content, including after that native plot gets a different owner. Validate
   // the entire typed carried token before hiding this archived member.
   if(CrateBinding::Installed(db)){
-  auto carried_rows=Query(db,"SELECT "+std::string(InventoryRowDB::Columns)+" FROM inventory WHERE (character_id,slot_id) IN (SELECT container.character_id,container.slot_id FROM housing_crate_members member JOIN housing_crate_locations container ON container.crate_id=member.crate_id AND container.location_kind=1 WHERE member.custody_id="+std::to_string(Number(r[13]))+") FOR UPDATE");
+  auto carried_rows=Query(db,"SELECT "+std::string(InventoryRowDB::Columns)+" FROM inventory WHERE (character_id,slot_id) IN (SELECT container.character_id,container.slot_id FROM housing_crate_members member JOIN housing_crate_locations container ON container.crate_id=member.crate_id AND container.location_kind=1 WHERE member.custody_id="+std::to_string(Number(r[13]))+")"+(lock?" FOR UPDATE":""));
   if(carried_rows.RowCount()>1)throw Failure{Error::Conflict};
   if(carried_rows.RowCount()){
    auto carried=CrateBinding::ReadCarriedUnderTransaction(db,InventoryRowDB::Decode(carried_rows.begin()));
@@ -136,7 +136,7 @@ void LiveHouseView(Database& db,Bundle& b){
   // A stored house keeps its permanent interior identity, but is not a
   // physically placed child of the plot. Its item remains in the scene's
   // storage list; omit only the interior from this placed-estate projection.
-  auto storage=Query(db,"SELECT stowed FROM housing_live_item_storage WHERE custody_id="+std::to_string(Number(r[13]))+" FOR UPDATE");
+  auto storage=Query(db,"SELECT stowed FROM housing_live_item_storage WHERE custody_id="+std::to_string(Number(r[13]))+(lock?" FOR UPDATE":""));
   if(storage.RowCount()>1||(storage.RowCount()&&Number(storage.begin()[0])>1))throw Failure{Error::Conflict};
   if(storage.RowCount()&&Number(storage.begin()[0])==1)hidden.insert(uint32_t(id));
  }
@@ -199,13 +199,13 @@ Result<Export> Service::Import(const Bundle& input,uint64_t expected){
 Result<Export> Service::Load(const std::string& key){
  std::lock_guard<std::mutex> lock(mutex_);if(!settings_.enabled||!database_)return Result<Export>::Failure(Error::Disabled);
  try{
-  if(!Key(key))throw std::invalid_argument("Invalid catalog key");auto& db=*database_;Tx tx(db);Engines(db);
-  auto stored=Query(db,"SELECT revision,origin,source,source_sha256,client_build,HEX(definitions_blob),HEX(regions_blob) FROM housing_catalogs WHERE catalog_key="+Quote(db,key)+" FOR UPDATE");if(stored.RowCount()!=1||!std::stoull(stored.begin()[0]))throw Failure{Error::NotFound};
+  if(!Key(key))throw std::invalid_argument("Invalid catalog key");auto& db=*database_;Tx tx(db,true);Engines(db);
+  auto stored=Query(db,"SELECT revision,origin,source,source_sha256,client_build,HEX(definitions_blob),HEX(regions_blob) FROM housing_catalogs WHERE catalog_key="+Quote(db,key));if(stored.RowCount()!=1||!std::stoull(stored.begin()[0]))throw Failure{Error::NotFound};
   auto row=stored.begin();Bundle b=DecodePayloads(Unhex(row[5]),Unhex(row[6],RegionWire::MaximumPayload));b.key=key;b.revision=std::stoull(row[0]);b.provenance={static_cast<Origin>(std::stoul(row[1])),row[2],row[3],static_cast<uint32_t>(std::stoul(row[4]))};
-  const auto room_crates=RoomCrateNodes(db,key);
-  auto nodes=Query(db,"SELECT n.native_id,n.node_key,p.node_key,n.neighborhood_id,COALESCE(n.plot_id,0),COALESCE(n.ownership_estate_id,0),n.definition_id,n.static_id,p.catalog_key,p.active FROM housing_native_estates n LEFT JOIN housing_native_estates p ON p.native_id=n.parent_native_id WHERE n.catalog_key="+Quote(db,key)+" AND n.active=1 ORDER BY n.native_id FOR UPDATE");
+  const auto room_crates=RoomCrateNodes(db,key,false);
+  auto nodes=Query(db,"SELECT n.native_id,n.node_key,p.node_key,n.neighborhood_id,COALESCE(n.plot_id,0),COALESCE(n.ownership_estate_id,0),n.definition_id,n.static_id,p.catalog_key,p.active FROM housing_native_estates n LEFT JOIN housing_native_estates p ON p.native_id=n.parent_native_id WHERE n.catalog_key="+Quote(db,key)+" AND n.active=1 ORDER BY n.native_id");
   for(auto n=nodes.begin();n.operator!=(nodes.end());++n){if(room_crates.count(uint32_t(Number(n[0]))))continue;if(n[2]&&(!n[8]||std::string(n[8])!=key||!n[9]||std::stoul(n[9])!=1))throw Failure{Error::InvalidRoute};b.nodes.push_back({n[1],n[2]?n[2]:"",{static_cast<uint32_t>(std::stoul(n[0]))},static_cast<uint32_t>(std::stoul(n[3])),static_cast<uint32_t>(std::stoul(n[4])),static_cast<uint32_t>(std::stoul(n[5])),static_cast<uint32_t>(std::stoul(n[6])),static_cast<uint32_t>(std::stoul(n[7]))});}
-  LiveHouseView(db,b);Validate(b);if(b.provenance.origin==Origin::Experimental)ExperimentalDatabase(db);Domain(db,b);auto out=Output(std::move(b));tx.Commit();Result<Export> r;r.value=std::move(out);return r;
+  LiveHouseView(db,b,false);Validate(b);if(b.provenance.origin==Origin::Experimental)ExperimentalDatabase(db);Domain(db,b,false);auto out=Output(std::move(b));tx.Commit();Result<Export> r;r.value=std::move(out);return r;
  }catch(const Failure& f){return Result<Export>::Failure(f.error);}catch(const std::invalid_argument&){return Result<Export>::Failure(Error::InvalidArgument);}catch(...){return Result<Export>::Failure(Error::DatabaseFailure);}
 }
 }
