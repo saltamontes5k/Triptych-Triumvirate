@@ -274,6 +274,9 @@ Reports: Judy's two yard pets at 108 Brimming Way (Black Chain Shiny Collapsible
 - SQL twin: `utils/sql/20261226_housing_merchant_pet_metadata.sql`; applied live (`housing_native_npc_item_sources` 469 -> 497). No migration gate bump (data-only, same as the earlier 20261225 twins; manifest max is 613 while live DB/gate are 612 — pending v613 still needs a gate bump separately).
 - Requires shared items regeneration after the DB insert (`shared_memory.exe items`) and a zone restart. All 28 `NpcRuntime::Review` -> Valid verified with the real headers (`.tmp-housing-research/profile_test.exe`: 28/28 review=1 valid=1).
 
-### Owed
-- Server rebuild/link + shared items regeneration + restart (live zones still run the 19:34 binary).
-- After restart: confirm the 5s tick no longer deletes pets (no `Native housing pet validation rejected` lines; yard pets remain after zoning in at the safe point), then place 107151 from a bag on a personal yard and confirm the pet renders.
+### Done — live verification (2026-12-26 20:33–20:52)
+- 20:33 stop -> full rebuild/link (green) -> `shared_memory.exe items` (new `pet_107151` etc. confirmed in shared/items) -> start 20:34 -> 35 zones by 20:36:12.
+- 20:48:10 Judy zoned in at the neighborhood safe point: the two yard-1 pets were spawned (OP_ZoneEntry 321/301 + 2 OP_RealEstateBindSpawn) and STAYED — no OP_DeleteSpawn and no validation-rejection lines for 4+ minutes, including while she moved between plots. (Before the fix the same sequence deleted them at 19:48:05 / 19:50:29 and 20:06:35.)
+- 20:48:24/42: 107151 Aviak Avocet (slot 29) and 107162 Timorous Tigeraptor (bag slot 4815) both reached preview and committed: results 0, native 10000052 / 10000053, placements estate 5 custody 40/41 (items confirmed in row_blob).
+- 20:51:41 re-entered the neighborhood: four pets were recreated (two yard-1 + the two new estate-5 pets) and persisted until both clients went linkdead at 20:52:25. A second client (Trogdor, 58) without the presentation cache now logs `Native housing pet validation rejected actor [58] ... stage [presentation]` every tick; that is the expected non-owner rejection (Authorized still returned via Judy; no DeleteSpawn). Consider filtering these later if the line gets noisy.
+- Owed: nothing for this fix. Optional follow-ups: 4 LOW-confidence pet sizes/models may need visual tuning; 107164 (mask 6) is interior-only and 107167 (mask 12) personal-only; pet_yard_only remains unenforced for mounts; pending v613 gate bump.
