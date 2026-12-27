@@ -28,17 +28,14 @@ local function scale_hp_to_group(e)
 		return;
 	end
 	e.self:SetEntityVariable("fabled_hp_scaled", "1");
-	e.self:SetEntityVariable("original_max_hp", e.self:GetMaxHP());
-	e.self:SetEntityVariable("original_min_hit", e.self:GetNPCStat("min_hit"));
-	e.self:SetEntityVariable("original_max_hit", e.self:GetNPCStat("max_hit"));
+	e.self:SetEntityVariable("original_max_hp", tostring(e.self:GetMaxHP()));
+	e.self:SetEntityVariable("original_min_hit", tostring(e.self:GetNPCStat("min_hit")));
+	e.self:SetEntityVariable("original_max_hit", tostring(e.self:GetNPCStat("max_hit")));
 
 	local members = 6;
-	local target = e.self:GetTarget();
-	if (target) then
-		local dz = target:GetExpedition();
-		if (dz and dz.valid) then
-			members = dz:GetMemberCount();
-		end
+	local dz = eq.get_expedition(); --this boss's expedition (none outside an instance)
+	if (dz and dz.valid) then
+		members = dz:GetMemberCount();
 	end
 	if (members < 1) then members = 1; end
 	if (members > 6) then members = 6; end
@@ -51,15 +48,15 @@ end
 --Soft enrage: +10% damage per minute after 15 minutes of combat (no
 --hard enrage). Ramps are cumulative from the base hit range.
 local function soft_enrage_tick(e)
-	local minutes = tonumber(e.self:GetEntityVariable("enrage_minutes") or "0") + 1;
+	local minutes = (tonumber(e.self:GetEntityVariable("enrage_minutes")) or 0) + 1;
 	e.self:SetEntityVariable("enrage_minutes", tostring(minutes));
 	if (minutes <= 15) then
 		return;
 	end
 
 	local ramps = minutes - 15;
-	local omin = tonumber(e.self:GetEntityVariable("original_min_hit") or "250");
-	local omax = tonumber(e.self:GetEntityVariable("original_max_hit") or "1000");
+	local omin = tonumber(e.self:GetEntityVariable("original_min_hit")) or 250;
+	local omax = tonumber(e.self:GetEntityVariable("original_max_hit")) or 1000;
 	local mult = 1.1 ^ ramps;
 	e.self:ModifyNPCStat("min_hit", tostring(math.ceil(omin * mult)));
 	e.self:ModifyNPCStat("max_hit", tostring(math.ceil(omax * mult)));
