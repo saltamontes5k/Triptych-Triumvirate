@@ -32,6 +32,8 @@ local arcanist_false			= 154152;
 local arcanist_final			= 154153;
 local a_sacrifice				= 154150;
 local spell_jammer				= 154147;
+local reanimated_prisoner		= 154157;
+local reanimated_acolyte		= 154458;
 local defiled_minion			= 154054;
 local spiritist_andro_shimi		= 154053;
 local spiritist_kama_resan		= 154052;
@@ -409,8 +411,8 @@ end
 
 -- Spell Jammer
 function evt_spell_jammer_spawn(e)
-	if not unique_check(e) then
-		eq.depop();
+	if unique_check(e) then
+		eq.depop();	-- a jammer already stands here: remove the duplicate
 	end
 end
 
@@ -421,7 +423,7 @@ end
 
 function evt_defiled_minion_combat(e)
 	if e.joined then
-		eq.set_timer("combat check", 15 * 1000);
+		eq.set_timer("combat_check", 15 * 1000); -- the handler tests "combat_check"
 		eq.set_timer("leash", 1);
 	end
 end
@@ -597,7 +599,7 @@ end
 function evt_resan_say(e)
 	if kr_event_started and kr_event_failed then
 		e.self:Emote("stares back at you with cold and empty eyes.")
-	elseif started then
+	elseif kr_event_started then
 		kr_EventDialogue(e);
 	elseif kr_GuardCheck(e) and e.message:findi("hail") then
 		e.self:Say("I have an urgent matter I need your assistance with, however I cannot speak with the sanctum guardians this close.");
@@ -661,6 +663,11 @@ function evt_wdtrpmn_signal(e)
 	elseif e.signal == 11 then
 		death_seal = true;
 		WardCheck();
+	elseif e.signal == 5 then
+		-- A spiritist died (evt_shimi/evt_resan_death_complete): the event has failed.
+		-- ProjectEQ's WDTrpMn.lua used to answer this by depopping; it is retired
+		-- (.disabled/acrylia_legacy), so run this encounter's own failure clean-up.
+		eq.set_timer("fail", 1);
 	end
 end
 
@@ -674,7 +681,7 @@ function evt_wdtrpmn_timer(e)
 		eq.signal(spiritist_andro_shimi, 10);	-- Signal event failure to Spiritist_Andro_Shimi
 		eq.depop(warder_of_life_npc);			-- Depop Warder of Life
 		eq.signal(warder_of_death_npc, 10);		-- Depop Warder of death		
-		eq.depop_all(154157); --depops Reanimated Guardians if up
+		ClearTrialSurvivors();	-- jammers, both reanimated add types and sacrifices
 		eq.depop_with_timer();
 	elseif e.timer == "setup" then
 		EventSetup();
@@ -716,7 +723,7 @@ end
 
 function SpawnAdds(total,cell)
 	for n = 1,total do
-		eq.spawn2(eq.ChooseRandom(154157,154458),0,0,cells_xloc[cell] + math.random(-15,15),cells_yloc[cell] + math.random(-15,15),-7,256);	-- Randomize spawn in cell
+		eq.spawn2(eq.ChooseRandom(reanimated_prisoner,reanimated_acolyte),0,0,cells_xloc[cell] + math.random(-15,15),cells_yloc[cell] + math.random(-15,15),-7,256);	-- Randomize spawn in cell
 	end
 end
 
@@ -726,7 +733,8 @@ function ChantSumCheck(e,A,B)
 			wol_activated = true;
 			activate(e.self);
 			eq.signal(WDTrpMn,2);	-- signals to  stop spawning of spell jammers
-			eq.depop_all(154157);	-- NPC: a_reanimated_prisoner 
+			eq.depop_all(reanimated_prisoner);	-- NPC: a_reanimated_prisoner
+			eq.depop_all(reanimated_acolyte);	-- NPC: a_reanimated_acolyte (the other add type)
 			eq.stop_timer("adds");
 		end
 	end
@@ -756,18 +764,27 @@ function khati_sha_activate(mob)
 	mob:SetSpecialAbility(24, 0);
 end
 
+-- True when another spell jammer already stands within 5 units of this one.
+-- The new jammer is in the entity list before its spawn event runs, so it is
+-- skipped (FORK_FIXES.md F99); counting itself let duplicates stack.
 function unique_check(e)
-	local npc_list = eq.get_entity_list():GetNPCList();
-
-	if npc_list ~= nil then
-		for npc in npc_list.entries do
-			if npc:CalculateDistance(e.self:GetX(),e.self:GetY(),e.self:GetZ()) <= 5 and npc:GetNPCTypeID() == spell_jammer then
-				return true;  --jammer in this location is still up, so will not spawn versus stacking up npcs
-			end
+	local self_id = e.self:GetID();
+	for npc in eq.get_entity_list():GetNPCList().entries do
+		if npc:GetID() ~= self_id and npc:GetNPCTypeID() == spell_jammer and npc:CalculateDistance(e.self:GetX(),e.self:GetY(),e.self:GetZ()) <= 5 then
+			return true;
 		end
-	else
-		return false;  --returns false - no jammer already up so OK to spawn another
 	end
+	return false;
+end
+
+-- NPCs the trial spawns while it runs. Cleared when it fails and before the
+-- next setup, so a retry does not start with the last attempt's jammers,
+-- adds or sacrifices still up (FORK_FIXES.md F99).
+function ClearTrialSurvivors()
+	eq.depop_all(spell_jammer);
+	eq.depop_all(reanimated_prisoner);
+	eq.depop_all(reanimated_acolyte);
+	eq.depop_all(a_sacrifice);
 end
 
 function SpawnMinions()
@@ -887,6 +904,8 @@ end
 
 function EventSetup()
 	eq.stop_all_timers();
+	ClearTrialSurvivors();
+	eq.depop_all(a_grimling_guard);	-- survivors of the last setup; eight are spawned below
 	eq.unique_spawn(spiritist_andro_shimi,0,0,344, -323.49, -7.94,512);	-- NPC: Spiritist_Andro_Shimi
 	eq.unique_spawn(spiritist_kama_resan,0,0,344, -232.48, -7.94,512);	-- NPC: Spiritist_Kama_Resan 
 	for n = 1,8 do
