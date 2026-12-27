@@ -24,12 +24,21 @@ my @rank_proving = (
     ['blightfire wanderers', 16],
 );
 
+my $line = {
+  heritage => 4, first => 20052, aa => 594, xiv => 600268,
+  14 => "You have improved Breath of Mysaphar 14 at a cost of 0 ability points. You receive the ability Breath of Mysaphar (level 14).",
+  15 => "You have improved Breath of Mysaphar 15 at a cost of 0 ability points. You receive the ability Breath of Mysaphar (level 15). You are a seeker no longer, but found. Go, child of the moonfire.",
+};
+
 sub EVENT_SAY {
   my $aa = $client->GetAA(20052);
   my $next = $aa + 1;
   if ($text=~/hail/i) {
     if ($client->GetDrakkinHeritage() != 4) {
       quest::say("The moonfire does not recognize you, little one. You are not of my blood.");
+    }
+    elsif (($next == 14 || $next == 15) && quest::istaskcompleted($line->{xiv} + $next - 14)) {
+      quest::say("Your trial is complete. Ask to [receive] the breath.");
     }
     elsif ($aa >= 13) {
       if (quest::istaskactive(600268) || quest::istaskactive(600269)
@@ -59,7 +68,7 @@ sub EVENT_SAY {
       quest::say("Vasha, my child of the moonfire. You have sought little yet, but every hunt begins somewhere. Do you wish to [prove] your calling?");
     }
   }
-  if ($text=~/prove/i) {
+  if ($text=~/prove/i && $client->GetDrakkinHeritage() == 4) {
     my $aa = $client->GetAA(20052);
     my $next = $aa + 1;
     if ($next <= 13 && $client->GetLevel() >= 5 * $next && !quest::istaskactive(600499 + $next) && !quest::istaskcompleted(600499 + $next)) {
@@ -67,47 +76,24 @@ sub EVENT_SAY {
       quest::assigntask(600499 + $next);
     }
   }
-  if ($text=~/receive/i) {
-    my $aa = $client->GetAA(20052);
-    my $next = $aa + 1;
-    if ($next <= 13 && quest::istaskcompleted(600499 + $next) && $aa == $next - 1) {
-      $client->GrantAlternateAdvancementAbility(594, $next, 1);
-      quest::ding();
-      quest::say("You have improved Breath of Mysaphar to rank $next at a cost of 0 ability points. The moonfire brightens in your blood, my child. You have improved Breath of Mysaphar to rank $next. Seek on.");
+  if ($text=~/receive/i && plugin::drakkin_eligible($client, $line, $next)) {
+    my $task = $next <= 13 ? 600499 + $next : $line->{xiv} + $next - 14;
+    if (quest::istaskcompleted($task)) {
+      plugin::drakkin_grant_rank($client, $line, $next, "You have improved Breath of Mysaphar to rank $next at a cost of 0 ability points.");
     }
   }
-  if ($text=~/strengthen/i) {
-    my $aa = $client->GetAA(20052);
-    if ($aa >= 13) {
-      quest::say("One called Velosk hoards dead bones in the Vergalid Mines, pretending at creation. Unmake his pretense. Bring me his skull, and your breath will blind the sun.");
-      quest::assigntask(600268); # Breath of Mysaphar XIV
-    }
+  if ($text=~/strengthen/i && plugin::drakkin_eligible($client, $line, 14)
+      && !quest::istaskactive(600268) && !quest::istaskcompleted(600268)) {
+    quest::say("One called Velosk hoards dead bones in the Vergalid Mines, pretending at creation. Unmake his pretense. Bring me his skull, and your breath will blind the sun.");
+    quest::assigntask(600268);
   }
-  if ($text=~/complete/i or $text=~/head/i) {
-    my $aa = $client->GetAA(20052);
-    if ($aa >= 14) {
-      quest::say("Kellet, Royal Guard Captain of Valdeholm, has earned my displeasure. Bring me his head and no white in the world will stand against yours.");
-      quest::assigntask(600269); # Breath of Mysaphar XV
-    }
+  if ($text=~/complete|head/i && plugin::drakkin_eligible($client, $line, 15)
+      && !quest::istaskactive(600269) && !quest::istaskcompleted(600269)) {
+    quest::say("Kellet, Royal Guard Captain of Valdeholm, has earned my displeasure. Bring me his head and no white in the world will stand against yours.");
+    quest::assigntask(600269);
   }
 }
 
 sub EVENT_ITEM {
-  if (plugin::check_handin(\%itemcount, 64103 => 1)) { # Skull of Velosk
-    quest::say("You have improved Breath of Mysaphar 14 at a cost of 0 ability points. You receive the ability Breath of Mysaphar (level 14).");
-    if ($client->GetAA(20052) < 14) {
-      $client->GrantAlternateAdvancementAbility(594, 14, 1);
-      quest::ding();
-    }
-    return;
-  }
-  if (plugin::check_handin(\%itemcount, 64104 => 1)) { # Head of Kellet
-    quest::say("You have improved Breath of Mysaphar 15 at a cost of 0 ability points. You receive the ability Breath of Mysaphar (level 15). You are a seeker no longer, but found. Go, child of the moonfire.");
-    if ($client->GetAA(20052) < 15) {
-      $client->GrantAlternateAdvancementAbility(594, 15, 1);
-      quest::ding();
-    }
-    return;
-  }
-  plugin::return_items(\%itemcount);
+  plugin::drakkin_trade($client, $line, \%itemcount, $item1_inst, $item2_inst, $item3_inst, $item4_inst);
 }

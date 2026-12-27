@@ -24,12 +24,21 @@ my @rank_proving = (
     ['blightfire wanderers', 16],
 );
 
+my $line = {
+  heritage => 3, first => 20039, aa => 593, xiv => 600266,
+  14 => "You have improved Breath of Venesh 14 at a cost of 0 ability points. You receive the ability Breath of Venesh (level 14).",
+  15 => "You have improved Breath of Venesh 15 at a cost of 0 ability points. You receive the ability Breath of Venesh (level 15). All things fall to the green in the end, my child. Go.",
+};
+
 sub EVENT_SAY {
   my $aa = $client->GetAA(20039);
   my $next = $aa + 1;
   if ($text=~/hail/i) {
     if ($client->GetDrakkinHeritage() != 3) {
       quest::say("Hissss. Your blood does not run green, little one. The venom of Venesh is not for you.");
+    }
+    elsif (($next == 14 || $next == 15) && quest::istaskcompleted($line->{xiv} + $next - 14)) {
+      quest::say("Your trial is complete. Ask to [receive] the breath.");
     }
     elsif ($aa >= 13) {
       if (quest::istaskactive(600266) || quest::istaskactive(600267)
@@ -59,7 +68,7 @@ sub EVENT_SAY {
       quest::say("Vasha, my child of the green. Your venom is young, but the green is patient. Do you wish to [prove] your calling?");
     }
   }
-  if ($text=~/prove/i) {
+  if ($text=~/prove/i && $client->GetDrakkinHeritage() == 3) {
     my $aa = $client->GetAA(20039);
     my $next = $aa + 1;
     if ($next <= 13 && $client->GetLevel() >= 5 * $next && !quest::istaskactive(600499 + $next) && !quest::istaskcompleted(600499 + $next)) {
@@ -67,47 +76,24 @@ sub EVENT_SAY {
       quest::assigntask(600499 + $next);
     }
   }
-  if ($text=~/receive/i) {
-    my $aa = $client->GetAA(20039);
-    my $next = $aa + 1;
-    if ($next <= 13 && quest::istaskcompleted(600499 + $next) && $aa == $next - 1) {
-      $client->GrantAlternateAdvancementAbility(593, $next, 1);
-      quest::ding();
-      quest::say("You have improved Breath of Venesh to rank $next at a cost of 0 ability points. The venom warms in your blood, my child. You have improved Breath of Venesh to rank $next. All things fall to the green in the end.");
+  if ($text=~/receive/i && plugin::drakkin_eligible($client, $line, $next)) {
+    my $task = $next <= 13 ? 600499 + $next : $line->{xiv} + $next - 14;
+    if (quest::istaskcompleted($task)) {
+      plugin::drakkin_grant_rank($client, $line, $next, "You have improved Breath of Venesh to rank $next at a cost of 0 ability points.");
     }
   }
-  if ($text=~/strengthen/i) {
-    my $aa = $client->GetAA(20039);
-    if ($aa >= 13) {
-      quest::say("Velosk, a weaver of dead bones, infests the Vergalid Mines. His creations fester like rot in a wound. Destroy him. Bring me his skull, and your breath will wilt shields like flowers.");
-      quest::assigntask(600266); # Breath of Venesh XIV
-    }
+  if ($text=~/strengthen/i && plugin::drakkin_eligible($client, $line, 14)
+      && !quest::istaskactive(600266) && !quest::istaskcompleted(600266)) {
+    quest::say("Velosk, a weaver of dead bones, infests the Vergalid Mines. His creations fester like rot in a wound. Destroy him. Bring me his skull, and your breath will wilt shields like flowers.");
+    quest::assigntask(600266);
   }
-  if ($text=~/complete/i or $text=~/head/i) {
-    my $aa = $client->GetAA(20039);
-    if ($aa >= 14) {
-      quest::say("Kellet, Royal Guard Captain of Valdeholm, has earned my displeasure. Bring me his head and no green in the world will stand against yours.");
-      quest::assigntask(600267); # Breath of Venesh XV
-    }
+  if ($text=~/complete|head/i && plugin::drakkin_eligible($client, $line, 15)
+      && !quest::istaskactive(600267) && !quest::istaskcompleted(600267)) {
+    quest::say("Kellet, Royal Guard Captain of Valdeholm, has earned my displeasure. Bring me his head and no green in the world will stand against yours.");
+    quest::assigntask(600267);
   }
 }
 
 sub EVENT_ITEM {
-  if (plugin::check_handin(\%itemcount, 64103 => 1)) { # Skull of Velosk
-    quest::say("You have improved Breath of Venesh 14 at a cost of 0 ability points. You receive the ability Breath of Venesh (level 14).");
-    if ($client->GetAA(20039) < 14) {
-      $client->GrantAlternateAdvancementAbility(593, 14, 1);
-      quest::ding();
-    }
-    return;
-  }
-  if (plugin::check_handin(\%itemcount, 64104 => 1)) { # Head of Kellet
-    quest::say("You have improved Breath of Venesh 15 at a cost of 0 ability points. You receive the ability Breath of Venesh (level 15). All things fall to the green in the end, my child. Go.");
-    if ($client->GetAA(20039) < 15) {
-      $client->GrantAlternateAdvancementAbility(593, 15, 1);
-      quest::ding();
-    }
-    return;
-  }
-  plugin::return_items(\%itemcount);
+  plugin::drakkin_trade($client, $line, \%itemcount, $item1_inst, $item2_inst, $item3_inst, $item4_inst);
 }

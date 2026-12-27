@@ -24,12 +24,21 @@ my @rank_proving = (
     ['blightfire wanderers', 16],
 );
 
+my $line = {
+  heritage => 5, first => 20065, aa => 595, xiv => 600270,
+  14 => "You have improved Breath of Keikolin 14 at a cost of 0 ability points. You receive the ability Breath of Keikolin (level 14).",
+  15 => "You have improved Breath of Keikolin 15 at a cost of 0 ability points. You receive the ability Breath of Keikolin (level 15). Your mind and knowledge are great, little one. Go in light.",
+};
+
 sub EVENT_SAY {
   my $aa = $client->GetAA(20065);
   my $next = $aa + 1;
   if ($text=~/hail/i) {
     if ($client->GetDrakkinHeritage() != 5) {
       quest::say("A voice like distant chimes. You are not of The Chalice, little one. My light shines elsewhere.");
+    }
+    elsif (($next == 14 || $next == 15) && quest::istaskcompleted($line->{xiv} + $next - 14)) {
+      quest::say("Your trial is complete. Ask to [receive] the breath.");
     }
     elsif ($aa >= 13) {
       if (quest::istaskactive(600270) || quest::istaskactive(600271)
@@ -59,7 +68,7 @@ sub EVENT_SAY {
       quest::say("Vasha, my child of enlightenment. Your light is a candle still, but The Chalice began as a drop. Do you wish to [prove] your calling?");
     }
   }
-  if ($text=~/prove/i) {
+  if ($text=~/prove/i && $client->GetDrakkinHeritage() == 5) {
     my $aa = $client->GetAA(20065);
     my $next = $aa + 1;
     if ($next <= 13 && $client->GetLevel() >= 5 * $next && !quest::istaskactive(600499 + $next) && !quest::istaskcompleted(600499 + $next)) {
@@ -67,47 +76,24 @@ sub EVENT_SAY {
       quest::assigntask(600499 + $next);
     }
   }
-  if ($text=~/receive/i) {
-    my $aa = $client->GetAA(20065);
-    my $next = $aa + 1;
-    if ($next <= 13 && quest::istaskcompleted(600499 + $next) && $aa == $next - 1) {
-      $client->GrantAlternateAdvancementAbility(595, $next, 1);
-      quest::ding();
-      quest::say("You have improved Breath of Keikolin to rank $next at a cost of 0 ability points. The light steadies in your blood, my child. You have improved Breath of Keikolin to rank $next. Go in light.");
+  if ($text=~/receive/i && plugin::drakkin_eligible($client, $line, $next)) {
+    my $task = $next <= 13 ? 600499 + $next : $line->{xiv} + $next - 14;
+    if (quest::istaskcompleted($task)) {
+      plugin::drakkin_grant_rank($client, $line, $next, "You have improved Breath of Keikolin to rank $next at a cost of 0 ability points.");
     }
   }
-  if ($text=~/strengthen/i) {
-    my $aa = $client->GetAA(20065);
-    if ($aa >= 13) {
-      quest::say("We have found one living in the Vergalid Mines that calls itself Velosk, a crafter of the dead. It hoards its dark knowledge and teaches nothing. You must kill it, though. We cannot allow it to live. Bring me its skull, and your light will blind the darkness.");
-      quest::assigntask(600270); # Breath of Keikolin XIV
-    }
+  if ($text=~/strengthen/i && plugin::drakkin_eligible($client, $line, 14)
+      && !quest::istaskactive(600270) && !quest::istaskcompleted(600270)) {
+    quest::say("We have found one living in the Vergalid Mines that calls itself Velosk, a crafter of the dead. It hoards its dark knowledge and teaches nothing. You must kill it, though. We cannot allow it to live. Bring me its skull, and your light will blind the darkness.");
+    quest::assigntask(600270);
   }
-  if ($text=~/complete/i or $text=~/head/i) {
-    my $aa = $client->GetAA(20065);
-    if ($aa >= 14) {
-      quest::say("Kellet, Royal Guard Captain of Valdeholm, has earned my displeasure. Bring me his head and no gold in the world will stand against yours.");
-      quest::assigntask(600271); # Breath of Keikolin XV
-    }
+  if ($text=~/complete|head/i && plugin::drakkin_eligible($client, $line, 15)
+      && !quest::istaskactive(600271) && !quest::istaskcompleted(600271)) {
+    quest::say("Kellet, Royal Guard Captain of Valdeholm, has earned my displeasure. Bring me his head and no gold in the world will stand against yours.");
+    quest::assigntask(600271);
   }
 }
 
 sub EVENT_ITEM {
-  if (plugin::check_handin(\%itemcount, 64103 => 1)) { # Skull of Velosk
-    quest::say("You have improved Breath of Keikolin 14 at a cost of 0 ability points. You receive the ability Breath of Keikolin (level 14).");
-    if ($client->GetAA(20065) < 14) {
-      $client->GrantAlternateAdvancementAbility(595, 14, 1);
-      quest::ding();
-    }
-    return;
-  }
-  if (plugin::check_handin(\%itemcount, 64104 => 1)) { # Head of Kellet
-    quest::say("You have improved Breath of Keikolin 15 at a cost of 0 ability points. You receive the ability Breath of Keikolin (level 15). Your mind and knowledge are great, little one. Go in light.");
-    if ($client->GetAA(20065) < 15) {
-      $client->GrantAlternateAdvancementAbility(595, 15, 1);
-      quest::ding();
-    }
-    return;
-  }
-  plugin::return_items(\%itemcount);
+  plugin::drakkin_trade($client, $line, \%itemcount, $item1_inst, $item2_inst, $item3_inst, $item4_inst);
 }
