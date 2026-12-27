@@ -27,7 +27,7 @@ function event_timer(e)
 			eq.zone_emote(15, "Fingibble: 'Two more turns of the crank and it will be ANGRY!'")
 		elseif n == 4 then
 			eq.zone_emote(15, "Mechalossus AWAKENS. Its eyes burn white!")
-			e.self:Heal(25)
+			e.self:HealDamage(math.floor(e.self:GetMaxHP() * 25 / 100)) -- 25%
 			e.self:CastSpell(7934, e.self:GetID()) -- Steam Shield
 		else
 			eq.zone_emote(15, "Fingibble: 'Keep it busy! The paperwork on a full awakening is ENORMOUS.'")

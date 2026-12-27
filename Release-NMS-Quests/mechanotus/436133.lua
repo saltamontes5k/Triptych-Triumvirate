@@ -61,17 +61,17 @@ end
 
 function event_signal(e)
 	if e.signal == 1 then
-		e.self:Heal(8)
+		e.self:HealDamage(math.floor(e.self:GetMaxHP() * 8 / 100)) -- 8%
 		eq.zone_emote(15, "Octa the Collector knits its new plating shut. (" .. e.self:GetHPRatio() .. "%)")
 	elseif e.signal == 2 then
 		e.self:CastSpell(SPELL_STEAM, e.self:GetID())
 		eq.zone_emote(15, "The absorbed mender's steam vents through Octa's hull!")
 	elseif e.signal == 3 then
-		e.self:Heal(5)
+		e.self:HealDamage(math.floor(e.self:GetMaxHP() * 5 / 100)) -- 5%
 		eq.zone_emote(15, "Octa the Collector overcharges on the wrecked trooper's coils.")
 	elseif e.signal == 4 then
 		e.self:CastSpell(SPELL_FIRE, e.self:GetID())
-		e.self:Heal(10)
+		e.self:HealDamage(math.floor(e.self:GetMaxHP() * 10 / 100)) -- 10%
 		eq.zone_emote(15, "Octa the Collector drinks the reaper's harvested lifeforce!")
 	end
 end

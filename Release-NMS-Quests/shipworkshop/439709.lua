@@ -19,7 +19,7 @@ function event_timer(e)
 		e.self:SetEntityVariable("surge", tostring(n))
 		if n <= 3 then
 			eq.zone_emote(15, "Gorgoth drinks from a teleporter conduit -- he swells with power! (" .. n .. "/3)")
-			e.self:Heal(5)
+			e.self:HealDamage(math.floor(e.self:GetMaxHP() * 5 / 100)) -- 5%
 			e.self:CastSpell(7934, e.self:GetID())
 		else
 			eq.zone_emote(15, "Gorgoth's frame blazes -- the next blow will be CATASTROPHIC.")

@@ -68,7 +68,7 @@ end
 function M.aura_damage(src, radius, damage, emote)
 	if emote then eq.zone_emote(15, emote) end
 	for _, c in ipairs(M.alive_clients(src:GetX(), src:GetY(), radius)) do
-		pcall(function() c:Damage(src, damage) end)
+		pcall(function() c:Damage(src, damage, 0, 28) end) -- (from, amount, spell, skill)
 	end
 end
 

@@ -14,11 +14,11 @@ function event_say(e)
     end
     local x, y, z = e.self:GetX(), e.self:GetY(), e.self:GetZ()
     if msg:find("left") then
-        e.self:MoveTo(x + 15, y, z, 0)
+        e.self:MoveTo(x + 15, y, z, 0, true)
     elseif msg:find("right") then
-        e.self:MoveTo(x - 15, y, z, 0)
+        e.self:MoveTo(x - 15, y, z, 0, true)
     else
-        e.self:MoveTo(x, y + 15, z, 0)
+        e.self:MoveTo(x, y + 15, z, 0, true)
     end
     local col = e.self:GetEntityVariable("color")
     pcall(function()
