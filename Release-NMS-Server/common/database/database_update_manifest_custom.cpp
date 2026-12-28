@@ -76664,4 +76664,206 @@ WHERE EXISTS (SELECT 1 FROM `spells_new` WHERE `id` = 44042 AND `effectid1` = 25
 )WAYSTONE625",
 		.content_schema_update = true,
 	},
+
+	// ------------------------------------------------------------------
+	// v626 (2026-12-27) -- Remove stray activity rows copied into the
+	// Wayfarers Brotherhood (GoD) tasks 13-16 and 32 from unrelated quests,
+	// and repair in-flight shared task 32 (The Mountain Passes: Vxed).
+	// Task 13 (Sewers) carried Tarerd Gahar (PoK, 202); task 14 (Vxed)
+	// carried Pledge Familiars / Brynn Tinkerton (Mistmoore/Steamfont);
+	// task 15 (Tipt) carried Death Beetles / Feriella Vorana
+	// (Unrest/Butcherblock); task 16 (Outer Regions) carried Guard Rahtiz
+	// and task 32 carried two Scouting Gloomingdeep objectives (tutorialb,
+	// 189). The canonical rows are in
+	// Release-NMS-Quests/task_sql/god_bic_prog_task_activities.sql; the
+	// extra non-optional rows blocked completion and sent players away from
+	// the quest. Task 5095 keeps its own Scouting Gloomingdeep steps.
+	//
+	// Task 32 is Shared: an active task whose real steps 0-2 are complete is
+	// stuck on the stray non-optional 3/4 rows and can never finish. Archive
+	// those tasks into the same completed_shared_* rows normal completion
+	// writes, drop their failed active state and local mirror, and strip the
+	// stray 3/4 rows from any remaining active task-32 shared task. Tasks
+	// 13-16 are normal quests and have no character or shared task state.
+	// Twin: utils/sql/20261227_god_bic_stray_activities_v626.sql.
+	// No rollback: restoring the copied rows reintroduces the bug.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 626,
+		.description = "20261227_god_bic_stray_activities_v626",
+		.check = "SELECT 1 FROM task_activities WHERE (taskid = 13 AND activityid = 2 AND target_name = 'Tarerd Gahar' AND zones = '202') OR (taskid = 14 AND activityid = 2 AND target_name = 'Pledge Familiars' AND zones = '59') OR (taskid = 14 AND activityid = 3 AND target_name = 'Brynn Tinkerton' AND zones = '56') OR (taskid = 15 AND activityid = 2 AND target_name = 'Death Beetles' AND zones = '63') OR (taskid = 15 AND activityid = 3 AND target_name = 'Feriella Vorana' AND zones = '68') OR (taskid = 16 AND activityid = 2 AND target_name = 'Guard Rahtiz' AND zones = '189') OR (taskid = 32 AND activityid = 3 AND zones = '189' AND description_override = 'Continue goin'' east den take da first left into da north facing tunnel') OR (taskid = 32 AND activityid = 4 AND zones = '189' AND description_override = 'Report back to Revolt Scout Zajeer with news of your reconnaissance') UNION ALL SELECT 1 FROM character_activities WHERE (taskid = 13 AND activityid = 2) OR (taskid = 14 AND activityid IN (2, 3)) OR (taskid = 15 AND activityid IN (2, 3)) OR (taskid = 16 AND activityid = 2) OR (taskid = 32 AND activityid IN (3, 4)) UNION ALL SELECT 1 FROM shared_task_activity_state WHERE activity_id IN (3, 4) AND shared_task_id IN (SELECT id FROM shared_tasks WHERE task_id = 32) UNION ALL SELECT 1 FROM shared_tasks st WHERE st.task_id = 32 AND st.completion_time IS NULL AND (SELECT COUNT(*) FROM shared_task_activity_state s WHERE s.shared_task_id = st.id AND s.activity_id IN (0, 1, 2) AND s.completed_time IS NOT NULL) = 3 UNION ALL SELECT 1 FROM shared_tasks st JOIN completed_shared_tasks c ON c.id = st.id AND c.task_id = st.task_id WHERE st.task_id = 32 LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"NMS626(
+-- v626 (2026-12-27) -- Remove stray copied activities from the Wayfarers
+-- Brotherhood (GoD) tasks 13, 14, 15, 16 and 32, and repair in-flight
+-- shared task 32 (The Mountain Passes: Vxed).
+--
+-- The canonical activity list for these tasks is in
+-- Release-NMS-Quests/task_sql/god_bic_prog_task_activities.sql. Extra
+-- non-optional rows had been copied in from unrelated quests and had no
+-- matching description step or script update, so they blocked completion
+-- and sent players away from the quest:
+--   task 13 (Breakdown In Communication: Sewers)
+--     activity 2  Tarerd Gahar @ poknowledge (202)  [from task 797]
+--   task 14 (Breakdown In Communication: Vxed)
+--     activity 2  Pledge Familiars @ mistmoore (59)  [from task 500014]
+--     activity 3  Brynn Tinkerton @ steamfont (56)   [from task 500014]
+--   task 15 (Breakdown In Communication: Tipt)
+--     activity 2  Death Beetles @ unrest (63)        [from task 1011]
+--     activity 3  Feriella Vorana @ butcher (68)    [from task 1011]
+--   task 16 (Breakdown In Communication: Outer Regions)
+--     activity 2  Guard Rahtiz @ tutorialb (189)    [from Gloomingdeep]
+--   task 32 (The Mountain Passes: Vxed)
+--     activity 3  Continue goin' east ... @ tutorialb (189)
+--     activity 4  Report back to Revolt Scout Zajeer ... @ tutorialb (189)
+--
+-- Task 5095 (Scouting Gloomingdeep) keeps these activities; only the copies
+-- on task 32 are removed.
+--
+-- Task 32 is a Shared task. World is the authority for shared-task completion
+-- and only re-checks completion after a progressing activity update. An
+-- in-flight task 32 whose real steps 0-2 are all completed is stuck because
+-- the stray steps 3/4 are non-optional and pending, so it can never finish.
+-- For those tasks, write the same completed_shared_* archive rows that normal
+-- completion writes (all three real steps were earned), then remove the failed
+-- active shared rows and the members' stale local active mirror. Other active
+-- task-32 shared tasks keep their progress and lose only the stray 3/4 rows.
+--
+-- Idempotent: guarded deletes, INSERT IGNORE on archive keys. No rollback:
+-- restoring the copied rows reintroduces the bug.
+
+-- 1. Archive active task-32 shared tasks whose three real steps are complete.
+INSERT IGNORE INTO completed_shared_tasks
+  (id, task_id, accepted_time, expire_time, completion_time, is_locked)
+SELECT st.id, st.task_id, st.accepted_time, st.expire_time, NOW(), 1
+FROM shared_tasks st
+WHERE st.task_id = 32
+  AND st.completion_time IS NULL
+  AND (SELECT COUNT(*) FROM shared_task_activity_state s
+       WHERE s.shared_task_id = st.id
+         AND s.activity_id IN (0, 1, 2)
+         AND s.completed_time IS NOT NULL) = 3;
+
+INSERT IGNORE INTO completed_shared_task_members
+  (shared_task_id, character_id, is_leader)
+SELECT m.shared_task_id, m.character_id, m.is_leader
+FROM shared_task_members m
+JOIN shared_tasks st ON st.id = m.shared_task_id
+WHERE st.task_id = 32
+  AND st.completion_time IS NULL
+  AND (SELECT COUNT(*) FROM shared_task_activity_state s
+       WHERE s.shared_task_id = st.id
+         AND s.activity_id IN (0, 1, 2)
+         AND s.completed_time IS NOT NULL) = 3;
+
+INSERT IGNORE INTO completed_shared_task_activity_state
+  (shared_task_id, activity_id, done_count, updated_time, completed_time)
+SELECT s.shared_task_id, s.activity_id, s.done_count, s.updated_time, s.completed_time
+FROM shared_task_activity_state s
+JOIN shared_tasks st ON st.id = s.shared_task_id
+WHERE st.task_id = 32
+  AND st.completion_time IS NULL
+  AND s.activity_id IN (0, 1, 2)
+  AND s.completed_time IS NOT NULL
+  AND (SELECT COUNT(*) FROM shared_task_activity_state s2
+       WHERE s2.shared_task_id = st.id
+         AND s2.activity_id IN (0, 1, 2)
+         AND s2.completed_time IS NOT NULL) = 3;
+
+-- 2. Remove the archived members' stale local active task mirror.
+DELETE ct FROM character_tasks ct
+JOIN shared_task_members m ON m.character_id = ct.charid
+JOIN shared_tasks st ON st.id = m.shared_task_id
+WHERE ct.taskid = 32
+  AND ct.type = 1
+  AND st.task_id = 32
+  AND st.completion_time IS NULL
+  AND (SELECT COUNT(*) FROM shared_task_activity_state s
+       WHERE s.shared_task_id = st.id
+         AND s.activity_id IN (0, 1, 2)
+         AND s.completed_time IS NOT NULL) = 3;
+
+DELETE ca FROM character_activities ca
+JOIN shared_task_members m ON m.character_id = ca.charid
+JOIN shared_tasks st ON st.id = m.shared_task_id
+WHERE ca.taskid = 32
+  AND st.task_id = 32
+  AND st.completion_time IS NULL
+  AND (SELECT COUNT(*) FROM shared_task_activity_state s
+       WHERE s.shared_task_id = st.id
+         AND s.activity_id IN (0, 1, 2)
+         AND s.completed_time IS NOT NULL) = 3;
+
+-- 3. Delete active shared rows for the tasks just archived.
+DELETE s FROM shared_task_activity_state s
+JOIN shared_tasks st ON st.id = s.shared_task_id
+JOIN completed_shared_tasks c ON c.id = st.id AND c.task_id = st.task_id
+WHERE st.task_id = 32;
+
+DELETE m FROM shared_task_members m
+JOIN shared_tasks st ON st.id = m.shared_task_id
+JOIN completed_shared_tasks c ON c.id = st.id AND c.task_id = st.task_id
+WHERE st.task_id = 32;
+
+DELETE dz FROM shared_task_dynamic_zones dz
+JOIN shared_tasks st ON st.id = dz.shared_task_id
+JOIN completed_shared_tasks c ON c.id = st.id AND c.task_id = st.task_id
+WHERE st.task_id = 32;
+
+DELETE st FROM shared_tasks st
+JOIN completed_shared_tasks c ON c.id = st.id AND c.task_id = st.task_id
+WHERE st.task_id = 32;
+
+-- 4. Remove stray shared-state rows from any remaining active task-32 tasks.
+DELETE FROM shared_task_activity_state
+WHERE activity_id IN (3, 4)
+  AND shared_task_id IN (SELECT id FROM shared_tasks WHERE task_id = 32);
+
+-- 5. Remove the stray task-definition rows.
+DELETE FROM task_activities
+WHERE (taskid = 13 AND activityid = 2 AND target_name = 'Tarerd Gahar' AND zones = '202')
+   OR (taskid = 14 AND activityid = 2 AND target_name = 'Pledge Familiars' AND zones = '59')
+   OR (taskid = 14 AND activityid = 3 AND target_name = 'Brynn Tinkerton' AND zones = '56')
+   OR (taskid = 15 AND activityid = 2 AND target_name = 'Death Beetles' AND zones = '63')
+   OR (taskid = 15 AND activityid = 3 AND target_name = 'Feriella Vorana' AND zones = '68')
+   OR (taskid = 16 AND activityid = 2 AND target_name = 'Guard Rahtiz' AND zones = '189')
+   OR (taskid = 32 AND activityid = 3 AND zones = '189'
+       AND description_override = 'Continue goin'' east den take da first left into da north facing tunnel')
+   OR (taskid = 32 AND activityid = 4 AND zones = '189'
+       AND description_override = 'Report back to Revolt Scout Zajeer with news of your reconnaissance');
+
+-- 6. Remove stray character progress for those task/activity ids.
+DELETE FROM character_activities
+WHERE (taskid = 13 AND activityid = 2)
+   OR (taskid = 14 AND activityid IN (2, 3))
+   OR (taskid = 15 AND activityid IN (2, 3))
+   OR (taskid = 16 AND activityid = 2)
+   OR (taskid = 32 AND activityid IN (3, 4));
+
+SELECT 'v626_god_stray_activities' AS k,
+  (SELECT COUNT(*) FROM task_activities WHERE taskid = 13) AS t13,
+  (SELECT COUNT(*) FROM task_activities WHERE taskid = 14) AS t14,
+  (SELECT COUNT(*) FROM task_activities WHERE taskid = 15) AS t15,
+  (SELECT COUNT(*) FROM task_activities WHERE taskid = 16) AS t16,
+  (SELECT COUNT(*) FROM task_activities WHERE taskid = 32) AS t32,
+  (SELECT COUNT(*) FROM character_activities
+   WHERE (taskid = 13 AND activityid = 2)
+      OR (taskid = 14 AND activityid IN (2, 3))
+      OR (taskid = 15 AND activityid IN (2, 3))
+      OR (taskid = 16 AND activityid = 2)
+      OR (taskid = 32 AND activityid IN (3, 4))) AS stray_character_progress,
+  (SELECT COUNT(*) FROM shared_task_activity_state
+   WHERE activity_id IN (3, 4)
+     AND shared_task_id IN (SELECT id FROM shared_tasks WHERE task_id = 32)) AS stray_shared_rows,
+  (SELECT COUNT(*) FROM shared_tasks WHERE task_id = 32) AS active_shared_tasks,
+  (SELECT COUNT(*) FROM completed_shared_tasks WHERE task_id = 32) AS archived_shared_tasks,
+  (SELECT COUNT(*) FROM shared_tasks st
+   WHERE st.task_id = 32 AND st.completion_time IS NULL
+     AND (SELECT COUNT(*) FROM shared_task_activity_state s
+          WHERE s.shared_task_id = st.id AND s.activity_id IN (0, 1, 2)
+            AND s.completed_time IS NOT NULL) = 3) AS stuck_shared;
+)NMS626",
+		.content_schema_update = false,
+	},
 };
