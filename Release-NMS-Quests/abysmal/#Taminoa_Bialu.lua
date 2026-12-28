@@ -49,6 +49,7 @@ function event_trade(e)
 
   if item_lib.check_turn_in(e.trade, {item1 = 67511}) then --Xictic's Bloody Robes
     e.other:Message(MT.NPCQuestSay, "Taminoa Bialu says 'You have returned bruised, but not broken I see. I am disappointed to hear that he got away, but you are not at fault. We could not foresee how crafty these beings would be. The information you have given us will be invaluable. Fezbin will be pleased. Kreshin told me to give this to you. He believes it may be one of the fragments that will fit into the stone Fezbin gave you. Who knows, if you help me find the rest of our scouts we may yet find more fragments.'")
+    e.other:SummonItem(67513) -- Dull Gem Shard
     e.other:UpdateTaskActivity(task_ids.bic_abysmal, 0, 1)
   end
 
@@ -59,6 +60,7 @@ function event_trade(e)
 
   if item_lib.check_turn_in(e.trade, {item1 = 67526}) then --Rondo's Report
     e.other:Message(MT.NPCQuestSay, "Taminoa Bialu says 'You have now finished the scouting of the city.  Take this as a reward.'")
+    e.other:SummonItem(67527) -- Green Colored Gem Shard
     e.other:UpdateTaskActivity(task_ids.bic_abysmal, 3, 1)
   end
 
@@ -68,14 +70,15 @@ function event_trade(e)
 
   if item_lib.check_turn_in(e.trade, {item1 = 67417}) then --Reyna's Scout Report
     e.other:Message(MT.NPCQuestSay, "Taminoa Bialu says 'Reyna was a skilled scout who had spent many years honing her abilities. Learning that she died so horribly upsets the stomach, but she died trying to help others. Yes . . . that's what we should focus on. This report you have returned will be a great help to us and this reward should help you as well. It was wrapped in the report and appears to be a gem fragment that may fit into the stone Fezbin gave you. Now to the rest of the city. Hopefully we can prevent our other scouts from suffering the same fate as Reyna.'")
+    e.other:SummonItem(67518) -- Glowing Gem Shard
     e.other:UpdateTaskActivity(task_ids.bic_abysmal, 2, 1)
   end
 
   if item_lib.check_turn_in(e.trade, {item1 = 67516}) then --Talwin's Final Journal
     e.other:Message(MT.NPCQuestSay, "Taminoa Bialu looks at the final report before bowing his head for a second. 'While I had accepted Talwin's passing as reality, I still hoped you would save him in time. Either way, I thank you for your effort and for delivering this vital piece of information contained in this report. Please take this. I found it wrapped up in the report. Talwin would have wanted you to have it as it appears to be a gem fragment that could fit into the stone Fezbin gave you. Now that you have finished all that was needed for Barindu, there is still more of the city left to explore and I won't be able to complete my report until it is done.'")
+    e.other:SummonItem(67517) -- Shiny Gem Shard
     e.other:UpdateTaskActivity(task_ids.bic_abysmal, 1, 1)
   end
 
   item_lib.return_items(e.self, e.other, e.trade)
 end
-
