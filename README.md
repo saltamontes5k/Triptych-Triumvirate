@@ -3,9 +3,9 @@
 > # ⚠ BREAKING HOUSING CHANGE — READ `Release-NMS-Server/docs/housing-upgrade.md` BEFORE UPDATING
 >
 > This release replaces the old NMS housing system with the upstream housing stack. **Old houses,
-> plots, free-realtor homes, deeds/keys, placed furniture, services, trophies and vault/crate data
-> are NOT migrated and will be left behind.** Start from scratch or stay on the previous release.
-> Back up first and tell players before you upgrade.
+> plots, free-realtor homes, deeds/keys, placed furniture, services, pets, trophies and vault/crate
+> data are NOT migrated and will be left behind.** Start from scratch or stay on the previous
+> release. Back up first and tell players before you upgrade.
 
 > # ⚠ BREAKING EVOLVING-ITEM CHANGE — READ `Release-NMS-Server/docs/evolving-item-upgrade.md` BEFORE UPDATING
 >
@@ -23,9 +23,21 @@ LAN-oriented community server. Everything in this repo is tuned for play on a lo
 > **LAN only.** This release is intended for private/local-network play, of course it can be tweaked for network at discretion.
 
 ---
+### This update's changes (12/27)
+
+- **⚠ BREAKING HOUSING CHANGE — READ `Release-NMS-Server/docs/housing-upgrade.md` BEFORE UPDATING.** Housing has been replaced by the upstream RoF2 housing stack. Old NMS housing is not migrated — houses, plots, free-realtor homes, deeds/keys, placed furniture, services, pets, trophies and vault/crate data are left behind. The old tables remain only as an archive. Back up the database and quests, stop world and all zones, then follow `housing-upgrade.md`.
+- **⚠ BREAKING EVOLVING-ITEM CHANGE — READ `Release-NMS-Server/docs/evolving-item-upgrade.md` BEFORE UPDATING.** Evolving items now track every physical copy separately. Legacy duplicate copies split into per-copy rows on first zone-in; partial legacy sets are adopted automatically. Back up first, and do not downgrade after players have logged in. Housing-held, over-count or mismatched identity rows still fail closed and send the character back to character select; follow `evolving-item-upgrade.md`.
+- **Underfoot is now the live frontier.** All 11 Tier 6–9 group missions are in, including Fire in the Hole and Kill the Hatchlings, with group missions requestable solo. The Brell raid chain is also enabled — Coin, Emblem and Amulet through Audience and Convorteum — with 1–54 player admission. Caveat: full Tier 8/9 and Brell clears, cache opening and key redemption still have open QA items, so don't treat them as end-to-end verified.
+- **RoF2 Collections are playable.** 45 collection achievements across the nine RoF2 zones, with ground-spawn and corpse-loot pieces, completion rewards, and credit for pieces claimed through `/nmsloot`.
+- **Epics opened up.** Class restrictions are removed from Epic 1.0/1.5/2.0 turn-ins, 49 base epic ornaments are all-class/no-drop, and the new An Epic Request questline adds 16 class trials from Lady Carolline in Northern Felwithe. The Bazaar's Epic Creature guide covers 1.0–3.0.
+- **Loot system upgrade.** Modes 3–4 now offer through `/nmsloot` when the client has the loot window, fishing/forage/disarm gains go through the window too, offers show their source, and claimed offers now credit Loot tasks and achievements.
+- **Class and combat QoL.** Class changes are free again through the Class tab, which now credits the tutorial; removing the last class is refused. Multiclass melee skills get independent timers, Slam is separate from Bash, the Actions picker shows racial Slam, and cooldown bars stop resetting on sync. The latter needs the rebuilt `dinput8.dll` and updated ClientFiles.
+- **Bazaar/economy changes.** Rotating stock for Heroic Armory, Wardrobe, Weapon Rack and weekly Relics plus LoN packs; Caerulea's Waystone group-summon clicky for 50 Triune; offline traders got visibility, reclaim and last-sale durability fixes.
+- **Progression and quest repairs.** SoD Kithicor→Void F/G is reachable again via the EQS chain, Lord Brekt/Korafax are in, and GoD/TSS/PoR/SoD quest and raid scripts got a large repair pass. Blessing Rank III+ now costs 100,000 platinum or 20 Triune of Fate per rank; the sixth OMM monster mission, Old Man McKenzie's Brains!, is in.
+
 ### This update's changes (11/30)
 - more stability fixes esp regarding shroud and evolve code
-- arcade games don't look great but they work, added a slot machine game to the bazaar, plan to add more slot machines/arcade masters with zone specific pot
+- arcade games don't look great but they work, the slot machine is live at Crow's Pub & Casino in North Qeynos; Shadow Haven, Highpass Hold and Atiiki arcade machines are still future plans
 - added handy class tab, handles both multiclass (free, same as a big bird) and unshrouding
 - various progression fixes up to DoN, mostly regarding GoD
 - various quest fixes, blessing of gods rk 2 should be attainable for agnostics now, rk3-10 should be buyable for everyone (for now)
@@ -50,20 +62,21 @@ by default evolving items from bags is off but that's an option too and you can 
 - Pets now con amiable, mutual friends also con amiable
 - Bards and enchanters can double charm, don't die
 - Retro races, post Kunark races without a no luclin option now have one
-- Another big one; Personal Loot offer system, default 0, has 5 settings
+- Another big one; Personal Loot offer system, default 0, has six modes (0–5)
 #rules setdb Custom:LootSystem 5
 
 ## Loot distribution modes (`Custom:LootSystem`)
 
-One setting controls how group loot works. Quest items and scripted drops always stay on the
-corpse in every mode and are looted normally.
+One setting controls how group loot works — six modes, 0–5. Quest items and scripted drops always
+stay on the corpse in every mode and are looted normally.
 
 **0 — Classic (off):** No changes. Loot drops on the corpse exactly like stock EverQuest —
 open the corpse and take what you want.
 
 **1 — Personal offers (/nmsloot):** Loot goes to your /nmsloot window instead of the corpse.
-Everyone in the party is offered a copy of the same drops — first accept wins — and the corpse
-is emptied of dropped items (quest items stay). Coin is split automatically.
+Everyone in the group or raid in the zone is offered a copy of the same drops — first accept
+wins — and the corpse is emptied of dropped items (quest items stay). Coin is split
+automatically.
 
 **2 — Roll-off:** Each dropped item is rolled 1-100 among eligible players. The winner is
 offered the item through their loot window. Coin is split automatically.
@@ -85,7 +98,8 @@ for the same physical drop.
 
 In the window modes (1-5), unclaimed offers expire after a few minutes (then they are delivered
 to your bags), and stackable drops that folded together show their total count in the item name
-(e.g. "Bone Chips (x12)").
+(e.g. "Bone Chips (x12)"). Offers show their source, and claimed offers credit Loot tasks and
+achievements.
 
 While any window mode is on, **fishing, forage and disarm gains** also arrive in the /nmsloot
 window instead of on your cursor. `Custom:LootSystemSkillGains` lists which skills do this
@@ -320,7 +334,7 @@ will need the RoF2-era client this server was built against. See
 **2. Map files.** The server maps **are** included at `Release-NMS-Server/maps/`:
 - `.map` files live under `maps/base/` and `maps/legacy/base/`
 - `.nav` files live under `maps/nav/` and `maps/legacy/nav/`
-- `.zon` water mesh files live under `maps/water/`
+- `.wtr` water mesh files live under `maps/water/`
 
 They are already in place for a fresh checkout — no separate download needed.
 
@@ -335,7 +349,10 @@ tar -xf release-peq.zip
 mariadb -u root < release-peq.sql
 ```
 
-It contains **no player data** — it is a fresh world.
+It contains **no player data** — it is a fresh world. The dump also carries the housing runtime
+activation row for the `release_peq` schema and the `Housing:*` rules enabled; if you import it
+under a different schema name, update `housing_runtime_activation.database_name` to match (see
+[the housing upgrade doc](Release-NMS-Server/docs/housing-upgrade.md)).
 
 **4. Build and run the server.** Binaries are **not shipped** — build from source (see
 **Building** below); they land in `Build\bin\Release\`. Copy
@@ -402,7 +419,10 @@ It generates `Build\EQEmu.sln` for your machine — then open that solution, pic
 
 Prefer to do it by hand?
 
+Run these from `Release-NMS-Server\`:
+
 ```
+cd Release-NMS-Server
 cmake -S . -B Build -G "Visual Studio 17 2022" -A x64 -DEQEMU_BUILD_LOGIN=ON
 cmake --build Build --config Release
 ```
@@ -426,20 +446,21 @@ sudo apt install build-essential cmake ninja-build git \
 
 Honest state of the world, so you know what you are getting into:
 
-- **Expansion content depth varies a lot.** The OoW-UF ranges are scaffold-level — playable in spots, thin almost everywhere else.
+- **Expansion content depth varies a lot.** Underfoot's Tier 6–9 group missions and the Brell raid chain are in (with open QA on full Tier 8/9 and Brell clears, cache opening and key redemption), and GoD/TSS/PoR/SoD got a large repair pass. The earlier OoW–DoN range is still uneven — playable in spots, thin in others.
 - **Factions are incomplete and sometimes flat-out wrong.** Missing or erroneous faction
   hooks are one of the biggest gaps in the content along with bad hps.
 - **DoN alternate currency** (radiant/ebon crystals) is not implemented yet.
-- **Shrouds and houses** are still being tuned, especially houses
-- Deity quests rank 3+ need to be put in, current plat placeholder for 3+
+- **Housing** now runs on the upstream RoF2 housing stack (see [housing-upgrade.md](Release-NMS-Server/docs/housing-upgrade.md)); new-system tuning continues, and the old NMS housing is an archive only.
+- **Shrouds** are still being tuned.
+- Blessings: Ranks III–X are purchasable; the individual deity quests for Rank IV and above aren't written yet.
 - Many OoW+ AAs don't do anything, there are broken swarm pet spells and broken spells in general
 - merchants LDoN-UF ranges have no or missing stock
 - you have to do everything again for travel achievements
-- housing and shroud code needs more passes
+- **Guild banners** passed build/port checks but have no real-client plant/portal test yet; **guild trophies** have the selection window/state but their stat benefits are not applied yet.
 - legendary/master mercs in and have bot brains in merc bodies, future availability for multiclassing possible though currently EQbot AI chokes on it
-- few silly OMM quests in, not properly level locked not properly tested
+- the OMM monster missions are in — six of them, including Old Man McKenzie's Brains!
 - avatar of wing ring in poair is glitchy but completable
-- new librarian npc to act as offline guide for flagging, he's not 100pct correct on things yet
+- the Librarian of Lost Ages (Plane of Knowledge) is the offline flagging guide; the guide birds — Spoiled Creature (Classic→Luclin), Blessed Creature (deity blessings) and Epic Creature (epics 1.0–3.0) — all stand on the Bazaar's upper terrace.
 - tzvz can be cheesed for tradeskill grinding,
 - various npcs facing the wrong way, wrong appearance etc
 - curio traps in veeshan/poair (don't click the loot) has not been heavily tested
@@ -523,6 +544,14 @@ On the Bazaar's upper terrace, beside Epic Creature, the **Blessed Creature** ("
 | Tunare | The Gift of Life | Avatar — Greater Faydark |
 | Veeshan | Memory in Crystal | crystalline avatar — Plane of Knowledge (5-question trivia) |
 
+## Epic guide — the Epic Creature
+
+On the Bazaar's upper terrace, the **Epic Creature** is a read-only crib-sheet for all 16 classes:
+the 1.0 → 1.5 → 2.0 chain — start NPC, drops, hand-ins, key fights, final turn-in — plus the
+shared **An Epic Request** questline (the technical 3.0) and epic-updates pages. It is a map, not
+a hand-in: it never grants, sets or checks a flag, never hands out an item and never spawns
+anything; where this server's quest scripts differ, the in-game quest text wins.
+
 ## Classic to Luclin guide — the Spoiled Creature
 
 On the Bazaar's upper terrace, the **Spoiled Creature** ("Keeper of the Lost Ages", an Aviak, DB 10,-679,25 = client /loc -679, 10, 25) is a read-only progression guide for the four ages before the planes. Hail it for **Classic** (Nagafen/Vox routes and prep, the Ruins of Kunark unlock), **Kunark** (the Sebilis, Howling Stone and Veeshan's Peak keys, hunting), **Velious** (Sleeper's Key, the dragon-vs-giant faction war, giant/dragon/Dain gear) and **Luclin** (the Scepter of Shadows chain, the Arx/Seru key, the Ssra keys). **Keys at a glance** lists every gate and **my path** reads your account's era-stage marks and your key ring. It never assigns tasks or hands out items; the Librarian of Lost Ages continues the same road from the Planes of Power onward. The **Blessed Creature** now stands beside it at -653, 29, 25.
@@ -539,7 +568,7 @@ On the Bazaar's upper terrace, the **Spoiled Creature** ("Keeper of the Lost Age
 - more 'monster' quests to grind tradeskills, also kill select raidbosses to raise skills ala the old non-graphical MUDs that inspired EQ
 - nimbus and more illusion prizes
 - unique utility spells/aas
-- custom slot machine arcade game for crow's in qeynos, shadow haven, highpass hold and atiiki basement casinos
+- more arcade machines for the Shadow Haven, Highpass Hold and Atiiki basement casinos (the slot machine is already live at Crow's Pub & Casino in North Qeynos)
 - add ability to change religion at religious quest npc by giving them water of their religion
 - server rule opt in land rent and escrow with possible events like Georgist monopoly game 
 - way to attain trophies outside of gm summoning items
@@ -571,7 +600,7 @@ On the Bazaar's upper terrace, the **Spoiled Creature** ("Keeper of the Lost Age
 
 ## Requirements
 
-- **Server:** CMake 3.12+ (4.x works), a C++17 compiler, MariaDB 10.6+ or MySQL 8.0, Perl
+- **Server:** CMake 3.12+ (4.x works), a C++17 compiler, MariaDB 10.6+ (tested with 12.3; the release dump uses MariaDB-only collations, so MySQL cannot import it), Perl
 - **Client add-on:** Visual Studio 2022 with the *Desktop development with C++* workload
   (build as **Win32/x86** — the client is 32-bit), 4gb patch
 
