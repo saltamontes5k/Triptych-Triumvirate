@@ -58,7 +58,9 @@ Copy the contents of `ClientFiles/` into your EverQuest folder, keeping the fold
 Two of those windows are **new** and have no stock equivalent — `NMS_WaypointsWnd.xml` and
 `NMS_MapFilterWnd.xml` — and `EQUI_PetInfoWindow.xml` is the multi-pet window. The rest are stock
 windows with changes (inventory, merchant with the multiclass level column, bazaar search, big bank,
-selector, character select/create, and the login screens).
+selector, character select/create, the login screens, and the default UI's Actions-window skill
+picker, made taller so a multiclass character's last skill row - the racial Slam - is visible
+without scrolling).
 
 To uninstall, delete `dinput8.dll` and restore the original XML. There is nothing else to undo.
 
