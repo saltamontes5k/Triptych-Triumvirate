@@ -32,9 +32,68 @@
 3. Stop world and every zone before updating. Do not patch housing while players are online.
 4. If you or your players are not ready to start fresh, **stay on the previous release/tag**
    that still ships NMS housing. The old release is the compatibility path.
-5. After upgrading, install the housing content/schema for your database as described in the
-   housing integration plan; then start the server with the new housing rules enabled and
-   buy/claim a new home through the upstream housing flow.
+5. After upgrading, let the new world apply the pending custom manifest migrations (or run
+   `world.exe database:updates`), then enable the housing runtime as described in
+   **Enabling the housing runtime after an in-place upgrade** below, and buy/claim a new home
+   through the upstream housing flow.
+
+## Enabling the housing runtime after an in-place upgrade
+
+The v607 housing schema + seed migration installs the housing tables and content, but it
+deliberately does **not** switch the runtime on: `housing_runtime_activation` is a per-database
+deployment policy row, and the four `Housing:*` rules default to **off**. The release database
+dump (fresh install) already has both, set for the `release_peq` schema. An **in-place upgrade
+from an older database** must add them itself, once, after the manifest has applied and before
+players log in.
+
+1. Start the new world binary and let it apply the pending custom migrations (or run
+   `world.exe database:updates`). Confirm `db_version.custom_version` equals
+   `CUSTOM_BINARY_DATABASE_VERSION` in `common/version.h`.
+2. Insert the runtime activation row with **your database name**. `database_name` must match
+   the schema in your `eqemu_config.json` (`peq` on EQS; `release_peq` for the sanitized dump):
+
+   ```sql
+   INSERT INTO housing_runtime_activation
+     (id, database_name, client_build, policy_revision, allow_reconstructed_content, review_reference)
+   VALUES
+     (1, 'peq', 20130510, 1, 1, 'in-place upgrade: enable reconstructed housing content')
+   ON DUPLICATE KEY UPDATE
+     database_name = VALUES(database_name),
+     client_build = VALUES(client_build),
+     policy_revision = VALUES(policy_revision),
+     allow_reconstructed_content = VALUES(allow_reconstructed_content),
+     review_reference = VALUES(review_reference);
+   ```
+
+   Without this row — or with a `database_name` that does not match the connected schema —
+   `Housing::RuntimeActivation::AllowsReconstructedContent` is false: `CrateRuntime` fails at
+   startup and the zones exit.
+3. Enable the four housing rules (and the reviewed personal-plot transfer limit) for your
+   ruleset. Older rulesets have no `Housing:*` rows at all — the compiled defaults are
+   `false`/`0`. `rule_values` is keyed by `(ruleset_id, rule_name)`, so this works whether or
+   not the rows already exist:
+
+   ```sql
+   INSERT INTO rule_values (ruleset_id, rule_name, rule_value, notes)
+   VALUES
+     (1, 'Housing:EnablePlayerHousing', 'true', ''),
+     (1, 'Housing:EnableNativeFurniturePlacement', 'true', ''),
+     (1, 'Housing:EnableNativeEscrowTransfers', 'true', ''),
+     (1, 'Housing:EnableNativeHouseSwap', 'true', ''),
+     (1, 'Housing:ReviewedPersonalTransferLimit', '3', '')
+   ON DUPLICATE KEY UPDATE rule_value = VALUES(rule_value);
+   ```
+
+   The old `Custom:HousingPets` / `Custom:HousingTrophies` toggles are unchanged.
+4. Restart world and all zones so the rules are loaded, then verify the activation row and the
+   rules and test a plot purchase + interior entry.
+
+If you already ran v607 or later before this release and did not apply the five late housing data
+repairs by hand, apply these once from `Release-NMS-Server/utils/sql/`:
+`20261225_housing_transfer_limit.sql`, `20261225_housing_trophy_waste.sql`,
+`20261225_housing_trophy_family.sql`, `20261225_roboboar_housing_pets.sql`,
+`20261226_housing_merchant_pet_metadata.sql`. They are now part of the v607 migration for
+upgraders coming from an older manifest.
 
 ## What you may keep
 
