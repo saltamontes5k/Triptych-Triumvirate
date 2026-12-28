@@ -82,7 +82,7 @@ private:
 	CButtonWnd* m_pPageButtons[10];
 	// Craft Hoard and Tome tabs + the craft page arrows. Any of these may be null on a
 	// skin whose NMS_VaultWnd.xml predates those tabs; that view stays unavailable then.
-	// A whole-hoard server ignores the arrows' page number (they refresh the list there).
+	// The arrows page the Craft Hoard (the Tome is one scrolling list and ignores them).
 	CButtonWnd* m_pCraftButton;
 	CButtonWnd* m_pTomeButton;
 	CButtonWnd* m_pPrevButton;
@@ -92,9 +92,8 @@ private:
 	int m_open_page;
 	std::vector<VaultItemData> m_items;
 
-	// Hoard-style view state (Craft / Tome). The server sends each whole hoard as one
-	// scrolling list; the page field is kept only because the wire still carries it
-	// (always 1 now).
+	// Hoard-style view state (Craft / Tome). The Craft tab is paged (10 rows per page) so
+	// m_craft_page tracks the server-rendered page; the Tome sends its whole hoard at once.
 	VaultView m_view;
 	int m_craft_page;
 	int m_tome_page;

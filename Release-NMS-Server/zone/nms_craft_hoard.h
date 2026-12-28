@@ -16,6 +16,10 @@ namespace EQ {
 // from item_id + qty + charges alone. Capacity counts distinct stacks
 // (Custom:CraftHoardCapacity); the feature gate is Custom:CraftHoard.
 
+// Rows per Craft tab page. The tab is paged because the list control shows many fewer rows
+// than the capacity ceiling; #craft_page and the window's < > arrows walk these pages.
+static constexpr int NMS_CRAFT_HOARD_PAGE_SIZE = 10;
+
 bool NmsCraftHoardEnabled();
 bool NmsCraftHoardTablesReady();
 // Tradeskill-worthy = the item id appears as a component in tradeskill_recipe_entries,
@@ -35,5 +39,6 @@ void NmsCraftHoardSendRefresh(Client *c, int open_page);
 void NmsCraftHoardHandlePage(Client *c, int page);
 void NmsCraftHoardHandleDeposit(Client *c);
 void NmsCraftHoardHandleWithdraw(Client *c, uint32 item_id);
+void NmsCraftHoardOnClientDestroy(Client *c);
 
 #endif

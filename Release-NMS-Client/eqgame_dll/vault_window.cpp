@@ -190,9 +190,9 @@ void VaultWnd::OnCraftChat(const char* line) {
 	}
 
 	if (strncmp(rest, "OPEN|", 5) == 0) {
-		// OPEN carries page|rows|capacity. The Craft tab is one scrolling list of the whole
-		// hoard, so the page is always 1; rows/capacity only feed the title, which shows how
-		// full the hoard is against Custom:CraftHoardCapacity.
+		// OPEN carries page|rows|capacity. The Craft tab is paged (10 rows per page), so page
+		// selects the slice the server sent; rows is the hoard total and with capacity feeds
+		// the title, which shows how full the hoard is against Custom:CraftHoardCapacity.
 		int page = 1;
 		int rows = 0;
 		int capacity = 0;
@@ -422,10 +422,9 @@ void VaultWnd::PopulateHoardList(const std::vector<HoardItemData>& items, const 
 	}
 	m_pVaultList->DeleteAll();
 
-	// The server sends the whole hoard (one row per distinct stack, bounded by the
-	// hoard-capacity rules), so this is one scrolling list: no page slicing and no
-	// empty-slot placeholders. The row's data slot carries the item id - the withdraw
-	// command is keyed by item id, not position.
+	// The server decides the rows: a Craft Hoard page holds 10 distinct stacks and the Tome
+	// sends the whole hoard. There are no empty-slot placeholders. The row's data slot
+	// carries the item id - the withdraw command is keyed by item id, not position.
 	if (items.empty()) {
 		CXStr col_empty(empty_text);
 		int index = m_pVaultList->AddString("", 0xFFA0A0A0, 0, 0);
@@ -648,15 +647,15 @@ int VaultWnd::WndNotification(CXWnd* pWnd, unsigned int Message, void* data) {
 			SendServerCommand("#tome_page %d", m_tome_page > 0 ? m_tome_page : 1);
 		}
 		else if (m_pPrevButton && pWnd == (CXWnd*)m_pPrevButton) {
-			// The arrows belong to the Craft Hoard only; the Tome has no paging.
+			// The arrows page the Craft Hoard; the Tome is one scrolling list.
 			if (m_view == VaultView::Craft && m_craft_page > 1) {
 				SendServerCommand("#craft_page %d", m_craft_page - 1);
 			}
 		}
 		else if (m_pNextButton && pWnd == (CXWnd*)m_pNextButton) {
 			if (m_view == VaultView::Craft) {
-				// A whole-hoard server ignores the number and re-sends the whole list, so this
-				// is a refresh there; a paged server still turns it into the next page.
+				// The server clamps to the last page and answers with the page it rendered,
+				// which m_craft_page then adopts for the next click.
 				SendServerCommand("#craft_page %d", m_craft_page + 1);
 			}
 		}

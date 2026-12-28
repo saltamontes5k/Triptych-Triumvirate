@@ -289,7 +289,7 @@ Note: the vault bag-item commands (`#vault_deposit_bagitem_specific`, `#vault_wi
 ### Craft Hoard — `Custom:CraftHoard` (migration v504)
 A per-character, tradeskill-only storage tab of the Nautilus Vault window (table `character_nms_craft_hoard`; capacity `Custom:CraftHoardCapacity` = 5000 distinct stacks; identical items merge into one stack). Player-level commands, gated on the rule:
 
-- `#craft_page [n]` — open/refresh the Craft tab. The tab is one scrolling list of the whole hoard (one row per distinct stack, up to `Custom:CraftHoardCapacity`), so `n` is accepted for old macros but no longer selects a page.
+- `#craft_page [n]` — send the Craft tab's page n (1 row per distinct item, 10 per page; page numbers are clamped to the hoard's stack count, and the row's Slot column carries the item's hoard ordinal). The window's `<` / `>` buttons send the adjacent page, and deposit/withdraw refreshes stay on the last viewed page.
 - `#craft_deposit` — deposit the cursor item; refuses non-recipe components, containers, augs, attuned items, and the vault key.
 - `#craft_withdraw [item_id]` — withdraw a full stack (stack-size units, or one instance for non-stackables).
 

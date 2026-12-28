@@ -15,6 +15,7 @@
 
 #include <fmt/format.h>
 #include <algorithm>
+#include <unordered_map>
 #include <unordered_set>
 
 extern ZoneDatabase database;
@@ -22,6 +23,11 @@ extern ZoneDatabase database;
 namespace {
 	bool tables_checked = false;
 	bool tables_ready   = false;
+
+	// Last page each character viewed, so a deposit/withdraw refresh lands the window back
+	// where the player was instead of jumping to page 1. Same per-client map pattern as the
+	// vault's bank anchors; erased in NmsCraftHoardOnClientDestroy.
+	std::unordered_map<uint32, int> last_page;
 
 	// The recipe component set: one query, cached for the life of the zone process. A failed
 	// query is not latched (the same rule as EnsureTables below), so a transient DB error at
@@ -328,17 +334,30 @@ bool NmsCraftHoardTryDepositInstance(Client *c, const EQ::ItemInstance *inst, st
 
 void NmsCraftHoardSendRefresh(Client *c, int open_page)
 {
-	(void)open_page;
 	if (!c || !NmsCraftHoardEnabled() || !EnsureTables()) {
 		return;
 	}
 	const uint32 character_id = c->CharacterID();
+	if (open_page < 1) {
+		auto it = last_page.find(character_id);
+		open_page = (it == last_page.end()) ? 1 : it->second;
+	}
 
-	// The Craft tab is ONE scrolling list, not the vault's ten-slot pages: a vault page is a
-	// bag's ten slots, but the hoard has no slots - every row is a distinct stack, and the
-	// list's own scrollbar walks them. So the whole hoard is sent (bounded by
-	// Custom:CraftHoardCapacity rows, the capacity deposit validation enforces) and the
-	// wire's page field stays 1 for a client that still reads it.
+	const int rows = RowCount(character_id);
+	if (rows < 0) {
+		return;
+	}
+	int max_page = (rows + NMS_CRAFT_HOARD_PAGE_SIZE - 1) / NMS_CRAFT_HOARD_PAGE_SIZE;
+	if (max_page < 1) {
+		max_page = 1;
+	}
+	if (open_page > max_page) {
+		open_page = max_page;
+	}
+	if (open_page < 1) {
+		open_page = 1;
+	}
+
 	int capacity = RuleI(Custom, CraftHoardCapacity);
 	if (capacity < 1) {
 		capacity = 1;
@@ -346,9 +365,10 @@ void NmsCraftHoardSendRefresh(Client *c, int open_page)
 
 	auto results = database.QueryDatabase(fmt::format(
 		"SELECT item_id, qty, charges FROM character_nms_craft_hoard "
-		"WHERE character_id = {} ORDER BY item_id LIMIT {}",
+		"WHERE character_id = {} ORDER BY item_id LIMIT {} OFFSET {}",
 		character_id,
-		capacity
+		NMS_CRAFT_HOARD_PAGE_SIZE,
+		(open_page - 1) * NMS_CRAFT_HOARD_PAGE_SIZE
 	));
 	if (!results.Success()) {
 		return;
@@ -358,7 +378,9 @@ void NmsCraftHoardSendRefresh(Client *c, int open_page)
 	// client on the previous dll build would treat the page/ordinal as vault slots and a
 	// withdraw could pull the wrong vault item.
 	SendLine(c, "CRAFTDATA|CLEAR");
-	int ordinal = 0;
+	// Number rows across the whole hoard, not within the page, so page 3 reads 21-30 and
+	// the slot column identifies a row's place in the hoard just as the old paged tab did.
+	int ordinal = (open_page - 1) * NMS_CRAFT_HOARD_PAGE_SIZE;
 	for (auto row = results.begin(); row != results.end(); ++row) {
 		const uint32 item_id = Strings::ToUnsignedInt(row[0]);
 		const int qty = Strings::ToInt(row[1]);
@@ -371,7 +393,7 @@ void NmsCraftHoardSendRefresh(Client *c, int open_page)
 		// aug fields stay empty and bagslots is 0.
 		SendLine(c, fmt::format(
 			"CRAFTDATA|ADD|{}|{}|{}|{}|{}|{}||||||||{}|{}",
-			1,
+			open_page,
 			++ordinal,
 			item_id,
 			qty,
@@ -381,9 +403,11 @@ void NmsCraftHoardSendRefresh(Client *c, int open_page)
 			0
 		));
 	}
+	last_page[character_id] = open_page;
 	// OPEN carries page|rows|capacity: the client prints the capacity beside the tab name so
-	// the 5000-stack ceiling is visible, and an older client reads only the page field.
-	SendLine(c, fmt::format("CRAFTDATA|OPEN|1|{}|{}", ordinal, capacity));
+	// the 5000-stack ceiling is visible; rows is the hoard total (not the page size), and an
+	// older client reads only the page field.
+	SendLine(c, fmt::format("CRAFTDATA|OPEN|{}|{}|{}", open_page, rows, capacity));
 }
 
 void NmsCraftHoardHandlePage(Client *c, int page)
@@ -396,8 +420,8 @@ void NmsCraftHoardHandlePage(Client *c, int page)
 		c->Message(Chat::Red, "[NMS] The craft hoard is not available.");
 		return;
 	}
-	// The tab is one scrolling list now, so #craft_page only opens/refreshes it; the number
-	// is accepted for old macros but no longer selects a page.
+	// Page through the hoard; SendRefresh clamps the number to 1..max_page and records it as
+	// the character's current page so deposit/withdraw refreshes stay on the same page.
 	NmsCraftHoardSendRefresh(c, page);
 }
 
@@ -528,3 +552,9 @@ void NmsCraftHoardHandleWithdraw(Client *c, uint32 item_id)
 	NmsCraftHoardSendRefresh(c, -1);
 }
 
+void NmsCraftHoardOnClientDestroy(Client *c)
+{
+	if (c) {
+		last_page.erase(c->CharacterID());
+	}
+}
