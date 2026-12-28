@@ -27,6 +27,7 @@
 class Client;
 class EQApplicationPacket;
 class Mob;
+struct CZSummonGroup_Struct;
 
 #define MAX_MARKED_NPCS 3
 
@@ -170,6 +171,7 @@ public:
 	inline Client *GetMentoree() { return mentoree; }
 
 	bool AnyMemberHasDzLockout(const std::string& expedition, const std::string& event);
+	void HandleGroupSummon(const CZSummonGroup_Struct& summon);
 
 	Mob*	members[MAX_GROUP_MEMBERS] {nullptr};
 	char	membername[MAX_GROUP_MEMBERS][64] {""};

@@ -1085,6 +1085,7 @@ bool RemoveItemByItemUniqueId(const std::string &item_unique_id, uint32 quantity
 	void MoveZoneInstance(uint16 instance_id, const glm::vec4& location = glm::vec4(0.f));
 	void MoveZoneInstanceGroup(uint16 instance_id, const glm::vec4& location = glm::vec4(0.f));
 	void MoveZoneInstanceRaid(uint16 instance_id, const glm::vec4& location = glm::vec4(0.f));
+	void SummonGroupToMe();
 	void SendToGuildHall();
 	void SendToInstance(std::string instance_type, std::string zone_short_name, uint32 instance_version, float x, float y, float z, float heading, std::string instance_identifier, uint32 duration);
 	void AssignToInstance(uint16 instance_id);

@@ -1502,6 +1502,7 @@ void ZoneServer::HandleMessage(uint16 opcode, const EQ::Net::Packet &p) {
 		case ServerOP_CZMarquee:
 		case ServerOP_CZMessage:
 		case ServerOP_CZMove:
+		case ServerOP_CZSummonGroup:
 		case ServerOP_CZSetEntityVariable:
 		case ServerOP_CZSignal:
 		case ServerOP_CZSpell:

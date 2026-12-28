@@ -266,6 +266,7 @@
 #define ServerOP_CZClientMessageString 0x4509
 #define ServerOP_CZAchievementStateUpdateRequest 0x450A
 #define ServerOP_CZAchievementStateUpdateWake 0x450B
+#define ServerOP_CZSummonGroup 0x450C // cross-zone restricted group summon (Caerulea's Waystone)
 
 #define ServerOP_WWDialogueWindow 0x4750
 #define ServerOP_WWLDoNUpdate 0x4751
@@ -1461,6 +1462,22 @@ struct CZMove_Struct {
 	uint8       update_type; // 0 - Character, 1 - Group, 2 - Raid, 3 - Guild, 4 - Expedition, 5 - Character Name
 	uint8       update_subtype; // 0 - Move Zone, 1 - Move Zone Instance
 	std::string zone_short_name   = std::string(); // Only used by Move Zone, else empty
+};
+
+// Cross-zone group summon. Fixed-size POD so it can be relayed through world
+// byte-for-byte. Every zone whose cache holds the group moves its local members
+// through the normal MovePC restriction path; the source zone skips the caster.
+struct CZSummonGroup_Struct {
+	uint32_t group_id = 0;
+	uint32_t source_character_id = 0;
+	uint32_t destination_zone_id = 0;
+	uint16_t destination_instance_id = 0;
+	uint16_t destination_instance_version = 0;
+	float    x = 0.0f;
+	float    y = 0.0f;
+	float    z = 0.0f;
+	float    heading = 0.0f;
+	char     source_name[64] = {};
 };
 
 struct CZSetEntityVariable_Struct {

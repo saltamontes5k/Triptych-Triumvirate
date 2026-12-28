@@ -3086,6 +3086,11 @@ void Perl_Client_MoveZoneGroup(Client* self, const char* zone_short_name, float 
 	self->MoveZoneGroup(zone_short_name, glm::vec4(x, y, z, heading));
 }
 
+void Perl_Client_SummonGroupToMe(Client* self) // @categories Script Utility, Group
+{
+	self->SummonGroupToMe();
+}
+
 void Perl_Client_MoveZoneRaid(Client* self, const char* zone_short_name) // @categories Script Utility, Raid
 {
 	self->MoveZoneRaid(zone_short_name);
@@ -4284,6 +4289,7 @@ void perl_register_client()
 	package.add("MoveZoneGroup", (void(*)(Client*, const char*))&Perl_Client_MoveZoneGroup);
 	package.add("MoveZoneGroup", (void(*)(Client*, const char*, float, float, float))&Perl_Client_MoveZoneGroup);
 	package.add("MoveZoneGroup", (void(*)(Client*, const char*, float, float, float, float))&Perl_Client_MoveZoneGroup);
+	package.add("SummonGroupToMe", &Perl_Client_SummonGroupToMe);
 	package.add("MoveZoneInstance", (void(*)(Client*, uint16))&Perl_Client_MoveZoneInstance);
 	package.add("MoveZoneInstance", (void(*)(Client*, uint16, float, float, float))&Perl_Client_MoveZoneInstance);
 	package.add("MoveZoneInstance", (void(*)(Client*, uint16, float, float, float, float))&Perl_Client_MoveZoneInstance);

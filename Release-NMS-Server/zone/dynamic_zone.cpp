@@ -240,6 +240,11 @@ DynamicZone* DynamicZone::FindExpeditionByZone(uint32_t zone_id, uint32_t instan
 	return FindDynamicZone([&](const DynamicZone& dz) { return dz.IsExpedition() && dz.IsSameDz(zone_id, instance_id); });
 }
 
+DynamicZone* DynamicZone::FindDynamicZoneByZone(uint32_t zone_id, uint32_t instance_id)
+{
+	return FindDynamicZone([&](const DynamicZone& dz) { return dz.IsSameDz(zone_id, instance_id); });
+}
+
 void DynamicZone::StartAllClientRemovalTimers()
 {
 	for (const auto& client_iter : entity_list.GetClientList())
@@ -582,6 +587,89 @@ void DynamicZone::DzInviteResponse(Client* client, bool accepted, const std::str
 			SendLeaderMessage(leader, Chat::Yellow, DZ_ADDED, { client->GetName(), GetName() });
 		}
 	}
+}
+
+// Add an online group member to an expedition as part of a group summon.
+// Normal expedition invites require the leader to be outside the instance;
+// the waystone is used from inside it, so we allow that case while preserving
+// the same lockout, capacity and existing-expedition guards.
+bool DynamicZone::AddMemberForSummon(Client* member, std::string& reason)
+{
+	if (!member)
+	{
+		reason = "you are not available.";
+		return false;
+	}
+
+	if (HasMember(member->CharacterID()) || HasDatabaseMember(member->CharacterID()))
+	{
+		return true;
+	}
+
+	if (GetType() != DynamicZoneType::Expedition)
+	{
+		reason = "you are not part of that instance.";
+		return false;
+	}
+
+	if (IsLocked())
+	{
+		reason = "the instance is locked.";
+		return false;
+	}
+
+	const uint32_t other_expedition = member->GetExpeditionID();
+	if (other_expedition && other_expedition != GetID())
+	{
+		reason = "you are already committed to another expedition.";
+		return false;
+	}
+
+	if (GetDatabaseMemberCount() >= GetMaxPlayers())
+	{
+		reason = "the instance is full.";
+		return false;
+	}
+
+	// Mirror the normal invite conflict checks: replay lockouts are allowed only
+	// when issued by this expedition, and event lockouts must exist on the DZ.
+	for (const auto& lockout : member->GetDzLockouts(GetName()))
+	{
+		if (lockout.IsReplay())
+		{
+			if (lockout.UUID() != m_uuid)
+			{
+				reason = "you have a replay lockout for this expedition.";
+				return false;
+			}
+		}
+		else if (!HasLockout(lockout.Event()))
+		{
+			reason = fmt::format("you are locked out for {}.", lockout.Event());
+			return false;
+		}
+	}
+
+	// Replay-on-join members carry the expedition's replay timer into the instance.
+	if (m_add_replay)
+	{
+		auto it = std::ranges::find_if(m_lockouts, [&](const auto& lockout) { return lockout.IsReplay(); });
+		if (it != m_lockouts.end() && it->IsUUID(GetUUID()) && !member->HasDzLockout(GetName(), DzLockout::ReplayTimer))
+		{
+			DzLockout replay_timer = *it;
+			replay_timer.Reset();
+			member->AddDzLockout(replay_timer, true);
+		}
+	}
+
+	DynamicZoneMember add_member(member->CharacterID(), member->GetName(), DynamicZoneMemberStatus::Online);
+	if (!AddMember(add_member))
+	{
+		reason = "the instance could not add you.";
+		return false;
+	}
+
+	return true;
 }
 
 void DynamicZone::DzMakeLeader(Client* client, std::string leader_name)

@@ -48,6 +48,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 #include "corpse.h"
 #include "dynamic_zone.h"
 #include "entity.h"
+#include "groups.h"
 #include "quest_parser_collection.h"
 #include "guild_mgr.h"
 #include "mob.h"
@@ -2668,6 +2669,14 @@ void WorldServer::HandleMessage(uint16 opcode, const EQ::Net::Packet &p)
 			}
 		}
 
+		break;
+	}
+	case ServerOP_CZSummonGroup:
+	{
+		auto s = reinterpret_cast<CZSummonGroup_Struct*>(pack->pBuffer);
+		if (Group* group = entity_list.GetGroupByID(s->group_id)) {
+			group->HandleGroupSummon(*s);
+		}
 		break;
 	}
 	case ServerOP_CZSetEntityVariable:

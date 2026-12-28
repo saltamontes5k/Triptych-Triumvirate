@@ -22,6 +22,10 @@
 #include "masterentity.h"
 #include "worldserver.h"
 #include "string_ids.h"
+#include "../common/content/world_content_service.h"
+#include "../common/servertalk.h"
+#include "../common/strings.h"
+#include "../common/zone_store.h"
 #include "../common/events/player_event_logs.h"
 #include "../common/repositories/character_expedition_lockouts_repository.h"
 #include "../common/repositories/group_id_repository.h"
@@ -217,6 +221,218 @@ void Group::SplitMoney(uint32 copper, uint32 silver, uint32 gold, uint32 platinu
 				RecordPlayerEventLogWithClient(member_client, PlayerEvent::SPLIT_MONEY, e);
 			}
 		}
+	}
+}
+
+namespace {
+
+constexpr const char *kWaystoneRecastBucket = "caerulea_waystone_recast";
+constexpr int kWaystoneRecastSeconds = 30 * 60;
+
+bool IsWaystoneCombatBlocked(Client *c)
+{
+	return c && (c->GetAggroCount() > 0 || c->IsDueling() || c->GetFeigned());
+}
+
+// Prepare a member for a non-public destination instance. Dynamic-zone
+// expeditions add the member to both the DZ roster and the instance roster;
+// legacy private instances only have instance_list_player rows. Global
+// instances need no roster entry.
+std::string PrepareWaystoneInstance(Client *member, const CZSummonGroup_Struct &summon)
+{
+	const uint16_t instance_id = summon.destination_instance_id;
+	if (!instance_id) {
+		return {};
+	}
+
+	if (!database.VerifyInstanceAlive(instance_id, summon.source_character_id) ||
+	    !database.VerifyZoneInstance(summon.destination_zone_id, instance_id)) {
+		return "the instance is no longer available.";
+	}
+
+	DynamicZone *dz = DynamicZone::FindDynamicZoneByZone(summon.destination_zone_id, instance_id);
+	if (dz) {
+		if (dz->HasMember(member->CharacterID())) {
+			return {};
+		}
+		if (dz->GetLeaderID() != summon.source_character_id) {
+			return "only the instance leader can add new members to that instance.";
+		}
+
+		std::string reason;
+		if (!dz->AddMemberForSummon(member, reason)) {
+			return reason;
+		}
+
+		return {};
+	}
+
+	if (!database.IsGlobalInstance(instance_id) &&
+	    !database.CheckInstanceByCharID(instance_id, member->CharacterID()) &&
+	    !database.AddClientToInstance(instance_id, member->CharacterID())) {
+		return "the instance could not add you.";
+	}
+
+	return {};
+}
+
+} // namespace
+
+void Client::SummonGroupToMe()
+{
+	if (!zone) {
+		return;
+	}
+
+	if (IsDead()) {
+		Message(Chat::Yellow, "Caerulea's Waystone cannot reach the dead.");
+		return;
+	}
+
+	if (IsZoning()) {
+		return;
+	}
+
+	if (IsWaystoneCombatBlocked(this)) {
+		Message(Chat::Yellow, "You cannot use Caerulea's Waystone while in combat.");
+		return;
+	}
+
+	Group *group = GetGroup();
+	if (!group) {
+		Message(Chat::Yellow, "You must be in a group to use Caerulea's Waystone.");
+		return;
+	}
+
+	if (!group->IsLeader(this)) {
+		Message(Chat::Yellow, "Only the group leader can use Caerulea's Waystone.");
+		return;
+	}
+
+	if (const int remaining = Strings::ToInt(GetBucketRemaining(kWaystoneRecastBucket), 0); remaining > 0) {
+		Message(
+			Chat::Yellow,
+			fmt::format(
+				"Caerulea's Waystone is still quiet. You may call again in {}m {}s.",
+				remaining / 60,
+				remaining % 60
+			).c_str()
+		);
+		return;
+	}
+
+	const uint32_t destination_zone_id = zone->GetZoneID();
+	const uint16_t destination_instance_id = zone->GetInstanceID();
+	const uint16_t destination_instance_version = zone->GetInstanceVersion();
+	if (!ZoneName(destination_zone_id) ||
+	    (destination_instance_id && !database.VerifyInstanceAlive(destination_instance_id, CharacterID()))) {
+		Message(Chat::Yellow, "The waystone cannot find a path through this place.");
+		return;
+	}
+
+	auto pack = new ServerPacket(ServerOP_CZSummonGroup, sizeof(CZSummonGroup_Struct));
+	auto *summon = reinterpret_cast<CZSummonGroup_Struct *>(pack->pBuffer);
+	summon->group_id = group->GetID();
+	summon->source_character_id = CharacterID();
+	summon->destination_zone_id = destination_zone_id;
+	summon->destination_instance_id = destination_instance_id;
+	summon->destination_instance_version = destination_instance_version;
+	summon->x = GetX();
+	summon->y = GetY();
+	summon->z = GetZ();
+	summon->heading = GetHeading();
+	strn0cpy(summon->source_name, GetCleanName(), sizeof(summon->source_name));
+	worldserver.SendPacket(pack);
+	safe_delete(pack);
+
+	SetBucket(kWaystoneRecastBucket, "1", std::to_string(kWaystoneRecastSeconds));
+	Message(Chat::Yellow, "You raise Caerulea's Waystone and call your group to your side.");
+}
+
+void Group::HandleGroupSummon(const CZSummonGroup_Struct &summon)
+{
+	if (!summon.destination_zone_id) {
+		return;
+	}
+
+	const char *destination_short_name = ZoneName(summon.destination_zone_id);
+	auto *destination_zone = GetZoneVersionWithFallback(
+		summon.destination_zone_id,
+		summon.destination_instance_version
+	);
+	if (!destination_short_name || !destination_zone) {
+		LogError("Group summon: unknown destination zone [{}]", summon.destination_zone_id);
+		return;
+	}
+
+	for (uint32 i = 0; i < MAX_GROUP_MEMBERS; ++i) {
+		Mob *member_mob = members[i];
+		if (!member_mob || !member_mob->IsClient()) {
+			continue;
+		}
+
+		Client *member = member_mob->CastToClient();
+		if (member->CharacterID() == summon.source_character_id) {
+			continue;
+		}
+
+		if (member->IsDead()) {
+			member->Message(Chat::Yellow, "You cannot answer the waystone's call while dead.");
+			continue;
+		}
+
+		if (member->IsZoning()) {
+			continue;
+		}
+
+		if (IsWaystoneCombatBlocked(member)) {
+			member->Message(Chat::Yellow, "You cannot answer the waystone's call while in combat.");
+			continue;
+		}
+
+		// A level-routed destination (for example Cazic-Thule's 60+ instance)
+		// would carry a mismatched member somewhere other than the caster.
+		uint32_t routed_zone_id = summon.destination_zone_id;
+		uint32_t routed_instance_id = summon.destination_instance_id;
+		WorldContentService::Instance()->ResolveZoneRouting(routed_zone_id, routed_instance_id, member->GetLevel());
+		if (routed_zone_id != summon.destination_zone_id || routed_instance_id != summon.destination_instance_id) {
+			member->Message(
+				Chat::Yellow,
+				"You cannot answer the waystone's call: its path would take you somewhere else for your level."
+			);
+			continue;
+		}
+
+		if (!member->CanEnterZone(destination_short_name, summon.destination_instance_version)) {
+			member->Message(
+				Chat::Yellow,
+				fmt::format(
+					"You cannot answer the waystone's call: you do not meet the level or flag requirements for {}.",
+					destination_zone->long_name
+				).c_str()
+			);
+			continue;
+		}
+
+		const std::string instance_reason = PrepareWaystoneInstance(member, summon);
+		if (!instance_reason.empty()) {
+			member->Message(
+				Chat::Yellow,
+				fmt::format("You cannot answer the waystone's call: {}", instance_reason).c_str()
+			);
+			continue;
+		}
+
+		member->MovePC(
+			summon.destination_zone_id,
+			summon.destination_instance_id,
+			summon.x,
+			summon.y,
+			summon.z,
+			summon.heading,
+			0,
+			ZoneSolicited
+		);
 	}
 }
 
