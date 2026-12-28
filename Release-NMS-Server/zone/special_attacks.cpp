@@ -396,6 +396,11 @@ void Mob::DoSpecialAttackDamage(Mob *who, EQ::skills::SkillType skill, int32 bas
 	}
 }
 
+// The client's innate Slam is skill 111. It uses the Bash attack shape but is a
+// separate skill with its own timer (custom client add-on sends 111 for Slam and
+// keeps 10 for Bash); the stock client sends both as Bash.
+static constexpr uint16 NMS_SKILL_SLAM = 111;
+
 pTimerType Client::GetCombatTimer(uint32 skill) {
 	if (RuleB(Custom, ServerAuthStats) && RuleB(Custom, MulticlassingEnabled)) {
 		switch (skill) {
@@ -407,6 +412,8 @@ pTimerType Client::GetCombatTimer(uint32 skill) {
 				return pTimerFlyingKick;
 			case EQ::skills::SkillBash:
 				return pTimerBashSlam;
+			case NMS_SKILL_SLAM:
+				return pTimerSlam;
 			case EQ::skills::SkillBackstab:
 				return pTimerBackstab;
 			case EQ::skills::SkillFrenzy:
@@ -445,10 +452,11 @@ void Client::SendCombatAbilityTimers() {
 	if (RuleB(Custom, ServerAuthStats) && RuleB(Custom, MulticlassingEnabled)) {
 		// Multiclass: one persistent timer per combat skill. The client uses this table to
 		// resync a skill whose local timer expired early (or never started) to the server.
-		const uint32 count = 9;
+		const uint32 count = 10;
 		const uint32_t skill_ids[count] = {
 			static_cast<uint32_t>(EQ::skills::SkillBackstab),    // 8
 			static_cast<uint32_t>(EQ::skills::SkillBash),        // 10
+			static_cast<uint32_t>(NMS_SKILL_SLAM),               // 111
 			static_cast<uint32_t>(EQ::skills::SkillFrenzy),      // 74
 			static_cast<uint32_t>(EQ::skills::SkillKick),        // 30
 			static_cast<uint32_t>(EQ::skills::SkillRoundKick),   // 38
@@ -559,9 +567,37 @@ void Client::OPCombatAbility(const CombatAbility_Struct *ca_atk, bool is_riposte
 
 	pTimerType timer = GetCombatTimer(ca_atk->m_skill);
 
+	const bool is_slam_skill = (ca_atk->m_skill == NMS_SKILL_SLAM);
+	if (is_slam_skill && ca_atk->m_atk != 100) {
+		// Slam is only valid as the combat-skill attack (slot 100); reject other packets so a
+		// malformed client cannot start the Slam timer without resolving an attack.
+		LogDebug("INVALID SLAM USAGE: [{}] m_atk [{}]", GetCleanName(), ca_atk->m_atk);
+		return;
+	}
 	bool bypass_skill_check = false;
 
-	if (ca_atk->m_skill == EQ::skills::SkillBash) { // SLAM - Bash without a shield equipped
+	if (is_slam_skill) {
+		// Slam (111) is the racial Bash, sent as its own skill id by the custom client
+		// add-on. Only characters that actually have Slam may use it: the classic
+		// Slam races plus any profile carrying the InnateSlam slot (citizen/variant
+		// races). MaxSkill() has no row for 111, so bypass it (and never index
+		// SkillReuseTime with 111 below).
+		const bool has_innate_slam = (m_pp.InnateSkills[InnateSlam] == InnateEnabled);
+		switch (GetRace()) {
+			case OGRE:
+			case TROLL:
+			case BARBARIAN:
+				bypass_skill_check = true;
+				break;
+			default:
+				bypass_skill_check = has_innate_slam;
+				break;
+		}
+		if (!bypass_skill_check) {
+			LogDebug("INVALID SKILL USAGE: [{}] tried to use Slam skill [{}]", GetCleanName(), ca_atk->m_skill);
+			return;
+		}
+	} else if (ca_atk->m_skill == EQ::skills::SkillBash) { // SLAM - Bash without a shield equipped
 		switch (GetRace()) {
 			case OGRE:
 			case TROLL:
@@ -573,7 +609,7 @@ void Client::OPCombatAbility(const CombatAbility_Struct *ca_atk, bool is_riposte
 	}
 
 	// Check to see if actually have skill
-	if (!MaxSkill(static_cast<EQ::skills::SkillType>(ca_atk->m_skill)) && !bypass_skill_check) {
+	if (!bypass_skill_check && !MaxSkill(static_cast<EQ::skills::SkillType>(ca_atk->m_skill))) {
 		LogDebug("INVALID SKILL USAGE: [{}] tried to use skill [{}]", GetCleanName(), ca_atk->m_skill);
 		return;
 	}
@@ -657,13 +693,16 @@ void Client::OPCombatAbility(const CombatAbility_Struct *ca_atk, bool is_riposte
 	}
 
 	int64 damage          = 0;
-	int16 skill_reduction = GetSkillReuseTime(ca_atk->m_skill);
+	// Slam has no skill-table row; it uses Bash's reuse reductions.
+	const uint16 reuse_skill = is_slam_skill ? static_cast<uint16>(EQ::skills::SkillBash)
+		: static_cast<uint16>(ca_atk->m_skill);
+	int16 skill_reduction = GetSkillReuseTime(reuse_skill);
 
 	// not sure what the '100' indicates, if ->m_atk is not used as 'slot' reference, then change SlotRange above back to '11'
 	if (
 		ca_atk->m_atk == 100 &&
-		ca_atk->m_skill == EQ::skills::SkillBash
-	) { // SLAM - Bash without a shield equipped
+		(ca_atk->m_skill == EQ::skills::SkillBash || is_slam_skill)
+	) { // Bash / Slam (racial Bash, skill 111)
 		if (GetTarget() != this) {
 			CheckIncreaseSkill(EQ::skills::SkillBash, GetTarget(), 10);
 			DoAnim(animTailRake, 0, false);

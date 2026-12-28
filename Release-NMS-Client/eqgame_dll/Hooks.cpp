@@ -1333,12 +1333,16 @@ BYTE GetSpoofClassForSkill(int skillId)
 // OP_SkillTimers (0x1339) with each skill's remaining time. This module
 // replaces the two shared client slots with a per-skill table while that
 // server mode is announced (ServerAuthStats statPerSkillCombatTimers) and
-// feeds it from OP_SkillTimers. Slam (skill 111) is Bash (10) in DoAttack,
-// so 111 is aliased onto key 10 for the CSkillMgr accessors.
+// feeds it from OP_SkillTimers. Slam (skill 111) executes through DoAttack as
+// Bash (10); we tag the UseSkill(111) call, keep Slam on its own key/timer and
+// rewrite its outgoing OP_CombatAbility skill word to 111 so the server can
+// time it separately from Bash (the stock client sends both as 10).
 // Addresses checked against the RoF2 eqgame.exe (same build hailstone-client's
 // decomp model uses: UseSkill @0x45B2D0, DoAttack @0x5A5000).
 // ============================================================
 #define NMS_PlayerZoneClient__DoAttack_x            0x5A5000
+#define NMS_CharacterZoneClient__UseSkill_x         0x45B2D0
+#define NMS_SKILL_SLAM_ID                           111
 #define NMS_PlayerZoneClient__ModifyAttackSpeed_x   0x5A2C20
 #define NMS_CSkillMgr__GetSkillLastUsed_x           0x5BACA0
 #define NMS_CSkillMgr__SetSkillLastUsed_x           0x5BAC50
@@ -1355,6 +1359,9 @@ BYTE GetSpoofClassForSkill(int skillId)
 // Set from ServerAuthStats (statPerSkillCombatTimers) and from the new
 // OP_SkillTimers payload; false keeps the stock two-slot timer everywhere.
 bool g_nmsPerSkillCombatTimers = false;
+// True only while the synchronous DoAttack call of a Slam (UseSkill 111) is on
+// the stack; UdpSend_Detour rewrites that attack's skill word 10 -> 111.
+bool g_nmsSlamPacketActive = false;
 
 namespace {
 	struct NmsPerSkillTimer {
@@ -1362,7 +1369,7 @@ namespace {
 		uint32_t duration = 0;    // raw reuse ms, or server remaining ms when from_server
 		bool from_server = false; // duration is already haste-adjusted remaining from the server
 	};
-	NmsPerSkillTimer g_nmsSkillTimers[100];
+	NmsPerSkillTimer g_nmsSkillTimers[128]; // keyed by skill id; 111 = Slam
 
 	// Skill ids with SkillCombatType == 2 in the client skill table, plus Slam (111).
 	inline bool NMS_PerSkillSkillId(uint32_t skill) {
@@ -1382,7 +1389,7 @@ namespace {
 				return false;
 		}
 	}
-	inline int NMS_PerSkillKey(uint32_t skill) { return skill == 111 ? 10 : static_cast<int>(skill); }
+	inline int NMS_PerSkillKey(uint32_t skill) { return static_cast<int>(skill); }
 	inline uint32_t NMS_PerSkillNow() { return static_cast<uint32_t>(EQGetTime()); }
 
 	uint32_t NMS_HastedCombatDuration(uint32_t raw, void* player) {
@@ -1423,6 +1430,9 @@ DETOUR_TRAMPOLINE_EMPTY(void __fastcall NMS_SetCombatSkillLastUsedByIndex_Trampo
 DETOUR_TRAMPOLINE_EMPTY(void __fastcall NMS_SetCombatSkillTimerDurationByIndex_Trampoline(void*, void*, uint32_t, int));
 using NMS_DoAttack_t = int(__fastcall*)(void*, void*, uint32_t, uint32_t, void*);
 DETOUR_TRAMPOLINE_EMPTY(int __fastcall NMS_DoAttack_Trampoline(void*, void*, uint32_t, uint32_t, void*));
+using NMS_UseSkill_t = void(__fastcall*)(void*, void*, uint32_t, void*);
+DETOUR_TRAMPOLINE_EMPTY(void __fastcall NMS_UseSkill_Trampoline(void*, void*, uint32_t, void*));
+static bool g_nmsUseSkillSlam = false;
 
 static uint32_t __fastcall NMS_GetSkillLastUsed_Detour(void* pThis, void* pEdx, int skill) {
 	if (g_nmsPerSkillCombatTimers && skill >= 0 && NMS_PerSkillSkillId(static_cast<uint32_t>(skill))) {
@@ -1475,7 +1485,7 @@ static uint32_t __fastcall NMS_GetSkillTimerDuration_Detour(void* pThis, void* p
 // onto every per-skill entry in that bucket. (The index-based getters/loop in
 // DoPassageOfTime only touch the shared slots, which this module ignores.)
 static void NMS_ClearCombatBucket(int index) {
-	for (int k = 0; k < 100; ++k) {
+	for (int k = 0; k < 128; ++k) {
 		if (!NMS_PerSkillSkillId(static_cast<uint32_t>(k))) continue;
 		if ((k == 0x34 ? 1 : 0) == index) NMS_PerSkillClear(NMS_PerSkillKey(static_cast<uint32_t>(k)));
 	}
@@ -1507,6 +1517,16 @@ static void __fastcall NMS_SetSkillCanUse_Detour(void* pThis, void* pEdx, int sk
 	NMS_SetSkillCanUse_Trampoline(pThis, pEdx, skill, can);
 }
 
+// CharacterZoneClient::UseSkill(skill, target), this in ECX, ret 8. Used only to
+// remember that the synchronous DoAttack(100, 10, ...) call is the innate Slam
+// (skill 111), which the stock client otherwise makes indistinguishable from Bash.
+static void __fastcall NMS_UseSkill_Detour(void* pThis, void* pEdx, uint32_t skill, void* target) {
+	const bool prev = g_nmsUseSkillSlam;
+	g_nmsUseSkillSlam = ((skill & 0xFFu) == NMS_SKILL_SLAM_ID);
+	NMS_UseSkill_Trampoline(pThis, pEdx, skill, target);
+	g_nmsUseSkillSlam = prev;
+}
+
 // PlayerZoneClient::DoAttack(slot, skill, target), this in ECX, ret 0xc.
 // Slot 100 is the combat-skill path; the stock gate reads the shared player
 // arrays at +0x368/+0x390 and stamps them before the stance/CanHit checks.
@@ -1519,7 +1539,10 @@ static int __fastcall NMS_DoAttack_Detour(void* pThis, void* pEdx, uint32_t slot
 		return NMS_DoAttack_Trampoline(pThis, pEdx, slot, skill, target);
 	}
 
-	const int key = NMS_PerSkillKey(skill_id);
+	// UseSkill(111 = Slam) enters DoAttack as Bash (10); give it Slam's own key so
+	// Bash and Slam keep independent timers, and tag the outgoing packet as 111.
+	const bool slam_attack = (skill_id == 10 && g_nmsUseSkillSlam);
+	const int key = slam_attack ? static_cast<int>(NMS_SKILL_SLAM_ID) : NMS_PerSkillKey(skill_id);
 	const uint32_t now = NMS_PerSkillNow();
 	const uint32_t alt_attack = *(uint32_t*)((char*)pThis + 0x340);
 	if (alt_attack == 0 && !NMS_PerSkillReady(key, now, pThis)) {
@@ -1532,8 +1555,18 @@ static int __fastcall NMS_DoAttack_Detour(void* pThis, void* pEdx, uint32_t slot
 	uint32_t* ticks = (uint32_t*)((char*)pThis + 0x368);
 	uint32_t* used = (uint32_t*)((char*)pThis + 0x390);
 	const int idx = (skill_id == 0x34) ? 1 : 0; // GetCombatSkillTimerIndex
+	// DoAttack's internal SetSkillTimerDuration(10, ...) call would touch Bash's
+	// per-skill entry during a Slam attack; snapshot Bash and restore it after.
+	NmsPerSkillTimer bash_snapshot;
+	if (slam_attack) bash_snapshot = g_nmsSkillTimers[10];
 	ticks[idx] = 0;
+	const bool prev_slam_packet = g_nmsSlamPacketActive;
+	if (slam_attack) g_nmsSlamPacketActive = true;
 	const int ret = NMS_DoAttack_Trampoline(pThis, pEdx, slot, skill, target);
+	if (slam_attack) {
+		g_nmsSlamPacketActive = prev_slam_packet;
+		g_nmsSkillTimers[10] = bash_snapshot;
+	}
 	const uint32_t stamped_ticks = ticks[idx];
 	const uint32_t stamped_used = used[idx];
 	ticks[idx] = 0; // never leave the shared two-slot timer armed
@@ -2592,6 +2625,12 @@ bool InstallD3D9Hooks()
 					(NMS_DoAttack_t)NMS_DoAttack_Detour,
 					(NMS_DoAttack_t)NMS_DoAttack_Trampoline,
 					"PlayerZoneClient::DoAttack");
+
+				InstallDetour(
+					NMS_CharacterZoneClient__UseSkill_x - 0x400000 + baseAddress,
+					(NMS_UseSkill_t)NMS_UseSkill_Detour,
+					(NMS_UseSkill_t)NMS_UseSkill_Trampoline,
+					"CharacterZoneClient::UseSkill");
 
 				// -------------------------------
 				// NMS: Discipline/Skill reuse-timer system

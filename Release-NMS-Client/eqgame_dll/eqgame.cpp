@@ -2761,6 +2761,22 @@ bool __fastcall UdpSend_Detour(DWORD *con, DWORD edx, DWORD arg1, const char *bu
     }
     // Capture once we're in zone (bitmask received = we're past world auth)
     if (con && g_cauth_bitmask) g_zone_udp_con = con;
+    // NMS: Slam (UseSkill 111) runs through Bash (skill 10) inside DoAttack and
+    // the stock send path labels the packet skill 10. While a Slam attack is on
+    // the stack, retag the outgoing OP_CombatAbility as skill 111 so the server
+    // times Slam separately from Bash. Buffer layout: u16 opcode (0x3eba),
+    // u32 target, u32 atk/slot (100 for a combat skill), u32 skill; size 14.
+    if (g_nmsSlamPacketActive && buf && size == 14) {
+        uint16_t opcode = 0;
+        uint32_t atk = 0, skill = 0;
+        memcpy(&opcode, buf, sizeof(opcode));
+        memcpy(&atk, buf + 6, sizeof(atk));
+        memcpy(&skill, buf + 10, sizeof(skill));
+        if (opcode == 0x3eba && atk == 100 && skill == 10) {
+            const uint32_t slam_skill = 111;
+            memcpy(const_cast<char*>(buf) + 10, &slam_skill, sizeof(slam_skill));
+        }
+    }
     return UdpSend_Trampoline(con, edx, arg1, buf, size);
 }
 

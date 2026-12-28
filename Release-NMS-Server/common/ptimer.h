@@ -55,6 +55,7 @@ enum : int {    //values for pTimerType
     pTimerDragonPunch = 58,     // separate monk special attack: the client's skill table gives it its own timer
     pTimerRoundKick = 59,       // separate monk special attack: the client's skill table gives it its own timer
     pTimerFlyingKick = 60,      // separate monk special attack: the client's skill table gives it its own timer
+    pTimerSlam = 61,            // racial Slam (skill 111): separate from Bash, which shares the attack shape
 
     pTimerShieldAbility = 86,
 
