@@ -1,6 +1,8 @@
 # Upstream housing integration plan
 
-Status: **plan only — draft for review** (2026-12-23). Recommended direction: upstream housing replaces NMS housing at a staged cutover. No code, schema, or live housing data was changed by this pass. Measured against live `peq` custom version 602 / gate 602; re-grep gate, manifest max and `db_version` immediately before allocating the next version.
+Status: **plan only — draft for review** (2026-12-23). Recommended direction: upstream housing replaces NMS housing at a staged cutover. No code, schema, or live housing data was changed by this pass.
+
+> **Credit:** the upstream housing stack is nightstalker6669's work — https://github.com/nightstalker6669/EQEmu (rof2-integration): the 127-table schema, 89 ordered migrations, seed/content family and housing runtime. Huge thanks! Measured against live `peq` custom version 602 / gate 602; re-grep gate, manifest max and `db_version` immediately before allocating the next version.
 
 ## 0. Recommendation in one paragraph
 

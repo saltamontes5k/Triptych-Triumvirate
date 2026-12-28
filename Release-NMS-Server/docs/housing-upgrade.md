@@ -5,6 +5,11 @@
 > vault/crate data are **NOT migrated**. If you have players with NMS housing, upgrading will
 > leave that housing behind. They start over on the new system.
 
+> **Housing credit — nightstalker6669.** The upstream RoF2 housing stack this release adopts is
+> nightstalker6669's EQEmu housing work: https://github.com/nightstalker6669/EQEmu (the
+> rof2-integration line) — the 127-table housing schema, the 89-migration seed/content family,
+> the installer manifest, and the housing runtime/content-install code. Huge thanks!
+
 ## What changes
 
 - The housing runtime is now the upstream `nightstalker6669/EQEmu` housing stack (the content
@@ -116,3 +121,6 @@ abandoned (reset to scratch). Treat the housing change as a fresh start.
   H1–H5 checkpoints.
 - `Release-NMS-Server/docs/housing-h4-estate-audit.json` — read-only snapshot of the single old
   NMS estate that was reset.
+- Upstream source: https://github.com/nightstalker6669/EQEmu (nightstalker6669) — the RoF2
+  housing schema, seed/content family, installer manifest and housing runtime this release is
+  built on.
