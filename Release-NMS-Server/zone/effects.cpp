@@ -1500,6 +1500,14 @@ void EntityList::AESpell(
 			continue;
 		}
 
+		// Automatic BattleClicky area casts (and the rain beacons they leave) must not
+		// reach clients' untargetable NPCs.
+		if ((caster_mob->ShouldSkipUntargetableAE()
+			|| (center_mob && center_mob->ShouldSkipUntargetableAE()))
+			&& !current_mob->IsTargetable()) {
+			continue;
+		}
+
 		if (current_mob == caster_mob && !affect_caster) {
 			continue;
 		}

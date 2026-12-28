@@ -687,14 +687,15 @@ namespace {
 
 	// The page ships as an option, so a stale vault can hold a page-10 item that no longer
 	// passes IsBattleClickyItem; the fire path re-checks it rather than trusting the slot.
-	// "Actively hitting" is read as: a live NPC that is attack-allowed and not under crowd
-	// control or running away. The one-shot latch then keeps the volley to one per target.
+	// "Actively hitting" is read as: a live, targetable NPC that is attack-allowed and not
+	// under crowd control or running away. The one-shot latch then keeps the volley to one
+	// per target.
 	bool BattleClickyTargetUsable(Client *c, Mob *target)
 	{
 		if (!c || !target || !zone || !zone->CanDoCombat() || c->IsDead() || c->IsZoning()) {
 			return false;
 		}
-		if (!target->IsNPC() || target->HasDied() || target->IsDestroying()) {
+		if (!target->IsNPC() || target->HasDied() || target->IsDestroying() || !target->IsTargetable()) {
 			return false;
 		}
 		if (!c->IsAttackAllowed(target)) {
@@ -703,6 +704,30 @@ namespace {
 		return !target->IsMezzed() && !target->IsCharmed()
 			&& !target->IsFeared() && !target->IsFleeing();
 	}
+
+	// Automatic BattleClicky casts must not reach clients' untargetable NPCs, including the
+	// secondary spells a clicky triggers and the rain beacons it leaves behind. Holding the
+	// flag for the whole volley makes every cast made by the client inherit it.
+	struct SkipUntargetableAEScope
+	{
+		explicit SkipUntargetableAEScope(Mob *mob)
+			: mob(mob), previous(mob && mob->ShouldSkipUntargetableAE())
+		{
+			if (mob) {
+				mob->SetSkipUntargetableAE(true);
+			}
+		}
+
+		~SkipUntargetableAEScope()
+		{
+			if (mob) {
+				mob->SetSkipUntargetableAE(previous);
+			}
+		}
+
+		Mob *mob;
+		bool previous;
+	};
 
 	int BattleClickyTimerId(const EQ::ItemData *item)
 	{
@@ -757,8 +782,9 @@ namespace {
 		// spell fired below may re-enter vault code. Iterating the live vector could
 		// invalidate the reference mid-volley.
 		const std::vector<VaultClickyEntry> battle_entries = cached->second.battle_items;
+		SkipUntargetableAEScope untargetable_scope(c);
 		for (const auto &cached_entry : battle_entries) {
-			if (target->HasDied() || target->IsDestroying()) {
+			if (target->HasDied() || target->IsDestroying() || !target->IsTargetable()) {
 				break;
 			}
 			VaultClickyEntry entry = cached_entry;
@@ -1985,7 +2011,8 @@ static bool NmsVaultRefreshWindowPanel(Client *c, int open_page, const std::vect
 	} else if (open_page == 10) {
 		hint = "Hostile clickies only, single-target or area. They fire at a new target on your "
 			"first melee, ranged, ability or damaging-spell action against it, if the target is not "
-			"mezzed, charmed, feared or fleeing. Area clickies land on everything they reach. "
+			"mezzed, charmed, feared or fleeing. Area clickies affect only valid targets, never "
+			"untargetable NPCs. "
 			"Each clicky respects its own item recast; charged clickies spend one charge per fire.";
 	}
 	wins.AddText(wid, fmt::format("{}: {}/{} slots used. {}", VaultWindowPageLabel(open_page), used,

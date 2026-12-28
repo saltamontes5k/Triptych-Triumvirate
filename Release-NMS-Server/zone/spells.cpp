@@ -2858,6 +2858,7 @@ bool Mob::SpellFinished(uint16 spell_id, Mob *spell_target, CastingSlot slot, in
 			beacon_loc.w = 0.0f;
 		}
 		auto beacon = new Beacon(beacon_loc, spells[spell_id].aoe_duration);
+		beacon->SetSkipUntargetableAE(ShouldSkipUntargetableAE());
 		entity_list.AddBeacon(beacon);
 		LogSpells("Spell [{}]: AE duration beacon created, entity id [{}]", spell_id, beacon->GetName());
 		spell_target = nullptr;
@@ -4437,6 +4438,12 @@ bool Mob::SpellOnTarget(
 	}
 
 	if (!IsValidSpell(spell_id)) {
+		return false;
+	}
+
+	// BattleClicky volleys (and the secondary spells they trigger) never land on
+	// untargetable NPCs.
+	if (ShouldSkipUntargetableAE() && !spelltar->IsTargetable()) {
 		return false;
 	}
 

@@ -566,6 +566,8 @@ public:
 	void TempName(const char *newname = nullptr);
 	void SetTargetable(bool on);
 	bool IsTargetable() const { return m_targetable; }
+	bool ShouldSkipUntargetableAE() const { return m_skip_untargetable_ae; }
+	void SetSkipUntargetableAE(bool skip) { m_skip_untargetable_ae = skip; }
 	bool HasShieldEquipped() const { return has_shield_equipped; }
 	inline void SetShieldEquipped(bool val) { has_shield_equipped = val; }
 	bool HasTwoHandBluntEquipped() const { return has_two_hand_blunt_equipped; }
@@ -2129,6 +2131,7 @@ protected:
 
 	GravityBehavior flymode;
 	bool m_targetable;
+	bool m_skip_untargetable_ae = false;
 	int QGVarDuration(const char *fmt);
 	void InsertQuestGlobal(int charid, int npcid, int zoneid, const char *name, const char *value, int expdate);
 	uint32 emoteid;
