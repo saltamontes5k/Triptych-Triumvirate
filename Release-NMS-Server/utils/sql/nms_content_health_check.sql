@@ -29,7 +29,7 @@
 -- ============================================================================
 
 -- The literal tracks CUSTOM_BINARY_DATABASE_VERSION in common/version.h: bump BOTH together.
-SELECT 'db_version.custom_version (expect 445)' AS what, custom_version AS value FROM db_version LIMIT 1;
+SELECT 'db_version.custom_version (expect 627)' AS what, custom_version AS value FROM db_version LIMIT 1;
 
 -- ---- v18 / v23: Beastlord spell merchant + scrolls -------------------------
 SELECT 'v23 bl merchant npc (expect 1)' AS what, COUNT(*) AS value FROM npc_types WHERE id = 1120001300;

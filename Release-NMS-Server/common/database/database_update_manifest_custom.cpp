@@ -76869,4 +76869,103 @@ SELECT 'v626_god_stray_activities' AS k,
 )NMS626",
 		.content_schema_update = false,
 	},
+
+	// ------------------------------------------------------------------
+	// v627 (2026-12-28) -- Tipt key-room Cell C drops. Raise Vaifan's Temporary
+	// Power Cell C (67550) on the key-room muramites from chance 7-9.392 to 30
+	// (items: 163126 ikaav irelette/psychagonist, 163131 ra`tuk decimator,
+	// 163155 ikaav fleshflare, 163187 aneuk fleshweaver/ebonspirit). Give
+	// a_mastruq_decapitator 289042 its own loottable (1710003000) carrying the
+	// old diamond drop (90418) plus Cell C at 30% (lootdrop 1710003001); it
+	// previously shared 90317 (an_abandoned_recusant), which only dropped a
+	// diamond. The key-room spawns these mobs, so all ten key-room NPCs can
+	// now drop Cell C at the raised rate.
+	// Twin: utils/sql/20261228_tipt_cell_c_drops_v627.sql.
+	// Rollback: utils/sql/20261228_tipt_cell_c_drops_v627_rollback.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 627,
+		.description = "20261228_tipt_cell_c_drops_v627",
+		.check = "SELECT 1 FROM (SELECT (SELECT COUNT(*) FROM lootdrop_entries WHERE item_id = 67550 AND lootdrop_id IN (163126,163131,163155,163187) AND chance = 30) AS raised, (SELECT COUNT(*) FROM lootdrop_entries WHERE lootdrop_id = 1710003001 AND item_id = 67550 AND chance = 30) AS cellc, (SELECT loottable_id FROM npc_types WHERE id = 289042) AS lt, (SELECT COUNT(*) FROM loottable_entries WHERE loottable_id = 1710003000 AND lootdrop_id = 90418) AS di, (SELECT COUNT(*) FROM loottable_entries WHERE loottable_id = 1710003000 AND lootdrop_id = 1710003001) AS cc, (SELECT COUNT(*) FROM loottable WHERE id = 1710003000 AND done = 1) AS lt_row) x WHERE raised <> 4 OR cellc <> 1 OR lt <> 1710003000 OR di <> 1 OR cc <> 1 OR lt_row <> 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"NMS627(
+-- v627 (2026-12-28) -- Tipt key-room loot: raise Vaifan's Temporary Power Cell C
+-- (67550) drop chance on the muramites that can carry the Harshly Spiked Key,
+-- and give the key-room a_mastruq_decapitator (289042) its own loot table with
+-- the same Cell C chance. 90317 (an_abandoned_recusant) only drops a diamond,
+-- so 289042 could not drop Cell C at all.
+-- Twin of manifest v627. Rollback: 20261228_tipt_cell_c_drops_v627_rollback.sql.
+--
+-- Key-room mob types: an_ikaav_irelette (104422), an_ikaav_fleshflare (104429),
+-- an_ikaav_psychagonist (90408), a_ra`tuk_decimator (90406),
+-- an_aneuk_fleshweaver (90307), an_aneuk_ebonspirit (90407), and
+-- a_mastruq_decapitator (289042). The first six share these Cell C lootdrops:
+--   163126 -> ikaav irelette / psychagonist
+--   163131 -> ra`tuk decimator
+--   163155 -> ikaav fleshflare
+--   163187 -> aneuk fleshweaver / ebonspirit
+-- Raise their chance from 7-9.392 to 30. In the weighted droplimit=1 groups
+-- that yields ~19-22% per kill; the aneuk ebonspirit flat group yields 30%.
+--
+-- 289042 used loottable 90317, shared with granite guardians and others and
+-- holding only a diamond drop. Point just 289042 at a dedicated table that
+-- keeps that diamond drop and adds Cell C at 30%.
+
+INSERT INTO `lootdrop`
+ (`id`, `name`, `min_expansion`, `max_expansion`, `content_flags`, `content_flags_disabled`)
+VALUES (1710003001, 'tipt_keyroom_cell_c', -1, -1, NULL, NULL)
+ON DUPLICATE KEY UPDATE
+ `name` = VALUES(`name`), `min_expansion` = VALUES(`min_expansion`),
+ `max_expansion` = VALUES(`max_expansion`), `content_flags` = VALUES(`content_flags`),
+ `content_flags_disabled` = VALUES(`content_flags_disabled`);
+
+INSERT INTO `loottable`
+ (`id`, `name`, `mincash`, `maxcash`, `avgcoin`, `done`,
+  `min_expansion`, `max_expansion`, `content_flags`, `content_flags_disabled`)
+VALUES (1710003000, 'tipt_a_mastruq_decapitator_keyroom', 0, 0, 0, 1, -1, -1, NULL, NULL)
+ON DUPLICATE KEY UPDATE
+ `name` = VALUES(`name`), `done` = VALUES(`done`),
+ `min_expansion` = VALUES(`min_expansion`), `max_expansion` = VALUES(`max_expansion`),
+ `content_flags` = VALUES(`content_flags`), `content_flags_disabled` = VALUES(`content_flags_disabled`);
+
+INSERT INTO `loottable_entries`
+ (`loottable_id`, `lootdrop_id`, `multiplier`, `droplimit`, `mindrop`, `probability`)
+VALUES
+ (1710003000, 90418, 1, 1, 0, 100),
+ (1710003000, 1710003001, 1, 1, 0, 100)
+ON DUPLICATE KEY UPDATE
+ `multiplier` = VALUES(`multiplier`), `droplimit` = VALUES(`droplimit`),
+ `mindrop` = VALUES(`mindrop`), `probability` = VALUES(`probability`);
+
+INSERT INTO `lootdrop_entries`
+ (`lootdrop_id`, `item_id`, `item_charges`, `equip_item`, `chance`, `disabled_chance`,
+  `trivial_min_level`, `trivial_max_level`, `multiplier`, `npc_min_level`, `npc_max_level`,
+  `min_expansion`, `max_expansion`, `content_flags`, `content_flags_disabled`)
+VALUES (1710003001, 67550, 1, 0, 30, 0, 0, 0, 1, 0, 0, -1, -1, NULL, NULL)
+ON DUPLICATE KEY UPDATE
+ `item_charges` = VALUES(`item_charges`), `equip_item` = VALUES(`equip_item`),
+ `chance` = VALUES(`chance`), `disabled_chance` = VALUES(`disabled_chance`),
+ `trivial_min_level` = VALUES(`trivial_min_level`), `trivial_max_level` = VALUES(`trivial_max_level`),
+ `multiplier` = VALUES(`multiplier`), `npc_min_level` = VALUES(`npc_min_level`),
+ `npc_max_level` = VALUES(`npc_max_level`), `min_expansion` = VALUES(`min_expansion`),
+ `max_expansion` = VALUES(`max_expansion`), `content_flags` = VALUES(`content_flags`),
+ `content_flags_disabled` = VALUES(`content_flags_disabled`);
+
+UPDATE `lootdrop_entries`
+SET `chance` = 30
+WHERE `item_id` = 67550 AND `lootdrop_id` IN (163126, 163131, 163155, 163187);
+
+UPDATE `npc_types`
+SET `loottable_id` = 1710003000
+WHERE `id` = 289042;
+
+SELECT 'v627_tipt_cell_c' AS k,
+  (SELECT COUNT(*) FROM lootdrop_entries WHERE item_id = 67550 AND lootdrop_id IN (163126, 163131, 163155, 163187) AND chance = 30) AS raised_drops,
+  (SELECT COUNT(*) FROM loottable_entries WHERE loottable_id = 1710003000) AS mastruq_entries,
+  (SELECT COUNT(*) FROM lootdrop_entries WHERE lootdrop_id = 1710003001 AND item_id = 67550 AND chance = 30) AS mastruq_cell_c,
+  (SELECT loottable_id FROM npc_types WHERE id = 289042) AS mastruq_loottable;
+)NMS627",
+		.content_schema_update = false,
+	},
 };
