@@ -4,6 +4,9 @@
 #include "../common/repositories/player_event_logs_repository.h"
 #include "../common/events/player_event_logs.h"
 #include "../common/discord/discord_manager.h"
+#include "database.h"
+
+extern QSDatabase qs_database;
 
 ZoneServer::ZoneServer(
 	std::shared_ptr<EQ::Net::ServertalkServerConnection> in_connection,
@@ -36,6 +39,16 @@ void ZoneServer::HandleMessage(uint16 opcode, const EQ::Net::Packet &p)
 			PlayerEventLogs::Instance()->AddToQueue(n.player_event_log);
 
 			DiscordManager::Instance()->QueuePlayerEventMessage(n);
+			break;
+		}
+		case ServerOP_QSSendQuery: {
+			ServerPacket pack;
+			pack.pBuffer = (uchar *) p.Data();
+			pack.opcode  = opcode;
+			pack.size    = (uint32) p.Length();
+
+			qs_database.GeneralQueryReceive(&pack);
+			pack.pBuffer = nullptr;
 			break;
 		}
 		default: {
