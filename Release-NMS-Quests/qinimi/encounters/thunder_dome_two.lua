@@ -106,6 +106,7 @@ function init_event(e)
 	phase			=	0;	-- Ensure phase is reset
 	deaths			=	0;	-- Ensure deaths = 0
 	boss_counter	=	4;	-- Ensure boss_counter = 4
+	started			=	false;	-- Reset the wave-start latch for repeated runs
 	eq.spawn2(thunderdome_controller,0,0,unpack(center_loc));	-- TD_Status
   eq.signal(thunderdome_controller,10);
 end
@@ -393,6 +394,21 @@ function KickPlayers(e)
 	end
 end
 
+local function depop_event_sislono()
+	-- The hut copy of Sislono (spawn2) must stay alive; only the copy spawned at
+	-- the arena entrance after a win is disposable.
+	local npc_list = eq.get_entity_list():GetNPCList();
+	for npc in npc_list.entries do
+		if npc.valid and npc:GetNPCTypeID() == sislono then
+			local dx = npc:GetX() - entry_loc[1];
+			local dy = npc:GetY() - entry_loc[2];
+			if dx * dx + dy * dy < 100 then
+				npc:Depop();
+			end
+		end
+	end
+end
+
 function cleanup(e)
 	---- force depop all npc's involved with TD Two
 	eq.depop_with_timer(mass_of_stone);
@@ -411,10 +427,11 @@ function cleanup(e)
 	for i=1,8 do
 		eq.depop_all(non_combat_ikkav_locations[i][1]);
 	end
-	eq.depop_with_timer(sislono);
+	depop_event_sislono();
 end
 
 function event_end(e)
+	depop_event_sislono();
 	eq.signal(281051,2);
 end
 
