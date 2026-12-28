@@ -1,4 +1,9 @@
 -- NPCID: 289044 #zone_status
+-- Number of the 10 key-room NPCs that carry the Harshly Spiked Key.
+-- 3 of 10 = 30% per kill (was 1 of 10 = 10%); at least one is always
+-- present, so a full clear still guarantees the key for the gate.
+local KEY_CARRIERS = 3
+
 local ikaavs = {
   289001, -- an_ikaav_irelette
   289016, -- an_ikaav_fleshflare
@@ -31,10 +36,16 @@ local function spawn_keyroom()
   spawns[#spawns+1] = eq.spawn2(289004, 0, 0, -889.00, 1510.00, 543.29, 504.00) -- NPC: a_ra`tuk_decimator
   spawns[#spawns+1] = eq.spawn2(289042, 0, 0, -876.00, 1647.00, 541.00, 112.00) -- NPC: a_mastruq_decapitator
 
-  -- randomly choose one of the spawned npcs to give the key to
-  local index = math.random(#spawns)
-  spawns[index]:CastToNPC():AddItem(54083, 1) -- Item: Harshly Spiked Key
-  eq.debug(("Harshly Spiked Key given to npc: [%s] (%s)"):format(spawns[index]:GetName(), spawns[index]:GetID()))
+  -- randomly choose KEY_CARRIERS of the spawned npcs to give the key to
+  local candidates = {}
+  for i = 1, #spawns do
+    candidates[#candidates+1] = i
+  end
+  for _ = 1, math.min(KEY_CARRIERS, #candidates) do
+    local index = table.remove(candidates, math.random(#candidates))
+    spawns[index]:CastToNPC():AddItem(54083, 1) -- Item: Harshly Spiked Key
+    eq.debug(("Harshly Spiked Key given to npc: [%s] (%s)"):format(spawns[index]:GetName(), spawns[index]:GetID()))
+  end
 end
 
 function event_spawn(e)
