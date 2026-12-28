@@ -7,6 +7,7 @@ local thunder_dome_id;
 local raid_id_by_thunder_dome	= {};
 local zone_id					= eq.get_zone_id();
 task_ids = require('task_ids')
+local execution_entry = require('qinimi_execution')
 
 function event_say(e)
 	local qglobals = eq.get_qglobals(e.self, e.other);
@@ -21,6 +22,10 @@ function event_say(e)
 	local event_up_3 = eq.get_entity_list():GetMobByNpcTypeID(mass_of_stones[3]);
 	local x = e.self:GetX();
 	local y = e.self:GetY();
+	local is_gm = e.other:GetGM();
+	local has_stone = execution_entry.has_stone(e.other);
+	local xictic_phase = e.other:IsTaskActivityActive(task_ids.bic_qinimi, 11) or e.other:IsTaskActivityActive(task_ids.bic_qinimi, 12) or is_gm;
+	local post_entry_phase = e.other:IsTaskActivityActive(task_ids.bic_qinimi, 6) or e.other:IsTaskActivityActive(task_ids.bic_qinimi, 7) or e.other:IsTaskActivityActive(task_ids.bic_qinimi, 8) or e.other:IsTaskActivityActive(task_ids.bic_qinimi, 9) or e.other:IsTaskActivityActive(task_ids.bic_qinimi, 10);
 
 	if x ~= -640 and y ~= 257 then
 		if e.message:findi("depart") then
@@ -35,7 +40,7 @@ function event_say(e)
 		elseif e.message:findi("hail") then
 			e.other:Message(MT.NPCQuestSay, "Councilman Sislono Nislan says, 'Amazing!  I did not believe that anyone could stand up to the commanders of these muramite forces and live to tell the tale!  I hope you found something useful in your search of her body.  If you are ready to [" .. eq.say_link("depart") .. "] this place, please just say so.'");
 		end
-  elseif e.other:IsTaskActivityActive(task_ids.bic_qinimi, 11) or e.other:IsTaskActivityActive(task_ids.bic_qinimi, 12) or e.other:GetGM() then
+	elseif (e.message:findi("ritual") or e.message:findi("she") or e.message:findi("promise") or e.message:findi("ready")) and xictic_phase then
 		if e.message:findi("ritual") then
 			e.other:Message(MT.NPCQuestSay, "While animating stone comes easy for us, sometimes we need an extremely powerful stone worker to help with the city. These stone servants were made through a ritual which combined the power of eight geomancers into a ninth. This geomancer would then imbue a stone worker with this power, resulting in a more powerful construct. We stopped doing the ritual when we discovered that it could take away our ability over time. If [" .. eq.say_link('she') .. "] has somehow figured out a way to absorb this power, then my people could be in more danger than I thought possible.'");
 		elseif e.message:findi("she") then
@@ -77,11 +82,13 @@ function event_say(e)
 				e.self:Say("Heroes, it is too dangerous to confront Xictic at this time. You must wait until a more opportune moment to strike.");
 			end
 		end
-  elseif e.other:IsTaskActivityActive(task_ids.bic_qinimi, 6) then
+  elseif e.message:findi("i wish to enter") then
+		execution_entry.try_enter(e.other, e.self:GetX(), e.self:GetY(), e.self:GetZ(), execution_entry.get_trigger());
+	elseif e.message:findi("thing") and (has_stone or post_entry_phase or xictic_phase) then
 		if e.message:findi("thing") then
 			e.other:Message(MT.NPCQuestSay, "Councilman Sislono Nislan says, 'The geomantic device which raises you into the courtroom is an ancient one and takes time to reset after it has been used. If you are having trouble entering, be patient. You will know it is ready to receive a key when you hear a grinding sound from the base of the device as it settles into place. Please be sure you are fully prepared before entering. While it once was a place of peaceful discussion, the courtroom is now a place where terrible torture is conducted by those the legion wants information from. When they see uninvited guests, they will not be very happy. The leader of this area's force is known as Tixxrt and stopping him is the only way you can save the small one, called Kreshin.'");
     end
-	elseif e.other:IsTaskActivityActive(task_ids.bic_qinimi, 4) then
+	elseif (e.other:IsTaskActivityActive(task_ids.bic_qinimi, 3) or e.other:IsTaskActivityActive(task_ids.bic_qinimi, 4) or e.other:IsTaskActivityActive(task_ids.bic_qinimi, 5) or has_stone) then
 		if e.message:findi("stone of entry") then
 			e.other:Message(MT.NPCQuestSay, "Councilman Sislono Nislan says, 'Gaining access to such a private place has always been reserved for the elders of my people. While the legion may have destroyed our home, they have yet to figure out a way around many of our wards that bar access to our sacred areas. Unfortunately, their frustration at gaining entry resulted in the painful torture of many of my people until they were given the keys to enter. The courtroom requires one of these keys and while the invaders hold all of the existing keys, I can create one if you can retrieve the proper [" .. eq.say_link('items') .. "].'");
 		elseif e.message:findi("items") then

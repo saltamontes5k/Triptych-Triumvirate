@@ -1,9 +1,7 @@
 -- Executioner Event
 
-local event_flag		= 0;
-local trial_group_id	= 0;
-local client_id			= 0; -- character ID, not entity ID
 local event_success		= 0;
+local execution_entry	= require("qinimi_execution");
 local trial_x           = -480;
 local trial_y           = -1789;
 local trial_z           = 78;
@@ -13,7 +11,8 @@ function Trigger_Spawn(e)
 end
 
 function Trigger_Signal(e)
-	if e.signal == 1 then
+	if e.signal == 1 and not execution_entry.win_scheduled then
+		execution_entry.win_scheduled = true;
 		eq.stop_timer("failtimer");
 		eq.set_timer("ejectemote", 425 * 1000); --425 sec after win, let people know that event is about to port them out
 	end
@@ -39,11 +38,11 @@ function Trigger_Timer(e)
 		eq.depop_all(281123);
 		eq.depop_all(281124);
 
-		local trial_group = eq.get_entity_list():GetGroupByID(trial_group_id);
+		local trial_group = eq.get_entity_list():GetGroupByID(execution_entry.trial_group_id);
 		if trial_group ~= nil and trial_group.valid then
 			MoveGroup( trial_group, trial_x, trial_y, trial_z, 250, -1515, -289, -14, 60, "A mysterious force translocates you.");
 		else
-			local client_e = eq.get_entity_list():GetClientByCharID(client_id);
+			local client_e = eq.get_entity_list():GetClientByCharID(execution_entry.client_id);
 			if client_e ~= nil and client_e.valid then
 				local instance_id = eq.get_zone_instance_id();
 				if client_e:CalculateDistance(trial_x, trial_y, trial_z) <= 180 then
@@ -53,9 +52,7 @@ function Trigger_Timer(e)
 			end
 		end
 
-		event_flag		= 0;
-		client_id		= 0;
-		trial_group_id	= 0;
+		execution_entry.reset();
 	elseif e.timer == "startevent" then
 		eq.stop_timer("startevent");
 		eq.unique_spawn(281123,0,0,-490,-1944,90,1);	-- Pixtt_Tixxrt_Kvrok
@@ -112,29 +109,7 @@ end
 
 function Trigger_proximity_say(e)
 	if e.message:findi("i wish to enter") then
-		local client = e.other;
-		if client:GetItemIDAt(Slot.Cursor) % 1000000 == 67415 or client:HasItem(67415) then --stone of entry
-			if event_flag == 0 then
-				-- Move the Player and their Group to the trial room.
-				local trial_group = e.other:GetGroup();
-				if trial_group ~= nil and trial_group.valid then
-					MoveGroup( trial_group, e.self:GetX(), e.self:GetY(), e.self:GetZ(), 75, -480, -1789, 78, 256); 
-					trial_group_id = trial_group:GetID();
-				else
-					local instance_id = eq.get_zone_instance_id();
-					client_id = e.other:CharacterID();
-					e.other:MovePCInstance(281, instance_id, -480, -1789, 78, 256); -- Zone: qinimi
-				end
-
-				-- Set a variable to indicate the Trial is unavailable.
-				event_flag = 1;
-				eq.set_timer("startevent", 500); --popevent
-			else
-				e.other:Message(MT.Yellow,"The device appears to be in use. Maybe you should try again once it has been reset.");
-			end
-		else
-			e.other:Message(MT.Yellow,"Nothing happens. You must be missing the key required.");
-		end
+		execution_entry.try_enter(e.other, e.self:GetX(), e.self:GetY(), e.self:GetZ(), e.self);
 	end
 end
 

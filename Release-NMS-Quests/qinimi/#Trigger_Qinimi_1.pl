@@ -7,32 +7,12 @@ sub EVENT_SPAWN {
   quest::enable_proximity_say();
 }
 
+# Retired: the courtroom execution trial is run entirely by
+# encounters/execution.lua on Trigger_Qinimi_1 (281138), which the pedestal
+# and Councilman Sislono Nislan both start.  This legacy handler ported
+# players to the old incomplete courtroom event and double-fired alongside
+# the encounter whenever the Stone of Entry was on the cursor.
 sub EVENT_PROXIMITY_SAY {
-  if (($text=~/i wish to enter/i) && $oncursor{67415}) { #Stone of Entry
-    if (!$event_started && $entity_list->GetNPCByNPCTypeID(281118)) { #Pixtt_Tixxrt_Kvrok (NoTarget)
-      $group = $entity_list->GetGroupByClient($client);
-      if ($group) {
-        for ($count = 0; $count < $group->GroupCount(); $count++) {
-          my $member = $group->GetMember($count);
-          push (@player_list, $member->GetName()) if $member;
-        }
-        quest::movegrp(281,-1700,-1100,-4);
-        quest::settimer(1,370); #Event timer of 6 minutes + 10 seconds prep time
-        quest::settimer(2,10); #Start event in 10 seconds
-        $event_started = 1;
-      }
-      else {
-        push (@player_list, $client->GetName());
-        $client->MovePC(281,-1700,-1100,-4); # Zone: qinimi
-        quest::settimer(1,370); #Event timer of 6 minutes + 10 seconds prep time
-        quest::settimer(2,10); #Start event in 10 seconds
-        $event_started = 1;
-      }
-    }
-    else {
-      $client->Message(15,"Mystical forces prevent you from entering at this time.");
-    }
-  }
 }
 
 sub EVENT_TIMER {
