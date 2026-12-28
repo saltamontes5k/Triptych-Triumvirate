@@ -1,5 +1,4 @@
 -- items: 67551
-task_ids = require('task_ids')
 
 local riddles = {
   {
@@ -144,16 +143,11 @@ local function does_any_client_have_key()
   return false
 end
 
-local function check_bic(client)
-  local qglobals = eq.get_qglobals(client)
-  -- Prefer the task-scoped Breakdown in Communication: Tipt check; keep the
-  -- legacy qglobal working for players who finished it before tasks existed.
-  local on_bic_tipt = client:IsTaskActive(task_ids.bic_tipt) or client:IsTaskCompleted(task_ids.bic_tipt)
-  local legacy_bic = qglobals.bic and qglobals.bic == "11"
-  if legacy_bic or on_bic_tipt then
-    client:SummonItem(67551) -- Vaifan's Temporary Power Cell D
-    client:Message(MT.NPCQuestSay, "Rikabi the Riddler says 'I sense you have come here seeking something besides passage. Please take this it was left here by one of your people's constructs.'")
-  end
+local function grant_power_cell_d(client)
+  -- The correct riddle answer gives Power Cell D to the one who hands it in,
+  -- even without the Breakdown in Communication: Tipt task active.
+  client:SummonItem(67551) -- Vaifan's Temporary Power Cell D
+  client:Message(MT.NPCQuestSay, "Rikabi the Riddler says 'I sense you have come here seeking something besides passage. Please take this it was left here by one of your people's constructs.'")
 end
 
 function event_say(e)
@@ -203,7 +197,7 @@ function event_trade(e)
       -- to confirm so for now having key IS required for success (can still open door)
       local riddle = riddles[active_riddle_index]
       if is_riddle_given and riddle_item_count == 1 and item_lib.check_turn_in(e.trade, {item1 = riddle.item}) then
-        check_bic(e.other)
+        grant_power_cell_d(e.other)
         e.self:Say(string.format("Well answered, %s. The way is open; you may pass.", e.other:GetCleanName()))
       else
         spawn_devastating_pookas()
