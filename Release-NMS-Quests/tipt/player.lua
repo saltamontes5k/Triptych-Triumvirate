@@ -1,11 +1,15 @@
 local task_ids = require('task_ids')
 
+-- invWherePersonal | invWhereCursor (2 | 32). The server door check accepts a
+-- key anywhere in possessions or on the cursor; the scripts must match it.
+local INV_PERSONAL_OR_CURSOR = 2 + 32
+
 function event_click_door(e)
   local door_id = e.door:GetDoorID()
   if door_id == 3 then -- Gate to Kyv Heartstriker area
     -- only someone with the Harshly Spiked Key in current inventory can open
     -- this gate, even if it's already been opened by someone else
-    if e.self:GetInventory():HasItem(54083, 1, 2) ~= -1 then -- Harshly Spiked Key
+    if e.self:GetInventory():HasItem(54083, 1, INV_PERSONAL_OR_CURSOR) ~= -1 then -- Harshly Spiked Key
       e.self:Message(MT.Red, "There is a grinding of stone as the way opens before you.")
     else
       e.self:Message(MT.Red, "Despite your efforts, the barricade is solid.")
@@ -15,6 +19,9 @@ function event_click_door(e)
       e.self:Message(MT.Red, "There is a grinding of stone as the way opens before you.")
     else
       e.self:Message(MT.Red, "Despite your efforts, the barricade is solid.")
+      if e.self:GetInventory():HasItem(54083, 1, INV_PERSONAL_OR_CURSOR) ~= -1 then
+        e.self:Message(MT.Yellow, "The Harshly Spiked Key does not fit this seal; Rikabi's riddle holds the door closed.")
+      end
     end
   elseif door_id == 5 then -- obelisk zone out behind Master Stonespiritist Okkanu
     -- The obelisk answers anyone Okkanu has attuned. The old god_kodtaz_access

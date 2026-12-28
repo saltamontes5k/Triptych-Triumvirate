@@ -128,12 +128,14 @@ local function get_riddle_items_turned_in(trade)
 end
 
 local function does_any_client_have_key()
-  local invWherePersonal = 2
+  -- invWherePersonal | invWhereCursor (2 | 32): the key works from a bag or
+  -- the cursor, matching the server's door-key check.
+  local invWherePersonalOrCursor = 2 + 32
   local client_list = eq.get_entity_list():GetClientList()
   for client in client_list.entries do
     if client.valid then
       local inv = client:GetInventory()
-      if inv:HasItem(54083, 1, invWherePersonal) ~= -1 then -- Harshly Spiked Key
+      if inv:HasItem(54083, 1, invWherePersonalOrCursor) ~= -1 then -- Harshly Spiked Key
         eq.debug(string.format("Client [%s] has key", client:GetName()))
         return true
       end
