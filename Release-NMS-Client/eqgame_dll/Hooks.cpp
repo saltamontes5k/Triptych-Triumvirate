@@ -1365,10 +1365,12 @@ bool g_nmsSlamPacketActive = false;
 
 namespace {
 	struct NmsPerSkillTimer {
-		uint32_t last_used = 0;   // EQGetTime ms
-		uint32_t duration = 0;    // raw reuse ms, or server remaining ms when from_server
-		bool from_server = false; // duration is already haste-adjusted remaining from the server
+		uint32_t last_used = 0;       // EQGetTime ms; UI/local cooldown anchor
+		uint32_t duration = 0;        // raw reuse ms, or server remaining ms when from_server
+		bool from_server = false;     // duration is already haste-adjusted remaining from the server
+		uint32_t server_ready_at = 0; // server-authoritative deadline (0 = none); gates independently of the UI anchor
 	};
+
 	NmsPerSkillTimer g_nmsSkillTimers[128]; // keyed by skill id; 111 = Slam
 
 	// Skill ids with SkillCombatType == 2 in the client skill table, plus Slam (111).
@@ -1402,6 +1404,11 @@ namespace {
 
 	bool NMS_PerSkillReady(int key, uint32_t now, void* player) {
 		const NmsPerSkillTimer& t = g_nmsSkillTimers[key];
+		// Server-authoritative deadline (set by OP_SkillTimers) gates independently of
+		// the local/UI anchor, so a server-longer cooldown cannot be bypassed locally.
+		if (t.server_ready_at != 0 && static_cast<int32_t>(now - t.server_ready_at) < 0) {
+			return false;
+		}
 		if (t.duration == 0) return true;
 		const uint32_t effective = t.from_server ? t.duration : NMS_HastedCombatDuration(t.duration, player);
 		return static_cast<uint32_t>(now - t.last_used) >= effective;
@@ -1412,6 +1419,7 @@ namespace {
 		t.last_used = 0;
 		t.duration = 0;
 		t.from_server = false;
+		t.server_ready_at = 0;
 	}
 } // namespace
 
@@ -1578,6 +1586,7 @@ static int __fastcall NMS_DoAttack_Detour(void* pThis, void* pEdx, uint32_t slot
 			t.last_used = stamped_used;
 			t.duration = stamped_ticks;
 			t.from_server = false;
+			t.server_ready_at = 0;
 		} else {
 			// UseSkill's success path will call SetSkillLastUsed with the un-stamped
 			// player timestamp; skip that one update (see NMS_SetSkillLastUsed_Detour).
@@ -1612,9 +1621,20 @@ bool NMS_CombatTimers_OnPacket(const void* buf, uint32_t size) {
 			NMS_PerSkillClear(key);
 		} else {
 			NmsPerSkillTimer& t = g_nmsSkillTimers[key];
-			t.last_used = now;
-			t.duration = e.remaining_ms;
-			t.from_server = true;
+			// Always keep the server deadline for gating, but do NOT re-anchor an
+			// already-running local/UI cooldown to now: doing that made every sync
+			// (e.g. using Frenzy) restart Backstab's bar from full, which reads as
+			// "one skill reset the other". Only start a UI anchor when none is active.
+			t.server_ready_at = now + e.remaining_ms;
+			const uint32_t effective = t.duration == 0 ? 0 : (t.from_server ? t.duration
+				: NMS_HastedCombatDuration(t.duration, (void*)pLocalPlayer));
+			const bool local_active = (t.duration != 0) &&
+				(static_cast<uint32_t>(now - t.last_used) < effective);
+			if (!local_active) {
+				t.last_used = now;
+				t.duration = e.remaining_ms;
+				t.from_server = true;
+			}
 		}
 	}
 	return true;
