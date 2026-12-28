@@ -76237,6 +76237,9 @@ ManifestEntry{
 	// guild_members.trophy_enable, 15 seed migrations. No runtime activation row.
 	// 13 guarded-procedure migrations rely on QueryDatabaseMulti DELIMITER folding.
 	// Twin: utils/sql/20261224_housing_schema_v607.sql.
+	// 2026-12-27: five late housing data repairs folded in at the end (their manual SQL twins):
+	//   20261225_housing_transfer_limit, 20261225_housing_trophy_waste, 20261225_housing_trophy_family,
+	//   20261225_roboboar_housing_pets, 20261226_housing_merchant_pet_metadata.
 	// ------------------------------------------------------------------
 	ManifestEntry{
 		.version = 607,

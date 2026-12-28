@@ -3185,5 +3185,370 @@ UPDATE doors SET pos_x=pos_x-2.96590555516104,pos_y=pos_y+9.83795808445734,headi
 WHERE zone='neighborhood' AND version=0 AND doorid=206 AND name='OBP_GUILDSQUARE'
  AND size=100 AND opentype=160 AND ABS(pos_x-571.65)<0.01 AND ABS(pos_y+2227.774825)<0.01 AND ABS(pos_z)<0.01 AND ABS(heading-508.940979004)<0.01;
 )UHV607_22";
+  s += R"UHV607_LATE0(
+-- ============================================================================
+-- 2026-12-27 -- late housing data repairs folded into v607 from their manual SQL
+-- twins (these were only ever applied by hand on live, so an in-place upgrader
+-- running the manifest would otherwise miss them):
+--   utils/sql/20261225_housing_transfer_limit.sql
+--   utils/sql/20261225_housing_trophy_waste.sql
+--   utils/sql/20261225_housing_trophy_family.sql
+--   utils/sql/20261225_roboboar_housing_pets.sql
+--   utils/sql/20261226_housing_merchant_pet_metadata.sql
+-- Idempotent (UPDATE / INSERT ... ON DUPLICATE KEY), run in the order above.
+-- ============================================================================
+
+-- ---- from 20261225_housing_transfer_limit.sql ----
+-- 20261225_housing_transfer_limit.sql
+--
+-- Personal plot ownership transfer is implemented (OP_RealEstateTransfer / consent /
+-- OwnershipTransfer::Service) but was disabled by policy: rule
+-- Housing:ReviewedPersonalTransferLimit defaults to 0, and Service::Inspect/Transfer
+-- returns UnreviewedLimit unless the limit is 1..3. In-game (21:33) the client never
+-- even sent the 0x507f request because the player was not standing inside the plot;
+-- the server also returns Unauthorized when the requester's position is not inside the
+-- plot region (OwnershipTransfer::LockedSource -> ExteriorExit::Inside).
+--
+-- Review: the installed Sunrise purchase policy allows max_owned_plots = 3 for plot 69
+-- (101 Market Street) and for 71 of the 75 plots (4 allow 1). Use 3 so transfer and
+-- purchase agree. Applies after the next zone (re)start: rules are loaded at boot, or
+-- live with '#rules setdb Housing:ReviewedPersonalTransferLimit 3' (zone-local until
+-- the next restart).
+
+UPDATE rule_values SET rule_value = '3'
+ WHERE ruleset_id = 1 AND rule_name = 'Housing:ReviewedPersonalTransferLimit' AND rule_value = '0';
+
+SELECT ruleset_id, rule_name, rule_value FROM rule_values WHERE rule_name = 'Housing:ReviewedPersonalTransferLimit';
+
+-- ---- from 20261225_housing_trophy_waste.sql ----
+-- 20261225_housing_trophy_waste.sql
+--
+-- Two data repairs behind the 'Trophy of the Waste is not read and not placeable' report:
+--
+-- 1) The trophy catalogue validator (common/housing/trophy_benefits_db.h) requires
+--    tributes.unknown == COUNT(tribute_levels rows) for every source-backed benefit, or it
+--    returns UnsupportedItem for the WHOLE catalogue. The v607 upstream seed
+--    ([73] 73__trophy_supported_catalogue.sql) inserted level-95 tier rows for 213 and 216
+--    on top of the v475 level-65 rows, leaving unknown=1 with two levels. On 2026-12-25
+--    20:32 the trophy window's OP_RealEstateTrophyOpen logged 'Native trophy window open'
+--    but no OP_RealEstateTrophyList/Timer was sent: the read failed. Drop the duplicate
+--    level-95 rows (v475 chose the level-65 band for the personal trophies).
+--
+-- 2) Trophy of the Waste (item 68728) never got the treatment its siblings Landing (68727)
+--    and Giant (68730) got in v474/v477: its item placement-profile block is all zero (so
+--    the client cannot place it), and there is no tribute 214 / tribute_levels row,
+--    no housing_trophy_benefit_sources row and no legacy nms_housing_trophy_benefits row.
+--    Candidate values from trophy-catalogue-candidates.json: benefit 214, tier 1,
+--    stat item 68734, cost 150, min level 95 -> use 65 like 213/216 (v475).
+--    Placement profile is the same guarded copy from reference furniture 57681 as v477.
+--
+-- Idempotent: DELETE-guarded inserts and guarded UPDATE. Applied directly to live peq on
+-- 2026-12-25 (a standalone twin; the custom migration manifest is left to the in-flight v611).
+
+START TRANSACTION;
+
+-- 1. drop the duplicate level-95 tier rows the v607 upstream seed re-added
+DELETE FROM tribute_levels WHERE tribute_id IN (213,216) AND level = 95;
+
+-- 2. placement profile for 68728 (same field list as v477)
+UPDATE items dst JOIN items src ON src.id = 57681
+SET dst.UNK013 = src.UNK013, dst.UNK014 = src.UNK014, dst.UNK120 = src.UNK120,
+    dst.UNK224 = src.UNK224, dst.UNK228 = src.UNK228, dst.UNK229 = src.UNK229,
+    dst.UNK230 = src.UNK230, dst.UNK231 = src.UNK231, dst.UNK233 = src.UNK233,
+    dst.UNK237 = src.UNK237, dst.UNK238 = src.UNK238, dst.UNK240 = src.UNK240
+WHERE dst.id = 68728 AND dst.UNK224 = 0 AND (dst.UNK228 = 0 OR dst.UNK228 IS NULL);
+
+-- 3. legacy NMS trophy benefit row (free activation, level-65 band)
+REPLACE INTO nms_housing_trophy_benefits
+  (benefit_id, placed_item_id, name, min_level, favor_cost, stat_item_id)
+VALUES (214, 68728, 'Trophy of the Waste', 65, 0, 68734);
+
+-- 4. client tribute catalogue entry for benefit 214
+DELETE FROM tributes WHERE id = 214 AND isguild = 0;
+INSERT INTO tributes (id, unknown, name, descr, isguild) VALUES
+  (214, 1, 'Trophy of the Waste',
+   'Estate trophy: +5 mana regen and +40 spell damage while active. Requires a placed Trophy of the Waste.', 0);
+DELETE FROM tribute_levels WHERE tribute_id = 214;
+INSERT INTO tribute_levels (tribute_id, level, cost, item_id) VALUES (214, 65, 150, 68734);
+
+-- 5. v607 benefit source row: puts benefit 214 into the TrophyBenefits catalogue
+DELETE FROM housing_trophy_benefit_sources WHERE benefit_id = 214;
+INSERT INTO housing_trophy_benefit_sources (benefit_id, placed_item_id, source_sha256, source_description)
+VALUES (214, 68728, 'f4eee966b4ce20a590be206f1e523330b4516c7aac9d2e265436916a4075d0e1',
+  'Compatibility20261018: published effects/costs, reconstructed bindings; not authenticated2013');
+
+COMMIT;
+
+-- verification: expect tiers=1 for each of 213/214/216, profile 68728 UNK224=12,
+-- 4 catalogue definitions (213,214,216), sources 4, tributes 214 unknown=1
+SELECT t.id, t.unknown, COUNT(l.tribute_id) tiers FROM tributes t
+  LEFT JOIN tribute_levels l ON l.tribute_id = t.id
+  WHERE t.id IN (213,214,216) GROUP BY t.id, t.unknown ORDER BY t.id;
+SELECT id, UNK224, UNK228, UNK229, UNK230, UNK231 FROM items WHERE id IN (68727,68728,68730) ORDER BY id;
+SELECT s.benefit_id, s.placed_item_id, COUNT(l.tribute_id) tiers, t.unknown
+  FROM housing_trophy_benefit_sources s JOIN tributes t ON t.id=s.benefit_id
+  JOIN tribute_levels l ON l.tribute_id=t.id WHERE t.isguild=0
+  GROUP BY s.benefit_id, s.placed_item_id, t.unknown ORDER BY s.benefit_id;
+
+-- ---- from 20261225_housing_trophy_family.sql ----
+-- 20261225_housing_trophy_family.sql
+--
+-- Completes the trophy catalogue after the Trophy of the Waste repair:
+--   * the three remaining siblings of the 68727-68732 'Trophy of the ...' family
+--     (68729 Caverns -> benefit 215, 68731 Tree -> 217, 68732 Breeding Grounds -> 218) were
+--     never seeded (same gap as 68728: zero placement profile, no tribute/level/source/nms row).
+--     Candidate values from trophy-catalogue-candidates.json (tier 1, stat items 68735/68737/
+--     68738, costs 150/250/250); minimum level 65 like 213/214/216 (v475 band).
+--   * the eight PEQ 'Trophy Benefit' items (benefits 90-97, placed_item = stat_item) kept
+--     their v478 nms_housing_trophy_benefits / tributes / tribute_levels rows and item
+--     profiles, but the v607 upstream import introduced housing_trophy_benefit_sources and
+--     only seeded 111/213/216 there. Without a source row the new TrophyBenefits catalogue
+--     never lists them. Add the eight missing source rows with the same compatibility digest.
+--
+-- Applied directly to live peq on 2026-12-25. Companion: 20261225_housing_trophy_waste.sql.
+
+START TRANSACTION;
+
+-- 1. placement profile for the three missing siblings (same guarded copy from 57681 as v477)
+UPDATE items dst JOIN items src ON src.id = 57681
+SET dst.UNK013 = src.UNK013, dst.UNK014 = src.UNK014, dst.UNK120 = src.UNK120,
+    dst.UNK224 = src.UNK224, dst.UNK228 = src.UNK228, dst.UNK229 = src.UNK229,
+    dst.UNK230 = src.UNK230, dst.UNK231 = src.UNK231, dst.UNK233 = src.UNK233,
+    dst.UNK237 = src.UNK237, dst.UNK238 = src.UNK238, dst.UNK240 = src.UNK240
+WHERE dst.id IN (68729,68731,68732) AND dst.UNK224 = 0 AND (dst.UNK228 = 0 OR dst.UNK228 IS NULL);
+
+-- 2. legacy NMS trophy benefit rows (free activation, level-65 band)
+REPLACE INTO nms_housing_trophy_benefits
+  (benefit_id, placed_item_id, name, min_level, favor_cost, stat_item_id)
+VALUES
+  (215, 68729, 'Trophy of the Caverns', 65, 0, 68735),
+  (217, 68731, 'Trophy of the Tree', 65, 0, 68737),
+  (218, 68732, 'Trophy of the Breeding Grounds', 65, 0, 68738);
+
+-- 3. client tribute catalogue entries
+DELETE FROM tributes WHERE id IN (215,217,218) AND isguild = 0;
+INSERT INTO tributes (id, unknown, name, descr, isguild) VALUES
+  (215, 1, 'Trophy of the Caverns',
+   'Estate trophy: +5 mana regen and +40 healing while active. Requires a placed Trophy of the Caverns.', 0),
+  (217, 1, 'Trophy of the Tree',
+   'Estate trophy: +20 heroic strength and +20 attack cap while active. Requires a placed Trophy of the Tree.', 0),
+  (218, 1, 'Trophy of the Breeding Grounds',
+   'Estate trophy: +20 heroic dexterity and +5 riposte while active. Requires a placed Trophy of the Breeding Grounds.', 0);
+DELETE FROM tribute_levels WHERE tribute_id IN (215,217,218);
+INSERT INTO tribute_levels (tribute_id, level, cost, item_id) VALUES
+  (215, 65, 150, 68735),
+  (217, 65, 250, 68737),
+  (218, 65, 250, 68738);
+
+-- 4. v607 benefit source rows for the three siblings
+DELETE FROM housing_trophy_benefit_sources WHERE benefit_id IN (215,217,218);
+INSERT INTO housing_trophy_benefit_sources (benefit_id, placed_item_id, source_sha256, source_description) VALUES
+  (215, 68729, 'f4eee966b4ce20a590be206f1e523330b4516c7aac9d2e265436916a4075d0e1', 'Compatibility20261018: published effects/costs, reconstructed bindings; not authenticated2013'),
+  (217, 68731, 'f4eee966b4ce20a590be206f1e523330b4516c7aac9d2e265436916a4075d0e1', 'Compatibility20261018: published effects/costs, reconstructed bindings; not authenticated2013'),
+)UHV607_LATE0";
+  s += R"UHV607_LATE1(  (218, 68732, 'f4eee966b4ce20a590be206f1e523330b4516c7aac9d2e265436916a4075d0e1', 'Compatibility20261018: published effects/costs, reconstructed bindings; not authenticated2013');
+
+-- 5. v607 benefit source rows for the eight Trophy Benefit items (benefits 90-97)
+DELETE FROM housing_trophy_benefit_sources WHERE benefit_id BETWEEN 90 AND 97;
+INSERT INTO housing_trophy_benefit_sources (benefit_id, placed_item_id, source_sha256, source_description)
+SELECT b.benefit_id, b.placed_item_id, 'f4eee966b4ce20a590be206f1e523330b4516c7aac9d2e265436916a4075d0e1',
+       'Compatibility20261018: PEQ Trophy Benefit items (v478); placed item is its own stat item'
+FROM nms_housing_trophy_benefits b WHERE b.benefit_id BETWEEN 90 AND 97;
+
+COMMIT;
+
+-- verification: every source-backed personal benefit must have unknown == tier count and a resolvable stat item
+SELECT s.benefit_id, s.placed_item_id, t.unknown, COUNT(l.tribute_id) tiers, COUNT(i.id) stat_items
+  FROM housing_trophy_benefit_sources s JOIN tributes t ON t.id = s.benefit_id
+  JOIN tribute_levels l ON l.tribute_id = t.id LEFT JOIN items i ON i.id = l.item_id
+  WHERE t.isguild = 0 GROUP BY s.benefit_id, s.placed_item_id, t.unknown
+  HAVING t.unknown <> COUNT(l.tribute_id) OR COUNT(i.id) <> COUNT(l.tribute_id);
+-- expect zero rows above; then the catalogue:
+SELECT COUNT(*) benefits, SUM(t.unknown) tiers FROM housing_trophy_benefit_sources s
+  JOIN tributes t ON t.id = s.benefit_id WHERE t.isguild = 0;
+
+-- ---- from 20261225_roboboar_housing_pets.sql ----
+-- Roboboar mount family: restore the housing-pet metadata that only two
+-- base items (42985 Shiny New Collapsible Roboboar, 77939 Collapsible Roboboar)
+-- carried, across the chain/class base, Enchanted (+1,000,000) and Legendary
+-- (+2,000,000) tiers. Same reviewed profile: race 472 CWR, size 7, yard pet.
+-- Never touches kits/devices/tokens/upgrade parts.
+
+UPDATE items SET UNK224=142, UNK225=0, UNK226=0, UNK227=0, UNK228=1065353216, UNK229=1065353216, UNK230=0, UNK231=-1 WHERE id IN (42985,42987,42988,43528,43529,43530,43533,43537,43541,43542,43545,43546,43549,43558,77939,97888,97889,97890,97891,1042985,1042987,1042988,1043528,1043529,1043530,1043533,1043537,1043541,1043542,1043545,1043546,1043549,1043558,2042985,2042987,2042988,2043528,2043529,2043530,2043533,2043537,2043541,2043542,2043545,2043546,2043549,2043558,9015133,9015134) AND Name LIKE '%Roboboar%' AND Name NOT REGEXP 'Kit|Device|Token|Parts|Polishing|Rusting|Upgrade';
+
+INSERT INTO housing_native_npc_item_sources(item_id,housepet_filename,interactive_object,npc_respawn_interval,source_sha256,actor_height_bits) VALUES
+(42987,UNHEX(HEX('pet_42987')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(42988,UNHEX(HEX('pet_42988')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(43528,UNHEX(HEX('pet_43528')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(43529,UNHEX(HEX('pet_43529')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(43530,UNHEX(HEX('pet_43530')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(43533,UNHEX(HEX('pet_43533')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(43537,UNHEX(HEX('pet_43537')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(43541,UNHEX(HEX('pet_43541')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(43542,UNHEX(HEX('pet_43542')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(43545,UNHEX(HEX('pet_43545')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(43546,UNHEX(HEX('pet_43546')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(43549,UNHEX(HEX('pet_43549')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(43558,UNHEX(HEX('pet_43558')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(97888,UNHEX(HEX('pet_97888')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(97889,UNHEX(HEX('pet_97889')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(97890,UNHEX(HEX('pet_97890')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(97891,UNHEX(HEX('pet_97891')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(1042985,UNHEX(HEX('pet_1042985')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(1042987,UNHEX(HEX('pet_1042987')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(1042988,UNHEX(HEX('pet_1042988')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(1043528,UNHEX(HEX('pet_1043528')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(1043529,UNHEX(HEX('pet_1043529')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(1043530,UNHEX(HEX('pet_1043530')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(1043533,UNHEX(HEX('pet_1043533')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(1043537,UNHEX(HEX('pet_1043537')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(1043541,UNHEX(HEX('pet_1043541')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(1043542,UNHEX(HEX('pet_1043542')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(1043545,UNHEX(HEX('pet_1043545')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(1043546,UNHEX(HEX('pet_1043546')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(1043549,UNHEX(HEX('pet_1043549')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(1043558,UNHEX(HEX('pet_1043558')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(2042985,UNHEX(HEX('pet_2042985')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(2042987,UNHEX(HEX('pet_2042987')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(2042988,UNHEX(HEX('pet_2042988')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(2043528,UNHEX(HEX('pet_2043528')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(2043529,UNHEX(HEX('pet_2043529')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(2043530,UNHEX(HEX('pet_2043530')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(2043533,UNHEX(HEX('pet_2043533')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(2043537,UNHEX(HEX('pet_2043537')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(2043541,UNHEX(HEX('pet_2043541')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(2043542,UNHEX(HEX('pet_2043542')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(2043545,UNHEX(HEX('pet_2043545')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(2043546,UNHEX(HEX('pet_2043546')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(2043549,UNHEX(HEX('pet_2043549')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(2043558,UNHEX(HEX('pet_2043558')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(9015133,UNHEX(HEX('pet_9015133')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+(9015134,UNHEX(HEX('pet_9015134')),0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0)
+ON DUPLICATE KEY UPDATE housepet_filename=VALUES(housepet_filename), interactive_object=0, npc_respawn_interval=4500, source_sha256=VALUES(source_sha256), actor_height_bits=0;
+
+INSERT IGNORE INTO nms_housing_placeable(item_id,added_by,added_at,pet_race,pet_gender,pet_size,pet_name,pet_yard_only) VALUES
+(42987,0,NULL,472,2,7,'Pet',0),
+(42988,0,NULL,472,2,7,'Pet',0),
+(43528,0,NULL,472,2,7,'Pet',0),
+(43529,0,NULL,472,2,7,'Pet',0),
+(43530,0,NULL,472,2,7,'Pet',0),
+(43533,0,NULL,472,2,7,'Pet',0),
+(43537,0,NULL,472,2,7,'Pet',0),
+(43541,0,NULL,472,2,7,'Pet',0),
+(43542,0,NULL,472,2,7,'Pet',0),
+(43545,0,NULL,472,2,7,'Pet',0),
+(43546,0,NULL,472,2,7,'Pet',0),
+(43549,0,NULL,472,2,7,'Pet',0),
+(43558,0,NULL,472,2,7,'Pet',0),
+(97888,0,NULL,472,2,7,'Pet',0),
+(97889,0,NULL,472,2,7,'Pet',0),
+(97890,0,NULL,472,2,7,'Pet',0),
+(97891,0,NULL,472,2,7,'Pet',0),
+(1042985,0,NULL,472,2,7,'Pet',0),
+(1042987,0,NULL,472,2,7,'Pet',0),
+(1042988,0,NULL,472,2,7,'Pet',0),
+(1043528,0,NULL,472,2,7,'Pet',0),
+(1043529,0,NULL,472,2,7,'Pet',0),
+(1043530,0,NULL,472,2,7,'Pet',0),
+(1043533,0,NULL,472,2,7,'Pet',0),
+(1043537,0,NULL,472,2,7,'Pet',0),
+(1043541,0,NULL,472,2,7,'Pet',0),
+(1043542,0,NULL,472,2,7,'Pet',0),
+(1043545,0,NULL,472,2,7,'Pet',0),
+(1043546,0,NULL,472,2,7,'Pet',0),
+(1043549,0,NULL,472,2,7,'Pet',0),
+(1043558,0,NULL,472,2,7,'Pet',0),
+(2042985,0,NULL,472,2,7,'Pet',0),
+(2042987,0,NULL,472,2,7,'Pet',0),
+(2042988,0,NULL,472,2,7,'Pet',0),
+(2043528,0,NULL,472,2,7,'Pet',0),
+(2043529,0,NULL,472,2,7,'Pet',0),
+(2043530,0,NULL,472,2,7,'Pet',0),
+(2043533,0,NULL,472,2,7,'Pet',0),
+(2043537,0,NULL,472,2,7,'Pet',0),
+(2043541,0,NULL,472,2,7,'Pet',0),
+(2043542,0,NULL,472,2,7,'Pet',0),
+(2043545,0,NULL,472,2,7,'Pet',0),
+(2043546,0,NULL,472,2,7,'Pet',0),
+(2043549,0,NULL,472,2,7,'Pet',0),
+(2043558,0,NULL,472,2,7,'Pet',0),
+)UHV607_LATE1";
+  s += R"UHV607_LATE2((9015133,0,NULL,472,2,7,'Pet',0),
+(9015134,0,NULL,472,2,7,'Pet',0);
+
+-- ---- from 20261226_housing_merchant_pet_metadata.sql ----
+-- Housing pets sold by Gebsle Nogflop (merchant 712023, Sunrise Hills):
+-- the 28 remaining stock items had UNK224=142 (placeable) but no housing
+-- NPC source row and no NpcReviewedBindings entry, so NpcRuntime::Cached
+-- returned nullopt -> KnownFurniture false -> Begin rejected at
+-- source-model-guid with result 9 ('The item was not found at the
+-- specified location. ... out of sync with the zone').
+--
+-- Add the reviewed NPC source rows for the complete merchant stock.
+-- Convention (all existing pet rows): housepet_filename='pet_<id>',
+-- interactive_object=0, npc_respawn_interval=4500, actor_height_bits=0,
+-- shared NpcReviewedBindings::SourceSha256 digest. The matching Binding
+-- rows are in common/housing/npc_reviewed_item_bindings.h.
+--
+-- item ids / actor prefixes / sizes (see housing-h5-handoff.md):
+--  107135 Scrounging Rat        BUU 269 g2 size 3
+--  107136 Dirty Rat             RAT 36  g2 size 4
+--  107137 Fabled Icerat         RTN 415 g2 size 4
+--  107138-141 bunnies           BNY 668 g2 size 3
+--  107142 Shik`Nar Spawn        SKN 199 g2 size 2
+--  107143-145 crawler/spiders   SPI 38  g2 size 2
+--  107146-151 Aviak family      AVI 13  g2 size 5-12
+--  107153-155 bears             BEA 43  g2 size 4
+--  107156-157 Worgs             WOR 580 g2 size 3 / 1.5
+--  107158 Haze Panther          PUM 76  g2 size 8 (race 439 has no model prefix)
+--  107160 Icefall Leopard       PUM 76  g2 size 9 (race 439 has no model prefix)
+--  107162 Timorous Tigeraptor   RAP 163 g2 size 10
+--  107164 Obstructive Werewolf  WER 14  g2 size 6 (UNK224=6: interiors only)
+--  107165 Friendly Canine       WOL 42  g2 size 6
+--  107167 Desert Coyote         WOL 42  g2 size 6 (UNK224=12: personal only)
+--
+-- Twin of the header edit in the same commit; the live peq database was
+-- updated in place, then shared items regenerated before the zone restart.
+-- Applied 2026-12-26. There is no schema or gate bump (data-only).
+
+INSERT INTO housing_native_npc_item_sources
+  (item_id, housepet_filename, interactive_object, npc_respawn_interval, source_sha256, actor_height_bits)
+VALUES
+  (107135,'pet_107135',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107136,'pet_107136',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107137,'pet_107137',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107138,'pet_107138',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107139,'pet_107139',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107140,'pet_107140',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107141,'pet_107141',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107142,'pet_107142',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107143,'pet_107143',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107144,'pet_107144',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107145,'pet_107145',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107146,'pet_107146',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107147,'pet_107147',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107148,'pet_107148',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107149,'pet_107149',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107150,'pet_107150',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107151,'pet_107151',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107153,'pet_107153',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107154,'pet_107154',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107155,'pet_107155',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107156,'pet_107156',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107157,'pet_107157',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107158,'pet_107158',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107160,'pet_107160',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107162,'pet_107162',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107164,'pet_107164',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107165,'pet_107165',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0),
+  (107167,'pet_107167',0,4500,UNHEX('4367281d3ea244b1f8eba86d5f8428535b0eb698f9cde375f822223444f74a00'),0)
+ON DUPLICATE KEY UPDATE
+  housepet_filename=VALUES(housepet_filename), interactive_object=VALUES(interactive_object),
+  npc_respawn_interval=VALUES(npc_respawn_interval), source_sha256=VALUES(source_sha256),
+  actor_height_bits=VALUES(actor_height_bits);
+
+-- Expected after apply: 28 new rows, total housing_native_npc_item_sources = 469 + 28 = 497.
+-- (was 469 before this change: 462 existing pet rows + 7 service rows).
+)UHV607_LATE2";
   return s;
 }();
