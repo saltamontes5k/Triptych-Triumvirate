@@ -194,6 +194,21 @@ container entries; 27 Katta ziggurat spawns; 10 Katta manifestation NPCs; 1 Baza
 - **Bot activation** — bot tables, commands, spell data and persistence are installed, but
   `Bots:Enabled` remains false. Turning bots on is a separate product decision.
 
+## Adjustments and decisions
+
+- **Attempted casts (F111):** `event_cast_on` is intentionally left unfiltered. It runs before
+  the immunity and resist checks, so a resisted or invalid cast on the seven wedding objectors
+  still counts and signals the controller. That matches live intent: the cast aggros the NPC
+  even when the spell does not land.
+- **Lua shadows Perl (580 same-name pairs):** a port-wide check of the 235 `.pl` files changed
+  since 2026-12-26 found three shadowed by a winning `.lua`. `natimbi/player.pl` mirrors logic
+  already in `natimbi/player.lua`; `nurga/a_sleeping_ogre.pl` had the F118 level gate, which
+  was moved into the winning `a_sleeping_ogre.lua`; `stonebrunt/Cedric_Trallus.pl` already has
+  its qglobal-before-hand-in ordering in the winning `Cedric_Trallus.lua`. The other 232 changed
+  `.pl` files have no `.lua` twin. No other shadowed `.pl` fix from this pass was left
+  ineffective, and the 580-pair tree was not otherwise swept because only the named pairs held
+  losing-`.pl` logic that mattered.
+
 ## Credit
 
 These fixes were written by Russianranger and the Triptych-Triumvirate fork:
