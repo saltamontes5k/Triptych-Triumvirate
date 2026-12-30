@@ -46,6 +46,7 @@
 #include "mckenzie_brains_v622.inc"
 #include "mckenzie_brains_activities_v623.inc"
 #include "mage_summon_weapon_v624.inc"
+#include "fork_charm_of_lore_task_v629.inc"
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
 // Release-NMS-Quests/bazaar/Epic_Creature.pl.
@@ -77133,6 +77134,33 @@ SELECT 'v628_task_reward_startup' AS k,
                         3839201403,3839201404,3839201405,3839201406,
                         3839201407) AND enabled = 1) AS rewards;
 )NMS628",
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v629 (2026-12-30) -- Charm of Lore task 3666 fits the 20-step loader
+	// (fork F05). The release task has 37 Deliver steps to Hemfar 394227, one
+	// per artifact 58715-58750 and 58767. Reshape it: activities 0-18 keep one
+	// artifact each and all open at step 1; activity 19 groups the last 18
+	// artifacts as a script-counted step (goalmethod 2, goalcount 18); delete
+	// activities 20-36; add the global marker nms_fork:charm_of_lore_tasks =
+	// 'grouped', which Hemfar's script and the charm scale script read. The
+	// script credits the reshaped task from its artifact ledger.
+	// Each statement runs only on the release shape. The check runs the
+	// migration only while the task still matches the release, partial or
+	// grouped guard shapes and the global marker is absent or ready to write,
+	// so a locally customised task is left alone.
+	// Twin: utils/sql/20261230_charm_of_lore_task_v629.sql (keep in sync).
+	// Compiled copy: common/database/fork_charm_of_lore_task_v629.inc.
+	// Rollback: utils/sql/20261230_charm_of_lore_task_v629_rollback.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 629,
+		.description = "20261230_charm_of_lore_task_v629",
+		.check = "SELECT 1 FROM DUAL WHERE (SELECT COUNT(*) FROM data_buckets WHERE `key` = 'nms_fork:charm_of_lore_tasks' AND character_id = 0 AND account_id = 0 AND bot_id = 0 AND npc_id = 0 AND zone_id = 0 AND instance_id = 0) <= 1 AND NOT EXISTS (SELECT 1 FROM data_buckets WHERE `key` = 'nms_fork:charm_of_lore_tasks' AND character_id = 0 AND account_id = 0 AND bot_id = 0 AND npc_id = 0 AND zone_id = 0 AND instance_id = 0 AND (COALESCE(HEX(`value`),'') <> HEX('grouped') OR COALESCE(expires,-1) <> 0)) AND NOT EXISTS (SELECT 1 FROM data_buckets WHERE `key` = 'nms_fork:charm_of_lore_tasks' AND character_id = 0 AND account_id = 0 AND bot_id = 0 AND npc_id = 0 AND zone_id = 0 AND instance_id = 0 AND HEX(`value`) = HEX('grouped') AND expires = 0) AND ((SELECT COUNT(*) = 37 AND SUM(CASE WHEN req_activity_id = -1 AND activitytype = 1 AND npc_match_list = '394227' AND target_name = '#Librarian_Hemfar' AND item_list = '' AND zones = '' AND skill_list = '' AND spell_list = '' AND dz_switch_id = 0 AND min_x = 0 AND min_y = 0 AND min_z = 0 AND max_x = 0 AND max_y = 0 AND max_z = 0 AND zone_version = -1 AND optional = 0 AND list_group = 0 AND (((activityid BETWEEN 0 AND 18 AND goalmethod = 0 AND goalcount = 1 AND HEX(item_id_list) = HEX(CASE activityid WHEN 0 THEN '58715' WHEN 1 THEN '58716' WHEN 2 THEN '58717' WHEN 3 THEN '58718' WHEN 4 THEN '58719' WHEN 5 THEN '58720' WHEN 6 THEN '58721' WHEN 7 THEN '58722' WHEN 8 THEN '58723' WHEN 9 THEN '58724' WHEN 10 THEN '58725' WHEN 11 THEN '58726' WHEN 12 THEN '58727' WHEN 13 THEN '58728' WHEN 14 THEN '58729' WHEN 15 THEN '58730' WHEN 16 THEN '58731' WHEN 17 THEN '58732' WHEN 18 THEN '58733' END)) AND step IN (1, activityid + 1)) OR (activityid = 19 AND step = 20 AND goalmethod = 0 AND goalcount = 1 AND item_id_list = '58734' AND HEX(description_override) = HEX('Give Hemfar the Illegible Diary of Lorekeeper Baeldon')) OR (activityid = 19 AND step = 1 AND goalmethod = 2 AND goalcount = 18 AND HEX(description_override) = HEX('Give Hemfar the last eighteen artifacts of the Serpent''s Spine') AND item_id_list = '58734|58735|58736|58737|58738|58739|58740|58741|58742|58743|58744|58745|58746|58747|58748|58749|58750|58767') OR (activityid BETWEEN 20 AND 36 AND step = activityid + 1 AND goalcount = 1 AND goalmethod = 0 AND CASE activityid WHEN 20 THEN item_id_list = '58735' AND HEX(description_override) = HEX('Give Hemfar the Runed Sash of the Wraithguard') WHEN 21 THEN item_id_list = '58736' AND HEX(description_override) = HEX('Give Hemfar the Krithgorian Royal Crest') WHEN 22 THEN item_id_list = '58737' AND HEX(description_override) = HEX('Give Hemfar the Lock of Veldyn''s Hair') WHEN 23 THEN item_id_list = '58738' AND HEX(description_override) = HEX('Give Hemfar the Elven Child''s Vinewand') WHEN 24 THEN item_id_list = '58739' AND HEX(description_override) = HEX('Give Hemfar the Trinket of the Scale') WHEN 25 THEN item_id_list = '58740' AND HEX(description_override) = HEX('Give Hemfar the Relicstone Torch') WHEN 26 THEN item_id_list = '58741' AND HEX(description_override) = HEX('Give Hemfar the Vergalid Scale') WHEN 27 THEN item_id_list = '58742' AND HEX(description_override) = HEX('Give Hemfar the Direwind Totem') WHEN 28 THEN item_id_list = '58743' AND HEX(description_override) = HEX('Give Hemfar the Gate Guardian Core') WHEN 29 THEN item_id_list = '58744' AND HEX(description_override) = HEX('Give Hemfar Doomfount''s Essence') WHEN 30 THEN item_id_list = '58745' AND HEX(description_override) = HEX('Give Hemfar Oblivion''s Dark Core') WHEN 31 THEN item_id_list = '58746' AND HEX(description_override) = HEX('Give Hemfar the Ebonheart of Lethar the Black') WHEN 32 THEN item_id_list = '58747' AND HEX(description_override) = HEX('Give Hemfar the Elddar Moonlocket') WHEN 33 THEN item_id_list = '58748' AND HEX(description_override) = HEX('Give Hemfar Ambersnout''s Snout') WHEN 34 THEN item_id_list = '58749' AND HEX(description_override) = HEX('Give Hemfar the Core of the Tyrant') WHEN 35 THEN item_id_list = '58750' AND HEX(description_override) = HEX('Give Hemfar the Linguist''s Note') WHEN 36 THEN item_id_list = '58767' AND HEX(description_override) = HEX('Give Hemfar the Preserved Hairy Halfling Foot') ELSE 0 END)) THEN 1 ELSE 0 END) = 37 FROM (SELECT * FROM task_activities WHERE taskid = 3666 LIMIT 38) snapshot_rows) OR (SELECT COUNT(*) = 20 AND SUM(CASE WHEN req_activity_id = -1 AND activitytype = 1 AND npc_match_list = '394227' AND target_name = '#Librarian_Hemfar' AND item_list = '' AND zones = '' AND skill_list = '' AND spell_list = '' AND dz_switch_id = 0 AND min_x = 0 AND min_y = 0 AND min_z = 0 AND max_x = 0 AND max_y = 0 AND max_z = 0 AND zone_version = -1 AND optional = 0 AND list_group = 0 AND step = 1 AND ((activityid BETWEEN 0 AND 18 AND goalmethod = 0 AND goalcount = 1 AND HEX(item_id_list) = HEX(CASE activityid WHEN 0 THEN '58715' WHEN 1 THEN '58716' WHEN 2 THEN '58717' WHEN 3 THEN '58718' WHEN 4 THEN '58719' WHEN 5 THEN '58720' WHEN 6 THEN '58721' WHEN 7 THEN '58722' WHEN 8 THEN '58723' WHEN 9 THEN '58724' WHEN 10 THEN '58725' WHEN 11 THEN '58726' WHEN 12 THEN '58727' WHEN 13 THEN '58728' WHEN 14 THEN '58729' WHEN 15 THEN '58730' WHEN 16 THEN '58731' WHEN 17 THEN '58732' WHEN 18 THEN '58733' END)) OR (activityid = 19 AND step = 1 AND goalmethod = 2 AND goalcount = 18 AND HEX(description_override) = HEX('Give Hemfar the last eighteen artifacts of the Serpent''s Spine') AND item_id_list = '58734|58735|58736|58737|58738|58739|58740|58741|58742|58743|58744|58745|58746|58747|58748|58749|58750|58767')) THEN 1 ELSE 0 END) = 20 FROM (SELECT * FROM task_activities WHERE taskid = 3666 LIMIT 21) snapshot_rows)) LIMIT 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kForkCharmOfLoreTaskV629,
 		.content_schema_update = false,
 	},
 };
