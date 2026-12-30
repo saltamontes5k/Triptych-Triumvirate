@@ -1,3 +1,21 @@
+# Katta Castrum ziggurat Chaotic Manifestations - portal keys for tasks
+# 600221-600223.
+#
+# Fork fix F73 follow-up (custom migration v639). Katta Castrum previously had
+# no ziggurat manifestations: the ten 246xxx #Chaotic_Manifestation templates
+# spawn only in takd and drop Takish-Hiz loot. v639 adds ten no-loot copies
+# (npc 416900-416909, spawngroup 416900, spawn2 416900-416926) at the 27
+# ziggurat points in kattacastrum, so this key table runs there and awards the
+# 29 keys the three portal tasks need. The takd templates and spawns are
+# unchanged and their locations are not in this table.
+#
+# Credit: Russianranger/Triptych-Triumvirate (fork tip d3b4e7162) for the
+# Katta Castrum portal activation work and this key table.
+#
+# The key is chosen from abs(round(GetX()))_abs(round(GetY())) so one table
+# covers the mirrored ziggurats. The v639 spawn signs are reconstructed in
+# utils/sql/20261230_katta_ziggurat_manifestations_v639.sql.
+#
 sub EVENT_KILLED_MERIT {
     my $x = abs(sprintf("%.0f", $npc->GetX()));
     my $y = abs(sprintf("%.0f", $npc->GetY()));

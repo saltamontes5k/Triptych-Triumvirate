@@ -18,6 +18,16 @@
 #   stage that an earlier version advanced too early is left as it is: the
 #   world is not reset, and the character finishes the task by bringing the
 #   rest of the keys.
+#
+# v639 key source (fork F73 follow-up): custom migration v639 spawns ten
+# no-loot #Chaotic_Manifestation copies (npc 416900-416909, spawngroup 416900,
+# spawn2 416900-416926) at the 27 Katta Castrum ziggurat points, so the
+# existing key table awards every key these tasks require. Credit:
+# Russianranger/Triptych-Triumvirate (fork tip d3b4e7162) for the portal
+# activation work. The Wand of Portal Stabilization (32895) is still given for
+# task 3, but this implementation does not require clicking it or standing on
+# a portal pad: killing the manifestation at a ziggurat awards its keys. That
+# is the documented simplification of the live proximity/wand/ambush quest.
 
 my %PORTAL_TASK  = (0 => 600221, 1 => 600222, 2 => 600223);
 my %PORTAL_FINAL = (0 => 10, 1 => 14, 2 => 11);

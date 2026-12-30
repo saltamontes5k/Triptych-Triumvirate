@@ -47,6 +47,16 @@
 #include "mckenzie_brains_activities_v623.inc"
 #include "mage_summon_weapon_v624.inc"
 #include "fork_charm_of_lore_task_v629.inc"
+#include "fork_underfoot_armor_recipes_v630.inc"
+#include "fork_seeds_armor_recipes_v631.inc"
+#include "fork_recipe_containers_v632.inc"
+#include "fork_armor_part_drops_v633.inc"
+#include "fork_seeds_raid_chests_v634.inc"
+#include "fork_missing_spell_vendors_v635.inc"
+#include "fork_crafting_ingredients_v636.inc"
+#include "fork_swarm_pet_definitions_v637.inc"
+#include "fork_katta_ziggurat_manifestations_v639.inc"
+#include "fork_bazaar_merc_liaison_v640.inc"
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
 // Release-NMS-Quests/bazaar/Epic_Creature.pl.
@@ -77163,4 +77173,199 @@ SELECT 'v628_task_reward_startup' AS k,
 		.sql = kForkCharmOfLoreTaskV629,
 		.content_schema_update = false,
 	},
+	// v638 (2026-12-30) is intentionally unused: fork F155 (disable the 23 unused
+	// Seeds task copies) is already satisfied by local v628, which switches the same
+	// 23 copies off on a fresh or release-shaped database. The next migration is v639.
+	// ------------------------------------------------------------------
+	// v630 (2026-12-30) -- Underfoot class armor recipes (fork F141).
+	// 889 recipes, 4,431 entries. Check is the fork VERIFY (861 rows before, 0 after).
+	// Twin: utils/sql/20261230_fork_underfoot_armor_recipes_v630.sql (keep in sync).
+	// Rollback: utils/sql/20261230_fork_underfoot_armor_recipes_v630_rollback.sql.
+	// Compiled include: common/database/fork_underfoot_armor_recipes_v630.inc.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 630,
+		.description = "20261230_fork_underfoot_armor_recipes_v630",
+		.check = "SELECT i.id, i.Name, 'no recipe' AS problem FROM (SELECT 49846 AS low, 49894 AS high UNION ALL SELECT 109080, 109195 UNION ALL SELECT 109580, 109695 UNION ALL SELECT 110080, 110195 UNION ALL SELECT 110580, 110695 UNION ALL SELECT 111080, 111195 UNION ALL SELECT 111380, 111495 UNION ALL SELECT 111680, 111795) AS s JOIN items AS i ON i.id BETWEEN s.low AND s.high WHERE NOT EXISTS (SELECT 1 FROM tradeskill_recipe_entries AS p JOIN tradeskill_recipe AS r ON r.id = p.recipe_id JOIN tradeskill_recipe_entries AS c ON c.recipe_id = p.recipe_id AND c.iscontainer = 1 WHERE p.item_id = i.id AND p.successcount > 0 AND p.componentcount = 0 AND (i.id > s.high - 4 OR p.recipe_id NOT BETWEEN 1711000000 AND 1715103032)) UNION ALL SELECT r.id, r.name, 'duplicate of an upstream recipe' FROM tradeskill_recipe AS r JOIN tradeskill_recipe_entries AS p ON p.recipe_id = r.id AND p.successcount > 0 AND p.componentcount = 0 JOIN tradeskill_recipe_entries AS q ON q.item_id = p.item_id AND q.successcount > 0 AND q.recipe_id NOT BETWEEN 1710000000 AND 1715103032 JOIN tradeskill_recipe AS o ON o.id = q.recipe_id AND o.enabled = 1 JOIN tradeskill_recipe_entries AS c ON c.recipe_id = o.id AND c.iscontainer = 1 WHERE (r.id BETWEEN 1710049846 AND 1710049894 OR r.id BETWEEN 1710109080 AND 1710111795 OR r.id BETWEEN 1711109080 AND 1711111795) AND (SELECT SUM(x.item_id * x.componentcount) FROM tradeskill_recipe_entries AS x WHERE x.recipe_id = r.id) = (SELECT SUM(y.item_id * y.componentcount) FROM tradeskill_recipe_entries AS y WHERE y.recipe_id = o.id)",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kForkUnderfootArmorRecipesV630,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v631 (2026-12-30) -- Seeds class armor recipes (fork F142).
+	// 5,184 recipes, 20,664 entries. Check is the fork VERIFY (5,168 rows before, 0 after).
+	// Twin: utils/sql/20261230_fork_seeds_armor_recipes_v631.sql (keep in sync).
+	// Rollback: utils/sql/20261230_fork_seeds_armor_recipes_v631_rollback.sql.
+	// Compiled include: common/database/fork_seeds_armor_recipes_v631.inc.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 631,
+		.description = "20261230_fork_seeds_armor_recipes_v631",
+		.check = "SELECT 1710000000 + 1000000 * s.variant + i.id AS recipe, i.Name, 'no recipe' AS problem FROM (SELECT 103328 AS low, 104335 AS high, 0 AS variant, 1100 AS raid UNION ALL SELECT 104350, 104377, 0, 1100 UNION ALL SELECT 103664, 103775, 1, 1100 UNION ALL SELECT 104354, 104357, 1, 1100 UNION ALL SELECT 104000, 104223, 1, 1100 UNION ALL SELECT 104366, 104373, 1, 1100 UNION ALL SELECT 104342, 104349, 2, 1100 UNION ALL SELECT 103552, 104335, 3, 1100 UNION ALL SELECT 104350, 104377, 3, 1100 UNION ALL SELECT 103664, 103775, 4, 1100 UNION ALL SELECT 104354, 104357, 4, 1100 UNION ALL SELECT 104000, 104223, 4, 1100 UNION ALL SELECT 104366, 104373, 4, 1100 UNION ALL SELECT 103001, 103040, 0, 0 UNION ALL SELECT 103001, 103016, 5, 0 UNION ALL SELECT 103025, 103032, 5, 0) AS s JOIN (SELECT 0 AS k UNION ALL SELECT 1) AS v ON v.k = 0 OR s.raid > 0 JOIN items AS i ON i.id BETWEEN s.low + s.raid * v.k AND s.high + s.raid * v.k WHERE NOT EXISTS (SELECT 1 FROM tradeskill_recipe AS r JOIN tradeskill_recipe_entries AS e ON e.recipe_id = r.id WHERE r.id = 1710000000 + 1000000 * s.variant + i.id) AND NOT EXISTS (SELECT 1 FROM tradeskill_recipe_entries AS e JOIN tradeskill_recipe_entries AS c ON c.recipe_id = e.recipe_id AND c.iscontainer = 1 WHERE e.item_id = i.id AND e.recipe_id NOT BETWEEN 1710000000 AND 1715103032) UNION ALL SELECT r.id, r.name, 'duplicate of an upstream recipe' FROM tradeskill_recipe AS r JOIN tradeskill_recipe_entries AS p ON p.recipe_id = r.id AND p.successcount > 0 JOIN tradeskill_recipe_entries AS q ON q.item_id = p.item_id AND q.successcount > 0 AND q.recipe_id NOT BETWEEN 1710000000 AND 1715103032 JOIN tradeskill_recipe AS o ON o.id = q.recipe_id AND o.enabled = 1 JOIN tradeskill_recipe_entries AS c ON c.recipe_id = o.id AND c.iscontainer = 1 WHERE r.id BETWEEN 1710000000 AND 1715103032 AND r.id % 1000000 BETWEEN 103001 AND 105477 AND (SELECT SUM(x.item_id * x.componentcount) FROM tradeskill_recipe_entries AS x WHERE x.recipe_id = r.id) = (SELECT SUM(y.item_id * y.componentcount) FROM tradeskill_recipe_entries AS y WHERE y.recipe_id = o.id)",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kForkSeedsArmorRecipesV631,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v632 (2026-12-30) -- Containers for imported recipes (fork F150).
+	// Wires 8,163 recipes with 12,084 container entries and disables 55 blocker copies. Check is the fork VERIFY (8,218 rows before, 0 after).
+	// Twin: utils/sql/20261230_fork_recipe_containers_v632.sql (keep in sync).
+	// Rollback: utils/sql/20261230_fork_recipe_containers_v632_rollback.sql.
+	// Compiled include: common/database/fork_recipe_containers_v632.inc.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 632,
+		.description = "20261230_fork_recipe_containers_v632",
+		.check = "SELECT r.id, r.name, 'no container' AS problem FROM (SELECT 927881 AS low, 928477 AS high UNION ALL SELECT 928480, 928499 UNION ALL SELECT 928502, 928510 UNION ALL SELECT 928513, 928521 UNION ALL SELECT 928524, 928532 UNION ALL SELECT 928535, 928543 UNION ALL SELECT 928546, 928554 UNION ALL SELECT 928557, 928565 UNION ALL SELECT 928568, 928619 UNION ALL SELECT 928621, 928681 UNION ALL SELECT 928865, 928865 UNION ALL SELECT 928956, 928957 UNION ALL SELECT 928959, 928959 UNION ALL SELECT 928965, 928967 UNION ALL SELECT 928969, 928970 UNION ALL SELECT 928972, 928972 UNION ALL SELECT 928975, 928975 UNION ALL SELECT 928977, 928977 UNION ALL SELECT 928979, 928979 UNION ALL SELECT 928981, 928988 UNION ALL SELECT 928990, 928990 UNION ALL SELECT 928993, 928996 UNION ALL SELECT 928998, 928998 UNION ALL SELECT 929000, 929001 UNION ALL SELECT 929003, 929006 UNION ALL SELECT 929008, 929008 UNION ALL SELECT 929010, 929011 UNION ALL SELECT 929013, 929013 UNION ALL SELECT 929015, 929015 UNION ALL SELECT 929017, 929019 UNION ALL SELECT 929021, 929021 UNION ALL SELECT 929023, 929025 UNION ALL SELECT 929027, 929293 UNION ALL SELECT 929295, 929406 UNION ALL SELECT 929408, 929409 UNION ALL SELECT 929422, 929489 UNION ALL SELECT 929492, 929555 UNION ALL SELECT 929559, 929571 UNION ALL SELECT 929573, 929585 UNION ALL SELECT 929587, 929587 UNION ALL SELECT 929589, 929642 UNION ALL SELECT 929644, 929654 UNION ALL SELECT 929656, 929663 UNION ALL SELECT 929665, 929675 UNION ALL SELECT 929678, 929687 UNION ALL SELECT 929689, 929707 UNION ALL SELECT 929709, 929709 UNION ALL SELECT 929711, 929737 UNION ALL SELECT 929741, 929750 UNION ALL SELECT 929763, 929788 UNION ALL SELECT 929790, 929790 UNION ALL SELECT 929794, 929833 UNION ALL SELECT 929836, 930406 UNION ALL SELECT 930412, 930422 UNION ALL SELECT 930428, 930428 UNION ALL SELECT 930437, 930437 UNION ALL SELECT 930439, 930439 UNION ALL SELECT 930442, 930442 UNION ALL SELECT 930446, 930447 UNION ALL SELECT 930458, 930458 UNION ALL SELECT 930461, 930522 UNION ALL SELECT 930532, 930534 UNION ALL SELECT 930542, 930544 UNION ALL SELECT 930547, 930606 UNION ALL SELECT 930613, 930615 UNION ALL SELECT 930623, 930635 UNION ALL SELECT 930637, 930644 UNION ALL SELECT 930647, 930657 UNION ALL SELECT 930659, 930660 UNION ALL SELECT 930662, 930665 UNION ALL SELECT 930667, 930668 UNION ALL SELECT 930670, 930677 UNION ALL SELECT 930679, 930680 UNION ALL SELECT 930682, 930682 UNION ALL SELECT 930684, 930684 UNION ALL SELECT 930686, 930687 UNION ALL SELECT 930689, 930690 UNION ALL SELECT 930692, 930693 UNION ALL SELECT 930695, 930703 UNION ALL SELECT 930712, 930720 UNION ALL SELECT 930722, 930745 UNION ALL SELECT 930994, 931022 UNION ALL SELECT 931032, 931037 UNION ALL SELECT 931065, 931071 UNION ALL SELECT 931104, 931104 UNION ALL SELECT 931109, 931112 UNION ALL SELECT 931115, 931117 UNION ALL SELECT 931121, 931150 UNION ALL SELECT 931154, 931156 UNION ALL SELECT 931160, 931203 UNION ALL SELECT 931205, 931234 UNION ALL SELECT 931236, 931246 UNION ALL SELECT 931248, 931261 UNION ALL SELECT 931263, 931275 UNION ALL SELECT 931277, 931279 UNION ALL SELECT 931295, 931296 UNION ALL SELECT 931313, 931313 UNION ALL SELECT 931325, 931556 UNION ALL SELECT 931558, 931558 UNION ALL SELECT 931560, 931562 UNION ALL SELECT 931564, 931566 UNION ALL SELECT 931574, 931574 UNION ALL SELECT 931579, 931579 UNION ALL SELECT 931581, 931581 UNION ALL SELECT 931585, 931601 UNION ALL SELECT 931638, 931760 UNION ALL SELECT 931768, 931769 UNION ALL SELECT 931772, 931810 UNION ALL SELECT 931812, 931812 UNION ALL SELECT 931820, 931820 UNION ALL SELECT 931825, 931825 UNION ALL SELECT 931878, 931878 UNION ALL SELECT 931882, 931885 UNION ALL SELECT 931887, 931887 UNION ALL SELECT 931889, 931889 UNION ALL SELECT 931891, 931897 UNION ALL SELECT 931900, 931901 UNION ALL SELECT 931932, 931932 UNION ALL SELECT 931978, 931978 UNION ALL SELECT 931981, 931993 UNION ALL SELECT 932002, 932065 UNION ALL SELECT 932096, 932097 UNION ALL SELECT 932099, 932103 UNION ALL SELECT 932120, 932124 UNION ALL SELECT 932126, 932127 UNION ALL SELECT 932143, 932144 UNION ALL SELECT 932161, 932173 UNION ALL SELECT 932190, 932197 UNION ALL SELECT 932238, 932271 UNION ALL SELECT 932273, 932275 UNION ALL SELECT 932277, 932301 UNION ALL SELECT 932322, 932392 UNION ALL SELECT 932398, 932398 UNION ALL SELECT 932414, 932435 UNION ALL SELECT 932440, 932446 UNION ALL SELECT 932449, 932469 UNION ALL SELECT 932471, 932862 UNION ALL SELECT 932869, 932881 UNION ALL SELECT 932883, 932888 UNION ALL SELECT 932890, 932900 UNION ALL SELECT 932902, 932908 UNION ALL SELECT 932910, 932995 UNION ALL SELECT 933022, 933067 UNION ALL SELECT 933125, 933285 UNION ALL SELECT 933287, 933472 UNION ALL SELECT 933474, 933479 UNION ALL SELECT 933481, 933764 UNION ALL SELECT 933771, 933785 UNION ALL SELECT 933791, 933792 UNION ALL SELECT 933797, 933797 UNION ALL SELECT 933799, 933804 UNION ALL SELECT 933811, 933812 UNION ALL SELECT 933842, 933845 UNION ALL SELECT 933847, 933852 UNION ALL SELECT 933856, 933878 UNION ALL SELECT 933882, 933889 UNION ALL SELECT 933901, 933901 UNION ALL SELECT 933903, 933903 UNION ALL SELECT 933905, 933906 UNION ALL SELECT 933918, 933920 UNION ALL SELECT 933923, 933942 UNION ALL SELECT 933944, 933945 UNION ALL SELECT 933950, 933955 UNION ALL SELECT 933960, 934247 UNION ALL SELECT 934249, 934253 UNION ALL SELECT 934255, 934273 UNION ALL SELECT 934275, 934378 UNION ALL SELECT 934386, 935691 UNION ALL SELECT 935697, 935698 UNION ALL SELECT 935707, 935707 UNION ALL SELECT 935719, 935775 UNION ALL SELECT 936418, 936473 UNION ALL SELECT 936479, 936510 UNION ALL SELECT 936643, 936643 UNION ALL SELECT 936841, 936856 UNION ALL SELECT 936895, 936919 UNION ALL SELECT 937060, 937060 UNION ALL SELECT 937097, 937097 UNION ALL SELECT 937103, 937103 UNION ALL SELECT 937134, 937134 UNION ALL SELECT 937959, 937979 UNION ALL SELECT 938013, 938018 UNION ALL SELECT 938040, 938045 UNION ALL SELECT 938062, 938063 UNION ALL SELECT 938065, 938073 UNION ALL SELECT 938076, 938173 UNION ALL SELECT 938178, 938180 UNION ALL SELECT 938188, 938267 UNION ALL SELECT 938275, 938327 UNION ALL SELECT 938341, 939551 UNION ALL SELECT 939558, 939572 UNION ALL SELECT 939579, 939579 UNION ALL SELECT 939581, 939601 UNION ALL SELECT 939619, 939678 UNION ALL SELECT 939686, 939700 UNION ALL SELECT 939708, 939714 UNION ALL SELECT 939722, 940067 UNION ALL SELECT 940070, 943192 UNION ALL SELECT 943199, 943199 UNION ALL SELECT 943219, 943219 UNION ALL SELECT 943240, 943240 UNION ALL SELECT 943253, 943253 UNION ALL SELECT 943261, 943261 UNION ALL SELECT 943274, 943336 UNION ALL SELECT 943358, 943358 UNION ALL SELECT 943605, 943605 UNION ALL SELECT 943668, 943668 UNION ALL SELECT 943744, 943786 UNION ALL SELECT 943788, 946677 UNION ALL SELECT 946679, 946733 UNION ALL SELECT 946735, 946789 UNION ALL SELECT 946791, 946845 UNION ALL SELECT 946847, 946901 UNION ALL SELECT 946903, 946957 UNION ALL SELECT 946959, 947013 UNION ALL SELECT 947015, 947069 UNION ALL SELECT 947071, 947125 UNION ALL SELECT 947127, 947181 UNION ALL SELECT 947183, 947237 UNION ALL SELECT 947239, 947292 UNION ALL SELECT 947294, 947348 UNION ALL SELECT 947350, 947404 UNION ALL SELECT 947406, 947460 UNION ALL SELECT 947462, 947516 UNION ALL SELECT 947518, 947572 UNION ALL SELECT 947574, 947591) AS s JOIN tradeskill_recipe AS r ON r.id BETWEEN s.low AND s.high AND r.enabled = 1 AND r.min_expansion <= 16 WHERE NOT EXISTS (SELECT 1 FROM tradeskill_recipe_entries AS e WHERE e.recipe_id = r.id AND e.iscontainer = 1) UNION ALL SELECT r.id, r.name, 'blocks a working recipe' FROM tradeskill_recipe AS r WHERE r.enabled = 1 AND r.id IN (928948, 928949, 928960, 928961, 928962, 928964, 930434, 930435, 930436, 930438, 930440, 930441, 930443, 930444, 930445, 930451, 930452, 930455, 930456, 930457, 930459, 930460, 930617, 931770, 931957, 933805, 933807, 933846, 933853, 933854, 933855, 933879, 933880, 933881, 933894, 933895, 933896, 933897, 933898, 933899, 933907, 933908, 933909, 933910, 933911, 933912, 933913, 933914, 933915, 933916, 933917, 935699, 935704, 935709, 938064) AND NOT EXISTS (SELECT 1 FROM tradeskill_recipe_entries AS e WHERE e.recipe_id = r.id AND e.iscontainer = 1)",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kForkRecipeContainersV632,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v633 (2026-12-30) -- Seeds essence and Underfoot clay drops (fork F143).
+	// 25 essence + 4 clay lootdrops, 108 lootdrop entries, 63 named-monster links + 4 clay loottables, 4 global_loot rows. Check is the fork VERIFY (135 rows before, 0 after).
+	// Twin: utils/sql/20261230_fork_armor_part_drops_v633.sql (keep in sync).
+	// Rollback: utils/sql/20261230_fork_armor_part_drops_v633_rollback.sql.
+	// Compiled include: common/database/fork_armor_part_drops_v633.inc.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 633,
+		.description = "20261230_fork_armor_part_drops_v633",
+		.check = "SELECT n.id, n.name, 'no essence' AS problem FROM (SELECT 1120002073 AS npc, 'an_ancient_bonegrinder' AS name, 13 AS part UNION ALL SELECT 1120002074, 'Battleguard_Gauntas', 11 UNION ALL SELECT 1120002075, 'Blackblade_Lorkis', 11 UNION ALL SELECT 1120002076, 'Darkcoil_the_Constrictor', 12 UNION ALL SELECT 1120002077, 'Festersting_the_Diminutive', 13 UNION ALL SELECT 1120002078, 'Fluttershade', 11 UNION ALL SELECT 1120002079, 'Jracsza_the_Feral', 13 UNION ALL SELECT 1120002080, 'Naskado_the_Demented', 12 UNION ALL SELECT 1120002081, 'Oracle_Vro`Zok', 12 UNION ALL SELECT 1120002082, 'Aquadominus_Selestian', 13 UNION ALL SELECT 1120002083, 'Assistant_Librarian_Krekn', 12 UNION ALL SELECT 1120002084, 'Chief_Groundskeeper_Dralnit', 11 UNION ALL SELECT 1120002085, 'Corrupted_Sentinel', 15 UNION ALL SELECT 1120002086, 'Grellik_Master_of_Torments', 14 UNION ALL SELECT 1120002087, 'Hesila_Preceptor_of_Kaesora', 14 UNION ALL SELECT 1120002088, 'Library_Director_Eslisar', 14 UNION ALL SELECT 1120002089, 'Skeleton_Keymaster', 11 UNION ALL SELECT 1120002091, 'Teacher''s_Pet', 12 UNION ALL SELECT 1120002092, 'Thisla_Twinskull_Matron', 11 UNION ALL SELECT 1120002093, 'Blademaster_Kraszen', 14 UNION ALL SELECT 1120002094, 'Eazack_the_Cruel', 14 UNION ALL SELECT 1120002096, 'Imperial_Enforcer', 12 UNION ALL SELECT 1120002097, 'Lich_Guardian_Ssicroz', 13 UNION ALL SELECT 1120002098, 'Numbing_Construct', 15 UNION ALL SELECT 1120002099, 'Toriss_the_Protector', 15 UNION ALL SELECT 1120002100, 'Bite', 15 UNION ALL SELECT 1120002101, 'Consersa', 13 UNION ALL SELECT 1120002102, 'Cosensal', 12 UNION ALL SELECT 1120002103, 'Estar', 12 UNION ALL SELECT 1120002104, 'Isinente', 11 UNION ALL SELECT 1120002105, 'Lieutenant_Tenante', 14 UNION ALL SELECT 1120002106, 'Louko', 11 UNION ALL SELECT 1120002107, 'Mordid', 11 UNION ALL SELECT 1120002108, 'Oracao', 13 UNION ALL SELECT 1120002109, 'Protector_Hilith', 15 UNION ALL SELECT 1120002110, 'Borskar', 25 UNION ALL SELECT 1120002111, 'Brusk_of_Oggok', 22 UNION ALL SELECT 1120002112, 'Captain_Tregenek', 22 UNION ALL SELECT 1120002113, 'Frundil', 23 UNION ALL SELECT 1120002114, 'Graknar_the_Bull', 25 UNION ALL SELECT 1120002115, 'Griddunk', 21 UNION ALL SELECT 1120002116, 'Kuris_the_Garbage_Eater', 21 UNION ALL SELECT 1120002118, 'Tonkk_the_Axestopper', 22 UNION ALL SELECT 1120002119, 'Treblor_the_Slasher', 25 UNION ALL SELECT 1120002120, 'Ulgren_Vith', 23 UNION ALL SELECT 1120002121, 'Vessa_the_Oracle', 21 UNION ALL SELECT 1120002122, 'Vruten_the_Intendant', 23 UNION ALL SELECT 1120002123, 'Auliggis', 22 UNION ALL SELECT 1120002124, 'Crystalline_Auridont', 24 UNION ALL SELECT 1120002125, 'Crystalline_Pyrodont', 24 UNION ALL SELECT 1120002126, 'Crystalline_Thaumadont', 24 UNION ALL SELECT 1120002127, 'Ezal', 23 UNION ALL SELECT 1120002128, 'Felsa_Kabbek', 22 UNION ALL SELECT 1120002129, 'Fracture', 25 UNION ALL SELECT 1120002130, 'General_Grusix', 21 UNION ALL SELECT 1120002131, 'Gradd_the_Mutineer', 23 UNION ALL SELECT 1120002132, 'Mauk_Peskysnout', 23 UNION ALL SELECT 1120002133, 'Perd_Kraknakk', 22 UNION ALL SELECT 1120002134, 'Provost_Vokk_Raskk', 21 UNION ALL SELECT 1120002135, 'Reuk_the_Portal_Tender', 21 UNION ALL SELECT 1120002136, 'Shem_Saldon', 21 UNION ALL SELECT 1120002137, 'Slaukk_the_Messcook', 22 UNION ALL SELECT 1120002138, 'Uk', 23 UNION ALL SELECT 1120002139, 'Glithos', 22 UNION ALL SELECT 1120002140, 'Glutch_the_Heap', 23 UNION ALL SELECT 1120002141, 'The_Rathe_Librarian', 23 UNION ALL SELECT 1120002142, 'Yoz`an_the_Ritualist', 24 UNION ALL SELECT 1120002143, 'Chaxyl', 35 UNION ALL SELECT 1120002144, 'Emlyxi', 31 UNION ALL SELECT 1120002145, 'Klygg', 33 UNION ALL SELECT 1120002146, 'Kyris', 32 UNION ALL SELECT 1120002147, 'Naddik', 31 UNION ALL SELECT 1120002148, 'Noddri', 32 UNION ALL SELECT 1120002149, 'Pherin_the_Traitor', 31 UNION ALL SELECT 1120002150, 'Taath', 33 UNION ALL SELECT 1120002151, 'Thangrel', 31 UNION ALL SELECT 1120002153, 'Cythkes', 32 UNION ALL SELECT 1120002154, 'Maxantxora', 33 UNION ALL SELECT 1120002155, 'Txenn', 31 UNION ALL SELECT 1120002156, 'Ulkat', 31 UNION ALL SELECT 1120002157, 'Xangef', 32 UNION ALL SELECT 1120002158, 'Xoneua', 33 UNION ALL SELECT 1120002159, 'Attendant_Xixkt', 35 UNION ALL SELECT 1120002160, 'Bazu_Warsmasher', 34 UNION ALL SELECT 1120002161, 'Chainrender', 35 UNION ALL SELECT 1120002162, 'Deathstalker', 35 UNION ALL SELECT 1120002163, 'Dire_Feran_Mindrender', 34 UNION ALL SELECT 1120002164, 'Hexxt_Shadowslayer', 33 UNION ALL SELECT 1120002165, 'Hexxt_Soulhunter', 34 UNION ALL SELECT 1120002166, 'Noc_Bloodswarmer', 32 UNION ALL SELECT 1120002167, 'Overlord_Gevalark_the_Dread', 33 UNION ALL SELECT 1120002168, 'Pixxt_Darkhammer', 32 UNION ALL SELECT 1120002169, 'Pixxt_Deathbinder', 32 UNION ALL SELECT 1120002170, 'Spikemangler', 35 UNION ALL SELECT 1120002171, 'Veltarik', 34 UNION ALL SELECT 1120002152, 'Beguiler_Chandra', 35) AS m JOIN npc_types AS n ON n.id = m.npc AND n.name = m.name AND n.loottable_id > 0 WHERE NOT EXISTS (SELECT 1 FROM loottable_entries AS t JOIN lootdrop_entries AS e ON e.lootdrop_id = t.lootdrop_id WHERE t.loottable_id = n.loottable_id AND e.item_id BETWEEN 103001 AND 103040) UNION ALL SELECT t.loottable_id, 'essence from two sources', 'upstream now has its own' FROM loottable_entries AS t JOIN loottable_entries AS u ON u.loottable_id = t.loottable_id AND u.lootdrop_id NOT BETWEEN 1710000000 AND 1710002901 AND u.lootdrop_id NOT BETWEEN 1711003000 AND 1711003901 JOIN lootdrop_entries AS e ON e.lootdrop_id = u.lootdrop_id AND e.item_id BETWEEN 103001 AND 103040 WHERE t.lootdrop_id BETWEEN 1710000011 AND 1710000035 UNION ALL SELECT i.id, i.Name, 'no fork drop list' FROM items AS i WHERE (i.id BETWEEN 103001 AND 103040 OR i.id BETWEEN 47573 AND 47600) AND NOT EXISTS (SELECT 1 FROM lootdrop_entries AS e WHERE e.item_id = i.id AND (e.lootdrop_id BETWEEN 1710000000 AND 1710002901 OR e.lootdrop_id BETWEEN 1711003000 AND 1711003901)) UNION ALL SELECT m.k, 'clay material', 'no global loot row' FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4) AS m WHERE NOT EXISTS (SELECT 1 FROM global_loot AS g JOIN loottable_entries AS t ON t.loottable_id = g.loottable_id WHERE g.id = 1710000100 + m.k)",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kForkArmorPartDropsV633,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v634 (2026-12-30) -- Seeds raid chest loot (fork F145), lootdrops renumbered to 1711003000..1711003901.
+	// 26 lootdrops, 267 lootdrop entries, 89 loottable links. Check is the fork VERIFY (46 rows before, 0 after).
+	// Twin: utils/sql/20261230_fork_seeds_raid_chests_v634.sql (keep in sync).
+	// Rollback: utils/sql/20261230_fork_seeds_raid_chests_v634_rollback.sql.
+	// Compiled include: common/database/fork_seeds_raid_chests_v634.inc.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 634,
+		.description = "20261230_fork_seeds_raid_chests_v634",
+		.check = "SELECT n.id, n.name, s.what AS problem FROM npc_types AS n JOIN (SELECT 0 AS hard, 0 AS k, 9 AS top, 106500 AS low, 106869 AS high, 'no raid items' AS what UNION ALL SELECT 1, 0, 9, 106500, 106869, 'no raid items' UNION ALL SELECT 1, 0, 9, 107001, 107065, 'no hard-mode items' UNION ALL SELECT 0, 3, 7, 103001, 103040, 'no essences' UNION ALL SELECT 0, 9, 9, 103001, 103040, 'no essences' UNION ALL SELECT 1, 0, 9, 103001, 103040, 'no essences') AS s ON n.id BETWEEN 478740 + 60 * s.hard + s.k AND 478740 + 60 * s.hard + s.top AND n.loottable_id = 1520011000 + 200 * s.hard + n.id - 478740 - 60 * s.hard WHERE NOT EXISTS (SELECT 1 FROM loottable_entries AS t JOIN lootdrop_entries AS e ON e.lootdrop_id = t.lootdrop_id WHERE t.loottable_id = n.loottable_id AND e.item_id BETWEEN s.low AND s.high) UNION ALL SELECT t.loottable_id, 'official loot from two sources', 'upstream now has its own' FROM loottable_entries AS t JOIN loottable_entries AS u ON u.loottable_id = t.loottable_id AND u.lootdrop_id NOT BETWEEN 1710000000 AND 1710002901 AND u.lootdrop_id NOT BETWEEN 1711003000 AND 1711003901 JOIN lootdrop_entries AS e ON e.lootdrop_id = u.lootdrop_id WHERE (t.lootdrop_id BETWEEN 1711003000 AND 1711003901 AND (e.item_id BETWEEN 106500 AND 106869 OR e.item_id BETWEEN 107001 AND 107065)) OR (t.lootdrop_id BETWEEN 1710000036 AND 1710000055 AND e.item_id BETWEEN 103001 AND 103040) UNION ALL SELECT d.id, d.name, 'empty drop list' FROM lootdrop AS d WHERE d.id BETWEEN 1711003000 AND 1711003901 AND NOT EXISTS (SELECT 1 FROM lootdrop_entries AS e WHERE e.lootdrop_id = d.id)",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kForkSeedsRaidChestsV634,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v635 (2026-12-30) -- Missing spell and tome vendors (fork F147).
+	// 74 merchantlist rows for 63 items. Check is the fork VERIFY (62 rows before, 0 after).
+	// Twin: utils/sql/20261230_fork_missing_spell_vendors_v635.sql (keep in sync).
+	// Rollback: utils/sql/20261230_fork_missing_spell_vendors_v635_rollback.sql.
+	// Compiled include: common/database/fork_missing_spell_vendors_v635.inc.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 635,
+		.description = "20261230_fork_missing_spell_vendors_v635",
+		.check = "SELECT i.id, i.Name FROM items AS i WHERE (i.id IN (17794, 17795, 78414, 78423, 78426, 118573, 119467, 119473, 119476, 119485, 119491, 119503, 119506, 119518, 119527, 119531, 119534, 119537, 119540, 119555, 119561, 119564, 119570, 119573, 119576, 119579, 119585, 119594, 119597, 119603, 119606, 119609, 119612, 119621, 119624, 119633, 119640, 119649, 119658, 119661, 119664, 119667, 119670, 119676, 119679, 119682, 119685, 119688, 119691, 119694, 119697, 119700, 119703, 119706, 119709, 119712, 119715, 119718, 119721, 119724, 119727, 119730, 119733)) AND NOT EXISTS (SELECT 1 FROM merchantlist AS m WHERE m.item = i.id)",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kForkMissingSpellVendorsV635,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v636 (2026-12-30) -- Crafting ingredient sources (fork F151).
+	// 52 merchantlist rows, 2 lootdrops, 30 entries, 2 loottables, 2 loottable entries, 2 global_loot rows. Check is the fork VERIFY (82 rows before, 0 after).
+	// Twin: utils/sql/20261230_fork_crafting_ingredients_v636.sql (keep in sync).
+	// Rollback: utils/sql/20261230_fork_crafting_ingredients_v636_rollback.sql.
+	// Compiled include: common/database/fork_crafting_ingredients_v636.inc.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 636,
+		.description = "20261230_fork_crafting_ingredients_v636",
+		.check = "SELECT i.id, i.Name FROM items AS i WHERE (i.id IN (33299, 33439, 35069, 35070, 35071, 35072, 35073, 35074, 35075, 35076, 35077, 35078, 35079, 35080, 35081, 35082, 45183, 49974, 49975, 49976, 49977, 49978, 49979, 49980, 92232, 92233, 92234, 92235, 92236, 92237, 92238, 92239, 92240, 92241, 92242, 92243, 92244, 92245, 92246, 92247, 92248, 92249, 92250, 92251, 92252, 92253, 92254, 92255, 92256, 92257, 92258, 92259) OR i.id IN (93493, 93494, 93495, 93496, 93497, 97860, 97861, 97862, 97863, 97864, 97865, 97866, 97867, 97868, 97869, 97870, 97871, 97872, 97873, 97874, 97875, 97876, 97877, 97878, 97879, 97880, 97881, 97882, 97883, 97886)) AND NOT EXISTS (SELECT 1 FROM merchantlist AS m WHERE m.item = i.id) AND NOT EXISTS (SELECT 1 FROM lootdrop_entries AS e WHERE e.item_id = i.id) UNION ALL SELECT t.id, t.name FROM loottable AS t WHERE t.id IN (1710000201, 1710000202) AND NOT EXISTS (SELECT 1 FROM global_loot AS g WHERE g.loottable_id = t.id)",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kForkCraftingIngredientsV636,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v637 (2026-12-30) -- Swarm pet definitions and looks (fork F153).
+	// 3 familiars, 144 npc_types row updates, 7 npc_spells + 7 entries. Check is the fork VERIFY (4 rows before, 0 after).
+	// Twin: utils/sql/20261230_fork_swarm_pet_definitions_v637.sql (keep in sync).
+	// Rollback: utils/sql/20261230_fork_swarm_pet_definitions_v637_rollback.sql.
+	// Compiled include: common/database/fork_swarm_pet_definitions_v637.inc.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 637,
+		.description = "20261230_fork_swarm_pet_definitions_v637",
+		.check = "SELECT 'F153 swarm pets and familiars' AS issue, COUNT(DISTINCT p.type) AS resolved, 228 AS expected FROM pets p JOIN npc_types n ON n.id=p.npcID WHERE p.petpower<=0 AND p.type IN ( 'BardSwarmRk1','BardSwarmRk2','BardSwarmRk3','bardSwarmUpgrade1', 'bardSwarmUpgrade2','BestialAid2','BestialAid3','BestialAid4', 'BestialAid5','BestialAid6','BestialAid7','BLMSumSpirit', 'DALSkelGolin25','DarkSwarmRaven','DrakeSwarmL80','DruidSwarmNature1', 'DruidSwarmNature2','DruidSwarmNature3','DruidSwarmNature4','DruidSwarmNature5', 'DruidSwarmNature6','DruidSwarmNature7','DruidSwarmNature8','DruidSwarmNature9', 'DruSwarmPlant89Rk1','DruSwarmPlant89Rk2','DruSwarmPlant89Rk3','DruSwarmPlant94Rk1', 'DruSwarmPlant94Rk2','DruSwarmPlant94Rk3','DruSwarmPlant99Rk1','DruSwarmPlant99Rk2', 'DruSwarmPlant99Rk3','EarthBodyguardRk1','EarthBodyguardRk2','EarthBodyguardRk3', 'ElementalFrenzy','IOCleIssuance93Rk1','IOCleIssuance93Rk2','IOCleIssuance93Rk3', 'IOCleIssuance98Rk1','IOCleIssuance98Rk2','IOCleIssuance98Rk3','mageSwarm3', 'mageSwarm4','mageSwarm5','mageSwarm6','mageSwarm7', 'mageSwarm8','mageSwarm9','mageSwarm10','MagSwarmEx93Rk1', 'MagSwarmEx93Rk2','MagSwarmEx93Rk3','MagSwarmEx95Rk1','MagSwarmEx95Rk2', 'MagSwarmEx95Rk3','MagSwarmEx98Rk1','MagSwarmEx98Rk2','MagSwarmEx98Rk3', 'MagSwarmEx100Rk1','MagSwarmEx100Rk2','MagSwarmEx100Rk3','MagSwarmGuard90Rk1', 'MagSwarmGuard90Rk2','MagSwarmGuard90Rk3','MagSwarmGuard95Rk1','MagSwarmGuard95Rk2', 'MagSwarmGuard95Rk3','MagSwarmGuard100Rk1','MagSwarmGuard100Rk2','MagSwarmGuard100Rk3', 'MnkSwarmFist87Rk1','MnkSwarmFist87Rk2','MnkSwarmFist87Rk3','MnkSwarmFist100Rk1', 'MnkSwarmFist100Rk2','MnkSwarmFist100Rk3','NecroClickPet','NecSwarmScape89Rk1', 'NecSwarmScape89Rk2','NecSwarmScape89Rk3','NecSwarmScape94Rk1','NecSwarmScape94Rk2', 'NecSwarmScape94Rk3','NecSwarmScape99Rk1','NecSwarmScape99Rk2','NecSwarmScape99Rk3', 'NecSwarmSkel90','NecSwarmSkel95','NecSwarmSkel100','PhantasmalOpponent', 'RampagingServant','RancorousServant','RelentlessServant','RumblingServant', 'RuniousServant','RuthlessServant','ServantRo5','ServantRo6', 'ServantRo7','ServantRo8','ServantRo9','ServantRo10', 'ServantRo11','ServantRo12','ServantRo13','ServantRo14', 'ServantRo15','ServantRo16','SKSkeletonSwarm2','SKSkeletonSwarm3', 'SKSkeletonSwarm4','SporalizeMushroom','SumBearSpirit7','SumBearSpirit8', 'SumBearSpirit9','SumBearSpirit10','SumBearSpirit11','SumBearSpirit12', 'SumBearSpirit13','SumBearSpirit14','SumBearSpirit15','SumBearSpirit16', 'SumBearSpirit17','SumBearSpirit18','SumBearSpirit19','SumBearSpirit20', 'SumBearSpirit21','SumBearSpirit22','SumCelestialHost1','SumCelestialHost2', 'SumCelestialSpirit5','SumCelestialSpirit6','SumCelestialSpirit7','SumCelestialSpirit8', 'SumCelestialSpirit9','SumCelestialSpirit10','SumCelestialSpirit11','SumCelestialSpirit12', 'SumCelestialSpirit13','SumCelestialSpirit14','SumCelestialSpirit15','SumCelestialSpirit16', 'SumCelestialSpirit17','SumCelestialSpirit18','SumCelestialSpirit19','SumCelestialSpirit20', 'SumDireWolf2','SumDireWolf3','SumDireWolf4','SumDireWolf5', 'SumDireWolf6','SumDireWolf7','SumDireWolf8','SumDireWolf9', 'SumDireWolf10','SumDireWolf11','SumDireWolf12','SumDireWolf13', 'SumDireWolf14','SumEarthYael','SumFireSword2','SumFireSword3', 'SumFireSword4','SumFireSword5','SumFireSword6','SUMHammer1', 'SUMHammer2','SUMHammer3','SUMHammer4','SummonedEye95', 'SummonRangerWolf','SumPaladinHost1','SumPaladinHost2','SumPaladinHost3', 'SwarmPetBardFable09','SwarmPetBeastlordFable09','SwarmPetBerserkerFable09','SwarmPetDGPalProj', 'SwarmPetDGPalProj2','SwarmPetDGSKProj','SwarmPetDGSKProj2','SwarmPetMonkFable09', 'SwarmPetPaladinFable09','SwarmPetPlantRk1','SwarmPetPlantRk2','SwarmPetPlantRk3', 'SwarmPetRangerFable09','SwarmPetRogueFable09','SwarmPetShadowknightFable09','SwarmPetSkeleton', 'SwarmPetSwarmofDecay5','SwarmPetSwarmofDecay6','SwarmPetSwarmofDecay7','SwarmPetSwarmofDecay8', 'SwarmPetSwarmofDecay9','SwarmPetSwarmofDecay10','SwarmPetSwarmofDecay11','SwarmPetSwarmofDecay12', 'SwarmPetSwarmofDecay13','SwarmPetWarriorFable09','SwarmVerminate','ViciousRabbitSwarmPet', 'WARDClericPet15','WARDClericPet16','WARDClericPet17','WARDClericPet18', 'WARDClericPet19','WARDClericPet20','WARDDruidPet14','WARDDruidPet15', 'WARDDruidPet16','WARDDruidPet17','WARDDruidPet18','WARDDruidPet19', 'WARDDruidPet20','WARDShamanPet9','WARDShamanPet10','WARDShamanPet11', 'WARDWizardPet6','WARDWizardPet7','WARDWizardPet8','WARDWizardPet9', 'WARDWizardPet10','Familiar8','Familiar9','FamiliarGreaterPrismatic' ) HAVING COUNT(DISTINCT p.type) <> 228 UNION ALL SELECT 'F153 template looks', COUNT(*), 0 FROM npc_types WHERE id BETWEEN 1520001402 AND 1520001762 AND race=464 AND name IN ( 'a_dire_wolf','a_guardian_bear','a_celestial_hammer','a_celestial_host', 'a_seraphic_regiment','a_projection_of_piety','a_projection_of_doom','a_flaming_sword', 'a_chattering_skeleton','a_skeletal_swarm','a_swarm_of_decay','a_rotting_shade', 'a_phantasmal_opponent','an_elemental_horde','an_earth_bodyguard','a_moon_spirit', 'a_mistwalker_wolf','a_spirit_of_nature','a_swarm_of_thorns','a_holy_ward', 'a_nature_ward','an_ancestor_ward','an_arcane_ward','a_servant_of_ro' ) HAVING COUNT(*) <> 0 UNION ALL SELECT 'F153 weaker than the rank before', COUNT(*), 0 FROM npc_types WHERE (id IN (1520001746,1520001747) AND name='a_stonesong_phantom' AND maxdmg IN (95,122)) OR (id=1520001615 AND name='a_rampaging_servant' AND mindmg=140 AND maxdmg=280) OR (id=1520001616 AND name='a_rancorous_servant' AND maxdmg=415) OR (id IN (831,832,833) AND level=40 AND hp=2000 AND maxdmg=83) HAVING COUNT(*) <> 0 UNION ALL SELECT 'F153 Servant of Ro bolts', COUNT(DISTINCT l.id), 7 FROM npc_spells l JOIN npc_spells_entries e ON e.npc_spells_id=l.id WHERE l.id BETWEEN 1700000010 AND 1700000016 HAVING COUNT(DISTINCT l.id) <> 7",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kForkSwarmPetDefinitionsV637,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v639 (2026-12-30) -- Katta Castrum portal-key source (fork F73 follow-up).
+	// Add ten no-loot #Chaotic_Manifestation copies (npc 416900-416909,
+	// loottable_id 0), spawngroup 416900 'katta_ziggurat_chaotic_manifestation'
+	// (the ten copies at chance 10 each) and 27 spawn2 points 416900-416926 in
+	// kattacastrum version 0 at the 27 abs(x)_abs(y) pairs of
+	// kattacastrum/#Chaotic_Manifestation.pl, respawn 640. The 246xxx takd
+	// templates and spawns are untouched. Signs/z are reconstructed from the
+	// map, Bonzz's signed key locations and the nearest real Katta spawns; see
+	// the twin header. Killing one manifestation awards the keys for its abs
+	// pair, so all 29 keys required by tasks 600221-600223 are obtainable.
+	// The existing Kirstmycl script gives the Wand of Portal Stabilization for
+	// task 600223; no wand click or ambush is added (documented simplification).
+	// Guarded/idempotent inserts. The check is the twin's read-only VERIFY query
+	// (condition not_empty): one row while any part or key pair is missing, no
+	// rows after applying.
+	// Twin: utils/sql/20261230_katta_ziggurat_manifestations_v639.sql (keep in sync).
+	// Compiled copy: common/database/fork_katta_ziggurat_manifestations_v639.inc.
+	// Rollback: utils/sql/20261230_katta_ziggurat_manifestations_v639_rollback.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 639,
+		.description = "20261230_katta_ziggurat_manifestations_v639",
+		.check = "SELECT 1 AS pending FROM DUAL WHERE NOT ( (SELECT COUNT(*) FROM npc_types WHERE id BETWEEN 416900 AND 416909 AND name = '#Chaotic_Manifestation' AND loottable_id = 0) = 10 AND (SELECT COUNT(*) FROM spawngroup WHERE id = 416900 AND name = 'katta_ziggurat_chaotic_manifestation') = 1 AND (SELECT COUNT(*) FROM spawnentry e JOIN npc_types n ON n.id = e.npcID WHERE e.spawngroupID = 416900 AND e.chance = 10 AND n.id BETWEEN 416900 AND 416909 AND n.name = '#Chaotic_Manifestation') = 10 AND (SELECT COUNT(*) FROM spawn2 s WHERE s.spawngroupID = 416900 AND s.zone = 'kattacastrum' AND s.version = 0 AND s.respawntime = 640) = 27 AND (SELECT COUNT(DISTINCT CONCAT(ABS(ROUND(s.x)), '_', ABS(ROUND(s.y)))) FROM spawn2 s WHERE s.spawngroupID = 416900 AND s.zone = 'kattacastrum' AND s.version = 0 AND CONCAT(ABS(ROUND(s.x)), '_', ABS(ROUND(s.y))) IN ('1096_2416','1050_2411','2046_2027','4503_1857','4604_1495','4142_2539','4129_2522','4505_1866','3756_3139','1966_1968','2137_1827','4496_1858','4148_2544','4727_1140','1862_4453','1132_4732','2540_4414','1858_4457','1122_4671','380_4846','1135_4733','1864_4500','1136_4724','1856_4485','382_4858','4466_1846','4650_1117')) = 27 )",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kForkKattaZigguratManifestationsV639,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v640 (2026-12-30) -- Bazaar mercenary liaison (fork F159), limited to the
+	// Apprentice and Journeyman mercenaries (proficiency 1-2) of the human
+	// liaisons in the Plane of Knowledge (template 1: 40 of its 56 entries).
+	// Adds Mercenary Captain Merrick (npc 1700000100, class 71), his own
+	// mercenary list 1700000100, a spawn group and a spawn2 in bazaar at
+	// (100, -816, 3.13), heading 256, respawn 640. Nothing is added while
+	// another class-71 liaison stands in the Bazaar (version 0), and existing
+	// rows or local edits stay as they are. Each statement is guarded. The
+	// check is the twin's read-only VERIFY query (condition not_empty): one
+	// row while no working liaison sells 1-100 mercenaries in the Bazaar, no
+	// rows after applying.
+	// Twin: utils/sql/20261230_bazaar_merc_liaison_v640.sql (keep in sync).
+	// Compiled copy: common/database/fork_bazaar_merc_liaison_v640.inc.
+	// Rollback: utils/sql/20261230_bazaar_merc_liaison_v640_rollback.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 640,
+		.description = "20261230_bazaar_merc_liaison_v640",
+		.check = "SELECT 'F159 no working mercenary liaison in the Bazaar' AS `check`, (SELECT COUNT(*) FROM npc_types AS n WHERE n.id = 1700000100 AND n.class = 71) AS liaison, (SELECT COUNT(*) FROM merc_merchant_entries AS m JOIN merc_merchant_template_entries AS l ON l.merc_merchant_template_id = m.merc_merchant_template_id WHERE m.merchant_id = 1700000100) AS mercenaries, (SELECT COUNT(*) FROM spawn2 AS s JOIN spawnentry AS e ON e.spawngroupID = s.spawngroupID WHERE e.npcID = 1700000100) AS spawns FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM spawn2 AS s JOIN spawnentry AS e ON e.spawngroupID = s.spawngroupID JOIN npc_types AS n ON n.id = e.npcID WHERE s.zone = 'bazaar' AND s.version = 0 AND n.class = 71 AND (SELECT COUNT(*) FROM merc_merchant_entries AS m JOIN merc_merchant_template_entries AS l ON l.merc_merchant_template_id = m.merc_merchant_template_id WHERE m.merchant_id = n.id) BETWEEN 1 AND 100)",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kForkBazaarMercLiaisonV640,
+		.content_schema_update = false,
+	},
+
 };
