@@ -36,6 +36,12 @@ function event_trade(e)
     if item_lib.check_turn_in(e.trade, {item1 = 64006}) then
       e.other:Message(MT.NPCQuestSay, "Proteri Amari says 'I knew Kunimi would come through! Our day of escape is almost here. Take this to Abena Taifa. She is the servant who brings Ixvet his meals and is loyal to our cause.'")
       e.other:SummonItem(64007)
+    elseif item_lib.check_turn_in(e.trade, {item1 = 64010}) then
+      -- Raspers Realm has the player bring Abena's returned fruit back to
+      -- Proteri. Live/PEQ send it straight to Chiaka; support both routes
+      -- and hand back Proteri's fruit ID so the turn-in chain still swaps.
+      e.other:Message(MT.NPCQuestSay, "Proteri Amari shakes his head and presses the fruit back into your hands. 'I can't be seen with this. Take it to Chiaka Lerato; she serves Ixvet now and she may be willing to help us.'")
+      e.other:SummonItem(64007)
     end
   end
   item_lib.return_items(e.self, e.other, e.trade)
