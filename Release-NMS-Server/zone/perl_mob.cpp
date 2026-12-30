@@ -2732,6 +2732,14 @@ std::string Perl_Mob_GetBucketRemaining(Mob* self, std::string bucket_name) // @
 	return self->GetBucketRemaining(bucket_name);
 }
 
+bool Perl_Mob_TrySetBucket(Mob* self, std::string bucket_name, std::string bucket_value)
+{
+	auto key = self->GetScopedBucketKeys();
+	key.key = bucket_name;
+	key.value = bucket_value;
+	return DataBucket::TrySetData(key);
+}
+
 void Perl_Mob_SetBucket(Mob* self, std::string bucket_name, std::string bucket_value) // @categories Script Utility
 {
 	self->SetBucket(bucket_name, bucket_value);
@@ -4262,6 +4270,7 @@ void perl_register_mob()
 	package.add("SetAppearance", (void(*)(Mob*, int, bool))&Perl_Mob_SetAppearance);
 	package.add("SetBodyType", (void(*)(Mob*, uint8))&Perl_Mob_SetBodyType);
 	package.add("SetBodyType", (void(*)(Mob*, uint8, bool))&Perl_Mob_SetBodyType);
+	package.add("TrySetBucket", &Perl_Mob_TrySetBucket);
 	package.add("SetBucket", (void(*)(Mob*, std::string, std::string))&Perl_Mob_SetBucket);
 	package.add("SetBucket", (void(*)(Mob*, std::string, std::string, std::string))&Perl_Mob_SetBucket);
 	package.add("SetBuffDuration", (void(*)(Mob*, int))&Perl_Mob_SetBuffDuration);

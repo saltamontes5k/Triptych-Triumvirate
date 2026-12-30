@@ -1,6 +1,9 @@
 #include "../common/data_bucket.h"
 #include "database.h"
 #include <ctime>
+#include <set>
+#include <tuple>
+#include <unordered_set>
 #include <cctype>
 #include "../common/json/json.hpp"
 
@@ -19,6 +22,109 @@ extern WorldDatabase database;
 #error "You must define either ZONE or WORLD"
 #endif
 
+namespace {
+	using Bucket = DataBucketsRepository::DataBuckets;
+	using Owner = std::tuple<DataBucketLoadType::Type, uint64_t, uint32_t>;
+	std::set<Owner> loaded;
+
+	// A repository GetWhere() returns an empty vector for both query failure
+	// and success with no results. Only a successful read may be cached.
+	bool ReadBuckets(const std::string &filter, std::vector<Bucket> &all_entries)
+	{
+		auto results = database.QueryDatabase(DataBucketsRepository::BaseSelect() + " WHERE " + filter);
+		if (!results.Success()) return false;
+		all_entries.reserve(results.RowCount());
+
+		for (auto row = results.begin(); row != results.end(); ++row) {
+			Bucket e{};
+
+			e.id           = row[0] ? strtoull(row[0], nullptr, 10) : 0;
+			e.key_         = row[1] ? row[1] : "";
+			e.value        = row[2] ? row[2] : "";
+			e.expires      = row[3] ? static_cast<uint32_t>(strtoul(row[3], nullptr, 10)) : 0;
+			e.account_id   = row[4] ? strtoull(row[4], nullptr, 10) : 0;
+			e.character_id = row[5] ? strtoull(row[5], nullptr, 10) : 0;
+			e.npc_id       = row[6] ? static_cast<uint32_t>(strtoul(row[6], nullptr, 10)) : 0;
+			e.bot_id       = row[7] ? static_cast<uint32_t>(strtoul(row[7], nullptr, 10)) : 0;
+			e.zone_id      = row[8] ? static_cast<uint16_t>(strtoul(row[8], nullptr, 10)) : 0;
+			e.instance_id  = row[9] ? static_cast<uint16_t>(strtoul(row[9], nullptr, 10)) : 0;
+
+			all_entries.push_back(e);
+		}
+
+		return true;
+	}
+
+	void Invalidate(const DataBucketKey &key)
+	{
+		auto &cache = g_data_bucket_cache;
+		cache.erase(std::remove_if(cache.begin(), cache.end(), [&](const Bucket &e) {
+			return DataBucket::CheckBucketMatch(e, key);
+		}), cache.end());
+		if (key.character_id) loaded.erase({DataBucketLoadType::Client, key.character_id, 0});
+		if (key.account_id) loaded.erase({DataBucketLoadType::Account, key.account_id, 0});
+		if (key.bot_id) loaded.erase({DataBucketLoadType::Bot, key.bot_id, 0});
+		if (key.zone_id) loaded.erase({DataBucketLoadType::Zone, key.zone_id, key.instance_id});
+	}
+
+	bool Persist(const DataBucketKey &key, Bucket b)
+	{
+		bool ok = false;
+		if (b.id) {
+			ok = DataBucketsRepository::UpdateOne(database, b) > 0;
+			if (!ok && !database.TransactionStrictFailed()) {
+				// A successful no-op and a failed UPDATE both report zero rows.
+				auto saved = DataBucketsRepository::FindOne(database, b.id);
+				ok = saved.id == b.id && DataBucket::CheckBucketMatch(saved, key) &&
+					saved.value == b.value && saved.expires == b.expires;
+			}
+		} else {
+			b = DataBucketsRepository::InsertOne(database, b);
+			ok = b.id != 0;
+		}
+		if (!ok || database.TransactionStrictActive()) {
+			// Never expose speculative values across commit or rollback.
+			Invalidate(key);
+			if (!ok) database.TransactionFailStrict();
+			return ok;
+		}
+		if (DataBucket::CanCache(key)) {
+			for (auto &e : g_data_bucket_cache) {
+				if (DataBucket::CheckBucketMatch(e, key)) {
+					e = b; // includes a cached miss
+					return true;
+				}
+			}
+			g_data_bucket_cache.emplace_back(b);
+		}
+		return true;
+	}
+
+	// Build a single index per batch. A miss is not an owner preload and
+	// must not hide a real row returned by the preload.
+	bool Preload(const std::string &where)
+	{
+		std::vector<Bucket> rows;
+		if (database.TransactionStrictActive() || !ReadBuckets(where, rows)) return false;
+		if (rows.empty()) return true;
+		std::unordered_set<uint64_t> ids;
+		auto identity = [](const Bucket &e) {
+			return std::make_tuple(e.key_, e.account_id, e.character_id, e.npc_id, e.bot_id, e.zone_id, e.instance_id);
+		};
+		std::set<decltype(identity(rows.front()))> present;
+		for (const auto &e : rows) present.insert(identity(e));
+		auto &cache = g_data_bucket_cache;
+		cache.erase(std::remove_if(cache.begin(), cache.end(), [&](const Bucket &e) {
+			if (e.id) ids.insert(e.id);
+			return !e.id && present.count(identity(e));
+		}), cache.end());
+		for (auto &e : rows) {
+			if (ids.insert(e.id).second) cache.emplace_back(std::move(e));
+		}
+		return true;
+	}
+}
+
 void DataBucket::SetData(const std::string &bucket_key, const std::string &bucket_value, std::string expires_time)
 {
 	auto k = DataBucketKey{
@@ -30,7 +136,12 @@ void DataBucket::SetData(const std::string &bucket_key, const std::string &bucke
 	DataBucket::SetData(k);
 }
 
-void DataBucket::SetData(const DataBucketKey &k_)
+void DataBucket::SetData(const DataBucketKey &key)
+{
+	if (!TrySetData(key)) LogError("Failed to persist data bucket [{}]", key.key);
+}
+
+bool DataBucket::TrySetData(const DataBucketKey &k_)
 {
 	DataBucketKey k = k_; // copy the key so we can modify it
 	bool is_nested = k.key.find(NESTED_KEY_DELIMITER) != std::string::npos;
@@ -39,11 +150,14 @@ void DataBucket::SetData(const DataBucketKey &k_)
 	}
 
 	auto b = DataBucketsRepository::NewEntity();
-	auto r = GetData(k, true);
-	// if we have an entry, use it
-	if (r.id > 0) {
-		b = r;
+	std::vector<Bucket> rows;
+	if (!ReadBuckets(fmt::format("{} `key` = '{}' LIMIT 1", GetScopedDbFilters(k), Strings::Escape(k.key)), rows)) {
+		Invalidate(k);
+		return false;
 	}
+	auto r = rows.empty() ? DataBucketsRepository::NewEntity() : std::move(rows.front());
+	if (r.id && r.expires && r.expires < std::time(nullptr)) r.value.clear();
+	if (r.id) b = r;
 
 	// add scoping to bucket
 	if (k.character_id > 0) {
@@ -62,7 +176,6 @@ void DataBucket::SetData(const DataBucketKey &k_)
 		b.instance_id = k.instance_id;
 	}
 
-	const uint64 bucket_id         = b.id;
 	int64        expires_time_unix = 0;
 
 	if (!k.expires.empty()) {
@@ -115,7 +228,7 @@ void DataBucket::SetData(const DataBucketKey &k_)
 				if (current->contains(key_part) &&
 					((*current)[key_part].is_object() || (*current)[key_part].is_array())) {
 					LogDataBuckets("Attempted to overwrite an existing object or array at key [{}] - skipping", k_.key);
-					return;
+					return false;
 				}
 
 				// Set the value at the final key
@@ -138,28 +251,7 @@ void DataBucket::SetData(const DataBucketKey &k_)
 		b.key_ = top_key; // Use the top-level key
 	}
 
-	if (bucket_id) {
-		// update the cache if it exists
-		if (CanCache(k)) {
-			for (auto &e: g_data_bucket_cache) {
-				if (CheckBucketMatch(e, k)) {
-					e = b;
-					break;
-				}
-			}
-		}
-
-		DataBucketsRepository::UpdateOne(database, b);
-	}
-	else {
-		b = DataBucketsRepository::InsertOne(database, b);
-
-		// add to cache if it doesn't exist
-		if (CanCache(k) && !ExistsInCache(b)) {
-			DeleteFromMissesCache(b);
-			g_data_bucket_cache.emplace_back(b);
-		}
-	}
+	return Persist(k, std::move(b));
 }
 
 std::string DataBucket::GetData(const std::string &bucket_key)
@@ -236,12 +328,12 @@ DataBucketsRepository::DataBuckets DataBucket::GetData(const DataBucketKey &k_, 
 		k.instance_id
 	);
 
-	bool can_cache = CanCache(k);
+	bool can_cache = CanCache(k) && !database.TransactionStrictActive();
 
 	// Attempt to retrieve the value from the cache
 	if (can_cache) {
 		for (const auto &e : g_data_bucket_cache) {
-			if (CheckBucketMatch(e, k)) {
+			if (CheckBucketMatch(e, k) && (e.id || !ignore_misses_cache)) {
 				if (e.expires > 0 && e.expires < std::time(nullptr)) {
 					LogDataBuckets("Attempted to read expired key [{}] removing from cache", e.key_);
 					DeleteData(k);
@@ -260,14 +352,10 @@ DataBucketsRepository::DataBuckets DataBucket::GetData(const DataBucketKey &k_, 
 	}
 
 	// Fetch the value from the database
-	auto r = DataBucketsRepository::GetWhere(
-		database,
-		fmt::format(
-			" {} `key` = '{}' LIMIT 1",
-			DataBucket::GetScopedDbFilters(k),
-			k.key
-		)
-	);
+	std::vector<Bucket> r;
+	if (!ReadBuckets(fmt::format("{} `key` = '{}' LIMIT 1", GetScopedDbFilters(k), Strings::Escape(k.key)), r)) {
+		return DataBucketsRepository::NewEntity();
+	}
 
 	if (r.empty()) {
 		// Handle cache misses
@@ -357,25 +445,11 @@ bool DataBucket::DeleteData(const DataBucketKey &k)
 	bool is_nested_key = k.key.find(NESTED_KEY_DELIMITER) != std::string::npos;
 
 	if (!is_nested_key) {
-		// Update cache
-		if (CanCache(k)) {
-			// delete from cache where contents match
-			g_data_bucket_cache.erase(
-				std::remove_if(
-					g_data_bucket_cache.begin(),
-					g_data_bucket_cache.end(),
-					[&](DataBucketsRepository::DataBuckets &e) {
-						return CheckBucketMatch(e, k);
-					}
-				),
-				g_data_bucket_cache.end()
-			);
-		}
-
+		Invalidate(k);
 		// Regular key deletion, no nesting involved
 		return DataBucketsRepository::DeleteWhere(
 			database,
-			fmt::format("{} `key` = '{}'", DataBucket::GetScopedDbFilters(k), k.key)
+			fmt::format("{} `key` = '{}'", DataBucket::GetScopedDbFilters(k), Strings::Escape(k.key))
 		);
 	}
 
@@ -430,40 +504,16 @@ bool DataBucket::DeleteData(const DataBucketKey &k)
 		LogDataBuckets("Top-level key [{}] is now empty, deleting entire entry", top_level_key);
 
 		// delete cache
-		if (CanCache(k)) {
-			g_data_bucket_cache.erase(
-				std::remove_if(
-					g_data_bucket_cache.begin(),
-					g_data_bucket_cache.end(),
-					[&](DataBucketsRepository::DataBuckets &e) {
-						return CheckBucketMatch(e, top_level_k);
-					}
-				),
-				g_data_bucket_cache.end()
-			);
-		}
-
+		Invalidate(top_level_k);
 		return DataBucketsRepository::DeleteWhere(
 			database,
-			fmt::format("{} `key` = '{}'", DataBucket::GetScopedDbFilters(k), top_level_key)
+			fmt::format("{} `key` = '{}'", DataBucket::GetScopedDbFilters(k), Strings::Escape(top_level_key))
 		);
 	}
 
 	// Otherwise, update the existing JSON without the deleted key
 	r.value = json_value.dump();
-	DataBucketsRepository::UpdateOne(database, r);
-
-	// Update cache
-	if (CanCache(k)) {
-		for (auto &e : g_data_bucket_cache) {
-			if (CheckBucketMatch(e, top_level_k)) {
-				e.value = r.value;
-				break;
-			}
-		}
-	}
-
-	return true;
+	return Persist(top_level_k, std::move(r));
 }
 
 std::string DataBucket::GetDataExpires(const DataBucketKey &k)
@@ -567,135 +617,36 @@ bool DataBucket::CheckBucketMatch(const DataBucketsRepository::DataBuckets &dbe,
 
 void DataBucket::LoadZoneCache(uint16 zone_id, uint16 instance_id)
 {
-	const auto &l = DataBucketsRepository::GetWhere(
-		database,
-		fmt::format(
-			"zone_id = {} AND instance_id = {} AND (`expires` > {} OR `expires` = 0)",
-			zone_id,
-			instance_id,
-			(long long) std::time(nullptr)
-		)
-	);
-
-	if (l.empty()) {
-		return;
-	}
-
-	LogDataBucketsDetail("cache size before [{}] l size [{}]", g_data_bucket_cache.size(), l.size());
-
-	uint32 added_count = 0;
-
-	for (const auto &e: l) {
-		if (!ExistsInCache(e)) {
-			added_count++;
-		}
-	}
-
-	for (const auto &e: l) {
-		if (!ExistsInCache(e)) {
-			LogDataBucketsDetail("bucket id [{}] bucket key [{}] bucket value [{}]", e.id, e.key_, e.value);
-
-			g_data_bucket_cache.emplace_back(e);
-		}
-	}
-
-	LogDataBucketsDetail("cache size after [{}]", g_data_bucket_cache.size());
-
-	LogDataBuckets(
-		"Loaded [{}] zone keys new cache size is [{}]",
-		l.size(),
-		g_data_bucket_cache.size()
-	);
+	const Owner owner{DataBucketLoadType::Zone, zone_id, instance_id};
+	if (loaded.count(owner)) return;
+	if (Preload(fmt::format("zone_id = {} AND instance_id = {} AND (`expires` > {} OR `expires` = 0)",
+		zone_id, instance_id, static_cast<long long>(std::time(nullptr))))) loaded.insert(owner);
 }
 
 void DataBucket::BulkLoadEntitiesToCache(DataBucketLoadType::Type t, std::vector<uint32> ids)
 {
-	if (ids.empty()) {
-		return;
-	}
-
-	if (ids.size() == 1) {
-		bool has_cache = false;
-
-		for (const auto &e: g_data_bucket_cache) {
-			if (t == DataBucketLoadType::Bot) {
-				has_cache = e.bot_id == ids[0];
-			}
-			else if (t == DataBucketLoadType::Account) {
-				has_cache = e.account_id == ids[0];
-			}
-			else if (t == DataBucketLoadType::Client) {
-				has_cache = e.character_id == ids[0];
-			}
-		}
-
-		if (has_cache) {
-			LogDataBucketsDetail("LoadType [{}] ID [{}] has cache", DataBucketLoadType::Name[t], ids[0]);
-			return;
-		}
-	}
-
 	std::string column;
-
 	switch (t) {
-		case DataBucketLoadType::Bot:
-			column = "bot_id";
-			break;
-		case DataBucketLoadType::Client:
-			column = "character_id";
-			break;
-		case DataBucketLoadType::Account:
-			column = "account_id";
-			break;
-		default:
-			LogError("Incorrect LoadType [{}]", static_cast<int>(t));
-			break;
+		case DataBucketLoadType::Bot: column = "bot_id"; break;
+		case DataBucketLoadType::Client: column = "character_id"; break;
+		case DataBucketLoadType::Account: column = "account_id"; break;
+		default: LogError("Incorrect LoadType [{}]", static_cast<int>(t)); return;
 	}
-
-	const auto &l = DataBucketsRepository::GetWhere(
-		database,
-		fmt::format(
-			"{} IN ({}) AND (`expires` > {} OR `expires` = 0)",
-			column,
-			Strings::Join(ids, ", "),
-			(long long) std::time(nullptr)
-		)
-	);
-
-	if (l.empty()) {
-		return;
+	std::sort(ids.begin(), ids.end());
+	ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+	ids.erase(std::remove_if(ids.begin(), ids.end(), [t](uint32 id) {
+		return !id || loaded.count({t, id, 0});
+	}), ids.end());
+	if (ids.empty()) return;
+	if (Preload(fmt::format("{} IN ({}) AND (`expires` > {} OR `expires` = 0)",
+		column, Strings::Join(ids, ", "), static_cast<long long>(std::time(nullptr))))) {
+		for (auto id : ids) loaded.insert({t, id, 0});
 	}
-
-	LogDataBucketsDetail("cache size before [{}] l size [{}]", g_data_bucket_cache.size(), l.size());
-
-	uint32 added_count = 0;
-
-	for (const auto &e: l) {
-		if (!ExistsInCache(e)) {
-			added_count++;
-		}
-	}
-
-	for (const auto &e: l) {
-		if (!ExistsInCache(e)) {
-			LogDataBucketsDetail("bucket id [{}] bucket key [{}] bucket value [{}]", e.id, e.key_, e.value);
-
-			g_data_bucket_cache.emplace_back(e);
-		}
-	}
-
-	LogDataBucketsDetail("cache size after [{}]", g_data_bucket_cache.size());
-
-	LogDataBuckets(
-		"Bulk Loaded ids [{}] column [{}] new cache size is [{}]",
-		ids.size(),
-		column,
-		g_data_bucket_cache.size()
-	);
 }
 
 void DataBucket::DeleteCachedBuckets(DataBucketLoadType::Type type, uint32 id, uint32 secondary_id)
 {
+	loaded.erase({type, id, secondary_id});
 	size_t size_before = g_data_bucket_cache.size();
 
 	g_data_bucket_cache.erase(
@@ -766,12 +717,14 @@ void DataBucket::DeleteFromMissesCache(DataBucketsRepository::DataBuckets e)
 
 void DataBucket::ClearCache()
 {
+	loaded.clear();
 	g_data_bucket_cache.clear();
 	LogInfo("Cleared data buckets cache");
 }
 
 void DataBucket::DeleteFromCache(uint64 id, DataBucketLoadType::Type type)
 {
+	loaded.erase({type, id, 0});
 	size_t size_before = g_data_bucket_cache.size();
 
 	g_data_bucket_cache.erase(
@@ -805,6 +758,7 @@ void DataBucket::DeleteFromCache(uint64 id, DataBucketLoadType::Type type)
 
 void DataBucket::DeleteZoneFromCache(uint16 zone_id, uint16 instance_id, DataBucketLoadType::Type type)
 {
+	loaded.erase({type, zone_id, instance_id});
 	size_t size_before = g_data_bucket_cache.size();
 
 	g_data_bucket_cache.erase(

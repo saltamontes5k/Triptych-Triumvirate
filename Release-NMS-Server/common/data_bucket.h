@@ -46,6 +46,7 @@ public:
 
 	// scoped bucket methods
 	static void SetData(const DataBucketKey &k_);
+	static bool TrySetData(const DataBucketKey &key);
 	static bool DeleteData(const DataBucketKey &k);
 	static DataBucketsRepository::DataBuckets GetData(const DataBucketKey &k_, bool ignore_misses_cache = false);
 	static std::string GetDataExpires(const DataBucketKey &k);
