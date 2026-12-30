@@ -577,7 +577,7 @@ On the Bazaar's upper terrace, the **Spoiled Creature** ("Keeper of the Lost Age
   riker — dinput8 MQ2 crash fixes
   Rockin-Vik — dinput8 crash patch + NMS_WaypointsWnd.xml fix
   thezerodivide - 1440 spell expansion
-  Russianranger - various server and quest fixes; December 2026 server and quest fixes ported from the fork (Release-NMS-Server/docs/fork-server-fixes-2026-12.md, Release-NMS-Server/docs/fork-quest-fixes-2026-12.md, Release-NMS-Server/docs/fork-prepop-shroud-fixes-2026-12.md)
+  Russianranger - various server and quest fixes; December 2026 server, quest and schema fixes ported from the fork (Release-NMS-Server/docs/fork-server-fixes-2026-12.md, Release-NMS-Server/docs/fork-quest-fixes-2026-12.md, Release-NMS-Server/docs/fork-prepop-shroud-fixes-2026-12.md, Release-NMS-Server/docs/fork-remaining-fixes-2026-12.md)
   GreyMouser69 - various server fixes
   nightstalker6669 - the upstream RoF2 housing stack this release runs: the 127-table housing schema, the 89-migration seed/content family, the installer manifest and the housing runtime/content-install code from https://github.com/nightstalker6669/EQEmu (rof2-integration), plus expanded housing, shroud, fellowship, TSS non raid zone achievement code and complete quests — huge thanks!
   
