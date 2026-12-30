@@ -176,9 +176,17 @@ function M.chest_for(key, hard)
 	return hard and M.HARD_CHEST[key] or M.CHEST[key]
 end
 
--- Hard-mode boss scaling: raise max HP and top the mob up to it.
+-- Hard-mode boss scaling: raise max HP and top the mob up to it. The boss's
+-- own max HP is kept in an entity variable the first time, so the next pull
+-- after a wipe scales from that base again instead of adding another 50% each
+-- time (fork fix F132).
 function M.scale_hard(mob, mult)
-	local hp = math.floor(mob:GetMaxHP() * (mult or 1.5))
+	local base = tonumber(mob:GetEntityVariable("sod_hard_base_hp")) or 0
+	if base <= 0 then
+		base = mob:GetMaxHP()
+		mob:SetEntityVariable("sod_hard_base_hp", tostring(base))
+	end
+	local hp = math.floor(base * (mult or 1.5))
 	pcall(function()
 		mob:ModifyNPCStat("max_hp", tostring(hp))
 		mob:SetHP(hp)
