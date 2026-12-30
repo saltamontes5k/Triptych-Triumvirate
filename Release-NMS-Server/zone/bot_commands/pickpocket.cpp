@@ -65,8 +65,10 @@ void bot_command_pickpocket(Client *c, const Seperator *sep)
 	}
 
 	// Setup variables for calcs
-	bool steal_skill  = my_bot->GetSkill(EQ::skills::SkillPickPockets);
-	bool steal_chance = steal_skill * 100 / (5 * over_level + 5);
+	// Fork fix (FORK_FIXES.md F20): these were bool, so the skill read as 0/1 and the
+	// platinum/gold branches below could never trigger. Types match NPC::PickPocket.
+	uint16 steal_skill  = my_bot->GetSkill(EQ::skills::SkillPickPockets);
+	int    steal_chance = steal_skill * 100 / (5 * over_level + 5);
 
 	// Determine whether to steal money or an item.
 	uint32 money[6] = {
@@ -78,6 +80,13 @@ void bot_command_pickpocket(Client *c, const Seperator *sep)
 		0
 	};
 
+	// Item or coin is decided exactly as in NPC::PickPocket, so bots and players
+	// share one balance (FORK_FIXES.md F20). With a skill of 19 or more,
+	// skill >= skill * 100 / (5 * level + 5) holds only against a target of
+	// level 19 or higher, so below that a rogue bot, like a rogue player, goes
+	// for coin. An item steal has no roll of its own; a coin steal rolls
+	// steal_chance. Splitting the item choice from a success roll would change
+	// the balance, so it has to change in both places.
 	bool   has_coin   = ((money[PickPocketPlatinum] | money[PickPocketGold] | money[PickPocketSilver] | money[PickPocketCopper]) != 0);
 	bool   steal_item = (steal_skill >= steal_chance && (zone->random.Roll(50) || !has_coin));
 
