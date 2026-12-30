@@ -398,31 +398,37 @@ else is unaffected. Details: [the LoN card data doc](Release-NMS-Server/docs/lon
 The build produces the usual EQEmu binaries: `world`, `zone`, `ucs`, `queryserv`,
 `loginserver` and `eqlaunch`.
 
-Verified to compile clean with **MSVC 2022**, **clang 14**, and **GCC 12**.
+Verified to build on Windows with **MSVC 2022** from a clean tree on 2026-12-30
+(VS 2022 Build Tools 17.14 / toolset 14.44; no compile or link errors). Clang 14 and GCC 12
+builds were verified previously. See
+[the clean-build record](Release-NMS-Server/docs/windows-clean-build-2026-12-30.md).
 
 ### Windows
 
-You need **Visual Studio 2022** with the *Desktop development with C++* workload. That
-workload includes CMake, so there is usually nothing else to install.
+You need **Visual Studio 2022 or newer** with the *Desktop development with C++* workload. That
+workload includes CMake, so there is usually nothing else to install. The build helper finds
+the installed Visual Studio and CMake and picks the matching generator.
 
-Run:
+Run from the repository root:
 
 ```
 build_server.bat
 ```
 
-It generates `Build\EQEmu.sln` for your machine — then open that solution, pick
-**Release / x64**, and Build. Binaries land in `Build\bin\Release\`.
+It configures and builds Release. Binaries land in `Release-NMS-Server\Build\bin\Release\`;
+the runtime DLLs and opcode/patch configs the server reads are copied next to them.
 
-Prefer to do it by hand?
+Prefer to do it by hand? Run from `Release-NMS-Server`:
 
 ```
+cd Release-NMS-Server
 cmake -S . -B Build -G "Visual Studio 17 2022" -A x64 -DEQEMU_BUILD_LOGIN=ON
 cmake --build Build --config Release
 ```
 
 The **first** configure needs an internet connection: CMake downloads the prebuilt Windows
-dependencies into `vcpkg\` on its own.
+dependencies (~132 MB vcpkg export plus portable Strawberry Perl when no Perl is found) into
+`vcpkg\` and `perl\` on its own.
 
 ### Linux
 

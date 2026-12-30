@@ -589,4 +589,44 @@ endif()
 # link zone against common libraries
 target_link_libraries(zone PRIVATE ${ZONE_LIBS} lua_zone perl_zone gm_commands_zone)
 
+# Clean-build runtime payload for zone.exe.  zlib-ng and Perl are linked by
+# import library, but their DLLs live outside Build\bin\Release
+# (Build\libs\zlibng and the portable Perl tree), so a fresh build used to
+# produce a zone.exe that could not start.  Copy the DLLs and the opcode/patch
+# configs the server reads from its run directory next to the binary.
+IF(WIN32)
+    IF(TARGET zlib)
+        GET_TARGET_PROPERTY(_EQEMU_ZLIB_TYPE zlib TYPE)
+        IF(_EQEMU_ZLIB_TYPE STREQUAL "SHARED_LIBRARY")
+            ADD_CUSTOM_COMMAND(TARGET zone POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "$<TARGET_FILE:zlib>" "$<TARGET_FILE_DIR:zone>"
+            )
+        ENDIF()
+    ENDIF()
+
+    IF(PERL_LIBRARY_ENABLED)
+        GET_FILENAME_COMPONENT(_EQEMU_PERL_RUNTIME_DIR "${PERL_EXECUTABLE}" DIRECTORY)
+        FOREACH(_EQEMU_PERL_RUNTIME_DLL perl524.dll libgcc_s_sjlj-1.dll libstdc++-6.dll libwinpthread-1.dll)
+            IF(EXISTS "${_EQEMU_PERL_RUNTIME_DIR}/${_EQEMU_PERL_RUNTIME_DLL}")
+                ADD_CUSTOM_COMMAND(TARGET zone POST_BUILD
+                    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                        "${_EQEMU_PERL_RUNTIME_DIR}/${_EQEMU_PERL_RUNTIME_DLL}" "$<TARGET_FILE_DIR:zone>"
+                )
+            ENDIF()
+        ENDFOREACH()
+    ENDIF()
+
+    FILE(GLOB _EQEMU_RUNTIME_CONFS
+        "${CMAKE_SOURCE_DIR}/utils/patches/*.conf"
+        "${CMAKE_SOURCE_DIR}/loginserver/login_util/login_opcodes*.conf"
+    )
+    FOREACH(_EQEMU_RUNTIME_CONF ${_EQEMU_RUNTIME_CONFS})
+        ADD_CUSTOM_COMMAND(TARGET zone POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${_EQEMU_RUNTIME_CONF}" "$<TARGET_FILE_DIR:zone>"
+        )
+    ENDFOREACH()
+ENDIF()
+
 SET(EXECUTABLE_OUTPUT_PATH ${PROJECT_BINARY_DIR}/bin)

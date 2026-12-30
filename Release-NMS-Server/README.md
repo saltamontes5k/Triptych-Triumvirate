@@ -18,21 +18,27 @@ of your own — rename it, strip out what you do not want, add whatever you do.
 The build produces the usual EQEmu binaries: `world`, `zone`, `ucs`, `queryserv`,
 `loginserver` and `eqlaunch`.
 
-Verified to compile clean with **MSVC 2022**, **clang 14**, and **GCC 12**.
+Verified to build on Windows with **MSVC 2022** from a clean tree on 2026-12-30
+(VS 2022 Build Tools 17.14 / toolset 14.44; no compile or link errors). Clang 14 and GCC 12
+builds were verified previously. See
+[the clean-build record](docs/windows-clean-build-2026-12-30.md).
 
 ### Windows
 
-You need **Visual Studio 2022** with the *Desktop development with C++* workload. That
-workload includes CMake, so there is usually nothing else to install.
+You need **Visual Studio 2022 or newer** with the *Desktop development with C++* workload. That
+workload includes CMake, so there is usually nothing else to install. The build helper finds
+the installed Visual Studio and CMake and picks the matching generator.
 
-Run:
+Run from this folder (`Release-NMS-Server`):
 
 ```
 build-windows.bat
 ```
 
 It generates `Build\EQEmu.sln` for your machine — then open that solution, pick
-**Release / x64**, and Build. Binaries land in `Build\bin\Release\`.
+**Release / x64**, and Build. Binaries land in `Build\bin\Release\`, with the runtime DLLs and
+opcode/patch configs copied next to them. For a one-step configure and build from the repo
+root, run `build_server.bat` (or `build-windows.bat --build`).
 
 Prefer to do it by hand?
 
@@ -42,7 +48,8 @@ cmake --build Build --config Release
 ```
 
 The **first** configure needs an internet connection: CMake downloads the prebuilt Windows
-dependencies (~132 MB) into `vcpkg\` on its own.
+dependencies (~132 MB vcpkg export plus portable Strawberry Perl when no Perl is found) into
+`vcpkg\` and `perl\` on its own.
 
 > The Visual Studio solution is **not** included in this repository on purpose. CMake bakes
 > absolute paths into it, so a solution generated on someone else's PC will not work on
@@ -72,7 +79,7 @@ Binaries land in `build/bin/`.
 ### Requirements
 
 - CMake 3.12 or newer (CMake 4.x works)
-- A C++17 compiler
+- A C++20 compiler
 - MariaDB (tested with 12.3 — the release dump uses `utf8mb4_uca1400_ai_ci`, a MariaDB-only
   collation, so MySQL cannot import it)
 - Perl (for quest scripting)

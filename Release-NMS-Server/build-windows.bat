@@ -8,16 +8,35 @@ rem  Studio and hit Build. The solution is deliberately NOT shipped: CMake bakes
 rem  absolute paths into it, so a pre-made one from someone else's PC will not
 rem  work on yours.
 rem
-rem  Requires: Visual Studio 2019 or newer with the "Desktop development with
-rem  C++" workload (2022 and 2026 are both known to work). That workload
-rem  includes CMake, so there is usually nothing else to install - this script
-rem  finds it automatically and picks the matching CMake generator for you.
+rem  Requires: Visual Studio 2022 or newer with the "Desktop development with
+rem  C++" workload (VS2022 is the tested baseline; newer releases such as 2026
+rem  are detected automatically). That workload includes CMake, so there is
+rem  usually nothing else to install - this script finds it automatically and
+rem  picks the matching CMake generator for you.
 rem
 rem  First run needs an internet connection: CMake downloads the prebuilt
 rem  Windows dependencies (~132 MB) into vcpkg\ automatically.
+rem
+rem  Optional arguments:
+rem    --build       build Release after a successful configure
+rem    --build-only  build an existing Build\ tree without reconfiguring
+rem    --no-pause    return without waiting for a key press
 rem ===========================================================================
 
 cd /d "%~dp0"
+
+set "BUILD_AFTER_CONFIGURE="
+set "BUILD_ONLY="
+set "NO_PAUSE="
+
+:parse_args
+if "%~1"=="" goto :args_done
+if /i "%~1"=="--build" set "BUILD_AFTER_CONFIGURE=1"
+if /i "%~1"=="--build-only" set "BUILD_ONLY=1"
+if /i "%~1"=="--no-pause" set "NO_PAUSE=1"
+shift
+goto :parse_args
+:args_done
 
 echo.
 echo  ===============================================
@@ -67,6 +86,8 @@ echo  Using CMake: %CMAKE_EXE%
 "%CMAKE_EXE%" --version 2>nul | findstr /r /c:"cmake version"
 echo.
 
+if defined BUILD_ONLY goto :build_existing
+
 rem ---- 2. Pick the generator -------------------------------------------------
 rem  Three-step resolution, most specific first:
 rem    a) EQEMU_GENERATOR env var, if the caller set one.
@@ -93,6 +114,19 @@ if defined EQEMU_GENERATOR (
 
 rem  Step b, part 1: installationVersion looks like 18.10.12217.157, and the
 rem  major version is just the first dot-separated field.
+rem
+rem  Reuse the generator of an existing Build\ tree first: reconfiguring a tree
+rem  with a different generator fails, and switching simply because a newer
+rem  Visual Studio was installed would break every existing checkout.
+if not defined GENERATOR if exist "Build\CMakeCache.txt" (
+    set "CACHE_GENERATOR="
+    for /f "usebackq tokens=1* delims==" %%a in (`findstr /b /c:"CMAKE_GENERATOR:INTERNAL=" "Build\CMakeCache.txt"`) do set "CACHE_GENERATOR=%%b"
+    if defined CACHE_GENERATOR (
+        set "GENERATOR=!CACHE_GENERATOR!"
+        set "GENSRC=from existing Build\CMakeCache.txt"
+    )
+)
+
 set "VSMAJOR="
 if defined VSPATH if exist "%VSWHERE%" (
     for /f "usebackq tokens=1 delims=." %%v in (`"%VSWHERE%" -latest -products * -requires Microsoft.Component.MSBuild -property installationVersion`) do (
@@ -100,7 +134,7 @@ if defined VSPATH if exist "%VSWHERE%" (
     )
 )
 
-if defined VSMAJOR (
+if not defined GENERATOR if defined VSMAJOR (
     rem  Call cmake by NAME inside the for /f below, not via %CMAKE_EXE%. A
     rem  quoted executable path containing spaces gets re-split by the nested
     rem  command parser and fails with "'C:\Program' is not recognized".
@@ -146,8 +180,33 @@ if not %ERRORLEVEL%==0 (
     echo     * Visual Studio installed without the C++ workload
     echo     * A stale Build\ folder - delete it and run this again
     echo.
-    pause
+    if not defined NO_PAUSE pause
     exit /b 1
+)
+
+call :copy_runtime
+
+if defined BUILD_AFTER_CONFIGURE (
+    echo  Building Release in Build\ ...
+    "%CMAKE_EXE%" --build Build --config Release
+    if not %ERRORLEVEL%==0 (
+        echo.
+        echo  ===============================================
+        echo   BUILD FAILED
+        echo  ===============================================
+        echo.
+        if not defined NO_PAUSE pause
+        exit /b 1
+    )
+    echo.
+    echo  ===============================================
+    echo   SUCCESS
+    echo  ===============================================
+    echo.
+    echo   Binaries land in Build\bin\Release\
+    echo.
+    if not defined NO_PAUSE pause
+    exit /b 0
 )
 
 echo.
@@ -164,7 +223,38 @@ echo.
 echo   Prefer the command line? Run:
 echo       "%CMAKE_EXE%" --build Build --config Release
 echo.
-pause
+if not defined NO_PAUSE pause
+exit /b 0
+
+rem ---- build an existing Build\ tree without reconfiguring ------------------
+:build_existing
+if not exist "Build\EQEmu.sln" (
+    echo  ERROR: Build\EQEmu.sln was not found.
+    echo  Run build-windows.bat without --build-only first.
+    if not defined NO_PAUSE pause
+    exit /b 1
+)
+echo  Building Release in Build\ ...
+"%CMAKE_EXE%" --build Build --config Release
+if not %ERRORLEVEL%==0 (
+    echo.
+    echo  ===============================================
+    echo   BUILD FAILED
+    echo  ===============================================
+    echo.
+    if not defined NO_PAUSE pause
+    exit /b 1
+)
+call :copy_runtime
+echo  Build complete. Binaries are in Build\bin\Release\
+if not defined NO_PAUSE pause
+exit /b 0
+
+rem ---- copy the runtime patch config as a fallback for up-to-date builds ----
+:copy_runtime
+if not exist "utils\patches\patch_RoF2.conf" exit /b 0
+if not exist "Build\bin\Release" mkdir "Build\bin\Release"
+copy /Y "utils\patches\patch_RoF2.conf" "Build\bin\Release\patch_RoF2.conf" >nul
 exit /b 0
 
 rem ---- helper: normalise one generator entry from "cmake --help" into %2 ------

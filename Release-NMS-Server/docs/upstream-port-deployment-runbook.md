@@ -41,9 +41,11 @@ go-ahead; nothing here may be run while players are online.
 
 ## 2. Rebuild
 
-`rebuild_server.bat` (incremental) or `build_server.bat` (full reconfigure). This links
-`world.exe`/`zone.exe` now that they are unlocked, and its tail step copies
-`utils/patches/patch_RoF2.conf` into the runtime directory.
+`rebuild_server.bat` (incremental) or `build_server.bat` (configure + build). This links
+`world.exe`/`zone.exe` now that they are unlocked; both scripts delegate to
+`Release-NMS-Server\build-windows.bat`, which copies `utils/patches/patch_RoF2.conf` into the
+runtime directory after a successful build. The CMake `zone` target also copies the runtime
+DLLs and opcode/patch configs on a clean build.
 Check: build exits 0; `Build/bin/Release/world.exe` and `zone.exe` timestamps are current.
 
 Optional pre-check without booting zones: `world.exe database:updates` prints the v545–v553
