@@ -65,7 +65,59 @@ pet/bot owners), F28 (13 TBS saylink task givers), F34/F121/F114 (six Sol Teris 
 F73 (Katta Castrum Archarcanist Kirstmycl), F109 (Korshawn name strings), F114 (Atiiki and
 Zhisza case-insensitive says), F118 (Caller Donivin checks the Girplan spawn before hand-in), and
 F125 (10 multiclass OoW/TBS vendors and priests). F73's portal-key source remains an owner
-decision: the 246xxx `#Chaotic_Manifestation` NPCs spawn only in `takd`, not `kattacastrum`.
+decision at that point: the 246xxx `#Chaotic_Manifestation` NPCs spawn only in `takd`, not
+`kattacastrum`. It is supplied separately by custom migration v639 below.
+
+### Level 80 to 85 content and armor (F141-F153)
+
+Ported the fork's level 80-85 content batch as guarded custom migrations v630-v637. The
+three recipe fixes add exactly **14,236** new or rewired recipes:
+
+- **v630 (F141)** - 889 Underfoot class armor recipes (49 templates, 784 pieces, 56 wrist
+  swaps).
+- **v631 (F142)** - 5,184 Seeds of Destruction armor recipes (group and raid tiers, wrist and
+  essence swaps, vortex reversions).
+- **v632 (F150)** - 8,163 imported recipes receive containers (12,084 container entries), and
+  55 duplicate recipes that blocked working ones are switched off. This local database has
+  19,697 enabled recipes without containers rather than the fork's 19,701 because local v578
+  already gave containers to four recipes (931776, 931777, 932874, 935705); the target query
+  still selects exactly 8,163 no-container rows plus the 55 blockers, so 889 + 5,184 + 8,163 =
+  14,236. The correctness half, F152 (`GetCombineItemID`), was already local.
+- **v633 (F143)** - armor essences on 63 live named monsters and one clay material per Underfoot
+  zone as global loot. The fork list has 96 rows; 33 of those NPC ids do not exist locally and
+  are left for a later content review.
+- **v634 (F145)** - Seeds of Destruction raid chest loot: 26 lootdrops, 267 entries and 89
+  links across the 20 normal/hard chests. The fork's F145 lootdrop block collided with local
+  v627's `1710003001` Tipt key-room drop, so the incoming block is renumbered to
+  `1711003000..1711003901` consistently in the SQL and its verification/rollback.
+- **v635 (F147)** - 74 merchant rows sell 63 Rank I spells and tomes that had no source.
+- **v636 (F151)** - 82 missing crafting ingredients get sources: 52 merchant rows, 23 research
+  papers and 7 hides in global loot.
+- **v637 (F153)** - swarm pet definitions, 3 familiars, 144 appearance/stat updates, 7 NPC spell
+  lists, plus the five `global/a_*_ward.lua` and `an_elemental_horde.lua` scripts.
+- **F149** - `brellsrest/480104.pl`: Holdegar Bairdun turns Underfoot Trade-In Gems into Rank II
+  scrolls and tomes.
+- **F155 / v638** - already satisfied by local v628, which switches off the same 23 unused task
+  copies. v638 is intentionally unused so the next migration is v639.
+- F146, F148 and F152 were already in local main. F144 (Underfoot raid chests) remains skipped
+  because v602 retired the custom raid chain and the 19 target chests have no spawns.
+
+### Katta Castrum portal keys and Bazaar mercenary liaison
+
+- **v639 (F73 follow-up)** - 10 no-loot `#Chaotic_Manifestation` copies (NPC 416900-416909),
+  spawn group 416900 and 27 spawn2 points 416900-416926 in Kattacastrum version 0, one at each
+  abs(x)_abs(y) ziggurat pair in `kattacastrum/#Chaotic_Manifestation.pl`. Every one of the 29
+  portal keys required by tasks 600221-600223 is now obtainable; the existing 246xxx Takish-Hiz
+  NPCs and their `takd` spawns are untouched. Coordinates are reconstructed from the map and
+  the original signed locations; the Wand of Portal Stabilization (32895) is still given for
+  task 3, but this implementation awards keys on killing the manifestations rather than through
+  a wand click/proximity ambush. The key table and the Katta portal work originate in the
+  Russianranger fork's F73.
+- **v640 (F159)** - Mercenary Captain Merrick (NPC 1700000100) in the Bazaar at (100, -816,
+  3.13), with his own list 1700000100 containing the 40 Apprentice and Journeyman mercenaries
+  (proficiency 1 and 2) copied from the human Plane of Knowledge list. Master and Legendary
+  stay in Plane of Knowledge and Crescent Reach. Adds 46 rows in total, guarded against an
+  existing Bazaar class-71 liaison and against id collisions.
 
 ### Special bundles and schema
 
@@ -80,39 +132,44 @@ decision: the 246xxx `#Chaotic_Manifestation` NPCs spawn only in `takd`, not `ka
   receipt checks and distinct-artifact counting gate the one charm, `CHRMSerpentSeeker.lua` scales
   it from the ledger, the shadowing `394227.pl` ID script is removed, and task 3666 is reshaped
   for the 20-step loader by custom migration v629. The fork's Hemfar and task-SQL fixtures pass
-  20/20 each. v629 is not applied to the live database yet; the next World update check runs it.
+  20/20 each. v629 is applied on live (custom version 629, 20 activity rows and the
+  `nms_fork:charm_of_lore_tasks=grouped` marker present).
 - **F154** — `DatabaseUpdate::ApplyForkSchemaFixes` runs the three guarded schema repairs the
   database release skips: create `merchantlist_temp` when missing; convert an empty old-layout
   `spell_buckets` to the current columns (leave rows in the old layout alone with a warning); and
   widen `npc_types.walkspeed` from an integer to `float`. It runs on the already-up-to-date path
   as well as after migrations, backs up before operator DDL, does not retry a lost-connection DDL,
   and fails closed. On the live database at the time of the port, `merchantlist_temp` already
-  existed; `spell_buckets` and `npc_types.walkspeed` were still on the old layouts, so the next
-  World boot (or `world.exe database:updates`) will repair those two.
+  existed, while `spell_buckets` and `npc_types.walkspeed` were on the old layouts; the live
+  database has since reached custom 629 and now has the current `spell_buckets` columns and a
+  floating-point `walkspeed`.
 
 ## Verification
 
-- Release build (`rebuild_server.bat`) succeeds; `tests.exe` reports 132 tests, 100% correct.
+- Release build (`rebuild_server.bat`) succeeded earlier for the quest/plugin/F154/F05 batch;
+  `tests.exe` reports 132 tests, 100% correct. For v630-v640 the `common` library compiles cleanly
+  (Release); the running world/zone binaries were not relinked or restarted.
 - All changed Lua files parse with the bundled LuaJIT and all changed Perl files pass the bundled
   `perl -c`; the Hemfar script and `CHRMSerpentSeeker.lua` are included.
 - The fork's Hemfar behavior fixture and Charm of Lore task-SQL fixture each pass 20/20 checks.
+- Scratch-database runs for v630-v637, v639 and v640 passed apply/check/idempotence/rollback, and
+  the new manifest checks return their expected pending rows on live peq: v630 861, v631 5,168,
+  v632 8,218, v633 135, v634 46, v635 62, v636 82, v637 4, v639 1, v640 1.
 - `git diff --check` clean for the ported files.
-- The runtime quest tree has been synced with these files; a reload/zone restart is still needed.
-  Migration v629 and the F154 schema repairs are not applied to the live database yet and will
-  run on the next World update check. No live client/zone behavior test was run. The Katta
-  portal-key source remains an owner decision; the parallel GoD batch was left to its own commit.
+- The runtime quest tree has been synced with the new F149/F153 and Katta script files. The
+  new migrations are not applied to the live database yet: live is at custom 629, while the
+  binary gate is 640. The next World update runs v630-v640, followed by a zone reload/restart
+  for spawns, pets, merchants and scripts. No live client/zone behavior test was run; the Katta
+  ziggurat signs/z are reconstructed and need an in-game reachability check.
 
 ## Not ported / still open
 
-- **F159 Bazaar mercenary liaison** — SQL-only feature, but placement and Apprentice/Journeyman
-  tier list are a product decision.
 - **F156/F158 bot table bootstrap and bot deletion**, and residual bot-persistence commit
   `86e2b245a` — deferred until bots are enabled.
 - **F31 pet aggro** — gameplay decision; patch is ready but not applied.
 - **F144** Underfoot raid chests (orphaned by v602), **F137** fork SQL runner (local numbered
   migrations remain the route), **F66/F125** epic and SoF class gates (local epics are deliberately
   class-agnostic), **F52** (refuted on this perlbind), **F56** (withdrawn by the fork).
-- The 80–85 armor/recipe content batch (F141–F155) is still a separate follow-up pass.
 
 ## Credit
 
