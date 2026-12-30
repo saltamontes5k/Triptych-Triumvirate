@@ -42,20 +42,20 @@ end
 function event_trade(e)
   local c = e.other
   local standing = (tonumber(P.get(c, "rulnavis_fac")) or 0)
-  if item_lib.check_turn_in(e.trade, { item1 = BSMITH_UPD, item2 = BOWYER_UPD }) and P.flagged(c, "galben_orders") then
+  if P.flagged(c, "galben_orders") and item_lib.check_turn_in(e.trade, { item1 = BSMITH_UPD, item2 = BOWYER_UPD }) then
     e.other:SummonItem(REQUISITION)
     e.other:SummonItem(ENTREATY)
     P.say(e, "Steel and wood, requisitioned honestly - a first. Take the Blacksmith's Requisition to Olmac for the Hardened Rulnavian Sword, and the Blessed Entreaty with it to High Priest Squelniss. What comes out of that pairing can crack a colossus.")
-  elseif item_lib.check_turn_in(e.trade, { item1 = NOTE }) and standing >= 40 then
+  elseif standing >= 40 and item_lib.check_turn_in(e.trade, { item1 = NOTE }) then
     P.set(c, "colossal", "1")
     P.fac_up(c, "rulnavis", 10)
     P.say(e, "The Body of a Colossus, the Blessed blade that cracked it, and Gurkan's signature. A Colossal Task, completed. Rest - then ask me about the Plan for Narikor.")
-  elseif item_lib.check_turn_in(e.trade, { item1 = PLAN }) and P.flagged(c, "plan_given") then
+  elseif P.flagged(c, "plan_given") and item_lib.check_turn_in(e.trade, { item1 = PLAN }) then
     P.set(c, "tactical_gate", "1")
     e.other:SummonItem(COLOSSUS_REQ)
     e.other:SummonItem(BOW_REQ)
     P.say(e, "Signed. Tactical Strike: one Strategic Colossus from Gurkan, one Assault Bow from Forlen, the walls of Tamrel swept, and High Tactician Drelg dragged out of his shrine. The final requisitions are in your hand.")
-  elseif item_lib.check_turn_in(e.trade, { item1 = 97473, item2 = 97472, item3 = 97474 }) and P.flagged(c, "tactical_gate") then
+  elseif P.flagged(c, "tactical_gate") and item_lib.check_turn_in(e.trade, { item1 = 97473, item2 = 97472, item3 = 97474 }) then
     -- Assault Bow + Strategic Colossus + Drelg's Message
     P.set(c, "tactical", "1")
     P.fac_up(c, "rulnavis", 20)

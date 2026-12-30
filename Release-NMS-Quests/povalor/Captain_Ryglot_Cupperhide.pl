@@ -44,7 +44,7 @@ sub EVENT_SAY {
 }
 
 sub EVENT_ITEM {
-  if(plugin::check_handin(\%itemcount, 25796 => 1, 25797 => 1, 25798 => 1) && (defined($qglobals{pov_key_quest}) && $qglobals{pov_key_quest} == 4)) {
+  if((defined($qglobals{pov_key_quest}) && $qglobals{pov_key_quest} == 4) && plugin::check_handin(\%itemcount, 25796 => 1, 25797 => 1, 25798 => 1)) {
     quest::say("Confident you are. We all have agreed that since you are so willing to help, we will give you this Crystalline Globe. It is said to open the lair of Aerin`Dar. Good luck, $name.");
     quest::setglobal("pov_key_quest", 5, 5, "F");
     quest::summonitem(25596); # Item: Crystalline Globe

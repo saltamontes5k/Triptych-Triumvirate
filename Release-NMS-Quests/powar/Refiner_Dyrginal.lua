@@ -14,8 +14,12 @@ function event_say(e)
   if e.message:findi("hail") then
     if P.flagged(c, "dyrginal") then
       P.say(e, "The Mark's champion. War walks with you, friend.")
+    elseif P.flagged(c, "legion_up") then
+      P.say(e, "The Mark is lit. Bring the legionnaire down and give its Token of War to the Herald.")
+    elseif P.flagged(c, "dyrg_marked") then
+      P.say(e, "The Mark is with me. Say 'challenge' when you are ready to meet what it calls.")
     elseif P.flagged(c, "dyrg_mark") then
-      P.say(e, "Krepp holds your measure. When he has finished his auguries, bring me word of it.")
+      P.say(e, "So Krepp has weighed you. Hand me the Mark of Rallos Zek he gave you, and the challenge is yours to call.")
     elseif P.flagged(c, "dyrg_symbol") then
       P.say(e, "Krepp the Augurer delves deeper in the tunnels — take him what the mines have taught you. Three shining gems and a word from me: the tunnels south of here hide more than ore.")
     else
@@ -29,6 +33,8 @@ function event_say(e)
     local x, y, z = e.other:GetX(), e.other:GetY(), e.other:GetZ()
     eq.unique_spawn(P.NPC.legionnaire, 0, 0, x + 10, y + 10, z, 0)
     eq.zone_emote(15, "The Mark of Rallos Zek ignites in a furnace-wind. A furious legionnaire answers!")
+  elseif e.message:findi("challenge") and P.flagged(c, "dyrg_mark") and not P.flagged(c, "dyrg_marked") then
+    P.say(e, "Not with empty hands. Give me the Mark of Rallos Zek that Krepp gave you; then say 'challenge'.")
   end
 end
 
@@ -37,7 +43,10 @@ function event_trade(e)
   if item_lib.check_turn_in(e.trade, { item1 = DIRT_ORE }) then
     P.set(c, "dyrg_symbol", "1")
     P.say(e, "Dirty, heavy, real. Krepp the Augurer can read the seams in it — he camps the dead end down the south tunnel. Bring him three Shining Gems of Striking and what I have taught you; the mindless miners carry the gems.")
-  elseif item_lib.check_turn_in(e.trade, { item1 = MARK }) then
+  -- The Mark is tradeable, so it is only taken from a player Krepp marked
+  -- (FORK_FIXES.md F98); anyone else gets it back.
+  elseif P.flagged(c, "dyrg_mark") and not P.flagged(c, "dyrg_marked")
+      and item_lib.check_turn_in(e.trade, { item1 = MARK }) then
     P.set(c, "dyrg_marked", "1")
     P.say(e, "So Krepp has weighed you. Very well — say 'challenge' when you are ready to meet what the Mark calls.")
   else

@@ -28,8 +28,18 @@ sub EVENT_ITEM {
     my $random_result = int(rand(10));
     my $rewards = $qglobals{halloween_special_winner};
 
+    # Take the ticket (or reroll token) through the hand-in system. Without this the
+    # server hands it back after the prize, so one ticket could be rolled forever.
+    my $ticket = 0;
+    if ($itemcount{85062} && plugin::check_handin(\%itemcount, 85062 => 1)) {
+        $ticket = 85062;
+    }
+    elsif ($itemcount{124688} && plugin::check_handin(\%itemcount, 124688 => 1)) {
+        $ticket = 124688;
+    }
+
 	# (85062) Bristlebane's Ticket of Admission 
-    if($itemcount{85062} && $random_result < 2) {
+    if($ticket == 85062 && $random_result < 2) {
         quest::summonitem(
             quest::ChooseRandom(
                 84091, # (84091) Sand
@@ -44,7 +54,7 @@ sub EVENT_ITEM {
         quest::say("Hahaha! Better luck next time!");
     }
 	# (85062) Bristlebane's Ticket of Admission 
-    elsif($itemcount{85062} && $random_result > 1 && $random_result < 6) {
+    elsif($ticket == 85062 && $random_result > 1 && $random_result < 6) {
         quest::summonitem(
             quest::ChooseRandom(
                 85064, # (85064) Caramel-Coated Candy Apple
@@ -59,7 +69,7 @@ sub EVENT_ITEM {
     }
 	# (85062) Bristlebane's Ticket of Admission 
 	# (124688) Peace Be With You 
-    elsif((($itemcount{85062} && $random_result > 5) || $itemcount{124688})) {
+    elsif((($ticket == 85062 && $random_result > 5) || $ticket == 124688)) {
         
 		#::: Wrote this quick loop because the old code logic was not the best and this is quick
 		# It used to just hand the item back, handing the item back 20 times in a row is annoying
@@ -124,7 +134,7 @@ sub EVENT_ITEM {
 			
 			if($loop_count > 100){
 				$client->Message(0, "I tried to give you an item you already have. Hand this back to me for another roll at the grand prize.");
-				quest::summonitem(24688); # (124688) Peace Be With You 
+				quest::summonitem(124688); # (124688) Peace Be With You
 				$found_prize = 1;
 			}
 			

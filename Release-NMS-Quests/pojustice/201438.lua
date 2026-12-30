@@ -103,7 +103,7 @@ function event_timer(e)
 	elseif e.timer == "Fail" then
 		eq.stop_timer("Fail")
 		e.self:DeleteEntityVariable("Active")
-		eq.signal(201434, 0, 5) -- #The_Tribunal Flame Trial
+		eq.signal(201438, 0, 5) -- this tribunal: reopen the trial and clean up #Event_Burning_Control (201434 is the Lashing tribunal here)
 	end
 end
 

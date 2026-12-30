@@ -24,7 +24,7 @@ function event_say(e)
 			ED.upd(c, T, 2, 1)
 			c:QuestReward(e.self, 0, 0, 0, 0, 0, 3000)
 			c:Message(15, "You have shared Erollisi's friendship with ten souls.")
-			quest.complete_task(T)
+			eq.complete_task(T)
 			e.self:Say("You have touched ten hearts with friendship. Erollisi smiles upon you.")
 		else
 			c:SummonItem(ED.ITEM.IDOL_FRIENDSHIP)

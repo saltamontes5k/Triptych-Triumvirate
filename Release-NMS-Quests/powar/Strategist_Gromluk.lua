@@ -68,10 +68,10 @@ end
 function event_trade(e)
   local c = e.other
   local stage = tonumber(P.get(c, "gromluk_stage")) or 0
-  if item_lib.check_turn_in(e.trade, { item1 = LETTER }) and stage == 0 then
+  if stage == 0 and item_lib.check_turn_in(e.trade, { item1 = LETTER }) then
     P.set(c, "gromluk_stage", "1")
     P.say(e, "Dulkot's hand. Then the library: three books, one captain insignia each. Rilnak for strategy, Binget for battles, Zek for everything else.")
-  elseif item_lib.check_turn_in(e.trade, { item1 = CAPTAIN }) and stage == 1 then
+  elseif stage == 1 and item_lib.check_turn_in(e.trade, { item1 = CAPTAIN }) then
     local got = P.get(c, "gromluk_books") or ""
     if not got:find(BOOK1) then
       P.set(c, "gromluk_books", got .. BOOK1 .. ",")
@@ -89,12 +89,12 @@ function event_trade(e)
       item_lib.return_items(e.self, e.other, e.trade)
       P.say(e, "You have the shelf already.")
     end
-  elseif item_lib.check_turn_in(e.trade, { item1 = BOOK1, item2 = BOOK2, item3 = BOOK3, item4 = INDEX }) and stage == 1 then
+  elseif stage == 1 and item_lib.check_turn_in(e.trade, { item1 = BOOK1, item2 = BOOK2, item3 = BOOK3, item4 = INDEX }) then
     P.set(c, "gromluk_stage", "2")
     e.other:SummonItem(WRIT)
     e.other:SummonItem(DLEDGER)
     P.say(e, "The account closes; the Writ of Rulnavian Command opens. With it, a Defensive Report Ledger. Say 'defend' and I will spring chargers on our own defenders - collect six Successful Defensive Report Pages, tuck them in, and bring it back.")
-  elseif item_lib.check_turn_in(e.trade, { item1 = DPAGE, item2 = DPAGE, item3 = DPAGE }) and c:HasItem(DLEDGER) and stage == 2 then
+  elseif c:HasItem(DLEDGER) and stage == 2 and item_lib.check_turn_in(e.trade, { item1 = DPAGE, item2 = DPAGE, item3 = DPAGE }) then
     local n = (tonumber(P.get(c, "gromluk_dpages")) or 0) + 3
     if n >= 6 then
       c:RemoveItem(DLEDGER, 1)
@@ -107,7 +107,7 @@ function event_trade(e)
       P.set(c, "gromluk_dpages", tostring(n))
       P.say(e, "Three pages tucked - " .. n .. " of 6. The chargers keep coming when you say 'defend'.")
     end
-  elseif item_lib.check_turn_in(e.trade, { item1 = BONES_S, item2 = BONES_S, item3 = BONES_S, item4 = BONES_S }) and c:HasItem(TARBAG) and stage == 3 then
+  elseif c:HasItem(TARBAG) and stage == 3 and item_lib.check_turn_in(e.trade, { item1 = BONES_S, item2 = BONES_S, item3 = BONES_S, item4 = BONES_S }) then
     local n = math.min((tonumber(P.get(c, "gromluk_bones")) or 0) + 4, 10)
     P.set(c, "gromluk_bones", tostring(n))
     if n >= 10 then

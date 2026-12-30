@@ -58,7 +58,7 @@ function event_timer(e)
       eq.unique_spawn(piece, 0, 0, x + math.random(-40, 40), y + math.random(-40, 40), z, 0)
     end
     local calls = { "A pawn advances diagonally!", "A rook takes the long file!", "A knight jumps the line!", "The board shifts - pieces close from two sides!" }
-    e.self:ZoneEmote(15, calls[math.random(1, #calls)])
+    eq.zone_emote(15, calls[math.random(1, #calls)]) -- was e.self:ZoneEmote (not bound)
   elseif e.timer == "clock" then
     running = false
     eq.stop_timer("wave")

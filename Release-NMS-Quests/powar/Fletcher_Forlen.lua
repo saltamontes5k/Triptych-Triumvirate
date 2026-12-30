@@ -29,7 +29,7 @@ end
 
 function event_trade(e)
   local c = e.other
-  if item_lib.check_turn_in(e.trade, { platinum = 3000 }) and P.flagged(c, "tithe_jus") then
+  if P.flagged(c, "tithe_jus") and item_lib.check_turn_in(e.trade, { platinum = 3000 }) then
     e.other:SummonItem(STONEWOOD_BOW)
     P.say(e, "Paid. Stonewood, cams, string, spite - a bow worthy of the Field of Blood. The Zekarian Diamond does the rest, at Zayenaek's hands.")
   elseif item_lib.check_turn_in(e.trade, { item1 = BOWYER_WO }) then

@@ -19,7 +19,7 @@ sub EVENT_TIMER {
 		quest::stoptimer("warning");
 	}
 	
-	if ($timer == "despawn") {
+	if ($timer eq "despawn") {
 		#Commented these out, spawn by the db was specified...I wanted to write them just to do it.
 		#Get my location
 		#$x = $npc->GetX();

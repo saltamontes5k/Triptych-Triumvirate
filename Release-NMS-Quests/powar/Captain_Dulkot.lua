@@ -45,7 +45,7 @@ function event_trade(e)
     local v = P.fac_up(c, "rulnavis", 4)
     local _, lab = P.standing(c, "rulnavis")
     P.say(e, "Rulnavis notes the fallen. Standing: " .. lab .. ".")
-  elseif item_lib.check_turn_in(e.trade, { item1 = PAGE, item2 = PAGE, item3 = PAGE }) and c:HasItem(LEDGER) then
+  elseif c:HasItem(LEDGER) and item_lib.check_turn_in(e.trade, { item1 = PAGE, item2 = PAGE, item3 = PAGE }) then
     local n = (tonumber(P.get(c, "dulkot_pages")) or 0) + 3
     if n >= 6 then
       c:RemoveItem(LEDGER, 1)

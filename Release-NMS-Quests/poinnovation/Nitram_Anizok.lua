@@ -76,7 +76,7 @@ function event_say(e)
 				)
 			)
 		elseif e.message:findi("collecting materials") then
-			e.self:Say("Let us see here. I have some of the base parts for the power source. If you could collect a copper node, a bundle of super conductive wires, and an intact power cell I could power up the machine. Good luck to you $name, I hope that we can work together on this.")
+			e.self:Say("Let us see here. I have some of the base parts for the power source. If you could collect a copper node, a bundle of super conductive wires, and an intact power cell I could power up the machine. Good luck to you " .. e.other:GetCleanName() .. ", I hope that we can work together on this.")
 		end
 	elseif walking_variable == 0 and won_variable == 0 then
 		local bundle_link = eq.item_link(9295)

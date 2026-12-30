@@ -35,6 +35,7 @@ end
 function event_spawn(e)
   last_threshold = 100
   e.self:Emote("sits rooted in the war-room, smiling the smile of someone who has already read every ending.")
+  eq.set_next_hp_event(95) -- EVENT_HP only fires once armed
 end
 
 function event_combat(e)
@@ -55,6 +56,9 @@ function event_hp(e)
     if last_threshold % 10 == 0 then
       e.self:Emote("raises a hand, and the war-room answers with soldiers!")
     end
+  end
+  if last_threshold > 5 then
+    eq.set_next_hp_event(last_threshold - 5) -- the next 5% step
   end
 end
 

@@ -36,18 +36,18 @@ end
 function event_trade(e)
   local c = e.other
   local stage = tonumber(P.get(c, "ugor_stage")) or 0
-  if item_lib.check_turn_in(e.trade, { item1 = TACTICS_BOOK }) and stage == 0 then
+  if stage == 0 and item_lib.check_turn_in(e.trade, { item1 = TACTICS_BOOK }) then
     P.set(c, "ugor_stage", "1")
     P.say(e, "My book. Rulnavis taught ogres to march in squares; Tamrel will teach them to run in them. First: the forge. Four Broken Weapons — the field trash drops them.")
-  elseif item_lib.check_turn_in(e.trade, { item1 = BROKEN_WEAPON, item2 = BROKEN_WEAPON, item3 = BROKEN_WEAPON, item4 = BROKEN_WEAPON }) and stage == 1 then
+  elseif stage == 1 and item_lib.check_turn_in(e.trade, { item1 = BROKEN_WEAPON, item2 = BROKEN_WEAPON, item3 = BROKEN_WEAPON, item4 = BROKEN_WEAPON }) then
     P.set(c, "ugor_stage", "2")
     e.other:SummonItem(SIGNET)
     P.say(e, "Four broken swords — Rulnavis re-forges them and sells them back to us with 'excellent' stamped on. I have filled the box with what their smiths consider generosity. It went back to them this morning. Keep the signet; bring it back with a scroll called Things I Seen.")
-  elseif item_lib.check_turn_in(e.trade, { item1 = SIGNET, item2 = THINGS_I_SEEN }) and stage == 2 then
+  elseif stage == 2 and item_lib.check_turn_in(e.trade, { item1 = SIGNET, item2 = THINGS_I_SEEN }) then
     P.set(c, "ugor_stage", "3")
     e.other:SummonItem(IGNITOR)
     P.say(e, "A scroll of Rulnavis atrocities and my signet to light under it. Here — the Arcanist's Ignitor. Kijarl knows what it lights.")
-  elseif item_lib.check_turn_in(e.trade, { item1 = STRATEGIES, item2 = IGNITOR }) and stage == 4 then
+  elseif stage == 4 and item_lib.check_turn_in(e.trade, { item1 = STRATEGIES, item2 = IGNITOR }) then
     P.set(c, "colonel", "1")
     P.say(e, "The Clever one, out-clevered. Araneae's strategies are mine now, and Tamrel's war has a new chapter. You — you have earned the tower. The Grandmaster's board sits behind the mid-north wall of this zone. Walk in, and play well.")
     e.other:QuestReward(e.self, 0, 0, 0, 0, 0, 75000)

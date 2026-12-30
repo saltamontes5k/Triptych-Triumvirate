@@ -305,6 +305,9 @@ function event_encounter_load(e)
 	eq.register_npc_event("rztw_event", Event.spawn,			pit_add_2,		Pit_Add_Spawn);
 	eq.register_npc_event("rztw_event", Event.signal,			pit_add_2,		Pit_Add_Signal);
 	eq.register_npc_event("rztw_event", Event.combat,			pit_add_2,		Pit_Add_Combat);
+	-- Pit_Add_Signal acts on the 15-minute "depop" timer, so it must hear timers
+	eq.register_npc_event("rztw_event", Event.timer,			pit_add_1,		Pit_Add_Signal);
+	eq.register_npc_event("rztw_event", Event.timer,			pit_add_2,		Pit_Add_Signal);
 
 	-- A_Planar_Projection
 	eq.register_npc_event("rztw_event", Event.spawn,			pp_id,			PP_Spawn);

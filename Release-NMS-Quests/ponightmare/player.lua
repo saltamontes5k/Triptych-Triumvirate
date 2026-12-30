@@ -17,9 +17,9 @@ function event_loot(e)
 	if true and item_id == 69951 then
 		local qglobals = eq.get_qglobals(e.self)
 		local paladin_epic_qglobal = tonumber(qglobals["paladin_epic"]) or 0
-		if paladin_epic >= 5 then
+		if paladin_epic_qglobal >= 5 then
 			local paladin_epic_pon_qglobal = tonumber(qglobals["paladin_epic_pon"]) or 0
-			if paladen_epic_pon_qglobal == 0 then
+			if paladin_epic_pon_qglobal == 0 then
 				eq.set_global("paladin_epic_pon", "1", 5, "F")
 				eq.spawn2(283157, 0, 0, e.self:GetX(), e.self:GetY(), e.self:GetZ(), 0) -- NPC: a_chest
 			end

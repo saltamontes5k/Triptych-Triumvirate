@@ -41,17 +41,33 @@ function event_trade(e)
 	if item_lib.check_turn_in(e.trade, {item1 = 29281, item2 = 29292, item3 = 29293, item4 = 29294}) then
 		e.self:Say("Hmm, this is minor vindication, but vindication nonetheless. I will never again fight with my old compatriots, but now I know the punishment of those responsible for my exile is fitting for their crime. We did have an agreement, and while stripped of my rank I still have my honor. This ring is what all Soldiers of Marr wear, it serves no use for me any longer, it is yours now.")
 
+		-- The ring and the alternate access flag the Plane of Valor door checks
+		-- (nothing set it before) go to the player who paid and to every other
+		-- player in their group, once each. All six group slots are read:
+		-- GroupCount counts members, but a departed member can leave a gap, so
+		-- slots 0..count-1 can miss someone. GetMember returns a Mob (bots and
+		-- mercenaries included), so only clients are cast and credited.
+		local recipients = { e.other }
+		local credited = { [e.other:CharacterID()] = true }
 		if e.other:IsGrouped() then
 			local group = e.other:GetGroup()
-			if group ~= nil then
-				local member_count = group:GroupCount()
-				for i = 0, member_count - 1 do
+			if group.valid then
+				for i = 0, 5 do
 					local member = group:GetMember(i)
-					if member ~= nil and member:IsClient() then
-						member:SummonItem(29214) -- Item: Ring of Marr
+					if member.valid and member:IsClient() then
+						local client = member:CastToClient()
+						if not credited[client:CharacterID()] then
+							credited[client:CharacterID()] = true
+							table.insert(recipients, client)
+						end
 					end
 				end
 			end
+		end
+		for _, client in ipairs(recipients) do
+			client:SummonItem(29214) -- Item: Ring of Marr
+			client:SetAccountBucket("pop.alt.hohonora", "1")
+			client:Message(MT.LightBlue, "You receive a character flag!")
 		end
 	end
 

@@ -99,7 +99,7 @@ function event_enter(e)
     -- Xebuxoruk is a raid boss waiting on the other side.
     if not who:GetGM() and not prog.stage_complete(who, "FNagafen") then
         local hint_key = "xeb-sundial-hint-" .. tostring(who:CharacterID())
-        if not eq.get_data(hint_key) then
+        if eq.get_data(hint_key) == "" then
             eq.set_data(hint_key, "1", "1h")
             who:Message(MT.Red, "The sundial is still. Only one who has watched Quarm fall may wake the hourglass.")
         end

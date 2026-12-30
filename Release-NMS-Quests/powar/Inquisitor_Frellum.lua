@@ -27,11 +27,11 @@ end
 function event_trade(e)
   local c = e.other
   local standing = (tonumber(P.get(c, "rulnavis_fac")) or 0)
-  if item_lib.check_turn_in(e.trade, { item1 = POTION }) and standing >= 10 then
+  if standing >= 10 and item_lib.check_turn_in(e.trade, { item1 = POTION }) then
     e.other:SummonItem(CASK)
     e.other:SummonItem(BAG)
     P.say(e, "The Potion of Dubious Valor, and in exchange: a Tempting Wine Cask and an evidence bag. Hand the cask back to me when you are ready - I will plant it in the next room, and the Tamrel spies will come to drink. Kill them, take the spy cloaks; four cloaks in the bag and the parish is served.")
-  elseif item_lib.check_turn_in(e.trade, { item1 = CASK }) and c:HasItem(BAG) then
+  elseif c:HasItem(BAG) and item_lib.check_turn_in(e.trade, { item1 = CASK }) then
     if os.time() - last_plant < 300 then
       item_lib.return_items(e.self, e.other, e.trade)
       P.say(e, "The last cask is still wet. Patience.")
@@ -44,7 +44,7 @@ function event_trade(e)
     e.self:Emote("plants the cask against the wall, taps it twice, and strolls away.")
     eq.zone_emote(15, "Somewhere near the castle, a Tamrelian spy smells free wine...")
     P.say(e, "Planted. Two usually come - kill them both, and if the walls cough up a third, the bag will not complain. Four cloaks to the bag, then back to Dulkot.")
-  elseif item_lib.check_turn_in(e.trade, { item1 = CLOAK, item2 = CLOAK, item3 = CLOAK, item4 = CLOAK }) and c:HasItem(BAG) then
+  elseif c:HasItem(BAG) and item_lib.check_turn_in(e.trade, { item1 = CLOAK, item2 = CLOAK, item3 = CLOAK, item4 = CLOAK }) then
     c:RemoveItem(BAG, 1)
     e.other:SummonItem(FULL_BAG)
     P.say(e, "Four cloaks, four liars, one full bag. Dulkot pays for evidence - take it to him.")

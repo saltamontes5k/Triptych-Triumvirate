@@ -111,7 +111,7 @@ function event_timer(e)
 		else
 			local client_e = eq.get_entity_list():GetClientByCharID(client_id);
 			if (client_e ~= nil and client_e.valid and client_e:CalculateDistance(trial_x, trial_y, trial_z) <= 250 ) then
-					client_e:MovePCInstance( 201, instance_id, 456, 825, 9, 360 ); -- Zone: pojustice
+					client_e:MovePCInstance( 201, eq.get_zone_instance_id(), 456, 825, 9, 360 ); -- Zone: pojustice
 					client_e:Message( 3, "A mysterious force translocates you.");
 			end
 		end

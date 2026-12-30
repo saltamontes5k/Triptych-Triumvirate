@@ -39,7 +39,7 @@ function event_say(e)
 		if hedge_bucket == 1 then
 			e.self:Emote("closes his eyes and falls asleep immediately.  He looks peaceful for a moment and then screams in agony!")
 			if entries_variable == 0 then
-				eq.set_timer("Ready Trigger", 600 * 1000) -- 10 Minutes
+				eq.set_timer("Reset Trigger", 600 * 1000) -- 10 Minutes, then the 2-hour "Reset" (was "Ready Trigger", which nothing handled)
 			end
 			e.other:MovePCInstance(Zone.ponightmare, eq.get_zone_instance_id(), -4549, 5284, 2, 258)
 			e.self:SetEntityVariable("Entries", tostring(entries_variable + 1))

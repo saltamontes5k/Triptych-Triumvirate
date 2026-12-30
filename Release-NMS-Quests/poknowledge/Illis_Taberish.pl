@@ -21,11 +21,21 @@ sub EVENT_SAY {
 }
 
 sub EVENT_ITEM {
-	if ($itemcount{3001011} >= 4 && quest::istaskactive(620015)) {
+	# Task gate first, then the native hand-in check decides the quantity
+	# (FORK_FIXES.md F70). It counts a stack's charges, while %itemcount counts
+	# occupied slots: Custom:UseNMSItemMutations gives stackable items a stack
+	# of 100, so four shards in one stack read as 1 here.
+	# The delivery step (1) only opens after the four kills (step 0), and the
+	# server ignores an update to a step that is not open, so the shards are
+	# only taken once step 1 is open (F70, second pass).
+	if (quest::istaskactivityactive(620015, 1) && plugin::check_handin(\%itemcount, 3001011 => 4)) {
 		quest::updatetaskactivity(620015, 1, 1);
 		quest::say("Four shards, still warm. Here - the bat's form, so you may slip away the way they do.");
 	}
 	else {
+		if (quest::istaskactive(620015) && !quest::istaskactivityactive(620015, 1)) {
+			quest::say("Not yet. Slay four of them first - the ones wearing faces near your own strength.");
+		}
 		plugin::return_items(\%itemcount);
 	}
 }

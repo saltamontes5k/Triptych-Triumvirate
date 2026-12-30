@@ -21,7 +21,7 @@ function event_say(e)
 		ED.upd(c, T, 17, 1)
 		c:SummonItem(ED.ITEM.DAY_FLOWERS)
 		c:Message(15, "You have visited every lonely heart in Norrath.")
-		quest.complete_task(T)
+		eq.complete_task(T)
 		e.self:Say("You have visited every heart I named and brightened each one. Please accept these Erollisi Day flowers, with my thanks.")
 	else
 		e.self:Say("There are still hearts waiting for a friendly word. I have marked them all on your Find window.")

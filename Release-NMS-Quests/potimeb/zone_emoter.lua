@@ -173,7 +173,7 @@ function raidMove(phase)
 			local y = port_locs[phase][2] + math.random(-10,10);
 			local z = port_locs[phase][3];
 			c:Message(MT.Yellow,"You can feel time bend around you as an unknown force advances you further into the plane!");
-			c:MovePCInstance(223,instance_id,x,y,z,127);
+			c:MovePCInstance(223,eq.get_zone_instance_id(),x,y,z,127);
 		end
 	end	
 	port_raid = false;

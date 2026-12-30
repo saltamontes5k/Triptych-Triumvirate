@@ -1,13 +1,13 @@
 # Edmund Strangeways - Plane of Knowledge, evil quarter.
 # 2009 "Digging Their Graves" (620013, repeatable; 14h lockout via the
-# notd_graves_last bucket) and the master quest "The Hunt for Tattooed Flesh"
+# character's notd_graves_last bucket) and the master quest "The Hunt for Tattooed Flesh"
 # (620014; unlocks after 5 completions, tracked in notd_graves_count /
 # notd_master_prog).
 # Seasonal (peq_halloween); spawn is flag-gated.
 my $LOCKOUT = 14 * 3600;
 
 sub lockout_left {
-	my $last = quest::get_data('notd_graves_last') || 0;
+	my $last = $client->GetBucket('notd_graves_last') || 0;
 	my $left = ($last + $LOCKOUT) - time();
 	return $left > 0 ? $left : 0;
 }
@@ -17,7 +17,7 @@ sub EVENT_SAY {
 		quest::say("The graves keep their secrets... return during the Nights of the Dead.");
 		return;
 	}
-	my $count = quest::get_data('notd_graves_count') || 0;
+	my $count = $client->GetBucket('notd_graves_count') || 0;
 	if ($text=~/hail/i) {
 		if (quest::istaskactive(620014)) {
 			quest::say("The ledger is still short. Each burial duty you finish - flesh and shovel to me, then hail me, and we square one more line.");
@@ -34,7 +34,7 @@ sub EVENT_SAY {
 	}
 	elsif ($text=~/hunt/i && $count >= 5 && !quest::istaskactive(620014) && !quest::istaskcompleted(620014)) {
 		quest::say("They call it the Hunt for Tattooed Flesh. Five more burial duties - dig, slay, and report back to me after each. Do this and I will see your name writ where it matters.");
-		quest::set_data('notd_master_prog', 0);
+		$client->SetBucket('notd_master_prog', 0);
 		quest::assigntask(620014);
 	}
 	elsif ($text=~/bring/i) {
@@ -53,17 +53,17 @@ sub EVENT_SAY {
 }
 
 sub EVENT_ITEM {
-	if ($itemcount{3001009} >= 1 && $itemcount{3001008} >= 1 && quest::istaskactive(620013)) {
+	if ($itemcount{3001009} >= 1 && $itemcount{3001008} >= 1 && quest::istaskactive(620013) && plugin::check_handin(\%itemcount, 3001009 => 1, 3001008 => 1)) {
 		quest::updatetaskactivity(620013, 1, 1);
-		my $count = (quest::get_data('notd_graves_count') || 0) + 1;
-		quest::set_data('notd_graves_count', $count);
-		quest::set_data('notd_graves_last', time());
+		my $count = ($client->GetBucket('notd_graves_count') || 0) + 1;
+		$client->SetBucket('notd_graves_count', $count);
+		$client->SetBucket('notd_graves_last', time());
 		quest::say("Fine work. That makes $count by my ledger.");
 		if (quest::istaskactive(620014)) {
-			my $prog = quest::get_data('notd_master_prog') || 0;
+			my $prog = $client->GetBucket('notd_master_prog') || 0;
 			if ($prog < 5) {
 				quest::updatetaskactivity(620014, $prog, 1);
-				quest::set_data('notd_master_prog', $prog + 1);
+				$client->SetBucket('notd_master_prog', $prog + 1);
 				if ($prog + 1 >= 5) {
 					quest::say("That closes the ledger. The writ you are owed will find you - and when folk ask who put the dead back down, you may now tell them truthfully.");
 				}

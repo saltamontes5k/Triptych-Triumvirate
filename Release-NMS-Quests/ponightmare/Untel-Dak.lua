@@ -1,3 +1,4 @@
+-- The server looks this NPC up with ` turned into - (fork fix F122): as Untel`Dak.lua it never loaded.
 function event_combat(e)
 if (e.joined == true) then
 eq.set_timer("OOBcheck", 6 * 1000);
