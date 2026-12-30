@@ -1,13 +1,24 @@
+# Shadowed by natimbi/player.lua (Lua is registered before Perl); kept in sync
+# so the Perl copy is still correct if the Lua script is ever removed.
 sub EVENT_CLICKDOOR {
   if($doorid == 1) {
     # Ascendant (TLP-style access): completing either Vxed or Tipt opens Kod'Taz; sewers not required.
-    # Also honors older temp ("T") flags from finishing either zone in someone else's expedition.
     my $cid = $client->CharacterID();
-    if(defined($qglobals{god_kodtaz_access}) || defined($qglobals{god_tipt_access})
-       || quest::get_data("$cid-god_vxed") ne "" || quest::get_data("$cid-god_tipt") ne "") {
-      if(quest::has_zone_flag(293) != 1) {
-  	    quest::set_zone_flag(293);
-	  }
+    my $kt = $client->GetAccountBucket("god.flags.kt");
+    my $has_access = (defined($kt) && $kt eq "1")
+      || $client->IsTaskCompleted(31) || $client->IsTaskCompleted(32) || $client->IsTaskCompleted(33)
+      || defined($qglobals{god_kodtaz_access}) || defined($qglobals{god_tipt_access})
+      || quest::get_data("$cid-god_vxed") ne "" || quest::get_data("$cid-god_tipt") ne "";
+    if(!$has_access && quest::has_zone_flag(293) != 1) {
+      $client->Message(15, "The monolith is dormant. Hail the stonespiritists of Vxed or Tipt to attune yourself before touching it.");
+      return 1;
+    }
+    if(!defined($kt) || $kt ne "1") {
+      $client->SetAccountBucket("god.flags.kt", "1");
+    }
+    if(quest::has_zone_flag(293) != 1) {
+      quest::set_zone_flag(293);
+      $client->Message(15, "The monolith hums with ancient power and recognizes your attunement. Kod'Taz, Broken Trial Grounds is now open to you.");
     }
   }
 }
@@ -31,11 +42,7 @@ sub EVENT_LOOT {
 			$z = $client->GetZ();
 			quest::spawn2(283157,0,0,$x,$y,$z,0); # NPC: a_chest
 		}
-	  return 0;
-	}
-	else 
-	{
-		return 1;
-	}
+    }
   }
+  return 0;
 }
