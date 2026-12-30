@@ -10,6 +10,8 @@ function event_trade(e)
 			e.other:Faction(1770, 10); -- Faction: Yunjo Slave Resistance
 			e.other:Faction(1771, -5); -- Gladiators of Mata Muram
 		end
+	else
+		e.other:Message(MT.NPCQuestSay, "Kayin Wanjala eyes you warily and refuses the items you offer. Perhaps he would be more willing to talk if you gained the trust of his people somehow?")
 	end
 	item_lib.return_items(e.self, e.other, e.trade)
 end
@@ -29,5 +31,7 @@ function event_say(e)
 		elseif(e.message:findi("help")) then
 			e.self:Say("You look like you've got some strength in you. If you can kill Ra`Tuk Hrux Vexkit and bring me proof of his death, it will be safe for me to escape. I hear he can be found in the yards outside the coliseum most of the time. You'll have to hurry, though. I think they're running low on slaves for the games.");
 		end
+	elseif(e.message:findi("hail")) then
+		e.other:Message(MT.NPCQuestSay, "Kayin Wanjala eyes you suspiciously and turns his back. Perhaps he would speak with you if you were to gain the trust of the Yunjo somehow?")
 	end
 end

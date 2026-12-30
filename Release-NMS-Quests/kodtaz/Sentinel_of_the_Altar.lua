@@ -28,6 +28,19 @@ function event_trade(e)
 end
 
 function get_expedition(e)
+  local current_dz = e.other:GetExpedition()
+  if current_dz.valid then
+    if current_dz:GetName() == "Ikkinz, Antechamber of Destruction" then
+      e.other:Message(MT.Yellow, "You already have the expedition [" .. current_dz:GetName() .. "]. Say 'ready' to enter it.")
+    else
+      e.other:Message(MT.Yellow, "You are already in the expedition [" .. current_dz:GetName() .. "]. Leave it first (/dzquit), then ask again.")
+    end
+    return
+  end
+  if e.other:DoesAnyPartyMemberHaveLockout("Ikkinz, Antechamber of Destruction", "Replay Timer", 6) then
+    e.other:Message(MT.Yellow, "You have already started or completed this expedition and cannot begin it again yet.")
+    return
+  end
   local dz_zoner = eq.get_entity_list():GetMobByNpcTypeID(293232)
   local dz_coord = { zone="kodtaz", x=dz_zoner:GetX(), y=dz_zoner:GetY(), z=dz_zoner:GetZ(), h=dz_zoner:GetHeading() }
   local dz_info = {

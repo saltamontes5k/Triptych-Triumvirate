@@ -6,6 +6,14 @@ function event_say(e)
   elseif not e.other:IsTaskActive(task_ids.bic_abysmal) then
     e.other:Message(MT.NPCQuestSay, "L`diava Rexxen says 'Time is short and my patience is thin. Please do not disturb those you do not have dealings with, it can be very bad for your health.'")
   else
+    -- Repair parent scouting progress for players who turned in the Xounii
+    -- pages one at a time before the parent update below was made per turn-in.
+    if e.other:IsTaskActivityActive(task_ids.bic_abysmal, 8) and e.other:IsTaskCompleted(task_ids.bic_yxtta) then
+      e.other:UpdateTaskActivity(task_ids.bic_abysmal, 8, 1)
+    end
+    if e.other:IsTaskActivityActive(task_ids.bic_abysmal, 9) and e.other:IsTaskCompleted(task_ids.bic_kodtaz) then
+      e.other:UpdateTaskActivity(task_ids.bic_abysmal, 9, 1)
+    end
     if e.message:findi('hail') then
       e.other:Message(MT.NPCQuestSay, "L`diava Rexxen says 'Yes, yes. What is it I can do for you? I am a very busy woman and do not have a moment to waste on just anyone. Are you one of the adventurers sent here by Fezbin?'")
     end
@@ -40,7 +48,11 @@ function event_trade(e)
     e.other:Message(MT.NPCQuestSay, "L`diava Rexxen says 'Thank you for returning this to me. I wish the circumstances could have been different, but in honor of her memory, we will use this information to prevent the needless death of any other scouts. Now let me see what is written here. Hm. Seems she stumbled onto a secret ritual of some sort in an underground temple, called Uqua. Looks like the Muramites may be trying to reproduce another tear in space. This does not bode well for anyone. We must find out more about this. I must ask that you return to Yxtta and see if you can find any more of Xounii's entries. I cannot tell you where to start looking, but it seems that the best place to look would be in the caves where you found her. Xounii was very diligent about her reports so she would have written much about this. Try to find four more pieces of her journal entries and return them to me.'")
   end
 
-  if item_lib.check_turn_in(e.trade, {item1 = 67556, item2 = 67703, item3 = 67557, item4 = 67558}) then -- Xounii's Journal Page 2 left
+  -- The task engine credits each Xounii page (including Page 1, 67555) on its
+  -- own delivery. Advance the parent scouting step as soon as the child task is
+  -- complete, whichever page(s) were handed in this trade. Activity 8 is only
+  -- updated while it is still active, so this is safe to check on every trade.
+  if e.other:IsTaskActivityActive(task_ids.bic_abysmal, 8) and e.other:IsTaskCompleted(task_ids.bic_yxtta) then
     e.other:UpdateTaskActivity(task_ids.bic_abysmal, 8, 1)
   end
   item_lib.return_items(e.self, e.other, e.trade)

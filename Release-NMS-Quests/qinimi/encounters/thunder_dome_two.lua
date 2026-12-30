@@ -466,10 +466,9 @@ function event_encounter_load(e)
 	eq.register_npc_event('thunder_dome_two', Event.death_complete, ratuk3, death_check);			-- count deaths
 
 	-- Phase 3
-	eq.register_npc_event('thunder_dome_two', Event.spawn, kabeka, kabeka_spawn);
-	eq.register_npc_event('thunder_dome_two', Event.combat, kabeka, kabeka_combat);
-	eq.register_npc_event('thunder_dome_two', Event.hp, kabeka, kabeka_event_hp);
-	eq.register_npc_event('thunder_dome_two', Event.timer, kabeka, kabeka_timer);
+	-- Kabeka_Kret has its own NPC script (qinimi/Kabeka_Kret.lua) with the same
+	-- spawn/combat/hp/timer handlers.  Registering them here as well made both
+	-- the local script and the encounter fire (double aura casts and volleys).
 	eq.register_npc_event('thunder_dome_two', Event.death_complete, kabeka, start_phase_4);
 
 	-- Phase 4

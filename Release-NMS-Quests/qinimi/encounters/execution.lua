@@ -55,6 +55,7 @@ function Trigger_Timer(e)
 		execution_entry.reset();
 	elseif e.timer == "startevent" then
 		eq.stop_timer("startevent");
+		event_success = 0; -- a fresh trial has not been won yet (state survives between runs)
 		eq.unique_spawn(281123,0,0,-490,-1944,90,1);	-- Pixtt_Tixxrt_Kvrok
 		eq.unique_spawn(281119,0,0,-538,-1964,78,1);	-- #Executioner_Hexxt_Xocik (281119)
 		eq.unique_spawn(281124,0,0,-421,-1916,90,385);	-- #Kreshin_Silentcog (281124)

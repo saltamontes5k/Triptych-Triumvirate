@@ -13,11 +13,30 @@ function event_say(e)
       e.other:Message(MT.Red, "An enslaved yunjo shouts '" .. e.other:GetCleanName() .. " defies you! Do you hear me? " .. e.other:GetCleanName() .. " defies you and will destroy your kind!'")
       eq.depop_with_timer(282096)
       eq.depop_with_timer(282026)
-      eq.unique_spawn(282098, 0, 0, -174, 625, 73, 258)
-      e.other:SummonItem(52223)
+      -- The arena officiator (282098) persists between attempts and after a
+      -- wipe; unique_spawn() is a no-op when it is already up, so reuse it
+      -- and spawn the first hynid directly to keep the event restartable.
+      if not eq.get_entity_list():IsMobSpawnedByNpcTypeID(282098) then
+        eq.unique_spawn(282098, 0, 0, -174, 625, 73, 258)
+      elseif not eq.get_entity_list():IsMobSpawnedByNpcTypeID(282099) then
+        -- Only restart the first round while the player still has the first
+        -- satchel.  After it is turned in the arena is under way, and saying
+        -- 'defy' again must not spawn another first-round hynid.
+        if e.other:GetInventory():HasItem(52223) >= 0 then
+          e.other:Message(MT.NPCQuestSay, "An enslaved yunjo says 'Stand fast and prepare for a fight! They're sending a bloodthirsty beast into the arena to kill you as we speak. If you defeat it, place the head in this sack as proof and return it to Turlini. He is the leader of the resistance and may be able to assist you for helping us.'")
+          eq.spawn2(282099, 0, 0, 37, 540, 3, 378)
+        end
+      else
+        e.other:Message(MT.NPCQuestSay, "An enslaved yunjo says 'A beast is already loose in the arena. Defeat it, or wait for it to fall, then defy them again.'")
+      end
+      if e.other:GetInventory():HasItem(52223) < 0 then
+        e.other:SummonItem(52223)
+      end
       eq.get_zone():SetVariable("arena_started", "1")
       e.other:UpdateTaskActivity(task_ids.bic_riwwi, 10, 1)
     end
+  elseif e.message:findi('hail') then
+    e.other:Message(MT.NPCQuestSay, "An enslaved yunjo stares at the ground and says nothing.")
   end
 end
 

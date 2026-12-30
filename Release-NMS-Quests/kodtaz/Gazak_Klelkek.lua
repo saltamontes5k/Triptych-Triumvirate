@@ -37,7 +37,7 @@ function event_say(e)
       return
     end
   end  local is_gm = (e.other:Admin() > 80 and e.other:GetGM())
-  local has_kevren_flag = is_gm or e.other:IsTaskActive(task_ids.trials_task)
+  local has_kevren_flag = is_gm or e.other:IsTaskActive(task_ids.trials_task) or e.other:IsTaskCompleted(task_ids.trials_task)
   local finished_first_trial = e.other:IsTaskCompleted(task_ids.trials_task)
 
   if(e.message:findi("hail")) then
@@ -72,9 +72,18 @@ function event_say(e)
     elseif not is_gm and e.other:DoesAnyPartyMemberHaveLockout(expedition_name, "Replay Timer", 6) then
       e.other:Message(MT.NPCQuestSay, "Gazak Klelkek says, 'I'm afraid I cannot allow you to begin, someone in your party has been on this expedition too recently and cannot yet go again.'")
     else
-      e.other:Message(MT.NPCQuestSay, ("Gazak Klelkek says, 'Very well then, %s. Good luck on your journey through the temple and may you prove to the brotherhood that you are more than meets the eye. The temple awaits...'"):format(e.other:GetCleanName()))
+      local current_dz = e.other:GetExpedition()
+      if current_dz.valid then
+        if current_dz:GetName() == expedition_name then
+          e.other:Message(MT.Yellow, "You already have the expedition [" .. current_dz:GetName() .. "]. Say 'ready' to enter it.")
+        else
+          e.other:Message(MT.Yellow, "You are already in the expedition [" .. current_dz:GetName() .. "]. Leave it first (/dzquit), then ask again.")
+        end
+        return
+      end
       local dz = e.other:CreateExpedition(expedition_info)
       if dz.valid then
+        e.other:Message(MT.NPCQuestSay, ("Gazak Klelkek says, 'Very well then, %s. Good luck on your journey through the temple and may you prove to the brotherhood that you are more than meets the eye. The temple awaits...'"):format(e.other:GetCleanName()))
         dz:AddReplayLockout(eq.seconds("1h"))
       end
     end

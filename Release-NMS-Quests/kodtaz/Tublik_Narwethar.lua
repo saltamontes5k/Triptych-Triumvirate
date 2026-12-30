@@ -27,6 +27,41 @@ local transcend_info = {
   zonein = transcend_coord
 }
 
+local function trade_item_delivered(trade, item_id)
+  for i = 1, 4 do
+    local inst = trade["item" .. i]
+    if inst.valid and inst:GetID() == item_id and (inst:GetTaskDeliveredCount() or 0) > 0 then
+      return true
+    end
+  end
+  return false
+end
+
+-- Start one of the Ikkinz sanctuary expeditions. A character can only be in
+-- one expedition at a time (ExpeditionRequest::CheckMembersForConflicts), so
+-- tell the player how to clear a previous/other expedition instead of failing
+-- silently. Returns the expedition and whether the player can use it now.
+local function start_sanctuary(client, info)
+  local current_dz = client:GetExpedition()
+  if current_dz.valid then
+    if current_dz:GetName() == info.expedition.name then
+      client:Message(MT.Yellow, "You already have the expedition [" .. current_dz:GetName() .. "]. Say 'ready' to enter it.")
+      return current_dz, true
+    end
+    client:Message(MT.Yellow, "You are already in the expedition [" .. current_dz:GetName() .. "]. Leave it first (/dzquit), then ask again.")
+    return nil, false
+  end
+  if client:DoesAnyPartyMemberHaveLockout(info.expedition.name, "Replay Timer", 6) then
+    client:Message(MT.Yellow, "You have already started or completed " .. info.expedition.name .. " and cannot begin it again yet.")
+    return nil, false
+  end
+  local dz = client:CreateExpedition(info)
+  if dz.valid then
+    dz:AddReplayLockout(eq.seconds("14h"))
+  end
+  return dz, dz.valid
+end
+
 function event_say(e)
   -- NMS: enter your active expedition directly (like the Echo projections)
   if e.message:findi("ready") then
@@ -40,22 +75,13 @@ function event_say(e)
       e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'Hello again, " .. e.other:GetCleanName() .. "!  You've done great things here in Kod'taz to combat both the Trusik and the Muramites, but I suspect your journey is not yet complete.  If you wish to enter the [" .. eq.say_link("Sanctuary of the Righteous") .. "], the [" .. eq.say_link("Sanctuary of the Glorified") .. "], or the [" .. eq.say_link("Sanctuary of the Transcendent") .. "] again, just say so!'")
     end
     if e.message:findi('sanctuary of the righteous') then
-      local dz = e.other:CreateExpedition(righteous_info)
-      if dz.valid then
-        dz:AddReplayLockout(eq.seconds("14h"))
-      end
+      start_sanctuary(e.other, righteous_info)
     end
     if e.message:findi('sanctuary of the glorified') then
-      local dz = e.other:CreateExpedition(glorious_info)
-      if dz.valid then
-        dz:AddReplayLockout(eq.seconds("14h"))
-      end
+      start_sanctuary(e.other, glorious_info)
     end
     if e.message:findi('sanctuary of the transcendent') then
-      local dz = e.other:CreateExpedition(transcend_info)
-      if dz.valid then
-        dz:AddReplayLockout(eq.seconds("14h"))
-      end
+      start_sanctuary(e.other, transcend_info)
     end
   elseif e.other:IsTaskActivityActive(task_ids.trusik_task, 14) or e.other:IsTaskActivityActive(task_ids.trusik_task, 15) then
     if e.message:findi("hail") then
@@ -68,9 +94,13 @@ function event_say(e)
     if e.message:findi("hail") then
       e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'Welcome back, " .. e.other:GetCleanName() .. ". Any luck with creating the Icon of the Altar?'")
     end
-  elseif e.other:IsTaskActivityActive(task_ids.trusik_task, 12) then
+  elseif e.other:IsTaskActivityActive(task_ids.trusik_task, 11) or e.other:IsTaskActivityActive(task_ids.trusik_task, 12) then
     if e.message:findi("hail") then
-      e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'Welcome back, " .. e.other:GetCleanName() .. ". It doesn't look like you've been able to finish your Icon of the Altar. Do you remember the [" .. eq.say_link("plan") .. "] I devised to create it? If not, I can explain it to you once more.'")
+      if e.other:IsTaskActivityActive(task_ids.trusik_task, 11) then
+        e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'Welcome back, " .. e.other:GetCleanName() .. ". The markings on the three artifacts suggest they must be combined into an [" .. eq.say_link("Icon of the Altar") .. "]. Do you remember the [" .. eq.say_link("plan") .. "] I devised to create it?'")
+      else
+        e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'Welcome back, " .. e.other:GetCleanName() .. ". It doesn't look like you've been able to finish your Icon of the Altar. Do you remember the [" .. eq.say_link("plan") .. "] I devised to create it? If not, I can explain it to you once more.'")
+      end
     end
     if e.message:findi("altar of destruction") then
       e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'The Altar of Destruction is far more remarkable than any other temple built in this region. I have been catching up on the history of those three artifacts and now you must harness the power that the geomantic priests once held. That power will combine the three pieces you collected into one final [" .. eq.say_link("Icon of the Altar") .. "].'")
@@ -84,29 +114,43 @@ function event_say(e)
     if e.message:findi("final step") then
       e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'Each inferno scepter you make can be used to smelt one block of inanimate ore. Do this three times and you'll get three vials of smelted molten ore. Combine the three vials and the three artifacts in a forge to fuse the three pieces together and hopefully create the Icon of the Altar. When you've finally accomplished all this, show me the icon so I can identify whether this method is one that works or not. Good luck, " .. e.other:GetCleanName() .. ".'")
     end
-  elseif e.other:IsTaskActivityActive(task_ids.trusik_task, 9) or e.other:IsTaskActivityActive(task_ids.trusik_task, 10) or e.other:IsTaskActivityActive(task_ids.trusik_task, 11) then
+  elseif e.other:IsTaskActivityActive(task_ids.trusik_task, 9) or e.other:IsTaskActivityActive(task_ids.trusik_task, 10) then
     if e.message:findi("hail") then
       e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'Hello again, " .. e.other:GetCleanName() .. "!  Are you ready to head into the [" .. eq.say_link("sanctuary of the transcendent") .. "]?'")
     end
-  elseif e.other:IsTaskActivityActive(task_ids.trusik_task, 7) or e.other:IsTaskActivityActive(task_ids.trusik_task, 8) then
     if e.message:findi("sanctuary of the transcendent") then
-      e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'The glyphs you recovered show an Artifact of Transcendence that is guarded by a sentinel that is ages old. You will find the Sanctuary of the Transcendent to the south of the Altar of Destruction. You must gather a raiding party several times larger than your normal party's size and be prepared for anything. Find an entrance to the inner chambers of the Sanctuary of the Transcendent and recover the artifact. May you be gifted with the luck of the brotherhood. I fear you may need it.'")
-      local dz = e.other:CreateExpedition(transcend_info)
-      if dz.valid then
-        dz:AddReplayLockout(eq.seconds("14h"))
+      start_sanctuary(e.other, transcend_info)
+    end
+  elseif e.other:IsTaskActivityActive(task_ids.trusik_task, 7) or e.other:IsTaskActivityActive(task_ids.trusik_task, 8) then
+    if e.message:findi("hail") then
+      e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'Welcome back, " .. e.other:GetCleanName() .. ". When you are ready to enter the [" .. eq.say_link("sanctuary of the transcendent") .. "], just say so and I will open the way.'")
+    end
+    if e.message:findi("sanctuary of the transcendent") then
+      local dz, can_use = start_sanctuary(e.other, transcend_info)
+      if can_use then
+        e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'The glyphs you recovered show an Artifact of Transcendence that is guarded by a sentinel that is ages old. You will find the Sanctuary of the Transcendent to the south of the Altar of Destruction. You must gather a raiding party several times larger than your normal party's size and be prepared for anything. Find an entrance to the inner chambers of the Sanctuary of the Transcendent and recover the artifact. May you be gifted with the luck of the brotherhood. I fear you may need it.'")
       end
     end
   elseif e.other:IsTaskActivityActive(task_ids.trusik_task, 5) or e.other:IsTaskActivityActive(task_ids.trusik_task, 6) then
     if e.message:findi("hail") then
-      e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'Hello again, " .. e.other:GetCleanName() .. "!  Are you ready to head into the [" .. eq.say_link("sanctuary of the glorified") .. "]?'")
+      e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'Welcome back, " .. e.other:GetCleanName() .. ". Have you recovered the Artifact of Glorification from the Sanctuary of the Glorified?'")
     end
-  elseif e.other:IsTaskActivityActive(task_ids.trusik_task, 4) then
     if e.message:findi("sanctuary of the glorified") then
-      e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'The glyphs you recovered show an Artifact of Glorification that is guarded by a sentinel that is ages old. You will find the Sanctuary of the Glorification to the west of the Altar of Destruction. You must gather a raiding party several times larger than your normal party's size and be prepared for anything. Find an entrance to the inner chambers of the Sanctuary of the Glorified and recover the artifact. May you be gifted with the luck of the brotherhood. I fear you may need it.'")
-      local dz = e.other:CreateExpedition(glorious_info)
-      if dz.valid then
-        dz:AddReplayLockout(eq.seconds("14h"))
+      start_sanctuary(e.other, glorious_info)
+    end
+  elseif e.other:IsTaskActivityActive(task_ids.trusik_task, 3) or e.other:IsTaskActivityActive(task_ids.trusik_task, 4) then
+    if e.message:findi("hail") then
+      e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'Welcome back, " .. e.other:GetCleanName() .. ". When you are ready to enter the [" .. eq.say_link("sanctuary of the glorified") .. "], just say so and I will open the way.'")
+    end
+    if e.message:findi("sanctuary of the glorified") then
+      local dz, can_use = start_sanctuary(e.other, glorious_info)
+      if can_use then
+        e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'The glyphs you recovered show an Artifact of Glorification that is guarded by a sentinel that is ages old. You will find the Sanctuary of the Glorification to the west of the Altar of Destruction. You must gather a raiding party several times larger than your normal party's size and be prepared for anything. Find an entrance to the inner chambers of the Sanctuary of the Glorified and recover the artifact. May you be gifted with the luck of the brotherhood. I fear you may need it.'")
       end
+    end
+  elseif e.other:IsTaskActivityActive(task_ids.trusik_task, 0) or e.other:IsTaskActivityActive(task_ids.trusik_task, 1) or e.other:IsTaskActivityActive(task_ids.trusik_task, 2) then
+    if e.message:findi("hail") then
+      e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'The Sanctuary of the Righteous is south of the Altar of Destruction, " .. e.other:GetCleanName() .. ". Recover the Artifact of Righteousness and bring it to me.'")
     end
   elseif e.other:IsTaskCompleted(task_ids.tublik_task) and not e.other:IsTaskActive(task_ids.trusik_task) then
     if e.message:findi("hail") then
@@ -119,13 +163,12 @@ function event_say(e)
       e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'It's clear to me that you must proceed into each of the three remaining temples and recover the three artifacts that are in them. You should start with the [" .. eq.say_link("sanctuary of the righteous") .. "]'")
     end
     if e.message:findi("sanctuary of the righteous") then
-      e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'The glyphs you recovered show an Artifact of Righteousness that is guarded by a sentinel that is ages old. You will find the Sanctuary of the Righteous to the south of the Altar of Destruction. You must gather a raiding party several times larger than your normal party's size and be prepared for anything. Find an entrance to the inner chambers of the Sanctuary of the Righteous and recover the artifact. May you be gifted with the luck of the brotherhood. I fear you may need it.'")
-      local dz = e.other:CreateExpedition(righteous_info)
-      if dz.valid then
-        dz:AddReplayLockout(eq.seconds("14h"))
-      end
-      if not e.other:IsTaskActive(task_ids.trusik_task) and not e.other:IsTaskCompleted(task_ids.trusik_task) then
-        e.other:AssignTask(task_ids.trusik_task)
+      local dz, can_use = start_sanctuary(e.other, righteous_info)
+      if can_use then
+        e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'The glyphs you recovered show an Artifact of Righteousness that is guarded by a sentinel that is ages old. You will find the Sanctuary of the Righteous to the south of the Altar of Destruction. You must gather a raiding party several times larger than your normal party's size and be prepared for anything. Find an entrance to the inner chambers of the Sanctuary of the Righteous and recover the artifact. May you be gifted with the luck of the brotherhood. I fear you may need it.'")
+        if not e.other:IsTaskActive(task_ids.trusik_task) and not e.other:IsTaskCompleted(task_ids.trusik_task) then
+          e.other:AssignTask(task_ids.trusik_task)
+        end
       end
     end
   elseif e.other:IsTaskActivityActive(task_ids.tublik_task, 11) or e.other:IsTaskActivityActive(task_ids.tublik_task, 12) then
@@ -167,7 +210,9 @@ function event_say(e)
     end
     if e.message:findi("look for clues") then
       e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'I have no idea what the clues may look like, but I'm hoping they'll bring about some insight as to the reason behind the Muramites destroying the temple. Once you've recovered all the clues you can find, please come back to me so I can go over them. If we're lucky, I'll be able to decipher what the real cause was and we can relay that important news to the brotherhood. Off you go, " .. e.other:GetCleanName() .. ", and good luck!'")
-      e.other:UpdateTaskActivity(task_ids.tublik_task, 6, 1)
+      if e.other:IsTaskActivityActive(task_ids.tublik_task, 6) then
+        e.other:UpdateTaskActivity(task_ids.tublik_task, 6, 1)
+      end
     end
   elseif e.other:IsTaskActivityActive(task_ids.tublik_task, 3) or e.other:IsTaskActivityActive(task_ids.tublik_task, 4) or e.other:IsTaskActivityActive(task_ids.tublik_task, 5) then
     if e.message:findi("hail") then
@@ -215,7 +260,9 @@ function event_say(e)
     end
     if e.message:findi("glyph of the damned") then
       e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'Ahh, you're looking to translate some glyphs, eh? You're in luck then, " .. e.other:GetCleanName() .. ". I just happen to have a stone tablet available for you to use. I need to make sure you actually need it before I hand one out to you. Wouldn't want these getting into the wrong hands, you know. Show me one of the glyphs you need to translate and if I am satisfied with what I see, I'll let you have one.'")
-      e.other:UpdateTaskActivity(task_ids.kevren_task, 3, 1)
+      if e.other:IsTaskActivityActive(task_ids.kevren_task, 3) then
+        e.other:UpdateTaskActivity(task_ids.kevren_task, 3, 1)
+      end
     end
   else
     if e.message:findi("hail") then
@@ -230,79 +277,92 @@ function event_trade(e)
 
   -- The engine also credits Deliver activities on turn-in; these explicit
   -- updates make the task progress visible at each step of the GoD chains.
-  if item_lib.check_turn_in(e.trade, {item1 = 60146}) then
-    e.other:SummonItem(60146)
-    give_tablet(e, kt_flag)
+  -- Handing a glyph to Tublik proves the player is on Kevren's glyph step
+  -- and yields the stone tablet.  Return each glyph the player handed in
+  -- (including a trade containing several glyphs) so no glyph is lost.
+  local glyph_ids = {60146, 60147, 60148, 60149}
+  local glyph_seen = false
+  for i = 1, 4 do
+    local inst = e.trade["item" .. i]
+    if inst.valid then
+      for _, glyph_id in ipairs(glyph_ids) do
+        if inst:GetID() == glyph_id then
+          glyph_seen = true
+          if (inst:GetTaskDeliveredCount() or 0) > 0 or item_lib.check_turn_in(e.trade, {item1 = glyph_id}) then
+            e.other:SummonItem(glyph_id)
+          end
+        end
+      end
+    end
   end
-  if item_lib.check_turn_in(e.trade, {item1 = 60147}) then
-    e.other:SummonItem(60147)
-    give_tablet(e, kt_flag)
-  end
-  if item_lib.check_turn_in(e.trade, {item1 = 60148}) then
-    e.other:SummonItem(60148)
-    give_tablet(e, kt_flag)
-  end
-  if item_lib.check_turn_in(e.trade, {item1 = 60149}) then
-    e.other:SummonItem(60149)
+  if glyph_seen then
     give_tablet(e, kt_flag)
   end
 
-  if item_lib.check_turn_in(e.trade, {item1 = 60160}) then
-    e.other:UpdateTaskActivity(task_ids.tublik_task, 2, 1)
+  if trade_item_delivered(e.trade, 60160) then
     e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'You're done already? I wasn't expecting such a prompt response, but nicely done " .. e.other:GetCleanName() .. "! Give me a while to examine these artifacts. I should have some additional information for you once you return.'")
   end
 
-  if item_lib.check_turn_in(e.trade, {item1 = 60161}) then
-    e.other:UpdateTaskActivity(task_ids.tublik_task, 5, 1)
+  if trade_item_delivered(e.trade, 60161) then
     e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'Excellent! We don't have to worry about that abomination any longer. This artifact you found on the creature is also quite unique. It will be a while before I have a chance to look it over, but it's nice to have it in our possession nonetheless. Well done once again, " .. e.other:GetCleanName() .. ". I look forward to working with you again soon!'")
   end
 
   -- Flesh scraps / trial-temple clues are ground spawns: player.lua credits
-  -- their task activities on pickup, so these hand-ins are now optional (kept
-  -- for the lore text and for players who still turn the pieces in).
-  if item_lib.check_turn_in(e.trade, {item1 = 60162, item2 = 60163, item3 = 60164, item4 = 60165}) then
+  -- their task activities on pickup, so these hand-ins are optional (kept for the
+  -- lore text and for players who still turn the pieces in). The scraps are
+  -- needed for the tailoring combine, so return each one the engine consumed
+  -- instead of requiring all four in one trade.
+  local scrap_ids = { 60162, 60163, 60164, 60165 }
+  local scrap_handed = false
+  local returned_scrap = false
+  for i = 1, 4 do
+    local inst = e.trade["item" .. i]
+    if inst.valid then
+      for _, scrap_id in ipairs(scrap_ids) do
+        if inst:GetID() == scrap_id then
+          scrap_handed = true
+          if (inst:GetTaskDeliveredCount() or 0) > 0 or item_lib.check_turn_in(e.trade, {item1 = scrap_id}) then
+            e.other:SummonItem(scrap_id)
+            returned_scrap = true
+          end
+        end
+      end
+    end
+  end
+  if scrap_handed and e.other:IsTaskActive(task_ids.tublik_task) and e.other:GetTaskActivityDoneCount(task_ids.tublik_task, 8) >= 4 then
     e.other:Message(MT.NPCQuestSay, "Tublik grunts unhappily at the four pieces. 'I had hoped more work wouldn't be needed to uncover the clues, but it looks like there's a bit more you're going to need to do for me. Take a look at these edges. Do you see how they look really sinewy? That's because they're [" .. eq.say_link("made of flesh") .. "], probably that of the trusik. No doubt the Muramites have been quite cruel to them now that they are mostly used for slavery.'")
-    e.other:SummonItem(60162)
-    e.other:SummonItem(60163)
-    e.other:SummonItem(60164)
-    e.other:SummonItem(60165)
   end
 
-  if item_lib.check_turn_in(e.trade, {item1 = 60166}) then
-    e.other:UpdateTaskActivity(task_ids.tublik_task, 10, 1)
+  if trade_item_delivered(e.trade, 60166) then
     e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'Nicely sewn, " .. e.other:GetCleanName() .. ". I would have tried doing it myself, but I have the most unsteady fingers when it comes to things like that. In any case, let me have a look at what this says.' Tublik looks over the clue for a time before continuing. 'Unbelievable. Simply astounding. These notes weren't made by the Muramites at all. In fact, they were created by trusik priests from their own flesh in some kind of [" .. eq.say_link("ritual") .. "].'")
   end
 
-  if item_lib.check_turn_in(e.trade, {item1 = 60167, item2 = 60168, item3 = 60169}) then
+  local clue_delivered = trade_item_delivered(e.trade, 60167) or trade_item_delivered(e.trade, 60168) or trade_item_delivered(e.trade, 60169)
+  if clue_delivered and e.other:GetTaskActivityDoneCount(task_ids.tublik_task, 12) >= 3 then
     e.other:Message(MT.NPCQuestSay, "Tublik stares at the three clues for a moment before speaking. 'I can't be sure, but I believe we are getting close to something big, " .. e.other:GetCleanName() .. ". I need more time to examine these clues, but I should have something for you when you return. You've done well and I know that we wouldn't have been able to get this far without your help. Good job!'")
   end
 
-  if item_lib.check_turn_in(e.trade, {item1 = 60170}) then
-    e.other:UpdateTaskActivity(task_ids.trusik_task, 2, 1)
+  if trade_item_delivered(e.trade, 60170) or item_lib.check_turn_in(e.trade, {item1 = 60170}) then
     e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'You've done it! You've recovered the first of the three artifacts! You must keep this with you, as you'll need it once you've recovered all three artifacts. The next temple is the[" .. eq.say_link("Sanctuary of the Glorified") .. "], are you ready ".. e.other:GetCleanName() .. "?")
     e.other:SummonItem(60170)
   end
 
-  if item_lib.check_turn_in(e.trade, {item1 = 60171}) then
-    e.other:UpdateTaskActivity(task_ids.trusik_task, 6, 1)
+  if trade_item_delivered(e.trade, 60171) or item_lib.check_turn_in(e.trade, {item1 = 60171}) then
     e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'You've done it! You've recovered the second of the three artifacts! You must keep this with you, because you'll need it once you've recovered all three artifacts. You only need one more from the [" .. eq.say_link("Sanctuary of the Transcendent") .. "]. Are you ready to progress forward with the final artifact?'")
     e.other:SummonItem(60171)
   end
 
-  if item_lib.check_turn_in(e.trade, {item1 = 60172}) then
-    e.other:UpdateTaskActivity(task_ids.trusik_task, 10, 1)
+  if trade_item_delivered(e.trade, 60172) or item_lib.check_turn_in(e.trade, {item1 = 60172}) then
     e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'You've done it! You've recovered all three of the artifacts! You must keep this with you, because you'll need it now. Somewhere deep down I knew you would be able to get them all. I've been studying the markings from the artifacts and I've come to the conclusion that they must be combined to form a key to enter the [" .. eq.say_link("Altar of Destruction") .. "].'")
     e.other:SummonItem(60172)
   end
 
-  if item_lib.check_turn_in(e.trade, {item1 = 60173}) then
-    e.other:UpdateTaskActivity(task_ids.trusik_task, 13, 1)
+  if trade_item_delivered(e.trade, 60173) or item_lib.check_turn_in(e.trade, {item1 = 60173}) then
     e.other:Message(MT.NPCQuestSay, "Tublik scans the icon before returning it to you. 'You've done well, " .. e.other:GetCleanName() .. ". Up until now I hadn't noticed the final glyph that is created when the three pieces are combined. I must inspect this further, but return to me shortly and I should have an answer as to the glyph's meaning.'")
     e.other:SummonItem(60173)
   end
 
-  if item_lib.check_turn_in(e.trade, {item1 = 60174}) then
-    e.other:UpdateTaskActivity(task_ids.trusik_task, 16, 1)
+  if trade_item_delivered(e.trade, 60174) then
     if e.other:HasItem(60252) then
       -- Sliver + Fragment: Tublik identifies the sliver and the Qvic barrier
       -- weakens (restores Tublik_Narwethar.pl:249-257 behaviour).
@@ -324,7 +384,15 @@ function event_trade(e)
 end
 
 function give_tablet(e, kt_flag)
-  e.other:UpdateTaskActivity(task_ids.kevren_task, 4, 1)
+  -- Activity 3 is the hidden "Ask Tublik Narwether for a Stone Tablet" step and
+  -- activity 4 is "Deliver a glyph to Tublik". Handing a glyph over satisfies
+  -- both, even if the player never said "glyph of the damned" first.
+  if e.other:IsTaskActivityActive(task_ids.kevren_task, 3) then
+    e.other:UpdateTaskActivity(task_ids.kevren_task, 3, 1)
+  end
+  if e.other:IsTaskActivityActive(task_ids.kevren_task, 4) then
+    e.other:UpdateTaskActivity(task_ids.kevren_task, 4, 1)
+  end
   e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'So, you really are helping Kevren with this. My apologies for being so blunt with the requirements, but you never can be too careful with things like this. Here's a stone tablet for your troubles. You're going to need to use as many piles of dust as you have glyphs, then combine the dust and the four glyphs together with the stone tablet to translate them. These glyphs can be tricky, so good luck.'")
   e.other:SummonItem(60175)
 end

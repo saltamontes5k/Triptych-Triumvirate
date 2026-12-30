@@ -24,7 +24,6 @@ function event_trade(e)
 
   if rep > 2 then
     e.other:Message(MT.NPCQuestSay, "Kunimi Falade shrinks away from the items you offer.  Perhaps she would be more receptive if you were to gain the trust of the Nihil?")
-    item_lib.return_items(e.self, e.other, e.trade)
   else
     if item_lib.check_turn_in(e.trade, {item1 = 64001}) then
       e.other:Message(MT.NPCQuestSay, "Kunimi Falade takes the ring and studies it for a moment. 'So the time has finally come. Unfortunately, I have had little success. Our traditional poisons have absolutely no effect on these invaders. They don't even seem to notice the poison. But, there is some hope. I believe I can distill a poison that will affect them if I had the right [" .. eq.say_link("ingredients") .. "].'")
@@ -35,4 +34,5 @@ function event_trade(e)
       e.other:SummonItem(64006)
     end
   end
+  item_lib.return_items(e.self, e.other, e.trade)
 end

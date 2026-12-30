@@ -185,7 +185,7 @@ local function sludgeworker_death(e)
   if tool_event_started and e.self:EntityVariableExists("has_tools") then -- zone-in room
     eq.signal(286098, 1) -- NPC: Alej Leraji
     eq.zone_emote(MT.Yellow, "You hear a large thud as the golem crashes down on the hard stone floor. As the dust settles, a sparkle of an item appears in the front of the room. You have acquired [" .. eq.say_link("Alej's Stone Melding Orb") .. "].")
-    update_task(3)
+    update_task(4)
   end
 end
 
@@ -193,7 +193,7 @@ local function insect_death(e)
   if tool_event_started and e.self:EntityVariableExists("has_tools") then -- cocoon room
     eq.signal(286098, 1) -- NPC: Alej Leraji
     eq.zone_emote(MT.Yellow, "The bug falls to the ground, revealing an item that seemed like it wasn't there before. You have acquired [" .. eq.say_link("Alej's Stone Shaping Sceptre") .. "].")
-    update_task(4)
+    update_task(3)
   end
 end
 

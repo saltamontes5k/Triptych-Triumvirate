@@ -9,6 +9,10 @@ function event_say(e)
             else
                 e.other:Message(MT.NPCQuestSay, "Iniba the Confused says 'You will have to be far more persuasive than that. Work on your begging and return when you have honed the skill.'");
             end
+        else
+            e.other:Message(MT.NPCQuestSay, "Iniba the Confused shakes his head. 'I don't know you well enough to hand over what I carry. Prove yourself to the Yunjo first.'");
         end
+    elseif(e.message:findi("hail")) then
+        e.other:Message(MT.NPCQuestSay, "Iniba the Confused looks up at you with a muddled expression. 'You look like someone who might be able to persuade me out of what I carry... if you asked me nicely, please.'");
     end
 end

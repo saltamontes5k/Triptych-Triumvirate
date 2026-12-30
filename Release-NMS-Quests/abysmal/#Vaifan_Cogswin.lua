@@ -26,6 +26,18 @@ function event_say(e)
       e.other:SummonItem(67547)
       e.other:AssignTask(task_ids.bic_tipt)
     end
+    -- Recovery path: the scout can be lost after the parts are consumed (for
+    -- example if the module is combined outside Vxed/Tipt, where the zone
+    -- script that spawns the scout never runs, or the scout/zone is lost).
+    -- Once all three area reports are done, Vaifan hands out replacement parts.
+    if (e.message:findi('the scout was faulty') or e.message:findi('faulty scout')) and e.other:IsTaskCompleted(task_ids.bic_sewers) and e.other:IsTaskCompleted(task_ids.bic_vxed) and e.other:IsTaskCompleted(task_ids.bic_tipt) then
+      e.other:Message(MT.NPCQuestSay, "Vaifan Cogswin says 'Oh dear, a faulty scout? I do hope you followed the instructions properly! Never mind, here are some replacement parts to try again with.'")
+      e.other:SummonItem(67576) -- Extended Life Power Pack
+      e.other:SummonItem(67538) -- Power Pack Adapter
+      e.other:SummonItem(67577) -- Clockwork Scout Assembly Instructions
+      e.other:SummonItem(67539) -- Inactive Clockwork Scout Module
+      e.other:SummonItem(67533) -- Repaired Clockwork Output Gearbox
+    end
   end
 end
 
@@ -38,14 +50,16 @@ function event_trade(e)
   --Mountains
   if item_lib.check_turn_in(e.trade, {item1 = 67536}) then --Outer Regions Scouting Report
     e.other:Message(MT.NPCQuestSay, "Vaifan Cogswin says 'Excellent. It is always wonderful when something you invent works out. This was all I needed to finish up my report to Fezbin. Thank you once again. You have been very helpful. Once again I must reward you with this. When you brought the clockwork frame to me this fell out of it. I think it will go with your stone quite well. Try combining the two together and see what happens. I must say goodbye now.'")
-    e.other:UpdateTaskActivity(task_ids.bic_outer, 3, 1)
     e.other:UpdateTaskActivity(task_ids.bic_abysmal, 7, 1)
       if sewer_stone == 0 then
         e.other:SummonItem(67535)
+        e.other:SetBucket("god.bic.sewer_stone", "1")
       elseif vxed_stone == 0 then
         e.other:SummonItem(67568)
+        e.other:SetBucket("god.bic.vxed_stone", "1")
       elseif tipt_stone == 0 then
         e.other:SummonItem(67553)
+        e.other:SetBucket("god.bic.tipt_stone", "1")
       else
         e.other:Message(MT.Yellow, "You feel as if the gods have made a mistake somewhere...[Contact GMs for assistance]")
       end

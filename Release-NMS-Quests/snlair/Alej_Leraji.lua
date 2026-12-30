@@ -22,7 +22,7 @@ function event_say(e)
     else
       eq.get_entity_list():MessageClose(e.self, true, 100, MT.SayEcho, "Alej Leraji says, 'Please hurry and [" .. eq.say_link("find my three stone shaping tools") .. "], there isn't time to waste!'")
     end
-  elseif e.message:findi("found(.*)stone shaping tool") then
+  elseif e.message:findi("stone shaping tool") then
     if tool_count == 0 then
       eq.get_entity_list():MessageClose(e.self, true, 100, MT.SayEcho, "Alej Leraji says, 'I don't see any tools. Please acquire my three tools so I can escape this collapsed prison!'")
     elseif tool_count == 1 then

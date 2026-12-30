@@ -78,9 +78,18 @@ function event_say(e)
     elseif not is_gm and e.other:DoesAnyPartyMemberHaveLockout(expedition_name, "Replay Timer", 6) then
       e.other:Message(MT.NPCQuestSay, "Maroley Nazuey says, 'I'm afraid I cannot allow you to begin, someone in your party has been on this expedition too recently and cannot yet go again.'")
     else
-      e.other:Message(MT.NPCQuestSay, ("Maroley Nazuey says, 'Good luck then, %s. Perhaps I will see you again soon and, by that time, I hope you have the artifact in your possession.'"):format(e.other:GetCleanName()))
+      local current_dz = e.other:GetExpedition()
+      if current_dz.valid then
+        if current_dz:GetName() == expedition_name then
+          e.other:Message(MT.Yellow, "You already have the expedition [" .. current_dz:GetName() .. "]. Say 'ready' to enter it.")
+        else
+          e.other:Message(MT.Yellow, "You are already in the expedition [" .. current_dz:GetName() .. "]. Leave it first (/dzquit), then ask again.")
+        end
+        return
+      end
       local dz = e.other:CreateExpedition(expedition_info)
       if dz.valid then
+        e.other:Message(MT.NPCQuestSay, ("Maroley Nazuey says, 'Good luck then, %s. Perhaps I will see you again soon and, by that time, I hope you have the artifact in your possession.'"):format(e.other:GetCleanName()))
         dz:AddReplayLockout(eq.seconds("1h"))
       end
     end

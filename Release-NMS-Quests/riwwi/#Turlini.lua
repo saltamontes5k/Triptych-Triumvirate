@@ -6,7 +6,7 @@ function event_say(e)
     e.other:Message(MT.NPCQuestSay, "Turlini shakes his head at you as you try to talk with him.  Perhaps he would speak with you if you were to gain the trust of his people somehow?")
   else
     if e.message:findi('hail') then
-      e.other:Message(MT.NPCQuestSay, "Turlini beams with excitement, 'I recognize you! One of the adventurers we've heard tales about! There are rumors of you destroying the Legion of Mata Muram. Have you come to set us free?'")
+      e.other:Message(MT.NPCQuestSay, "Turlini beams with excitement, 'I recognize you! One of the adventurers we've heard tales about! There are rumors of you destroying the Legion of Mata Muram. Have you come to [" .. eq.say_link("set us free") .. "]?'")
     end
     if e.message:findi('free') then
       e.other:Message(MT.NPCQuestSay, "Turlini says 'Bless you, we're saved! Listen up, friend. I've already formulated a plan to stage a quick and decisive escape, but first we need to get our hands on a complete set of shackle keys. Just a few won't suffice; it must be entire set. If we were to rescue only some of my brethren, those that remain behind would be brutally tortured beyond imagination. Now, I've watched the guards carefully and counted the silvery keys they carry. There are ten in total. Combine the set in this sack and return it to me. I knew you would help!'")

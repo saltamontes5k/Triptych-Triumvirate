@@ -78,9 +78,22 @@ local riddles = {
   },
 }
 
-local active_riddle_index = math.random(#riddles) -- choose on init
-local is_riddle_given = false
-local is_riddle_answered = false
+-- Riddle state is per character: the zone script is shared by every player in
+-- Tipt, so zone-global locals let only the first solver per zone boot receive
+-- Vaifan's Temporary Power Cell D. Character buckets keep each player's own
+-- riddle, whether it was given, and whether they have answered.
+local RIDDLE_INDEX_BUCKET = "god.tipt.riddle.index"
+local RIDDLE_GIVEN_BUCKET = "god.tipt.riddle.given"
+local RIDDLE_ANSWERED_BUCKET = "god.tipt.riddle.answered"
+
+local function get_riddle_index(client)
+  local index = tonumber(client:GetBucket(RIDDLE_INDEX_BUCKET)) or 0
+  if index < 1 or index > #riddles then
+    index = math.random(#riddles) -- choose once per character
+    client:SetBucket(RIDDLE_INDEX_BUCKET, tostring(index))
+  end
+  return index
+end
 
 local riddle_items = {}
 for i=1,#riddles do
@@ -169,12 +182,13 @@ function event_say(e)
     eq.get_entity_list():MessageClose(e.self, true, 100, MT.SayEcho, "Rikabi the Riddler says, 'The test is... riddles! I have many of those. Take time to gather your wits about you and let me know when you are ready. Bear in mind that a wrong answer could lead to dire consequences. Tell me when you are [" .. eq.say_link("ready") .. "], and you shall have your riddle. The answer to any of my riddles can be found in the road behind you. Bring me an example of what you believe the answer to be, and you may pass freely.'")
     spawn_riddle_items()
   elseif e.message:findi("ready") then
-    if is_riddle_given then
+    if e.other:GetBucket(RIDDLE_GIVEN_BUCKET) == "1" then
       eq.get_entity_list():MessageClose(e.self, true, 100, MT.SayEcho, "Rikabi the Riddler says, 'Your riddle has already been given. My responsibility lies not in giving second chances to those short of memory.'")
     else
-      is_riddle_given = true
-      eq.get_entity_list():MessageClose(e.self, true, 100, MT.SayEcho, "Rikabi the Riddler says, '" .. riddles[active_riddle_index].text .. "'")
-      eq.debug(string.format("Summon riddle answer: [%s]", eq.say_link("#si " ..riddles[active_riddle_index].item)))
+      local riddle_index = get_riddle_index(e.other)
+      e.other:SetBucket(RIDDLE_GIVEN_BUCKET, "1")
+      eq.get_entity_list():MessageClose(e.self, true, 100, MT.SayEcho, "Rikabi the Riddler says, '" .. riddles[riddle_index].text .. "'")
+      eq.debug(string.format("Summon riddle answer: [%s]", eq.say_link("#si " .. riddles[riddle_index].item)))
     end
   end
 end
@@ -192,17 +206,21 @@ function event_trade(e)
     eq.zone_emote(MT.Yellow, "You hear the grinding of stone as the door unlocks before you.")
     eq.get_entity_list():FindDoor(4):SetLockPick(0)
 
-    if not is_riddle_answered then
-      -- hypothetically riddle doesn't need given for success. never guessed right
-      -- to confirm so for now having key IS required for success (can still open door)
-      local riddle = riddles[active_riddle_index]
-      if is_riddle_given and riddle_item_count == 1 and item_lib.check_turn_in(e.trade, {item1 = riddle.item}) then
+    -- hypothetically riddle doesn't need given for success. never guessed right
+    -- to confirm so for now having answered the given riddle is required (the
+    -- door still opens for any riddle item).
+    local answered = e.other:GetBucket(RIDDLE_ANSWERED_BUCKET) == "1"
+    local riddle = riddles[tonumber(e.other:GetBucket(RIDDLE_INDEX_BUCKET)) or 0]
+    local given = e.other:GetBucket(RIDDLE_GIVEN_BUCKET) == "1"
+    if given and riddle and riddle_item_count == 1 and item_lib.check_turn_in(e.trade, {item1 = riddle.item}) then
+      if not e.other:HasItem(67551) then
         grant_power_cell_d(e.other)
-        e.self:Say(string.format("Well answered, %s. The way is open; you may pass.", e.other:GetCleanName()))
-      else
-        spawn_devastating_pookas()
       end
-      is_riddle_answered = true
+      e.other:SetBucket(RIDDLE_ANSWERED_BUCKET, "1")
+      e.self:Say(string.format("Well answered, %s. The way is open; you may pass.", e.other:GetCleanName()))
+    elseif not answered then
+      spawn_devastating_pookas()
+      e.other:SetBucket(RIDDLE_ANSWERED_BUCKET, "1")
     end
   end
 

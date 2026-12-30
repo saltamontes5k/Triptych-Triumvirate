@@ -154,17 +154,59 @@ function event_signal(e)
 	eq.signal(controllers[e.signal],1);									-- TD_Status - Start booting anyone who zones in after event
 end
 
+local function key_parts_in_trade(e)
+	local required = {};
+	local n = 0;
+	for i = 1, 4 do
+		local inst = e.trade["item" .. i];
+		if inst ~= nil and inst.valid then
+			local id = inst:GetID() % 1000000;
+			if id == 67398 or id == 67399 or id == 67400 then
+				n = n + 1;
+				required["item" .. n] = id;
+			end
+		end
+	end
+	return n > 0, required;
+end
+
+local function handle_key_parts(e)
+	local missing = {};
+	if e.other:GetTaskActivityDoneCount(task_ids.bic_qinimi, 3) < 1 then
+		missing[#missing + 1] = "a piece of chalk";
+	end
+	if e.other:GetTaskActivityDoneCount(task_ids.bic_qinimi, 4) < 1 then
+		missing[#missing + 1] = "a glob of mud";
+	end
+	if e.other:GetTaskActivityDoneCount(task_ids.bic_qinimi, 5) < 1 then
+		missing[#missing + 1] = "stonedust particles";
+	end
+	if #missing == 0 then
+		if not e.other:HasItem(67415) then
+			give_stone(e);
+		end
+	else
+		e.other:Message(MT.NPCQuestSay, "Councilman Sislono Nislan says, 'I still need " .. table.concat(missing, ", ") .. " before I can create the key.'");
+	end
+end
+
 function event_trade(e)
 	local item_lib = require("items");
+	-- UpdateTasksOnDeliver has already credited any active deliver activity for
+	-- the items in this trade, so completed counts reflect this hand-in.
+	local parts_ready = e.other:IsTaskActivityActive(task_ids.bic_qinimi, 3)
+		or e.other:IsTaskActivityActive(task_ids.bic_qinimi, 4)
+		or e.other:IsTaskActivityActive(task_ids.bic_qinimi, 5);
+	local parts_done = e.other:GetTaskActivityDoneCount(task_ids.bic_qinimi, 3) > 0
+		and e.other:GetTaskActivityDoneCount(task_ids.bic_qinimi, 4) > 0
+		and e.other:GetTaskActivityDoneCount(task_ids.bic_qinimi, 5) > 0;
+	local has_parts, parts_trade = key_parts_in_trade(e);
 	if item_lib.check_turn_in(e.trade, {item1 = 67700}) then -- Item: Kreshin's Journal Page
 		e.other:Message(MT.NPCQuestSay, "Councilman Sislono Nislan says, 'Yes, I have seen this and others like it before. While we do not understand where it comes from, we have come to the conclusion that these strange glyphs express somthing important to your people. These particular glyphs were made by the small one they hold captive in the courtroom. If you wish to help him, you will have to retrieve the [" .. eq.say_link('stone of entry') .. "]. Only with this stone can you enter the courtroom and help the one who calls himself Kreshin.");
-	elseif item_lib.check_turn_in(e.trade, {item1 = 67398, item2 = 67399, item3 = 67400}) then --Stonedust Particles
-		give_stone(e)
-	elseif item_lib.check_turn_in(e.trade, {item1 = 67400}) then -- Piece of Chalk
-		e.other:UpdateTaskActivity(task_ids.bic_qinimi, 3, 1)
-		if not e.other:IsTaskActivityActive(task_ids.bic_qinimi, 3) and not e.other:IsTaskActivityActive(task_ids.bic_qinimi, 4) and not e.other:IsTaskActivityActive(task_ids.bic_qinimi, 5) then
-			give_stone(e)
-		end
+	elseif has_parts and (parts_ready or parts_done) and not (parts_done and e.other:HasItem(67415)) and item_lib.check_turn_in(e.trade, parts_trade) then
+		handle_key_parts(e);
+	elseif has_parts and not (parts_ready or parts_done) then
+		e.other:Message(MT.NPCQuestSay, "Councilman Sislono Nislan says, 'I have no use for those yet. Bring me the journal page from the one called Kreshin first.'");
 	elseif item_lib.check_turn_in(e.trade, {item1 = 67403}) then -- Writ of the Magi
 		e.other:Message(MT.NPCQuestSay, "These glyphs look quite familiar. They are definitely in my language, but it seems as if the one who etched them did so against his will. Where did you get this? Wait, don't tell me. I know. Kreshin must have been successful in finding out what was going on in the Chamber of Souls. These glyphs detail how to animate stone using our geomancy abilities. There are some strange symbols toward the bottom, but for the most part, this is our language. Could he be trying to conduct the [" .. eq.say_link('ritual') .. "] of my people?'");
 		e.other:SetBucket(BUCKET_WRIT, "1");
@@ -172,6 +214,7 @@ function event_trade(e)
 	end
 	item_lib.return_items(e.self, e.other, e.trade)
 end
+
 
 function give_stone(e)
 	e.other:Message(MT.NPCQuestSay, "Sislono covers the three pieces in his hands, closes his eyes, and begins to chant. A glow begins to emanate from his hands and he begins to chant louder. Then, just as quickly as it began, the glow in his hands dims and the chanting stops. 'There you are -- the key which grants you and your party access to the courtroom. Just stand on the pedestal in the center of the large building in this part of the city with the key in your hand and say you wish to enter. There is one more [" .. eq.say_link('thing') .. "] I must tell you before you go.'");

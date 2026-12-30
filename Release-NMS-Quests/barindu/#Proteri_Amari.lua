@@ -42,6 +42,20 @@ function event_trade(e)
       -- and hand back Proteri's fruit ID so the turn-in chain still swaps.
       e.other:Message(MT.NPCQuestSay, "Proteri Amari shakes his head and presses the fruit back into your hands. 'I can't be seen with this. Take it to Chiaka Lerato; she serves Ixvet now and she may be willing to help us.'")
       e.other:SummonItem(64007)
+    elseif item_lib.check_turn_in(e.trade, {item1 = 64016}) then
+      -- Njanu Dinari's Crude Stone Ring: Proteri awakens the magic in the stone.
+      e.other:Message(MT.NPCQuestSay, "Proteri Amari says 'I heard what you did for Kayin and Njanu. When you help my brothers and sisters, you help me as well. You have my thanks. Njanu was correct about this ring. It holds magic deep within the rock.' Proteri Amari holds the ring between his hands and whispers to the stone. Glancing up, he says, 'It's all about knowing how to convince the stone that it wants to awaken.' When he opens his hands, the ring seems to glow from within. Proteri Amari says 'There you go. Again, thank you for your aid and take care with that ring. When the stone is freshly awakened, it tends to be a bit fragile.'")
+      e.other:SummonItem(64017)
+      e.other:Faction(1761, 10)
+      e.other:AddEXP(200000)
+    elseif item_lib.check_turn_in(e.trade, {item1 = 64012}) then
+      -- Vasha Firaji's Engraved Stone Bracelet: Proteri awakens the magic in the stone.
+      e.other:Message(MT.NPCQuestSay, "Proteri Amari says 'Vasha told me what you did for her and I extend you my thanks as well. The bracelet she gave you is special beyond its emotional value. I sensed some magic locked away within the stone ages ago.'")
+      e.other:Message(MT.NPCQuestSay, "Proteri Amari holds the bracelet between his hands and whispers to the stone.")
+      e.other:Message(MT.NPCQuestSay, "Proteri Amari says 'It's all about knowing how to convince the stone that it wants to awaken.' When he opens his hands, the bracelet seems to glow from within. Proteri Amari says 'There you are. Again, thank you for your aid and take care with that bracelet. When the stone is freshly awakened, it tends to be a bit fragile.'")
+      e.other:SummonItem(64013)
+      e.other:Faction(1761, 15)
+      e.other:AddEXP(100000)
     end
   end
   item_lib.return_items(e.self, e.other, e.trade)

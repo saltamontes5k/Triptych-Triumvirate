@@ -12,10 +12,21 @@ local function mark_compass(e, loc)
   e.other:MarkSingleCompassLoc(loc.x, loc.y, loc.z)
 end
 
+local function trade_item_delivered(trade, item_id)
+  for i = 1, 4 do
+    local inst = trade["item" .. i]
+    if inst.valid and inst:GetID() == item_id and (inst:GetTaskDeliveredCount() or 0) > 0 then
+      return true
+    end
+  end
+  return false
+end
+
 function event_say(e)
+  local has_done_all = e.message:findi("have done all you asked") or e.message:findi("have done all i asked") or e.message:findi("done all i have asked")
   -- If you don't have Kevren's task done, he has nothing to say to you about BiC
   if not e.other:IsTaskCompleted(task_ids.kevren_task) then
-    if e.message:findi("have done all you asked") then
+    if has_done_all then
       e.other:Message(MT.NPCQuestSay, "Kevren Nalavat shakes his head, 'I believe we still have more work to do before I can trust you with the information I have for L`diava.'")
     end
   end
@@ -29,7 +40,7 @@ function event_say(e)
         e.other:AssignTask(task_ids.tublik_task)
       end
     end
-    if e.message:findi("have done all you asked") and e.other:IsTaskActivityActive(task_ids.bic_kodtaz, 2) then
+    if has_done_all and e.other:IsTaskActivityActive(task_ids.bic_kodtaz, 2) then
       e.other:Message(MT.NPCQuestSay, "Kevren Nalavat says 'Indeed you have and your help is greatly appreciated. Take this back to L`diava I believe it has the answers she seeks.'")
       e.other:SummonItem(67562)
       e.other:UpdateTaskActivity(task_ids.bic_kodtaz, 2, 1)
@@ -128,6 +139,12 @@ function event_say(e)
 
   --Flag 8 and 9: You should be doing the trial
   if not e.other:IsTaskCompleted(task_ids.trials_task) and e.other:IsTaskActive(task_ids.trials_task) then
+    -- Final report step: hailing Kevren completes the trials task.
+    if e.other:IsTaskActivityActive(task_ids.trials_task, 17) then
+      if e.message:findi("hail") then
+        e.other:Message(MT.NPCQuestSay, "Kevren Nalavat says 'You have returned from the Temple of the Tri-Fates! I must congratulate you on completing all three trials. I may have more work for you if you are willing to lend a hand.'")
+      end
+    end
     if e.other:IsTaskActivityActive(task_ids.trials_task, 13) or e.other:IsTaskActivityActive(task_ids.trials_task, 14) or e.other:IsTaskActivityActive(task_ids.trials_task, 15) or e.other:IsTaskActivityActive(task_ids.trials_task, 16) then
       if e.message:findi("hail") then
         e.other:Message(MT.NPCQuestSay, "Kevren Nalavat says, 'Good luck with the third trial, " .. e.other:GetCleanName() .. "!  Be sure to return the artifact you obtain from the trial to Kenra Kalekkio.")
@@ -264,39 +281,50 @@ end
 function event_trade(e)
   local item_lib = require("items")
 
-  -- The engine also credits Deliver activities on turn-in; these explicit
-  -- updates make the task progress visible at each step of kevren_task.
-  if item_lib.check_turn_in(e.trade, {item1 = 60141, item2 = 60142, item3 = 60143, item4 = 60144}) then
-    e.other:UpdateTaskActivity(task_ids.kevren_task, 0, 4)
+  -- Deliver activities are credited by the engine during the trade. The script
+  -- only runs dialogue and hands back items the player must keep; a trade item
+  -- the engine consumed carries a positive task-delivered count.
+  local relic_delivered = trade_item_delivered(e.trade, 60141) or trade_item_delivered(e.trade, 60142) or trade_item_delivered(e.trade, 60143) or trade_item_delivered(e.trade, 60144)
+  if relic_delivered and e.other:GetTaskActivityDoneCount(task_ids.kevren_task, 0) >= 4 then
     e.other:Message(MT.NPCQuestSay, "Kevren examines the relics for a moment. 'The only thing I can find on these relics are glyphs. They're very old and hard to make out, but it appears that they depict four powers. I would say they refer to the temples around the Altar of Destruction, but I can't be sure. It will take some time to go over these some more. In the meantime, do you have anything else for me that might explain the Muramites' interest in the passage? If not, please do go look again. I'm sure there will be something there we can use!'")
   end
 
-  if item_lib.check_turn_in(e.trade, {item1 = 60145}) then
-    e.other:UpdateTaskActivity(task_ids.kevren_task, 1, 1)
+  if trade_item_delivered(e.trade, 60145) then
     e.other:Message(MT.NPCQuestSay, "Kevren Nalavat says 'Aha! I suspected there would be some kind of indication of what they were doing in that passage. I applaud your efforts. I only briefly skimmed the information and from what I can gather, it appears that there are nefarious deeds afoot. I'll need more time to examine this, but I should know what it says in a few moments. Well done, once again, " .. e.other:GetCleanName() .. "!'")
   end
 
-  if item_lib.check_turn_in(e.trade, {item1 = 60146, item2 = 60147, item3 = 60148, item4 = 60149}) then 
-    e.other:UpdateTaskActivity(task_ids.kevren_task, 2, 4)
+  -- Kevren returns the glyphs (the player needs all four for the Stone Tablet
+  -- combine). Return each glyph the engine consumed, whether they were handed
+  -- in one at a time or all together.
+  local glyph_ids = {60146, 60147, 60148, 60149}
+  local returned_glyph = false
+  for i = 1, 4 do
+    local inst = e.trade["item" .. i]
+    if inst.valid then
+      for _, glyph_id in ipairs(glyph_ids) do
+        if inst:GetID() == glyph_id then
+          if (inst:GetTaskDeliveredCount() or 0) > 0 or item_lib.check_turn_in(e.trade, {item1 = glyph_id}) then
+            e.other:SummonItem(glyph_id)
+            returned_glyph = true
+          end
+        end
+      end
+    end
+  end
+  if returned_glyph and e.other:GetTaskActivityDoneCount(task_ids.kevren_task, 2) >= 4 then
     e.other:Message(MT.NPCQuestSay, "Kevren examines the strange glyphs. 'These glyphs are faded. I won't be able to decipher them until they've been cleaned up. You'll need to go back to the Martyrs Passage and recover some dust from the grounds nearby. Once you've gotten a pile of dust, you'll need to speak with Tublik Narwethar who is south of the Martyrs Passage. He has a stone tablet that can add some clarity to the glyphs with the help of that dust. Hurry along, " .. e.other:GetCleanName() .. ", this information is important!'")
-    e.other:SummonItem(60146)
-    e.other:SummonItem(60147)
-    e.other:SummonItem(60148)
-    e.other:SummonItem(60149)
   end
 
-  if item_lib.check_turn_in(e.trade, {item1 = 60150}) then
-    e.other:UpdateTaskActivity(task_ids.kevren_task, 6, 1)
+  if trade_item_delivered(e.trade, 60150) or item_lib.check_turn_in(e.trade, {item1 = 60150}) then
     e.other:Message(MT.NPCQuestSay, "Kevren copies down the intricate patterns from the glyph. 'Very interesting, but very dangerous. I've gone over the glyphs and they suggest there is great danger in the summoning of some kind of ferocious beast. I need to study the markings further, but since I've transcribed them already, you can keep the glyph for your own use. Nicely done, " .. e.other:GetCleanName() .. ".'")
     e.other:SummonItem(60150)
   end
 
-  if item_lib.check_turn_in(e.trade, {item1 = 60151}) then
-    e.other:UpdateTaskActivity(task_ids.kevren_task, 10, 1)
+  if trade_item_delivered(e.trade, 60151) then
     e.other:Message(MT.NPCQuestSay, "Kevren Nalavat says 'You've done well to stop the summoning, " .. e.other:GetCleanName() .. ". I know it wasn't easy, but you are quickly becoming known as someone who can do what needs to get done. I fear I have run out of things for you to do for now, so you must find Tublik Narwethar and speak with him for further tasks to complete. You can find him to the south of the Martyrs Passage. Farewell for now, " .. e.other:GetCleanName() .. ".'")
   end
 
-  if item_lib.check_turn_in(e.trade, {item1 = 67702}) then
+  if trade_item_delivered(e.trade, 67702) then
     e.other:Message(MT.NPCQuestSay, "Kevren Nalavat says 'Seems you have made quite an impression if you are trusted by L`diava. But don't think that this means you do not have to gain my trust. While you survived the three trials I am still in need of assistance, I some [" .. eq.say_link('other tasks') .. "] completed, when you have finished them please return to me and tell me you have done all I asked and I will give you what you came here for. If you do not wish to start these tasks right now we do have some time to talk a little [" .. eq.say_link('more') .. "].'")
   end
 
