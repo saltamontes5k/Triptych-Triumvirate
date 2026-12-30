@@ -51,6 +51,9 @@ end
 -- to an NPC's, so no signal was ever sent; the controller's buff poll covered
 -- checkpoints 1-4, but Keg Blast (Gale Force, an instant stun) leaves no buff,
 -- so the seven objectors could never be counted and the wedding never won.
+-- Attempted casts are intentionally counted, even if resisted or immune: this is
+-- the live behavior where the intent of the cast aggros the objector. Do not add
+-- immunity or resist filters here.
 function event_cast_on(e)
 	local t     = e.self:GetNPCTypeID()
 	local spell = e.spell:ID()
