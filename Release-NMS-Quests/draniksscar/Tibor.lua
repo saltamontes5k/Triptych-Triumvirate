@@ -39,7 +39,10 @@ end
 
 
 function event_trade(e)
-  local class = e.other:Class();
+  -- Fork fix F125: the armor for the primary class when this vendor makes it,
+  -- otherwise for the first of the character's other classes that it does
+  -- (multiclass). The names are this list's, so "Shadow Knight" matches too.
+  local class = require("multiclass").pick_name(e.other, {"Berserker", "Ranger", "Rogue", "Shaman"}) or e.other:Class();
   local item_lib = require("items");
   if (e.other:GetFaction(e.self) <= 1 or e.other:GetGM() and (class == "Berserker" or class == "Rogue" or class == "Shaman" or class == "Ranger" or e.other:GetGM())) then -- require ally and chain
     if(item_lib.check_turn_in(e.trade, {item1 = 51475,item2 = 51489,item3 = 51489})) then -- chain helm rewards 

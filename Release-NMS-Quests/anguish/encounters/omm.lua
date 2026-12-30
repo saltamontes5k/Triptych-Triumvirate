@@ -456,9 +456,14 @@ function OMM_Death(e)
 		target = e.other:GetOwner();		--If pet is at top of hate list then target will change to owner
 	end
 
+	-- Fork fix: e.self:DeathNotification(e) is not a server function; the call
+	-- errored here, so the speed record below never ran. That code casts the
+	-- killer to a client, and Lua's cast is unchecked, so resolve bots/mercs to
+	-- their owner and skip the record if no player is behind the kill.
+	if target.valid and not target:IsClient() and target:GetOwner().valid then
+		target = target:GetOwner();
+	end
 	if not target.valid or not target:IsClient() then return; end -- [Ascendant] 2026-12-19: an NPC can land the last hit
-
-	e.self:DeathNotification(e);
 
 	local data_bucket = ("OOW_OMM_Kill_Timer");
 	local dz = target:CastToClient():GetExpedition();

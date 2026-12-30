@@ -13,7 +13,7 @@ local PRIEST   = 423918;
 local ZHIZUZUN = 423919;
 
 function event_say(e)
-	if e.message:find("hail") then
+	if e.message:findi("hail") then
 		if e.other:IsTaskActive(620101) then
 			if e.self:GetEntityVariable("invasion_started") ~= "1" then
 				e.self:SetEntityVariable("invasion_started", "1");

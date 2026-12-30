@@ -143,7 +143,11 @@ end
 end
 
 function event_trade(e)
-local class = e.other:Class();
+-- Fork fix F125: every class has a branch below, so the primary class picks
+-- one; pick_name spells it as this list does. Client:Class() reports class 5
+-- as "Shadowknight" under the release rules, so the "Shadow Knight" branches
+-- never matched and a Shadow Knight's rune was taken for nothing.
+local class = require("multiclass").pick_name(e.other, {"Bard", "Beastlord", "Berserker", "Cleric", "Druid", "Enchanter", "Magician", "Monk", "Necromancer", "Paladin", "Ranger", "Rogue", "Shadow Knight", "Shaman", "Warrior", "Wizard"}) or e.other:Class();
 local item_lib = require("items");
 if(item_lib.check_turn_in(e.trade, {item1 = 59983})) then  -- minor muramite rune
 	if class == "Beastlord" then

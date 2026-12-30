@@ -9,27 +9,27 @@ my %chains = (
     625034 =>
         [
          "Hail!  What brings you to this forsaken shore?  If you're looking for adventure, that's easily enough found out on the Buried Sea.  This place is for traders and fisherfolk.  Me, I'm a trader.  I don't have anything for sale, getting goods out here is far too difficult.  But I'm interested in " . quest::saylink("obtaining") . " a few items.  All I have to do now is figure out what those items might be.' Brynden smiles.",
-         ["Obtaining what items?", "There are a number of things that hold my interests in the direction of Suncrest."],
+         ["Obtaining what items?", "There are a number of things that hold my interests in the direction of Suncrest.", ["obtaining"]],
         ],
     625035 =>
         [
          "Hail!  What brings you to this forsaken shore?  If you're looking for adventure, that's easily enough found out on the Buried Sea.  This place is for traders and fisherfolk.  Me, I'm a trader.  I don't have anything for sale, getting goods out here is far too difficult.  But I'm interested in " . quest::saylink("obtaining") . " a few items.  All I have to do now is figure out what those items might be.' Brynden smiles.",
-         ["Obtaining what items?", "There are a number of things that hold my interests in the direction of Suncrest."],
+         ["Obtaining what items?", "There are a number of things that hold my interests in the direction of Suncrest.", ["obtaining"]],
         ],
     625036 =>
         [
          "Hail!  What brings you to this forsaken shore?  If you're looking for adventure, that's easily enough found out on the Buried Sea.  This place is for traders and fisherfolk.  Me, I'm a trader.  I don't have anything for sale, getting goods out here is far too difficult.  But I'm interested in " . quest::saylink("obtaining") . " a few items.  All I have to do now is figure out what those items might be.' Brynden smiles.",
-         ["Obtaining what items?", "There are a number of things that hold my interests in the direction of Suncrest."],
+         ["Obtaining what items?", "There are a number of things that hold my interests in the direction of Suncrest.", ["obtaining"]],
         ],
     625037 =>
         [
          "Hail!  What brings you to this forsaken shore?  If you're looking for adventure, that's easily enough found out on the Buried Sea.  This place is for traders and fisherfolk.  Me, I'm a trader.  I don't have anything for sale, getting goods out here is far too difficult.  But I'm interested in " . quest::saylink("obtaining") . " a few items.  All I have to do now is figure out what those items might be.' Brynden smiles.",
-         ["Obtaining what items?", "There are a number of things that hold my interests in the direction of Suncrest."],
+         ["Obtaining what items?", "There are a number of things that hold my interests in the direction of Suncrest.", ["obtaining"]],
         ],
     625038 =>
         [
          "Hail!  What brings you to this forsaken shore?  If you're looking for adventure, that's easily enough found out on the Buried Sea.  This place is for traders and fisherfolk.  Me, I'm a trader.  I don't have anything for sale, getting goods out here is far too difficult.  But I'm interested in " . quest::saylink("obtaining") . " a few items.  All I have to do now is figure out what those items might be.' Brynden smiles.",
-         ["Obtaining what items?", "There are a number of things that hold my interests in the direction of Suncrest."],
+         ["Obtaining what items?", "There are a number of things that hold my interests in the direction of Suncrest.", ["obtaining"]],
         ],
 );
 
@@ -64,10 +64,21 @@ sub EVENT_SAY {
     return;
   }
 
-  # find which hop the player triggered
+  # find which hop the player triggered. Clicking a saylink says the link
+  # word (hop element 2), not the scraped player line (element 0), so try
+  # the link words first; then the typed line, skipping scraped lines that
+  # were cut short at an apostrophe ("I", "It") and would match anything.
   my $hit = -1;
-  for my $i (0 .. $#hops) {
-    if ($text=~/\Q$hops[$i][0]\E/i) { $hit = $i; last; }
+  HOP: for my $i (0 .. $#hops) {
+    for my $w (@{ $hops[$i][2] || [] }) {
+      if (lc($text) eq lc($w)) { $hit = $i; last HOP; }
+    }
+  }
+  if ($hit < 0) {
+    for my $i (0 .. $#hops) {
+      next if length($hops[$i][0]) < 4;
+      if ($text=~/\Q$hops[$i][0]\E/i) { $hit = $i; last; }
+    }
   }
   return if $hit < 0;
   quest::say($hops[$hit][1]);

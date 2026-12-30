@@ -46,7 +46,7 @@ end
 
 function artifact_count()
 	local ctrl = get_controller();
-	if ctrl ~= nil then
+	if ctrl.valid then
 		return tonumber(ctrl:GetEntityVariable("mistresses_artifacts") or "0") or 0;
 	end
 	return 0;
@@ -71,7 +71,7 @@ function summon_prime(n)
 		return false;
 	end
 	local guardian = eq.unique_spawn(p[1], 0, 0, p[3], p[4], p[5], 0);
-	if guardian ~= nil then
+	if guardian.valid then
 		guardian:SetEntityVariable("prime_index", tostring(n));
 	end
 	eq.zone_emote(MT.Red, "The Guardian of the " .. ORDINALS[n] .. " Prime answers the call of its mistresses!");
@@ -83,7 +83,7 @@ function Sister_Say(e)
 		return;
 	end
 
-	if e.message:find("hail") or e.message:find("help") then
+	if e.message:findi("hail") or e.message:findi("help") then
 		local remaining = remaining_primes();
 		local list = "-";
 		if #remaining > 0 then
@@ -94,7 +94,7 @@ function Sister_Say(e)
 		return;
 	end
 
-	local n = e.message:match("prime%s+(%d)");
+	local n = e.message:lower():match("prime%s+(%d)"); -- case-insensitive, like the checks above
 	if n ~= nil then
 		n = tonumber(n);
 		if summon_prime(n) then
@@ -107,7 +107,7 @@ end
 
 function Guardian_Death(e)
 	local ctrl = get_controller();
-	if ctrl == nil then
+	if not ctrl.valid then
 		return;
 	end
 
@@ -122,7 +122,7 @@ function Guardian_Death(e)
 		-- start the duel clock on a living sister so it fires exactly once
 		for id, _ in pairs(SISTERS) do
 			local npc = eq.get_entity_list():GetNPCByNPCTypeID(id);
-			if npc ~= nil then
+			if npc.valid then
 				npc:SetTimerMS("duel", 10 * 1000);
 				break;
 			end
@@ -134,10 +134,12 @@ function Sister_Timer(e)
 	if e.timer == "duel" then
 		e.self:StopTimer("duel");
 
-		-- random survivor of the sister duel
+		-- random survivor of the sister duel. A lookup for a dead sister returns
+		-- an empty object, never nil: test .valid, or a sister killed out of order
+		-- could "win" and every living sister was depopped.
 		local alive = {};
 		for id, _ in pairs(SISTERS) do
-			if eq.get_entity_list():GetNPCByNPCTypeID(id) ~= nil then
+			if eq.get_entity_list():GetNPCByNPCTypeID(id).valid then
 				table.insert(alive, id);
 			end
 		end
@@ -154,7 +156,7 @@ function Sister_Timer(e)
 		end
 
 		local winner = eq.get_entity_list():GetNPCByNPCTypeID(winner_id);
-		if winner ~= nil then
+		if winner.valid then
 			winner:SetEntityVariable("duel_winner", "1");
 			winner:Emote("drinks in the stolen artifacts and turns on you with fury!");
 			eq.zone_emote(MT.Red, SISTERS[winner_id] .. " stands triumphant, wreathed in the power of the Primes. Slay her!");
@@ -165,14 +167,14 @@ end
 function Sister_Death(e)
 	local ctrl = get_controller();
 	local is_duel = false;
-	if ctrl ~= nil then
+	if ctrl.valid then
 		is_duel = (tonumber(ctrl:GetEntityVariable("mistresses_duel") or "0") or 0) == 1;
 	end
 
 	if not is_duel then
 		-- sisters killed out of order: punish the skip by resetting progress
 		eq.zone_emote(MT.Red, "The sisters shriek as one - the artifacts scatter back to the Primes!");
-		if ctrl ~= nil then
+		if ctrl.valid then
 			ctrl:SetEntityVariable("mistresses_artifacts", "0");
 			ctrl:SetEntityVariable("mistresses_duel", "0");
 		end
@@ -191,7 +193,7 @@ function Sister_Death(e)
 	local x, y, z = e.self:GetX(), e.self:GetY(), e.self:GetZ();
 	if expedition.valid then
 		local chest = eq.unique_spawn(CHEST, 0, 0, x, y, z + 5, 0);
-		if chest ~= nil then
+		if chest.valid then
 			expedition:SetLootEventBySpawnID(chest:GetID(), "Mayong's Mistresses");
 		end
 	end

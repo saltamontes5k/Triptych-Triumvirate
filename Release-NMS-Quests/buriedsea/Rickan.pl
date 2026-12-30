@@ -9,21 +9,21 @@ my %chains = (
     625019 =>
         [
          "Have you any idea, any concept of who you're speaking to, Wolf?  Look a little closer, cur.  It's the scourge of the seas, the blade that bleeds, the smuggler of the Buried Sea.  I am feared by sailors, envied by pirates, and chased by comely wenches.  No doubt you felt my magnanimous presence when you first stepped foot upon Jardel's Hook.  It is I, the " . quest::saylink("legendary") . " Rickan!",
-         ["Legendary?", "Yes!  You have heard tell of my grand adventures, to be certain - how I sailed the salty waters of Norrath several times over, fending off attacks from man and beast alike, plundering every port that had the misfortune of appearing on my horizon.  Now go, go and " . quest::saylink("spread the word") . ", $name.  You must be dying to inform your friends that you met the legendary Rickan."],
-         ["My appearance?", "Yes, I can tell you've a keen eye.  My " . quest::saylink("armor") . " is in need of a change, something that'd instill thoughts of fear and awe into my enemies.  And my " . quest::saylink("clothing") . " has become tattered and worn from my adventures.  Not to mention the sad state my " . quest::saylink("hat") . " is in.  From what Johnny has spoken about Redfeather Isle, I think it'd be just the place to get what I need."],
-         ["What clothing?", "Have yourself a trip to Redfeather Isle and return to me with the pelts and skins of the inhabitants.  With the raw materials I'll have Matilda stitch me up a new outfit."],
+         ["Legendary?", "Yes!  You have heard tell of my grand adventures, to be certain - how I sailed the salty waters of Norrath several times over, fending off attacks from man and beast alike, plundering every port that had the misfortune of appearing on my horizon.  Now go, go and " . quest::saylink("spread the word") . ", $name.  You must be dying to inform your friends that you met the legendary Rickan.", ["legendary"]],
+         ["My appearance?", "Yes, I can tell you've a keen eye.  My " . quest::saylink("armor") . " is in need of a change, something that'd instill thoughts of fear and awe into my enemies.  And my " . quest::saylink("clothing") . " has become tattered and worn from my adventures.  Not to mention the sad state my " . quest::saylink("hat") . " is in.  From what Johnny has spoken about Redfeather Isle, I think it'd be just the place to get what I need.", ["spread the word"]],
+         ["What clothing?", "Have yourself a trip to Redfeather Isle and return to me with the pelts and skins of the inhabitants.  With the raw materials I'll have Matilda stitch me up a new outfit.", ["armor", "clothing", "hat"]],
         ],
     625020 =>
         [
          "Have you any idea, any concept of who you're speaking to, Wolf?  Look a little closer, cur.  It's the scourge of the seas, the blade that bleeds, the smuggler of the Buried Sea.  I am feared by sailors, envied by pirates, and chased by comely wenches.  No doubt you felt my magnanimous presence when you first stepped foot upon Jardel's Hook.  It is I, the " . quest::saylink("legendary") . " Rickan!",
-         ["Legendary?", "Yes!  You have heard tell of my grand adventures, to be certain - how I sailed the salty waters of Norrath several times over, fending off attacks from man and beast alike, plundering every port that had the misfortune of appearing on my horizon.  Now go, go and " . quest::saylink("spread the word") . ", $name.  You must be dying to inform your friends that you met the legendary Rickan."],
-         ["My appearance?", "Yes, I can tell you've a keen eye.  My " . quest::saylink("armor") . " is in need of a change, something that'd instill thoughts of fear and awe into my enemies.  And my " . quest::saylink("clothing") . " has become tattered and worn from my adventures.  Not to mention the sad state my " . quest::saylink("hat") . " is in.  From what Johnny has spoken about Redfeather Isle, I think it'd be just the place to get what I need."],
+         ["Legendary?", "Yes!  You have heard tell of my grand adventures, to be certain - how I sailed the salty waters of Norrath several times over, fending off attacks from man and beast alike, plundering every port that had the misfortune of appearing on my horizon.  Now go, go and " . quest::saylink("spread the word") . ", $name.  You must be dying to inform your friends that you met the legendary Rickan.", ["legendary"]],
+         ["My appearance?", "Yes, I can tell you've a keen eye.  My " . quest::saylink("armor") . " is in need of a change, something that'd instill thoughts of fear and awe into my enemies.  And my " . quest::saylink("clothing") . " has become tattered and worn from my adventures.  Not to mention the sad state my " . quest::saylink("hat") . " is in.  From what Johnny has spoken about Redfeather Isle, I think it'd be just the place to get what I need.", ["spread the word"]],
         ],
     625021 =>
         [
          "Have you any idea, any concept of who you're speaking to, Wolf?  Look a little closer, cur.  It's the scourge of the seas, the blade that bleeds, the smuggler of the Buried Sea.  I am feared by sailors, envied by pirates, and chased by comely wenches.  No doubt you felt my magnanimous presence when you first stepped foot upon Jardel's Hook.  It is I, the " . quest::saylink("legendary") . " Rickan!",
-         ["Legendary?", "Yes!  You have heard tell of my grand adventures, to be certain - how I sailed the salty waters of Norrath several times over, fending off attacks from man and beast alike, plundering every port that had the misfortune of appearing on my horizon.  Now go, go and " . quest::saylink("spread the word") . ", $name.  You must be dying to inform your friends that you met the legendary Rickan."],
-         ["My appearance?", "Yes, I can tell you've a keen eye.  My " . quest::saylink("armor") . " is in need of a change, something that'd instill thoughts of fear and awe into my enemies.  And my " . quest::saylink("clothing") . " has become tattered and worn from my adventures.  Not to mention the sad state my " . quest::saylink("hat") . " is in.  From what Johnny has spoken about Redfeather Isle, I think it'd be just the place to get what I need."],
+         ["Legendary?", "Yes!  You have heard tell of my grand adventures, to be certain - how I sailed the salty waters of Norrath several times over, fending off attacks from man and beast alike, plundering every port that had the misfortune of appearing on my horizon.  Now go, go and " . quest::saylink("spread the word") . ", $name.  You must be dying to inform your friends that you met the legendary Rickan.", ["legendary"]],
+         ["My appearance?", "Yes, I can tell you've a keen eye.  My " . quest::saylink("armor") . " is in need of a change, something that'd instill thoughts of fear and awe into my enemies.  And my " . quest::saylink("clothing") . " has become tattered and worn from my adventures.  Not to mention the sad state my " . quest::saylink("hat") . " is in.  From what Johnny has spoken about Redfeather Isle, I think it'd be just the place to get what I need.", ["spread the word"]],
         ],
 );
 
@@ -58,10 +58,21 @@ sub EVENT_SAY {
     return;
   }
 
-  # find which hop the player triggered
+  # find which hop the player triggered. Clicking a saylink says the link
+  # word (hop element 2), not the scraped player line (element 0), so try
+  # the link words first; then the typed line, skipping scraped lines that
+  # were cut short at an apostrophe ("I", "It") and would match anything.
   my $hit = -1;
-  for my $i (0 .. $#hops) {
-    if ($text=~/\Q$hops[$i][0]\E/i) { $hit = $i; last; }
+  HOP: for my $i (0 .. $#hops) {
+    for my $w (@{ $hops[$i][2] || [] }) {
+      if (lc($text) eq lc($w)) { $hit = $i; last HOP; }
+    }
+  }
+  if ($hit < 0) {
+    for my $i (0 .. $#hops) {
+      next if length($hops[$i][0]) < 4;
+      if ($text=~/\Q$hops[$i][0]\E/i) { $hit = $i; last; }
+    }
   }
   return if $hit < 0;
   quest::say($hops[$hit][1]);

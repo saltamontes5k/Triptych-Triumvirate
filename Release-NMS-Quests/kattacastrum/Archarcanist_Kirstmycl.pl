@@ -1,6 +1,115 @@
+# Archarcanist Kirstmycl - Katta Castrum portal activation (tasks 600221-600223).
+#
+# Fork fix (FORK_FIXES.md F73). This NPC had quest globals switched off in the
+# release database (npc_types.qglobal = 0), so %qglobals was empty in its events;
+# the fork SQL for F123 switches them on.
+# - The portal stage stays server-wide, as before, but lives in a global data
+#   bucket. A stage left in the old portal_task global is still honoured where
+#   quest globals are switched on.
+# - Key progress is the portal task's own: each key is a Deliver step. Only
+#   keys the task credits in a trade are taken; any other item (a key already
+#   delivered, another set's key) goes back through the server's hand-in
+#   return, charges intact.
+# - In the release task rows every key step needs only the opening step, so all
+#   keys unlock together and can be brought in any order, and the return step
+#   needs only the last key (or the Shissar kills). The stage therefore advances
+#   only when every key step is done, the Shissar kill goal is met where the
+#   task has one, and the return step is active (fork fix F73, second pass). A
+#   stage that an earlier version advanced too early is left as it is: the
+#   world is not reset, and the character finishes the task by bringing the
+#   rest of the keys.
+
+my %PORTAL_TASK  = (0 => 600221, 1 => 600222, 2 => 600223);
+my %PORTAL_FINAL = (0 => 10, 1 => 14, 2 => 11);
+my %PORTAL_KEYS  = (0 => 9, 1 => 12, 2 => 9); # Deliver steps 1..N are the keys
+my %PORTAL_KILLS = (1 => [13, 12], 2 => [10, 15]); # Shissar kill step and goal
+my %PORTAL_KEY_ID = map { $_ => 1 } (32865 .. 32887, 32889 .. 32894);
+my $PORTAL_STAGE = "kattacastrum_portal_stage";
+my $PORTAL_WAND  = 32895;
+
+sub portal_stage {
+    my $stage = quest::get_data($PORTAL_STAGE);
+    $stage = $qglobals{portal_task} if $stage eq "" && defined $qglobals{portal_task};
+    return int($stage || 0);
+}
+
+sub portal_open_message {
+    my $set = shift;
+    if ($set == 0) {
+        quest::say("Excellent! You have collected all nine Sanctuary portal keys. The Sanctuary portals are now active!");
+    } elsif ($set == 1) {
+        quest::say("Wonderful! You have collected all twelve Dangerous Ground portal keys and defeated the shissars. The Dangerous Ground portals are now active!");
+    } else {
+        quest::say("Incredible! You have activated all the War Torn Portals! All of Katta Castrum's portals are now at your disposal!");
+    }
+}
+
+sub keys_delivered {
+    my $set = shift;
+    my $done = 0;
+    foreach my $step (1 .. $PORTAL_KEYS{$set}) {
+        $done++ if quest::gettaskactivitydonecount($PORTAL_TASK{$set}, $step) >= 1;
+    }
+    return $done;
+}
+
+sub shissar_kills {
+    my $set = shift;
+    my $kill = $PORTAL_KILLS{$set} or return (0, 0);
+    return (quest::gettaskactivitydonecount($PORTAL_TASK{$set}, $kill->[0]), $kill->[1]);
+}
+
+# True when the character has really finished the portal task: every key step
+# done, the kill goal met (sets 1 and 2), and the return step active.
+sub portal_task_ready {
+    my $set = shift;
+    my $task = $PORTAL_TASK{$set};
+    return 0 unless quest::istaskactive($task);
+    return 0 if keys_delivered($set) < $PORTAL_KEYS{$set};
+    my ($kills, $goal) = shissar_kills($set);
+    return 0 if $kills < $goal;
+    return quest::istaskactivityactive($task, $PORTAL_FINAL{$set}) ? 1 : 0;
+}
+
+# Completes the portal task the player has finished. Opens the next set of
+# portals when that task is the server's current stage. Returns 1 if a task
+# was completed.
+sub finish_portal_task {
+    my $stage = portal_stage();
+    foreach my $set (0 .. 2) {
+        my $task = $PORTAL_TASK{$set};
+        next unless portal_task_ready($set);
+        quest::updatetaskactivity($task, $PORTAL_FINAL{$set}, 1);
+        if ($stage == $set) {
+            quest::set_data($PORTAL_STAGE, $set + 1);
+            portal_open_message($set);
+        } else {
+            quest::say("Your work is done, traveler. Those portals were already opened by another.");
+        }
+        return 1;
+    }
+    return 0;
+}
+
+sub portal_progress_message {
+    foreach my $set (0 .. 2) {
+        my $task = $PORTAL_TASK{$set};
+        next unless quest::istaskactive($task);
+        my $done = keys_delivered($set);
+        my ($kills, $goal) = shissar_kills($set);
+        if ($done < $PORTAL_KEYS{$set}) {
+            quest::say("I count " . $done . " of " . $PORTAL_KEYS{$set} . " keys. Bring me the rest, in any order.");
+        } elsif ($kills < $goal) {
+            quest::say("You have all the keys. Defeat the shissar guardians (" . $kills . " of " . $goal . ") and return to me.");
+        }
+        return;
+    }
+}
+
 sub EVENT_SAY {
-    my $stage = $qglobals{portal_task} || 0;
+    my $stage = portal_stage();
     if ($text =~ /Hail/i) {
+        return if finish_portal_task();
         if ($stage == 0) {
             quest::say("Hail, traveler. The portals of Katta Castrum are sealed. I am Archarcanist Kirstmycl. Say 'Give me instructions' to begin your task.");
         } elsif ($stage == 1) {
@@ -28,13 +137,16 @@ sub EVENT_SAY {
         }
     } elsif ($text =~ /Instructions/i) {
         if ($stage == 2) {
-            if (!$qglobals{portal_wand}) {
-                quest::summonitem(32895);
-                quest::setglobal("portal_wand", 1, 7, "F");
+            # One wand per player at a time (the old portal_wand global was
+            # server-wide, so it would have armed only the first player).
+            if ($client->CountItem($PORTAL_WAND)) {
+                quest::say("Use the Wand of Portal Stabilization you carry at the ziggurats on the outer ring. Defeat the manifestations and collect the keys. Return to me when complete.");
+            } else {
+                quest::summonitem($PORTAL_WAND);
+                quest::say("Take this Wand of Portal Stabilization. It has twenty charges of Stabilize Portal. Use it at the ziggurats on the outer ring. Defeat the manifestations and collect the keys. Return to me when complete.");
             }
             quest::assigntask(600223);
             quest::updatetaskactivity(600223, 0, 1);
-            quest::say("Take this Wand of Portal Stabilization. It has twenty charges of Stabilize Portal. Use it at the ziggurats on the outer ring. Defeat the manifestations and collect the keys. Return to me when complete.");
         } else {
             quest::say("You are not yet ready for the War Torn Portals.");
         }
@@ -42,48 +154,25 @@ sub EVENT_SAY {
 }
 
 sub EVENT_ITEM {
-    my $stage = $qglobals{portal_task} || 0;
-    my %key_sets = (
-        0 => [32865, 32866, 32867, 32868, 32869, 32870, 32871, 32872, 32873],
-        1 => [32874, 32875, 32876, 32877, 32878, 32879, 32880, 32881, 32882, 32883, 32884, 32885],
-        2 => [32866, 32886, 32887, 32889, 32890, 32891, 32892, 32893, 32894]
-    );
-    my %goals  = (0 => 9,  1 => 12, 2 => 9);
-    my %tasks  = (0 => 600221, 1 => 600222, 2 => 600223);
-    my %finals = (0 => 10, 1 => 14, 2 => 11);
-    my $task = $tasks{$stage};
-    my $turned_in = 0;
-    if (quest::istaskactive($task)) {
-        foreach my $key_id (@{$key_sets{$stage}}) {
-            if ($itemcount{$key_id}) {
-                delete $itemcount{$key_id};
-                $turned_in++;
-            }
-        }
-    }
-    if ($turned_in > 0) {
-        my $gname = "portal_keys_" . $stage;
-        my $total = ($qglobals{$gname} || 0) + $turned_in;
-        quest::setglobal($gname, $total, 7, "F");
-        if ($total >= $goals{$stage}) {
-            quest::updatetaskactivity($task, $finals{$stage}, 1);
-            quest::setglobal("portal_task", $stage + 1, 7, "F");
-            if ($stage == 0) {
-                quest::say("Excellent! You have collected all nine Sanctuary portal keys. The Sanctuary portals are now active!");
-            } elsif ($stage == 1) {
-                quest::say("Wonderful! You have collected all twelve Dangerous Ground portal keys and defeated the shissars. The Dangerous Ground portals are now active!");
-            } else {
-                quest::say("Incredible! You have activated all the War Torn Portals! All of Katta Castrum's portals are now at your disposal!");
-            }
+    # Take exactly the portal keys the task credited in this trade.
+    my %credited;
+    my $uncredited = 0;
+    foreach my $inst ($item1_inst, $item2_inst, $item3_inst, $item4_inst) {
+        next unless $inst && $PORTAL_KEY_ID{$inst->GetID()};
+        if ($inst->GetTaskDeliveredCount() > 0) {
+            $credited{$inst->GetID()} += $inst->GetTaskDeliveredCount();
         } else {
-            quest::say("I count " . $total . " of " . $goals{$stage} . " keys. Bring me the rest and defeat the shissar guardians.");
+            $uncredited = 1;
         }
     }
-    foreach my $itm (keys %itemcount) {
-        my $count = $itemcount{$itm};
-        while ($count > 0) {
-            quest::summonitem($itm, 1);
-            $count--;
+    plugin::check_handin(\%itemcount, %credited) if %credited;
+
+    if (!finish_portal_task()) {
+        if (%credited) {
+            portal_progress_message();
+        } elsif ($uncredited) {
+            quest::say("Your task does not call for that key, traveler. You may already have brought it, or it opens another set of portals.");
         }
     }
+    # Anything not taken is handed back by the server.
 }

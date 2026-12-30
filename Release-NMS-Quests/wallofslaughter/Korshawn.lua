@@ -3,7 +3,7 @@
 function event_say(e)
 	if (e.other:GetFaction(e.self) <= 2) then -- require warmly
 		if(e.message:findi("hail")) then
-		  e.self:Emote("The old dragorn studies you for a moment before he begins speaking in a low gravely voice, 'So, $name, is it true what my kin whisper? That you have come to fight the Muramites? Hmm, you're ten years too late. Half of Kuua's warriors who would have fought by your side are now nothing more then [bones]. The other half have already sworn allegiance to Mata Muram. I'm not so sure which half is better off.");
+		  e.self:Emote("The old dragorn studies you for a moment before he begins speaking in a low gravely voice, 'So, " .. e.other:GetCleanName() .. ", is it true what my kin whisper? That you have come to fight the Muramites? Hmm, you're ten years too late. Half of Kuua's warriors who would have fought by your side are now nothing more then [bones]. The other half have already sworn allegiance to Mata Muram. I'm not so sure which half is better off.");
 		elseif(e.message:findi("bones")) then
 		  e.self:Say("Many dragorn have fallen to the armies of the Muramites. As a chaplain of Dranik's forces, it was my responsibility to guide the passing of the dying warriors and bury their bodies so that they will be honored even in death. I buried each member of my unit, one by one, until only I remained. Consumed with despair, I abandoned the war effort to seek a life of solitude and anonymity.' The dragorn gazes off into the distance before continuing, 'Your arrival has been the first hope many of us have had in a long time. I wish I could join you as you make your stand against the Muramites, but I've long ago hung up my battle [heirlooms], swearing never to fight again.");
 		elseif(e.message:findi("heirloom")) then
@@ -31,7 +31,10 @@ end
 
 
 function event_trade(e)
-	local class = e.other:Class();
+	-- Fork fix F125: the armor for the primary class when this vendor makes it,
+	-- otherwise for the first of the character's other classes that it does
+	-- (multiclass). The names are this list's, so "Shadow Knight" matches too.
+	local class = require("multiclass").pick_name(e.other, {"Enchanter", "Wizard", "Magician", "Necromancer"}) or e.other:Class();
 	local item_lib = require("items");
 	if (e.other:GetFaction(e.self) <= 2 or e.other:GetGM() and (class == "Magician" or class == "Enchanter" or class == "Wizard" or class == "Necromancer" or e.other:GetGM())) then -- require warmly and int casters
 		
@@ -66,7 +69,7 @@ function event_trade(e)
 					e.other:QuestReward(e.self,0,0,0,0,70813,100000); -- (70813); # Item: Deathcaller's Wristguard
 				end
 		elseif(item_lib.check_turn_in(e.trade, {item1 = 51444,item2 = 51472,item3 = 51472})) then -- int arms rewards
-			e.self:Say("You've recovered a map of Old Kuua! With this I may yet find the burial grounds of my ancestors. Hopefully before the Muramites get there to pillage what remains of my kins' riches! Thank you, $name. As promised, here are my former arm wraps. I have no more need of them, but I'm sure they will serve you well.");
+			e.self:Say("You've recovered a map of Old Kuua! With this I may yet find the burial grounds of my ancestors. Hopefully before the Muramites get there to pillage what remains of my kins' riches! Thank you, " .. e.other:GetCleanName() .. ". As promised, here are my former arm wraps. I have no more need of them, but I'm sure they will serve you well.");
 				if class == "Enchanter" or e.other:GetGM() then
 					e.other:QuestReward(e.self,0,0,0,0,70833,100000); -- (70833); # Item: Charmweaver's Armguards
 				end
@@ -80,7 +83,7 @@ function event_trade(e)
 					e.other:QuestReward(e.self,0,0,0,0,70812,100000); -- (70812); # Item: Deathcaller's Armbands
 				end
 		elseif(item_lib.check_turn_in(e.trade, {item1 = 51440,item2 = 51468,item3 = 51468})) then -- int head rewards
-			e.self:Say("You've recovered The Duskfall Chronicles! Perhaps with time the dragorn will learn to resist the poison of Discord to once again stand against a common enemy. May so many of my kin never die in vain again. Thank you, $name. As promised, here is my cloth battle hood as your reward.");
+			e.self:Say("You've recovered The Duskfall Chronicles! Perhaps with time the dragorn will learn to resist the poison of Discord to once again stand against a common enemy. May so many of my kin never die in vain again. Thank you, " .. e.other:GetCleanName() .. ". As promised, here is my cloth battle hood as your reward.");
 				if class == "Enchanter" or e.other:GetGM() then
 					e.other:QuestReward(e.self,0,0,0,0,70832,100000); -- (70832); # Item: Charmweaver's Cap
 				end

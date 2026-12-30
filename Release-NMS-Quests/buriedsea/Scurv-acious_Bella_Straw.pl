@@ -9,7 +9,7 @@ my %chains = (
     625011 =>
         [
          "I sure would!  I'd " . quest::saylink("kill a few") . " of those uncouth dogs.  That would teach the rest to respect me and treat me like the delicate and virtuous flower that I am.",
-         ["I", "Why, that would be very heroic of you!"],
+         ["I", "Why, that would be very heroic of you!", ["kill a few"]],
         ],
 );
 
@@ -44,10 +44,21 @@ sub EVENT_SAY {
     return;
   }
 
-  # find which hop the player triggered
+  # find which hop the player triggered. Clicking a saylink says the link
+  # word (hop element 2), not the scraped player line (element 0), so try
+  # the link words first; then the typed line, skipping scraped lines that
+  # were cut short at an apostrophe ("I", "It") and would match anything.
   my $hit = -1;
-  for my $i (0 .. $#hops) {
-    if ($text=~/\Q$hops[$i][0]\E/i) { $hit = $i; last; }
+  HOP: for my $i (0 .. $#hops) {
+    for my $w (@{ $hops[$i][2] || [] }) {
+      if (lc($text) eq lc($w)) { $hit = $i; last HOP; }
+    }
+  }
+  if ($hit < 0) {
+    for my $i (0 .. $#hops) {
+      next if length($hops[$i][0]) < 4;
+      if ($text=~/\Q$hops[$i][0]\E/i) { $hit = $i; last; }
+    }
   }
   return if $hit < 0;
   quest::say($hops[$hit][1]);

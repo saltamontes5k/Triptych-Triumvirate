@@ -76,7 +76,7 @@ end
 function Lochmaul_Timer(e)
 	if e.timer == "spells" then
 		local target = e.self:GetTarget();
-		if target ~= nil then
+		if target.valid then
 			local which = math.random(1, 4);
 			if which == 1 then
 				e.self:CastSpell(11663, target:GetID());  -- Lochmaul Uppercut
@@ -97,7 +97,7 @@ end
 
 function Lochmaul_Death(e)
 	local aprosis = eq.get_entity_list():GetNPCByNPCTypeID(APROSIS);
-	if aprosis ~= nil then
+	if aprosis.valid then
 		aprosis:SetEntityVariable("aprosis_active", "1");
 		aprosis:Emote("steps over Lochmaul's corpse. 'Was that meant to impress me?'");
 		aprosis:SetSpecialAbility(SpecialAbility.rampage, 1);
@@ -113,8 +113,8 @@ function Aprosis_Combat(e)
 		if active == nil or active ~= "1" then
 			-- cannot be fought before Lochmaul falls; shed hate
 			e.self:Heal();
-			if e.other ~= nil then
-				e.self:RemoveFromHateList(e.other);
+			if e.other.valid then
+				e.self:WipeHateList(); -- was RemoveFromHateList(e.other), which Lua does not bind
 			end
 			e.self:Say("Your quarrel is with my servant, mortal.");
 		else
@@ -131,7 +131,7 @@ end
 function Aprosis_Timer(e)
 	if e.timer == "burst" then
 		local target = e.self:GetTarget();
-		if target ~= nil then
+		if target.valid then
 			e.self:CastSpell(11666, target:GetID());  -- Ground Punch (AE burst stand-in)
 		end
 		e.self:SetTimerMS("burst", 40 * 1000);
@@ -152,14 +152,14 @@ function Aprosis_Timer(e)
 		else
 			if expedition_size() < 3 then
 				local target = e.self:GetTarget();
-				if target ~= nil then
+				if target.valid then
 					eq.zone_emote(MT.Red, "Aprosis hurls a massive torrent of energy!");
 					e.self:CastSpell(11681, target:GetID());  -- Deadly Solar Winds torrent
 				end
 			else
 				local victim = eq.get_entity_list():GetRandomClient(
 					e.self:GetX(), e.self:GetY(), e.self:GetZ(), 10000);
-				if victim ~= nil then
+				if victim.valid then
 					victim:Message(MT.Red, "Aprosis banishes you to Katta Castrum!");
 					victim:MovePC(BANISH_ZONE, BANISH_X, BANISH_Y, BANISH_Z, 0);
 				end
@@ -173,7 +173,7 @@ function Aprosis_Timer(e)
 			e.self:SetEntityVariable("aprosis_adds_off", "1");
 			eq.zone_emote(MT.Red, "The tide of reinforcements falters.");
 			local lochmaul = eq.get_entity_list():GetNPCByNPCTypeID(LOCHMAUL);
-			if lochmaul ~= nil then
+			if lochmaul.valid then
 				lochmaul:StopTimer("adds");
 			end
 		elseif pct <= 30 and (tonumber(e.self:GetEntityVariable("aprosis_wave30") or "0") or 0) == 0 then
@@ -197,7 +197,7 @@ function Aprosis_Death(e)
 	local x, y, z = e.self:GetX(), e.self:GetY(), e.self:GetZ();
 	if expedition.valid then
 		local chest = eq.unique_spawn(CHEST, 0, 0, x, y, z + 5, 0);
-		if chest ~= nil then
+		if chest.valid then
 			expedition:SetLootEventBySpawnID(chest:GetID(), "Aprosis, the Fourth Confidant");
 		end
 	end

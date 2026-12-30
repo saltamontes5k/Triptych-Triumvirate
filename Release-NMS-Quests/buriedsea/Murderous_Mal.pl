@@ -9,20 +9,20 @@ my %chains = (
     625012 =>
         [
          "Hello.  I'm Mal.  Welcome to my place of business, friend.  Now, I don't know that I can sell you any of my products.  You see I'm really only allowed to sell to my brothers of the Blacksail.  But I suppose if you're discrete then I might have a thing or two of interest to you.  At the same time you might have " . quest::saylink("some things") . " of use to me as well.",
-         ["Some things?", "Well, not things, exactly, more like skills.  Ya see I have a lot of trouble with the locals here, my sworn brothers and sisters.  I'm not exactly the most dangerous pirate to ever join the Blacksail.  Never you mind the name they've given me, they did that to tease me.  Pirates aren't known for their overwhelming respect for others, you know. But I know how to run a business and they need me for some things.  Maybe you can help me with " . quest::saylink("some tasks") . " that I can't do on my own right now, I have to stay here and watch over my goods."],
-         ["Some tasks?", "Ay, I have a few things that need doing."],
+         ["Some things?", "Well, not things, exactly, more like skills.  Ya see I have a lot of trouble with the locals here, my sworn brothers and sisters.  I'm not exactly the most dangerous pirate to ever join the Blacksail.  Never you mind the name they've given me, they did that to tease me.  Pirates aren't known for their overwhelming respect for others, you know. But I know how to run a business and they need me for some things.  Maybe you can help me with " . quest::saylink("some tasks") . " that I can't do on my own right now, I have to stay here and watch over my goods.", ["some things"]],
+         ["Some tasks?", "Ay, I have a few things that need doing.", ["some tasks"]],
         ],
     625013 =>
         [
          "Hello.  I'm Mal.  Welcome to my place of business, friend.  Now, I don't know that I can sell you any of my products.  You see I'm really only allowed to sell to my brothers of the Blacksail.  But I suppose if you're discrete then I might have a thing or two of interest to you.  At the same time you might have " . quest::saylink("some things") . " of use to me as well.",
-         ["Some things?", "Well, not things, exactly, more like skills.  Ya see I have a lot of trouble with the locals here, my sworn brothers and sisters.  I'm not exactly the most dangerous pirate to ever join the Blacksail.  Never you mind the name they've given me, they did that to tease me.  Pirates aren't known for their overwhelming respect for others, you know. But I know how to run a business and they need me for some things.  Maybe you can help me with " . quest::saylink("some tasks") . " that I can't do on my own right now, I have to stay here and watch over my goods."],
-         ["Some tasks?", "Ay, I have a few things that need doing."],
+         ["Some things?", "Well, not things, exactly, more like skills.  Ya see I have a lot of trouble with the locals here, my sworn brothers and sisters.  I'm not exactly the most dangerous pirate to ever join the Blacksail.  Never you mind the name they've given me, they did that to tease me.  Pirates aren't known for their overwhelming respect for others, you know. But I know how to run a business and they need me for some things.  Maybe you can help me with " . quest::saylink("some tasks") . " that I can't do on my own right now, I have to stay here and watch over my goods.", ["some things"]],
+         ["Some tasks?", "Ay, I have a few things that need doing.", ["some tasks"]],
         ],
     625014 =>
         [
          "Hello.  I'm Mal.  Welcome to my place of business, friend.  Now, I don't know that I can sell you any of my products.  You see I'm really only allowed to sell to my brothers of the Blacksail.  But I suppose if you're discrete then I might have a thing or two of interest to you.  At the same time you might have " . quest::saylink("some things") . " of use to me as well.",
-         ["Some things?", "Well, not things, exactly, more like skills.  Ya see I have a lot of trouble with the locals here, my sworn brothers and sisters.  I'm not exactly the most dangerous pirate to ever join the Blacksail.  Never you mind the name they've given me, they did that to tease me.  Pirates aren't known for their overwhelming respect for others, you know. But I know how to run a business and they need me for some things.  Maybe you can help me with " . quest::saylink("some tasks") . " that I can't do on my own right now, I have to stay here and watch over my goods."],
-         ["Some tasks?", "Ay, I have a few things that need doing."],
+         ["Some things?", "Well, not things, exactly, more like skills.  Ya see I have a lot of trouble with the locals here, my sworn brothers and sisters.  I'm not exactly the most dangerous pirate to ever join the Blacksail.  Never you mind the name they've given me, they did that to tease me.  Pirates aren't known for their overwhelming respect for others, you know. But I know how to run a business and they need me for some things.  Maybe you can help me with " . quest::saylink("some tasks") . " that I can't do on my own right now, I have to stay here and watch over my goods.", ["some things"]],
+         ["Some tasks?", "Ay, I have a few things that need doing.", ["some tasks"]],
         ],
 );
 
@@ -65,10 +65,21 @@ sub EVENT_SAY {
     return;
   }
 
-  # find which hop the player triggered
+  # find which hop the player triggered. Clicking a saylink says the link
+  # word (hop element 2), not the scraped player line (element 0), so try
+  # the link words first; then the typed line, skipping scraped lines that
+  # were cut short at an apostrophe ("I", "It") and would match anything.
   my $hit = -1;
-  for my $i (0 .. $#hops) {
-    if ($text=~/\Q$hops[$i][0]\E/i) { $hit = $i; last; }
+  HOP: for my $i (0 .. $#hops) {
+    for my $w (@{ $hops[$i][2] || [] }) {
+      if (lc($text) eq lc($w)) { $hit = $i; last HOP; }
+    }
+  }
+  if ($hit < 0) {
+    for my $i (0 .. $#hops) {
+      next if length($hops[$i][0]) < 4;
+      if ($text=~/\Q$hops[$i][0]\E/i) { $hit = $i; last; }
+    }
   }
   return if $hit < 0;
   quest::say($hops[$hit][1]);

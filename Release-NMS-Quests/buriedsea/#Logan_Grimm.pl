@@ -9,27 +9,27 @@ my %chains = (
     625024 =>
         [
          "Yar! Are ye looking fer some " . quest::saylink("errands") . " to undertake?  There are some things that need doin', and you might be able to do them.  Though I doubt you'd be able to pass as any sort of Blacksail!  You don't look like you could hold up to a light rain on the sea.  But mayhap ye can handle yerself against Sharpeye's worthless scabs.",
-         ["What errands?", "There ye be, $name."],
+         ["What errands?", "There ye be, $name.", ["errands"]],
         ],
     625025 =>
         [
          "Yar! Are ye looking fer some " . quest::saylink("errands") . " to undertake?  There are some things that need doin', and you might be able to do them.  Though I doubt you'd be able to pass as any sort of Blacksail!  You don't look like you could hold up to a light rain on the sea.  But mayhap ye can handle yerself against Sharpeye's worthless scabs.",
-         ["What errands?", "There ye be, $name."],
+         ["What errands?", "There ye be, $name.", ["errands"]],
         ],
     625026 =>
         [
          "Yar! Are ye looking fer some " . quest::saylink("errands") . " to undertake?  There are some things that need doin', and you might be able to do them.  Though I doubt you'd be able to pass as any sort of Blacksail!  You don't look like you could hold up to a light rain on the sea.  But mayhap ye can handle yerself against Sharpeye's worthless scabs.",
-         ["What errands?", "There ye be, $name."],
+         ["What errands?", "There ye be, $name.", ["errands"]],
         ],
     625027 =>
         [
          "Yar! Are ye looking fer some " . quest::saylink("errands") . " to undertake?  There are some things that need doin', and you might be able to do them.  Though I doubt you'd be able to pass as any sort of Blacksail!  You don't look like you could hold up to a light rain on the sea.  But mayhap ye can handle yerself against Sharpeye's worthless scabs.",
-         ["What errands?", "There ye be, $name."],
+         ["What errands?", "There ye be, $name.", ["errands"]],
         ],
     625028 =>
         [
          "Yar! Are ye looking fer some " . quest::saylink("errands") . " to undertake?  There are some things that need doin', and you might be able to do them.  Though I doubt you'd be able to pass as any sort of Blacksail!  You don't look like you could hold up to a light rain on the sea.  But mayhap ye can handle yerself against Sharpeye's worthless scabs.",
-         ["What errands?", "There ye be, $name."],
+         ["What errands?", "There ye be, $name.", ["errands"]],
         ],
 );
 
@@ -64,10 +64,21 @@ sub EVENT_SAY {
     return;
   }
 
-  # find which hop the player triggered
+  # find which hop the player triggered. Clicking a saylink says the link
+  # word (hop element 2), not the scraped player line (element 0), so try
+  # the link words first; then the typed line, skipping scraped lines that
+  # were cut short at an apostrophe ("I", "It") and would match anything.
   my $hit = -1;
-  for my $i (0 .. $#hops) {
-    if ($text=~/\Q$hops[$i][0]\E/i) { $hit = $i; last; }
+  HOP: for my $i (0 .. $#hops) {
+    for my $w (@{ $hops[$i][2] || [] }) {
+      if (lc($text) eq lc($w)) { $hit = $i; last HOP; }
+    }
+  }
+  if ($hit < 0) {
+    for my $i (0 .. $#hops) {
+      next if length($hops[$i][0]) < 4;
+      if ($text=~/\Q$hops[$i][0]\E/i) { $hit = $i; last; }
+    }
   }
   return if $hit < 0;
   quest::say($hops[$hit][1]);

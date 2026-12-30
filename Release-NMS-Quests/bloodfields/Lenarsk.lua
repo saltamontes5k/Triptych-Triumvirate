@@ -33,7 +33,10 @@ end
 
 
 function event_trade(e)
-	local class = e.other:Class();
+	-- Fork fix F125: the armor for the primary class when this vendor makes it,
+	-- otherwise for the first of the character's other classes that it does
+	-- (multiclass). The names are this list's, so "Shadow Knight" matches too.
+	local class = require("multiclass").pick_name(e.other, {"Monk", "Beastlord", "Druid"}) or e.other:Class();
 	local item_lib = require("items");
 	if (e.other:GetFaction(e.self) <= 1 or e.other:GetGM() and (class == "Monk" or class == "Beastlord" or class == "Druid" or e.other:GetGM())) then -- require ally and leather
 		

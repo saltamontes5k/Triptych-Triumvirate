@@ -9,50 +9,50 @@ my %chains = (
     625015 =>
         [
          "Ahoy landlubber! Me current wares be feeble, but ye look hale and hearty.  Ye will " . quest::saylink("help") . " me!",
-         ["I will help", "Aye.  I be needing some " . quest::saylink("supplies") . " that can only be found on " . quest::saylink("deadbone reef") . ".  The reef ain't safe for man nor landlubber like you, but I'm willin' ta gamble with yer life, if ye be.  Har!"],
-         ["Tell me about deadbone reef", "The reef it be a frightful place.  The least of the threats be the cannibals on the land, and the sharks in the water.  The dead that be drowned there be cursed to stay in the water.  Their unrest causes them to do they best ta sink any that come by, and they have added many ta they numbers.  Ye watch yeself when ye there."],
-         ["What supplies do you need?", "I be needin' all sort of stuff from that cursed place.  Meat from the creepy crawlies that roam the beach, fins from the mighty sharks that roam the reef, and the little heads the cannibals be fond of.  There even be some ships that sunk on the reef, and though their dead be restless, ye might find some worthy booty from them.  And then there be the dead themselves, they be a menace.  Perhaps ye can return some to their watery grave while yer gatherin' me supplies.  Be thee " . quest::saylink("willing") . "?"],
-         ["I am willing", "Arrr!  Ye be as brave as me thought ye were.  Choose ye task!"],
+         ["I will help", "Aye.  I be needing some " . quest::saylink("supplies") . " that can only be found on " . quest::saylink("deadbone reef") . ".  The reef ain't safe for man nor landlubber like you, but I'm willin' ta gamble with yer life, if ye be.  Har!", ["help"]],
+         ["Tell me about deadbone reef", "The reef it be a frightful place.  The least of the threats be the cannibals on the land, and the sharks in the water.  The dead that be drowned there be cursed to stay in the water.  Their unrest causes them to do they best ta sink any that come by, and they have added many ta they numbers.  Ye watch yeself when ye there.", ["deadbone reef"]],
+         ["What supplies do you need?", "I be needin' all sort of stuff from that cursed place.  Meat from the creepy crawlies that roam the beach, fins from the mighty sharks that roam the reef, and the little heads the cannibals be fond of.  There even be some ships that sunk on the reef, and though their dead be restless, ye might find some worthy booty from them.  And then there be the dead themselves, they be a menace.  Perhaps ye can return some to their watery grave while yer gatherin' me supplies.  Be thee " . quest::saylink("willing") . "?", ["supplies"]],
+         ["I am willing", "Arrr!  Ye be as brave as me thought ye were.  Choose ye task!", ["willing"]],
         ],
     625029 =>
         [
          "Ahoy landlubber! Me current wares be feeble, but ye look hale and hearty.  Ye will " . quest::saylink("help") . " me!",
-         ["I will help", "Aye.  I be needing some " . quest::saylink("supplies") . " that can only be found on " . quest::saylink("deadbone reef") . ".  The reef ain't safe for man nor landlubber like you, but I'm willin' ta gamble with yer life, if ye be.  Har!"],
-         ["Tell me about deadbone reef", "The reef it be a frightful place.  The least of the threats be the cannibals on the land, and the sharks in the water.  The dead that be drowned there be cursed to stay in the water.  Their unrest causes them to do they best ta sink any that come by, and they have added many ta they numbers.  Ye watch yeself when ye there."],
-         ["What supplies do you need?", "I be needin' all sort of stuff from that cursed place.  Meat from the creepy crawlies that roam the beach, fins from the mighty sharks that roam the reef, and the little heads the cannibals be fond of.  There even be some ships that sunk on the reef, and though their dead be restless, ye might find some worthy booty from them.  And then there be the dead themselves, they be a menace.  Perhaps ye can return some to their watery grave while yer gatherin' me supplies.  Be thee " . quest::saylink("willing") . "?"],
-         ["I am willing", "Arrr!  Ye be as brave as me thought ye were.  Choose ye task!"],
+         ["I will help", "Aye.  I be needing some " . quest::saylink("supplies") . " that can only be found on " . quest::saylink("deadbone reef") . ".  The reef ain't safe for man nor landlubber like you, but I'm willin' ta gamble with yer life, if ye be.  Har!", ["help"]],
+         ["Tell me about deadbone reef", "The reef it be a frightful place.  The least of the threats be the cannibals on the land, and the sharks in the water.  The dead that be drowned there be cursed to stay in the water.  Their unrest causes them to do they best ta sink any that come by, and they have added many ta they numbers.  Ye watch yeself when ye there.", ["deadbone reef"]],
+         ["What supplies do you need?", "I be needin' all sort of stuff from that cursed place.  Meat from the creepy crawlies that roam the beach, fins from the mighty sharks that roam the reef, and the little heads the cannibals be fond of.  There even be some ships that sunk on the reef, and though their dead be restless, ye might find some worthy booty from them.  And then there be the dead themselves, they be a menace.  Perhaps ye can return some to their watery grave while yer gatherin' me supplies.  Be thee " . quest::saylink("willing") . "?", ["supplies"]],
+         ["I am willing", "Arrr!  Ye be as brave as me thought ye were.  Choose ye task!", ["willing"]],
         ],
     625030 =>
         [
          "Ahoy landlubber! Me current wares be feeble, but ye look hale and hearty.  Ye will " . quest::saylink("help") . " me!",
-         ["I will help", "Aye.  I be needing some " . quest::saylink("supplies") . " that can only be found on " . quest::saylink("deadbone reef") . ".  The reef ain't safe for man nor landlubber like you, but I'm willin' ta gamble with yer life, if ye be.  Har!"],
-         ["Tell me about deadbone reef", "The reef it be a frightful place.  The least of the threats be the cannibals on the land, and the sharks in the water.  The dead that be drowned there be cursed to stay in the water.  Their unrest causes them to do they best ta sink any that come by, and they have added many ta they numbers.  Ye watch yeself when ye there."],
-         ["What supplies do you need?", "I be needin' all sort of stuff from that cursed place.  Meat from the creepy crawlies that roam the beach, fins from the mighty sharks that roam the reef, and the little heads the cannibals be fond of.  There even be some ships that sunk on the reef, and though their dead be restless, ye might find some worthy booty from them.  And then there be the dead themselves, they be a menace.  Perhaps ye can return some to their watery grave while yer gatherin' me supplies.  Be thee " . quest::saylink("willing") . "?"],
-         ["I am willing", "Arrr!  Ye be as brave as me thought ye were.  Choose ye task!"],
+         ["I will help", "Aye.  I be needing some " . quest::saylink("supplies") . " that can only be found on " . quest::saylink("deadbone reef") . ".  The reef ain't safe for man nor landlubber like you, but I'm willin' ta gamble with yer life, if ye be.  Har!", ["help"]],
+         ["Tell me about deadbone reef", "The reef it be a frightful place.  The least of the threats be the cannibals on the land, and the sharks in the water.  The dead that be drowned there be cursed to stay in the water.  Their unrest causes them to do they best ta sink any that come by, and they have added many ta they numbers.  Ye watch yeself when ye there.", ["deadbone reef"]],
+         ["What supplies do you need?", "I be needin' all sort of stuff from that cursed place.  Meat from the creepy crawlies that roam the beach, fins from the mighty sharks that roam the reef, and the little heads the cannibals be fond of.  There even be some ships that sunk on the reef, and though their dead be restless, ye might find some worthy booty from them.  And then there be the dead themselves, they be a menace.  Perhaps ye can return some to their watery grave while yer gatherin' me supplies.  Be thee " . quest::saylink("willing") . "?", ["supplies"]],
+         ["I am willing", "Arrr!  Ye be as brave as me thought ye were.  Choose ye task!", ["willing"]],
         ],
     625031 =>
         [
          "Ahoy landlubber! Me current wares be feeble, but ye look hale and hearty.  Ye will " . quest::saylink("help") . " me!",
-         ["I will help", "Aye.  I be needing some " . quest::saylink("supplies") . " that can only be found on " . quest::saylink("deadbone reef") . ".  The reef ain't safe for man nor landlubber like you, but I'm willin' ta gamble with yer life, if ye be.  Har!"],
-         ["Tell me about deadbone reef", "The reef it be a frightful place.  The least of the threats be the cannibals on the land, and the sharks in the water.  The dead that be drowned there be cursed to stay in the water.  Their unrest causes them to do they best ta sink any that come by, and they have added many ta they numbers.  Ye watch yeself when ye there."],
-         ["What supplies do you need?", "I be needin' all sort of stuff from that cursed place.  Meat from the creepy crawlies that roam the beach, fins from the mighty sharks that roam the reef, and the little heads the cannibals be fond of.  There even be some ships that sunk on the reef, and though their dead be restless, ye might find some worthy booty from them.  And then there be the dead themselves, they be a menace.  Perhaps ye can return some to their watery grave while yer gatherin' me supplies.  Be thee " . quest::saylink("willing") . "?"],
-         ["I am willing", "Arrr!  Ye be as brave as me thought ye were.  Choose ye task!"],
+         ["I will help", "Aye.  I be needing some " . quest::saylink("supplies") . " that can only be found on " . quest::saylink("deadbone reef") . ".  The reef ain't safe for man nor landlubber like you, but I'm willin' ta gamble with yer life, if ye be.  Har!", ["help"]],
+         ["Tell me about deadbone reef", "The reef it be a frightful place.  The least of the threats be the cannibals on the land, and the sharks in the water.  The dead that be drowned there be cursed to stay in the water.  Their unrest causes them to do they best ta sink any that come by, and they have added many ta they numbers.  Ye watch yeself when ye there.", ["deadbone reef"]],
+         ["What supplies do you need?", "I be needin' all sort of stuff from that cursed place.  Meat from the creepy crawlies that roam the beach, fins from the mighty sharks that roam the reef, and the little heads the cannibals be fond of.  There even be some ships that sunk on the reef, and though their dead be restless, ye might find some worthy booty from them.  And then there be the dead themselves, they be a menace.  Perhaps ye can return some to their watery grave while yer gatherin' me supplies.  Be thee " . quest::saylink("willing") . "?", ["supplies"]],
+         ["I am willing", "Arrr!  Ye be as brave as me thought ye were.  Choose ye task!", ["willing"]],
         ],
     625032 =>
         [
          "Ahoy landlubber! Me current wares be feeble, but ye look hale and hearty.  Ye will " . quest::saylink("help") . " me!",
-         ["I will help", "Aye.  I be needing some " . quest::saylink("supplies") . " that can only be found on " . quest::saylink("deadbone reef") . ".  The reef ain't safe for man nor landlubber like you, but I'm willin' ta gamble with yer life, if ye be.  Har!"],
-         ["Tell me about deadbone reef", "The reef it be a frightful place.  The least of the threats be the cannibals on the land, and the sharks in the water.  The dead that be drowned there be cursed to stay in the water.  Their unrest causes them to do they best ta sink any that come by, and they have added many ta they numbers.  Ye watch yeself when ye there."],
-         ["What supplies do you need?", "I be needin' all sort of stuff from that cursed place.  Meat from the creepy crawlies that roam the beach, fins from the mighty sharks that roam the reef, and the little heads the cannibals be fond of.  There even be some ships that sunk on the reef, and though their dead be restless, ye might find some worthy booty from them.  And then there be the dead themselves, they be a menace.  Perhaps ye can return some to their watery grave while yer gatherin' me supplies.  Be thee " . quest::saylink("willing") . "?"],
-         ["I am willing", "Arrr!  Ye be as brave as me thought ye were.  Choose ye task!"],
+         ["I will help", "Aye.  I be needing some " . quest::saylink("supplies") . " that can only be found on " . quest::saylink("deadbone reef") . ".  The reef ain't safe for man nor landlubber like you, but I'm willin' ta gamble with yer life, if ye be.  Har!", ["help"]],
+         ["Tell me about deadbone reef", "The reef it be a frightful place.  The least of the threats be the cannibals on the land, and the sharks in the water.  The dead that be drowned there be cursed to stay in the water.  Their unrest causes them to do they best ta sink any that come by, and they have added many ta they numbers.  Ye watch yeself when ye there.", ["deadbone reef"]],
+         ["What supplies do you need?", "I be needin' all sort of stuff from that cursed place.  Meat from the creepy crawlies that roam the beach, fins from the mighty sharks that roam the reef, and the little heads the cannibals be fond of.  There even be some ships that sunk on the reef, and though their dead be restless, ye might find some worthy booty from them.  And then there be the dead themselves, they be a menace.  Perhaps ye can return some to their watery grave while yer gatherin' me supplies.  Be thee " . quest::saylink("willing") . "?", ["supplies"]],
+         ["I am willing", "Arrr!  Ye be as brave as me thought ye were.  Choose ye task!", ["willing"]],
         ],
     625033 =>
         [
          "Ahoy landlubber! Me current wares be feeble, but ye look hale and hearty.  Ye will " . quest::saylink("help") . " me!",
-         ["I will help", "Aye.  I be needing some " . quest::saylink("supplies") . " that can only be found on " . quest::saylink("deadbone reef") . ".  The reef ain't safe for man nor landlubber like you, but I'm willin' ta gamble with yer life, if ye be.  Har!"],
-         ["Tell me about deadbone reef", "The reef it be a frightful place.  The least of the threats be the cannibals on the land, and the sharks in the water.  The dead that be drowned there be cursed to stay in the water.  Their unrest causes them to do they best ta sink any that come by, and they have added many ta they numbers.  Ye watch yeself when ye there."],
-         ["What supplies do you need?", "I be needin' all sort of stuff from that cursed place.  Meat from the creepy crawlies that roam the beach, fins from the mighty sharks that roam the reef, and the little heads the cannibals be fond of.  There even be some ships that sunk on the reef, and though their dead be restless, ye might find some worthy booty from them.  And then there be the dead themselves, they be a menace.  Perhaps ye can return some to their watery grave while yer gatherin' me supplies.  Be thee " . quest::saylink("willing") . "?"],
-         ["I am willing", "Arrr!  Ye be as brave as me thought ye were.  Choose ye task!"],
+         ["I will help", "Aye.  I be needing some " . quest::saylink("supplies") . " that can only be found on " . quest::saylink("deadbone reef") . ".  The reef ain't safe for man nor landlubber like you, but I'm willin' ta gamble with yer life, if ye be.  Har!", ["help"]],
+         ["Tell me about deadbone reef", "The reef it be a frightful place.  The least of the threats be the cannibals on the land, and the sharks in the water.  The dead that be drowned there be cursed to stay in the water.  Their unrest causes them to do they best ta sink any that come by, and they have added many ta they numbers.  Ye watch yeself when ye there.", ["deadbone reef"]],
+         ["What supplies do you need?", "I be needin' all sort of stuff from that cursed place.  Meat from the creepy crawlies that roam the beach, fins from the mighty sharks that roam the reef, and the little heads the cannibals be fond of.  There even be some ships that sunk on the reef, and though their dead be restless, ye might find some worthy booty from them.  And then there be the dead themselves, they be a menace.  Perhaps ye can return some to their watery grave while yer gatherin' me supplies.  Be thee " . quest::saylink("willing") . "?", ["supplies"]],
+         ["I am willing", "Arrr!  Ye be as brave as me thought ye were.  Choose ye task!", ["willing"]],
         ],
 );
 
@@ -87,10 +87,21 @@ sub EVENT_SAY {
     return;
   }
 
-  # find which hop the player triggered
+  # find which hop the player triggered. Clicking a saylink says the link
+  # word (hop element 2), not the scraped player line (element 0), so try
+  # the link words first; then the typed line, skipping scraped lines that
+  # were cut short at an apostrophe ("I", "It") and would match anything.
   my $hit = -1;
-  for my $i (0 .. $#hops) {
-    if ($text=~/\Q$hops[$i][0]\E/i) { $hit = $i; last; }
+  HOP: for my $i (0 .. $#hops) {
+    for my $w (@{ $hops[$i][2] || [] }) {
+      if (lc($text) eq lc($w)) { $hit = $i; last HOP; }
+    }
+  }
+  if ($hit < 0) {
+    for my $i (0 .. $#hops) {
+      next if length($hops[$i][0]) < 4;
+      if ($text=~/\Q$hops[$i][0]\E/i) { $hit = $i; last; }
+    }
   }
   return if $hit < 0;
   quest::say($hops[$hit][1]);

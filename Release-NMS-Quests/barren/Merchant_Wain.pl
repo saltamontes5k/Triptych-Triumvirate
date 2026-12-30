@@ -9,18 +9,18 @@ my %chains = (
     625042 =>
         [
          "Ah welcome welcome! Have you come to see my fantastic wares? Yes, yes I know, I assure you there is enough for " . quest::saylink("almost") . " everyone.",
-         ["Almost?", "True, true, almost everyone. There are many people who come see me for my specialty wares. Things you cannot obtain from anyone else.  I am the only one with the savvy to collect these items you see. The best money of these islands is to be had by selling my " . quest::saylink("combs") . " and exotic " . quest::saylink("wigs and cloth") . ". These items I am constantly running low on it seems."],
-         ["What combs?", "Ah the combs, the combs. These are the most beautiful combs you have ever seen I assure you. They are difficult to obtain but the price the ladies are willing to pay makes the trouble worth it. Where do I get them you ask? How about we make a " . quest::saylink("deal") . "."],
-         ["Let", "I will tell you where I get these combs if you will agree to retrieve several for me so I can replenish my stock. Profit for us both, " . quest::saylink("yes") . "?"],
-         ["Yes", "The combs are used by the elusive sirens on the island known as Maiden's Grave. Tis a dangerous place to be sure, but the combs make the risk worth it.  Bring me back several of them and I will share the profits with you."],
+         ["Almost?", "True, true, almost everyone. There are many people who come see me for my specialty wares. Things you cannot obtain from anyone else.  I am the only one with the savvy to collect these items you see. The best money of these islands is to be had by selling my " . quest::saylink("combs") . " and exotic " . quest::saylink("wigs and cloth") . ". These items I am constantly running low on it seems.", ["almost"]],
+         ["What combs?", "Ah the combs, the combs. These are the most beautiful combs you have ever seen I assure you. They are difficult to obtain but the price the ladies are willing to pay makes the trouble worth it. Where do I get them you ask? How about we make a " . quest::saylink("deal") . ".", ["combs"]],
+         ["Let", "I will tell you where I get these combs if you will agree to retrieve several for me so I can replenish my stock. Profit for us both, " . quest::saylink("yes") . "?", ["deal"]],
+         ["Yes", "The combs are used by the elusive sirens on the island known as Maiden's Grave. Tis a dangerous place to be sure, but the combs make the risk worth it.  Bring me back several of them and I will share the profits with you.", ["yes"]],
         ],
     625043 =>
         [
          "Ah welcome welcome! Have you come to see my fantastic wares? Yes, yes I know, I assure you there is enough for " . quest::saylink("almost") . " everyone.",
-         ["Almost?", "True, true, almost everyone. There are many people who come see me for my specialty wares. Things you cannot obtain from anyone else.  I am the only one with the savvy to collect these items you see. The best money of these islands is to be had by selling my " . quest::saylink("combs") . " and exotic " . quest::saylink("wigs and cloth") . ". These items I am constantly running low on it seems."],
-         ["What wigs and cloth?", "Well the wigs and cloth are actually made of the same material. They are quite a sight to behold. My problem lately though is I have run out of this material entirely and my clients have gone wanting! I can't have that, no, no, no. Perhaps we can work out an " . quest::saylink("arrangement") . ", you and I."],
-         ["Let", "You look like the sort of person who would be capable of gathering this material for me.  It must be gathered fresh before it has a chance to become brittle and dry, and is quite dangerous work really. However, in exchange for your help I am willing to cut you in on the amazing profit from the sale of its products. What say you? Does this sound " . quest::saylink("acceptable") . "?"],
-         ["It", "Ah most excellent! The material is actually the hair from the more powerful sirens on Maiden's Grave. You wouldn't believe the properties it has if I told you. Go to this island and collect as much of their hair as you can and we will become rich together!"],
+         ["Almost?", "True, true, almost everyone. There are many people who come see me for my specialty wares. Things you cannot obtain from anyone else.  I am the only one with the savvy to collect these items you see. The best money of these islands is to be had by selling my " . quest::saylink("combs") . " and exotic " . quest::saylink("wigs and cloth") . ". These items I am constantly running low on it seems.", ["almost"]],
+         ["What wigs and cloth?", "Well the wigs and cloth are actually made of the same material. They are quite a sight to behold. My problem lately though is I have run out of this material entirely and my clients have gone wanting! I can't have that, no, no, no. Perhaps we can work out an " . quest::saylink("arrangement") . ", you and I.", ["wigs and cloth"]],
+         ["Let", "You look like the sort of person who would be capable of gathering this material for me.  It must be gathered fresh before it has a chance to become brittle and dry, and is quite dangerous work really. However, in exchange for your help I am willing to cut you in on the amazing profit from the sale of its products. What say you? Does this sound " . quest::saylink("acceptable") . "?", ["arrangement"]],
+         ["It", "Ah most excellent! The material is actually the hair from the more powerful sirens on Maiden's Grave. You wouldn't believe the properties it has if I told you. Go to this island and collect as much of their hair as you can and we will become rich together!", ["acceptable"]],
         ],
 );
 
@@ -55,10 +55,21 @@ sub EVENT_SAY {
     return;
   }
 
-  # find which hop the player triggered
+  # find which hop the player triggered. Clicking a saylink says the link
+  # word (hop element 2), not the scraped player line (element 0), so try
+  # the link words first; then the typed line, skipping scraped lines that
+  # were cut short at an apostrophe ("I", "It") and would match anything.
   my $hit = -1;
-  for my $i (0 .. $#hops) {
-    if ($text=~/\Q$hops[$i][0]\E/i) { $hit = $i; last; }
+  HOP: for my $i (0 .. $#hops) {
+    for my $w (@{ $hops[$i][2] || [] }) {
+      if (lc($text) eq lc($w)) { $hit = $i; last HOP; }
+    }
+  }
+  if ($hit < 0) {
+    for my $i (0 .. $#hops) {
+      next if length($hops[$i][0]) < 4;
+      if ($text=~/\Q$hops[$i][0]\E/i) { $hit = $i; last; }
+    }
   }
   return if $hit < 0;
   quest::say($hops[$hit][1]);

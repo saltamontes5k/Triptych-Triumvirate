@@ -48,7 +48,7 @@ function Irrissa_Spawn(e)
 	-- summon the four summoner escorts
 	for i, pos in ipairs(SUMMONER_POS) do
 		local npc = eq.spawn2(SUMMONER, 0, 0, pos[1], pos[2], pos[3], 0);
-		if npc ~= nil then
+		if npc.valid then
 			npc:SetEntityVariable("summoner_slot", tostring(i));
 			npc:SetEntityVariable("summoner_state", "waiting");  -- waiting | active | done
 		end
@@ -68,8 +68,10 @@ end
 
 function live_summoners()
 	local out = {};
-	for _, npc in pairs(eq.get_entity_list():GetNPCList() or {}) do
-		if npc ~= nil and npc:GetNPCTypeID() == SUMMONER then
+	-- the NPC list is an object, not a table: walk its entries (pairs() on it
+	-- raised an error, so no summoner ever activated)
+	for npc in eq.get_entity_list():GetNPCList().entries do
+		if npc.valid and npc:GetNPCTypeID() == SUMMONER then
 			table.insert(out, npc);
 		end
 	end
@@ -91,7 +93,7 @@ function Irrissa_Timer(e)
 	if e.timer == "touch" then
 		local victim = eq.get_entity_list():GetRandomClient(
 			e.self:GetX(), e.self:GetY(), e.self:GetZ(), 500);
-		if victim ~= nil then
+		if victim.valid then
 			e.self:CastSpell(TOUCH, victim:GetID());
 			victim:Message(MT.Red, "The Seer's Touch consumes you - run far from Irrissa!");
 		end
@@ -121,11 +123,11 @@ function Irrissa_Timer(e)
 			e.self:Emote("tears through time - a past self stumbles into the present!");
 			local copy = eq.spawn2(IRISSA, 0, 0,
 				e.self:GetX() + 60, e.self:GetY() + 30, e.self:GetZ(), 0);
-			if copy ~= nil then
+			if copy.valid then
 				copy:SetEntityVariable("time_copy", "1");
 				copy:SetHP(math.floor(copy:GetMaxHP() * 0.20));
 				local t = e.self:GetTarget();
-				if t ~= nil then
+				if t.valid then
 					copy:AddToHateList(t, 1);
 				end
 			end
@@ -134,11 +136,11 @@ function Irrissa_Timer(e)
 			e.self:Emote("another shard of Irrissa's past tears free!");
 			local copy = eq.spawn2(IRISSA, 0, 0,
 				e.self:GetX() - 60, e.self:GetY() + 30, e.self:GetZ(), 0);
-			if copy ~= nil then
+			if copy.valid then
 				copy:SetEntityVariable("time_copy", "1");
 				copy:SetHP(math.floor(copy:GetMaxHP() * 0.30));
 				local t = e.self:GetTarget();
-				if t ~= nil then
+				if t.valid then
 					copy:AddToHateList(t, 1);
 				end
 			end
@@ -173,7 +175,7 @@ function Irrissa_Death(e)
 	local x, y, z = e.self:GetX(), e.self:GetY(), e.self:GetZ();
 	if expedition.valid then
 		local chest = eq.unique_spawn(CHEST, 0, 0, x, y, z + 5, 0);
-		if chest ~= nil then
+		if chest.valid then
 			expedition:SetLootEventBySpawnID(chest:GetID(), "Irrissa the Seer");
 		end
 	end

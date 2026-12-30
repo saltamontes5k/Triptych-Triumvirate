@@ -37,7 +37,7 @@ end
 
 function get_tier()
 	local ctrl = eq.get_entity_list():GetNPCByNPCTypeID(CONTROLLER);
-	if ctrl ~= nil then
+	if ctrl.valid then
 		return tonumber(ctrl:GetEntityVariable("balreth_tier") or "0") or 0;
 	end
 	return -1;  -- controller missing: treat as non-instanced, do nothing
@@ -45,7 +45,7 @@ end
 
 function set_tier(t)
 	local ctrl = eq.get_entity_list():GetNPCByNPCTypeID(CONTROLLER);
-	if ctrl ~= nil then
+	if ctrl.valid then
 		ctrl:SetEntityVariable("balreth_tier", tostring(t));
 	end
 end
@@ -89,7 +89,7 @@ function split_at(golem, tier)
 			golem:GetX() + math.cos(ang) * 25,
 			golem:GetY() + math.sin(ang) * 25,
 			golem:GetZ(), 0);
-		if npc ~= nil then
+		if npc.valid then
 			npc:SetEntityVariable("golem_tier", tostring(tier + 1));
 			if tier >= 2 then
 				npc:SetHP(math.floor(npc:GetMaxHP() * 0.55));  -- late tiers start damaged
@@ -133,7 +133,7 @@ end
 function Balreth_Timer(e)
 	if e.timer == "zoneae" then
 		local target = e.self:GetTarget();
-		if target ~= nil then
+		if target.valid then
 			e.self:CastSpell(11666, target:GetID());  -- Ground Punch (zone AE stand-in)
 		end
 		e.self:SetTimerMS("zoneae", 100 * 1000);
@@ -160,8 +160,9 @@ function Balreth_Timer(e)
 			end
 		end
 
-		if lowest <= 20 then
-			local tier = get_tier();
+		-- get_tier() is -1 without the instance controller: no split tree then
+		local tier = get_tier();
+		if lowest <= 20 and tier >= 0 then
 			local highest = 0;
 			for _, g in ipairs(golems) do
 				local pct = g:GetHPRatio();
@@ -201,7 +202,7 @@ function Golem_Death(e)
 		local x, y, z = e.self:GetX(), e.self:GetY(), e.self:GetZ();
 		if expedition.valid then
 			local chest = eq.unique_spawn(CHEST, 0, 0, x, y, z + 5, 0);
-			if chest ~= nil then
+			if chest.valid then
 				expedition:SetLootEventBySpawnID(chest:GetID(), "Rear Guard Captain Balreth");
 			end
 		end

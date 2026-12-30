@@ -48,11 +48,14 @@ function expedition_size()
 	return 1;
 end
 
+-- A lookup for a dead Aspect returns an empty object, never nil, so test
+-- .valid: with "~= nil" all eight always counted as alive and Commodus reset
+-- every time he was pulled.
 function live_aspects()
 	local out = {};
 	for _, id in ipairs(ASPECTS) do
 		local npc = eq.get_entity_list():GetNPCByNPCTypeID(id);
-		if npc ~= nil then
+		if npc.valid then
 			table.insert(out, npc);
 		end
 	end
@@ -87,7 +90,7 @@ end
 function Aspect_Timer(e)
 	if e.timer == "strike" then
 		local target = e.self:GetTarget();
-		if target ~= nil then
+		if target.valid then
 			e.self:CastSpell(11962, target:GetID());  -- Ground Strike
 		end
 		e.self:SetTimerMS("strike", 24 * 1000);
@@ -97,8 +100,8 @@ function Aspect_Timer(e)
 			local gain = aspects[math.random(1, #aspects)];
 			local lose = aspects[math.random(1, #aspects)];
 			if gain:GetID() ~= lose:GetID() then
-				gain:Heal(math.floor(gain:GetMaxHP() * 0.05));
-				lose:Damage(math.floor(lose:GetMaxHP() * 0.05), 0, lose);
+				gain:HealDamage(math.floor(gain:GetMaxHP() * 0.05));
+				lose:SetHP(math.max(1, lose:GetHP() - math.floor(lose:GetMaxHP() * 0.05)));
 				eq.zone_emote(MT.Red, "An Aspect of Commodus shakes violently as its life-force is siphoned!");
 			end
 		end
@@ -128,7 +131,7 @@ function Aspect_Death(e)
 	-- all Aspects down: Commodus himself activates
 	if #live_aspects() == 0 then
 		local commodus = eq.get_entity_list():GetNPCByNPCTypeID(COMMODUS);
-		if commodus ~= nil then
+		if commodus.valid then
 			commodus:Emote("solar fire erupts across his frame. 'You have my attention, mortals.'");
 		end
 	end
@@ -139,8 +142,8 @@ function Commodus_Combat(e)
 		-- cannot be fought while any Aspect lives
 		if #live_aspects() > 0 then
 			e.self:Heal();
-			if e.other ~= nil then
-				e.self:RemoveFromHateList(e.other);
+			if e.other.valid then
+				e.self:WipeHateList(); -- was RemoveFromHateList(e.other), which Lua does not bind
 			end
 			e.self:Say("My Aspects are not yet finished with you.");
 			return;
@@ -161,13 +164,13 @@ end
 function Commodus_Timer(e)
 	if e.timer == "strike" then
 		local target = e.self:GetTarget();
-		if target ~= nil then
+		if target.valid then
 			e.self:CastSpell(11962, target:GetID());  -- Ground Strike
 		end
 		e.self:SetTimerMS("strike", 24 * 1000);
 	elseif e.timer == "solar" then
 		local target = e.self:GetTarget();
-		if target ~= nil then
+		if target.valid then
 			e.self:CastSpell(11960, target:GetID());  -- Solar Strike (cure or 32k dot)
 			target:Message(MT.Red, "Solar Strike burns in your veins - cure it within 30 seconds!");
 		end
@@ -175,8 +178,10 @@ function Commodus_Timer(e)
 	elseif e.timer == "magma" then
 		local cap = math.min(10, 2 + expedition_size());
 		local count = 0;
-		for _, npc in pairs(eq.get_entity_list():GetNPCList() or {}) do
-			if npc ~= nil and npc:GetNPCTypeID() == MAGMA then
+		-- the NPC list is an object, not a table: walk its entries (pairs() on it
+		-- raised an error, so no magma ever spawned)
+		for npc in eq.get_entity_list():GetNPCList().entries do
+			if npc.valid and npc:GetNPCTypeID() == MAGMA then
 				count = count + 1;
 			end
 		end
@@ -224,7 +229,7 @@ function Commodus_Death(e)
 	local x, y, z = e.self:GetX(), e.self:GetY(), e.self:GetZ();
 	if expedition.valid then
 		local chest = eq.unique_spawn(CHEST, 0, 0, x, y, z + 5, 0);
-		if chest ~= nil then
+		if chest.valid then
 			expedition:SetLootEventBySpawnID(chest:GetID(), "Commodus, Solar Construct");
 		end
 	end

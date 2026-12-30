@@ -9,42 +9,42 @@ my %chains = (
     625044 =>
         [
          "Good day [$name].  You look like you are an " . quest::saylink("adventurer") . ".",
-         ["I am an adventurer!", "Indeed you are!  And as such a great adventurer, I should think you'd enjoy some challenging work.  Listen here, I am trying to start a business that offers services to trophy hunters -- you know, folk who like to boast of hunting the most rare and dangerous beasts! In this business, though, we do the hunting, they do the bragging! To get started I will need some help collecting some beasts for trophy-making from an island in the " . quest::saylink("Buried Sea") . "."],
-         ["The Buried Sea?", "The Buried sea is a sea to the east of here. Lots of activity here lately with the whirlpool showing up and all that. I'm most interested in an " . quest::saylink("island") . " rumored to have many wild beasts."],
-         ["What island?", "Yes, it's called Monkey Rock, though I hear there is more than monkeys there. In fact, judging by your interest, maybe you can handle several of the " . quest::saylink("tasks") . " I have to complete to get this business off the ground. I will reward you well!"],
-         ["What tasks?", "Progress! Now, listen, take one of the ships from here to the Buried Sea. You may have a bit of swimming ahead of you too.  Monkey Rock is far southwest from where the ships docks in the Buried Sea."],
+         ["I am an adventurer!", "Indeed you are!  And as such a great adventurer, I should think you'd enjoy some challenging work.  Listen here, I am trying to start a business that offers services to trophy hunters -- you know, folk who like to boast of hunting the most rare and dangerous beasts! In this business, though, we do the hunting, they do the bragging! To get started I will need some help collecting some beasts for trophy-making from an island in the " . quest::saylink("Buried Sea") . ".", ["adventurer"]],
+         ["The Buried Sea?", "The Buried sea is a sea to the east of here. Lots of activity here lately with the whirlpool showing up and all that. I'm most interested in an " . quest::saylink("island") . " rumored to have many wild beasts.", ["Buried Sea"]],
+         ["What island?", "Yes, it's called Monkey Rock, though I hear there is more than monkeys there. In fact, judging by your interest, maybe you can handle several of the " . quest::saylink("tasks") . " I have to complete to get this business off the ground. I will reward you well!", ["island"]],
+         ["What tasks?", "Progress! Now, listen, take one of the ships from here to the Buried Sea. You may have a bit of swimming ahead of you too.  Monkey Rock is far southwest from where the ships docks in the Buried Sea.", ["tasks"]],
         ],
     625045 =>
         [
          "Good day [$name].  You look like you are an " . quest::saylink("adventurer") . ".",
-         ["I am an adventurer!", "Indeed you are!  And as such a great adventurer, I should think you'd enjoy some challenging work.  Listen here, I am trying to start a business that offers services to trophy hunters -- you know, folk who like to boast of hunting the most rare and dangerous beasts! In this business, though, we do the hunting, they do the bragging! To get started I will need some help collecting some beasts for trophy-making from an island in the " . quest::saylink("Buried Sea") . "."],
-         ["The Buried Sea?", "The Buried sea is a sea to the east of here. Lots of activity here lately with the whirlpool showing up and all that. I'm most interested in an " . quest::saylink("island") . " rumored to have many wild beasts."],
-         ["What island?", "Yes, it's called Monkey Rock, though I hear there is more than monkeys there. In fact, judging by your interest, maybe you can handle several of the " . quest::saylink("tasks") . " I have to complete to get this business off the ground. I will reward you well!"],
-         ["What tasks?", "Progress! Now, listen, take one of the ships from here to the Buried Sea. You may have a bit of swimming ahead of you too.  Monkey Rock is far southwest from where the ships docks in the Buried Sea."],
+         ["I am an adventurer!", "Indeed you are!  And as such a great adventurer, I should think you'd enjoy some challenging work.  Listen here, I am trying to start a business that offers services to trophy hunters -- you know, folk who like to boast of hunting the most rare and dangerous beasts! In this business, though, we do the hunting, they do the bragging! To get started I will need some help collecting some beasts for trophy-making from an island in the " . quest::saylink("Buried Sea") . ".", ["adventurer"]],
+         ["The Buried Sea?", "The Buried sea is a sea to the east of here. Lots of activity here lately with the whirlpool showing up and all that. I'm most interested in an " . quest::saylink("island") . " rumored to have many wild beasts.", ["Buried Sea"]],
+         ["What island?", "Yes, it's called Monkey Rock, though I hear there is more than monkeys there. In fact, judging by your interest, maybe you can handle several of the " . quest::saylink("tasks") . " I have to complete to get this business off the ground. I will reward you well!", ["island"]],
+         ["What tasks?", "Progress! Now, listen, take one of the ships from here to the Buried Sea. You may have a bit of swimming ahead of you too.  Monkey Rock is far southwest from where the ships docks in the Buried Sea.", ["tasks"]],
         ],
     625046 =>
         [
          "Good day [$name].  You look like you are an " . quest::saylink("adventurer") . ".",
-         ["I am an adventurer!", "Indeed you are!  And as such a great adventurer, I should think you'd enjoy some challenging work.  Listen here, I am trying to start a business that offers services to trophy hunters -- you know, folk who like to boast of hunting the most rare and dangerous beasts! In this business, though, we do the hunting, they do the bragging! To get started I will need some help collecting some beasts for trophy-making from an island in the " . quest::saylink("Buried Sea") . "."],
-         ["The Buried Sea?", "The Buried sea is a sea to the east of here. Lots of activity here lately with the whirlpool showing up and all that. I'm most interested in an " . quest::saylink("island") . " rumored to have many wild beasts."],
-         ["What island?", "Yes, it's called Monkey Rock, though I hear there is more than monkeys there. In fact, judging by your interest, maybe you can handle several of the " . quest::saylink("tasks") . " I have to complete to get this business off the ground. I will reward you well!"],
-         ["What tasks?", "Progress! Now, listen, take one of the ships from here to the Buried Sea. You may have a bit of swimming ahead of you too.  Monkey Rock is far southwest from where the ships docks in the Buried Sea."],
+         ["I am an adventurer!", "Indeed you are!  And as such a great adventurer, I should think you'd enjoy some challenging work.  Listen here, I am trying to start a business that offers services to trophy hunters -- you know, folk who like to boast of hunting the most rare and dangerous beasts! In this business, though, we do the hunting, they do the bragging! To get started I will need some help collecting some beasts for trophy-making from an island in the " . quest::saylink("Buried Sea") . ".", ["adventurer"]],
+         ["The Buried Sea?", "The Buried sea is a sea to the east of here. Lots of activity here lately with the whirlpool showing up and all that. I'm most interested in an " . quest::saylink("island") . " rumored to have many wild beasts.", ["Buried Sea"]],
+         ["What island?", "Yes, it's called Monkey Rock, though I hear there is more than monkeys there. In fact, judging by your interest, maybe you can handle several of the " . quest::saylink("tasks") . " I have to complete to get this business off the ground. I will reward you well!", ["island"]],
+         ["What tasks?", "Progress! Now, listen, take one of the ships from here to the Buried Sea. You may have a bit of swimming ahead of you too.  Monkey Rock is far southwest from where the ships docks in the Buried Sea.", ["tasks"]],
         ],
     625047 =>
         [
          "Good day [$name].  You look like you are an " . quest::saylink("adventurer") . ".",
-         ["I am an adventurer!", "Indeed you are!  And as such a great adventurer, I should think you'd enjoy some challenging work.  Listen here, I am trying to start a business that offers services to trophy hunters -- you know, folk who like to boast of hunting the most rare and dangerous beasts! In this business, though, we do the hunting, they do the bragging! To get started I will need some help collecting some beasts for trophy-making from an island in the " . quest::saylink("Buried Sea") . "."],
-         ["The Buried Sea?", "The Buried sea is a sea to the east of here. Lots of activity here lately with the whirlpool showing up and all that. I'm most interested in an " . quest::saylink("island") . " rumored to have many wild beasts."],
-         ["What island?", "Yes, it's called Monkey Rock, though I hear there is more than monkeys there. In fact, judging by your interest, maybe you can handle several of the " . quest::saylink("tasks") . " I have to complete to get this business off the ground. I will reward you well!"],
-         ["What tasks?", "Progress! Now, listen, take one of the ships from here to the Buried Sea. You may have a bit of swimming ahead of you too.  Monkey Rock is far southwest from where the ships docks in the Buried Sea."],
+         ["I am an adventurer!", "Indeed you are!  And as such a great adventurer, I should think you'd enjoy some challenging work.  Listen here, I am trying to start a business that offers services to trophy hunters -- you know, folk who like to boast of hunting the most rare and dangerous beasts! In this business, though, we do the hunting, they do the bragging! To get started I will need some help collecting some beasts for trophy-making from an island in the " . quest::saylink("Buried Sea") . ".", ["adventurer"]],
+         ["The Buried Sea?", "The Buried sea is a sea to the east of here. Lots of activity here lately with the whirlpool showing up and all that. I'm most interested in an " . quest::saylink("island") . " rumored to have many wild beasts.", ["Buried Sea"]],
+         ["What island?", "Yes, it's called Monkey Rock, though I hear there is more than monkeys there. In fact, judging by your interest, maybe you can handle several of the " . quest::saylink("tasks") . " I have to complete to get this business off the ground. I will reward you well!", ["island"]],
+         ["What tasks?", "Progress! Now, listen, take one of the ships from here to the Buried Sea. You may have a bit of swimming ahead of you too.  Monkey Rock is far southwest from where the ships docks in the Buried Sea.", ["tasks"]],
         ],
     625048 =>
         [
          "Good day [$name].  You look like you are an " . quest::saylink("adventurer") . ".",
-         ["I am an adventurer!", "Indeed you are!  And as such a great adventurer, I should think you'd enjoy some challenging work.  Listen here, I am trying to start a business that offers services to trophy hunters -- you know, folk who like to boast of hunting the most rare and dangerous beasts! In this business, though, we do the hunting, they do the bragging! To get started I will need some help collecting some beasts for trophy-making from an island in the " . quest::saylink("Buried Sea") . "."],
-         ["The Buried Sea?", "The Buried sea is a sea to the east of here. Lots of activity here lately with the whirlpool showing up and all that. I'm most interested in an " . quest::saylink("island") . " rumored to have many wild beasts."],
-         ["What island?", "Yes, it's called Monkey Rock, though I hear there is more than monkeys there. In fact, judging by your interest, maybe you can handle several of the " . quest::saylink("tasks") . " I have to complete to get this business off the ground. I will reward you well!"],
-         ["What tasks?", "Progress! Now, listen, take one of the ships from here to the Buried Sea. You may have a bit of swimming ahead of you too.  Monkey Rock is far southwest from where the ships docks in the Buried Sea."],
+         ["I am an adventurer!", "Indeed you are!  And as such a great adventurer, I should think you'd enjoy some challenging work.  Listen here, I am trying to start a business that offers services to trophy hunters -- you know, folk who like to boast of hunting the most rare and dangerous beasts! In this business, though, we do the hunting, they do the bragging! To get started I will need some help collecting some beasts for trophy-making from an island in the " . quest::saylink("Buried Sea") . ".", ["adventurer"]],
+         ["The Buried Sea?", "The Buried sea is a sea to the east of here. Lots of activity here lately with the whirlpool showing up and all that. I'm most interested in an " . quest::saylink("island") . " rumored to have many wild beasts.", ["Buried Sea"]],
+         ["What island?", "Yes, it's called Monkey Rock, though I hear there is more than monkeys there. In fact, judging by your interest, maybe you can handle several of the " . quest::saylink("tasks") . " I have to complete to get this business off the ground. I will reward you well!", ["island"]],
+         ["What tasks?", "Progress! Now, listen, take one of the ships from here to the Buried Sea. You may have a bit of swimming ahead of you too.  Monkey Rock is far southwest from where the ships docks in the Buried Sea.", ["tasks"]],
         ],
 );
 
@@ -79,10 +79,21 @@ sub EVENT_SAY {
     return;
   }
 
-  # find which hop the player triggered
+  # find which hop the player triggered. Clicking a saylink says the link
+  # word (hop element 2), not the scraped player line (element 0), so try
+  # the link words first; then the typed line, skipping scraped lines that
+  # were cut short at an apostrophe ("I", "It") and would match anything.
   my $hit = -1;
-  for my $i (0 .. $#hops) {
-    if ($text=~/\Q$hops[$i][0]\E/i) { $hit = $i; last; }
+  HOP: for my $i (0 .. $#hops) {
+    for my $w (@{ $hops[$i][2] || [] }) {
+      if (lc($text) eq lc($w)) { $hit = $i; last HOP; }
+    }
+  }
+  if ($hit < 0) {
+    for my $i (0 .. $#hops) {
+      next if length($hops[$i][0]) < 4;
+      if ($text=~/\Q$hops[$i][0]\E/i) { $hit = $i; last; }
+    }
   }
   return if $hit < 0;
   quest::say($hops[$hit][1]);

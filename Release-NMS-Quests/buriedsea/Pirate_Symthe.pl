@@ -9,10 +9,10 @@ my %chains = (
     625039 =>
         [
          "You there! You will help me finish my " . quest::saylink("maps") . ", or me sword will be finding yer gullet!",
-         ["I", "Aye, ye scurvy-riddled landlubber! There be one thing a pirate o' quality like meself needs more than all else -- maps of the sea. Ye can't be expected to get anywhere if yer not knowin' where the reefs be now can ye? Now, I've got me a start on the charts o' this area but there be " . quest::saylink("more") . " I'm needin'."],
-         ["What more?", "More? Ye daft grog-snarfin' swine! Didn't I just say me maps weren't complete? I need ye to fetch me the maps o' other ships for me. Blimey! I can tell I be needin' ta lay things out step by bloody step for ye. Ye see there's this island called " . quest::saylink("Maiden's Grave") . ", 'member?"],
-         ["Maiden", "Har har, ye lily-livered swine!  That island be lived on by them scrappy sirens, aye. More than a few swabbies been lost to the barnacled rocks on that isle. That why she be called the Maiden's Grave! Them no-good buckos hear that sweet siren song and forget the only lady that means a thing. That's right, their ship! Blimey! No real sailor would forget! Now listen up ye pox-faced rat -- them lost ships no longer need of their charts, aye? I want ye to buck up and " . quest::saylink("retrieve") . " 'em for me."],
-         ["I will retrieve ", "Aye yer darn right yer off to retrieve 'em for me. Now get yer lazy, rotten bones outta me sight and check the waters 'round that island!"],
+         ["I", "Aye, ye scurvy-riddled landlubber! There be one thing a pirate o' quality like meself needs more than all else -- maps of the sea. Ye can't be expected to get anywhere if yer not knowin' where the reefs be now can ye? Now, I've got me a start on the charts o' this area but there be " . quest::saylink("more") . " I'm needin'.", ["maps"]],
+         ["What more?", "More? Ye daft grog-snarfin' swine! Didn't I just say me maps weren't complete? I need ye to fetch me the maps o' other ships for me. Blimey! I can tell I be needin' ta lay things out step by bloody step for ye. Ye see there's this island called " . quest::saylink("Maiden's Grave") . ", 'member?", ["more"]],
+         ["Maiden", "Har har, ye lily-livered swine!  That island be lived on by them scrappy sirens, aye. More than a few swabbies been lost to the barnacled rocks on that isle. That why she be called the Maiden's Grave! Them no-good buckos hear that sweet siren song and forget the only lady that means a thing. That's right, their ship! Blimey! No real sailor would forget! Now listen up ye pox-faced rat -- them lost ships no longer need of their charts, aye? I want ye to buck up and " . quest::saylink("retrieve") . " 'em for me.", ["Maiden's Grave"]],
+         ["I will retrieve ", "Aye yer darn right yer off to retrieve 'em for me. Now get yer lazy, rotten bones outta me sight and check the waters 'round that island!", ["retrieve"]],
         ],
 );
 
@@ -47,10 +47,21 @@ sub EVENT_SAY {
     return;
   }
 
-  # find which hop the player triggered
+  # find which hop the player triggered. Clicking a saylink says the link
+  # word (hop element 2), not the scraped player line (element 0), so try
+  # the link words first; then the typed line, skipping scraped lines that
+  # were cut short at an apostrophe ("I", "It") and would match anything.
   my $hit = -1;
-  for my $i (0 .. $#hops) {
-    if ($text=~/\Q$hops[$i][0]\E/i) { $hit = $i; last; }
+  HOP: for my $i (0 .. $#hops) {
+    for my $w (@{ $hops[$i][2] || [] }) {
+      if (lc($text) eq lc($w)) { $hit = $i; last HOP; }
+    }
+  }
+  if ($hit < 0) {
+    for my $i (0 .. $#hops) {
+      next if length($hops[$i][0]) < 4;
+      if ($text=~/\Q$hops[$i][0]\E/i) { $hit = $i; last; }
+    }
   }
   return if $hit < 0;
   quest::say($hops[$hit][1]);

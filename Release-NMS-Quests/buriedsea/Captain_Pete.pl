@@ -9,17 +9,17 @@ my %chains = (
     625040 =>
         [
          "Ah $name! I'd heard ye were on this island. Surprised I've heard of ye, eh? In my business it pays to be informed. Well, it used to anyways. Ye see ever since the " . quest::saylink("wreck") . " I've been a bit on the outs with people round here.",
-         ["What wreck?", "We was sailin over near the island called Maiden's Grave ye see. There be sirens on that island that got the better o' me and me crew. Most of the crew died when the Wretched Sands went down, but me and a few others managed to make it to shore. If'n ye thought the sirens were bad while ye were on a ship its nothing as to how bad they are if ye set foot on their island. I was the only one to make it offa there alive. And that's what got me inta me present problem. The way I sees it there be only one " . quest::saylink("thing") . " fer me to do."],
-         ["What thing?", "Well, there might be " . quest::saylink("two") . ", but I figures I needs to bring the remains of me crew back to their families. If they see I care about me crew, might'n be possible fer me to assemble a new one. Problem is I ain't going back to that island unless I'm dead meself. This is where you come in, if'n ye catch me " . quest::saylink("drift") . "."],
-         ["I catch your drift", "Good man! I'll be here when you find their remains. There's no telling what happened to their corpses so ye'll have to search most of the island more than likely. Best of luck to ye me hearty!"],
+         ["What wreck?", "We was sailin over near the island called Maiden's Grave ye see. There be sirens on that island that got the better o' me and me crew. Most of the crew died when the Wretched Sands went down, but me and a few others managed to make it to shore. If'n ye thought the sirens were bad while ye were on a ship its nothing as to how bad they are if ye set foot on their island. I was the only one to make it offa there alive. And that's what got me inta me present problem. The way I sees it there be only one " . quest::saylink("thing") . " fer me to do.", ["wreck"]],
+         ["What thing?", "Well, there might be " . quest::saylink("two") . ", but I figures I needs to bring the remains of me crew back to their families. If they see I care about me crew, might'n be possible fer me to assemble a new one. Problem is I ain't going back to that island unless I'm dead meself. This is where you come in, if'n ye catch me " . quest::saylink("drift") . ".", ["thing"]],
+         ["I catch your drift", "Good man! I'll be here when you find their remains. There's no telling what happened to their corpses so ye'll have to search most of the island more than likely. Best of luck to ye me hearty!", ["drift"]],
         ],
     625041 =>
         [
          "Ah $name! I'd heard ye were on this island. Surprised I've heard of ye, eh? In my business it pays to be informed. Well, it used to anyways. Ye see ever since the " . quest::saylink("wreck") . " I've been a bit on the outs with people round here.",
-         ["What wreck?", "We was sailin over near the island called Maiden's Grave ye see. There be sirens on that island that got the better o' me and me crew. Most of the crew died when the Wretched Sands went down, but me and a few others managed to make it to shore. If'n ye thought the sirens were bad while ye were on a ship its nothing as to how bad they are if ye set foot on their island. I was the only one to make it offa there alive. And that's what got me inta me present problem. The way I sees it there be only one " . quest::saylink("thing") . " fer me to do."],
-         ["What thing?", "Well, there might be " . quest::saylink("two") . ", but I figures I needs to bring the remains of me crew back to their families. If they see I care about me crew, might'n be possible fer me to assemble a new one. Problem is I ain't going back to that island unless I'm dead meself. This is where you come in, if'n ye catch me " . quest::saylink("drift") . "."],
-         ["Two?", "It might not get me back in good with the rest of the scallywags round here, but might help any other poor sot who lands on that forsaken chunk of rock. The reason none of the other mates from me ship made it out is we got ourselves lost. If'n we'd had a map of the island we'd have made it out with many more of the crew. If'n yer " . quest::saylink("willing") . ", I'd like ye to go back there fer me and map out the place."],
-         ["I am willing", "Ah yer a grand one ye are. Once ye get back I'll get all the captains round these parts a copy of it and we'll see if we can't get the better of those sirens."],
+         ["What wreck?", "We was sailin over near the island called Maiden's Grave ye see. There be sirens on that island that got the better o' me and me crew. Most of the crew died when the Wretched Sands went down, but me and a few others managed to make it to shore. If'n ye thought the sirens were bad while ye were on a ship its nothing as to how bad they are if ye set foot on their island. I was the only one to make it offa there alive. And that's what got me inta me present problem. The way I sees it there be only one " . quest::saylink("thing") . " fer me to do.", ["wreck"]],
+         ["What thing?", "Well, there might be " . quest::saylink("two") . ", but I figures I needs to bring the remains of me crew back to their families. If they see I care about me crew, might'n be possible fer me to assemble a new one. Problem is I ain't going back to that island unless I'm dead meself. This is where you come in, if'n ye catch me " . quest::saylink("drift") . ".", ["thing"]],
+         ["Two?", "It might not get me back in good with the rest of the scallywags round here, but might help any other poor sot who lands on that forsaken chunk of rock. The reason none of the other mates from me ship made it out is we got ourselves lost. If'n we'd had a map of the island we'd have made it out with many more of the crew. If'n yer " . quest::saylink("willing") . ", I'd like ye to go back there fer me and map out the place.", ["two"]],
+         ["I am willing", "Ah yer a grand one ye are. Once ye get back I'll get all the captains round these parts a copy of it and we'll see if we can't get the better of those sirens.", ["willing"]],
         ],
 );
 
@@ -54,10 +54,21 @@ sub EVENT_SAY {
     return;
   }
 
-  # find which hop the player triggered
+  # find which hop the player triggered. Clicking a saylink says the link
+  # word (hop element 2), not the scraped player line (element 0), so try
+  # the link words first; then the typed line, skipping scraped lines that
+  # were cut short at an apostrophe ("I", "It") and would match anything.
   my $hit = -1;
-  for my $i (0 .. $#hops) {
-    if ($text=~/\Q$hops[$i][0]\E/i) { $hit = $i; last; }
+  HOP: for my $i (0 .. $#hops) {
+    for my $w (@{ $hops[$i][2] || [] }) {
+      if (lc($text) eq lc($w)) { $hit = $i; last HOP; }
+    }
+  }
+  if ($hit < 0) {
+    for my $i (0 .. $#hops) {
+      next if length($hops[$i][0]) < 4;
+      if ($text=~/\Q$hops[$i][0]\E/i) { $hit = $i; last; }
+    }
   }
   return if $hit < 0;
   quest::say($hops[$hit][1]);

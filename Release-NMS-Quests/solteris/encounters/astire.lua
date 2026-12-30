@@ -74,7 +74,7 @@ function Astire_Timer(e)
 	if e.timer == "bite" then
 		local victim = eq.get_entity_list():GetRandomClient(
 			e.self:GetX(), e.self:GetY(), e.self:GetZ(), 300);
-		if victim ~= nil then
+		if victim.valid then
 			e.self:CastSpell(11728, victim:GetID());  -- Bite of the Lycanthrope
 			victim:Message(MT.Red, "You have been bitten! Cure the corruption quickly!");
 		end
@@ -113,7 +113,7 @@ function Astire_Timer(e)
 			else
 				eq.zone_emote(MT.Red, "Astire takes note of the spells being used against him!");
 				local target = e.self:GetTarget();
-				if target ~= nil then
+				if target.valid then
 					e.self:CastSpell(11960, target:GetID());  -- Solar Strike (empowered nuke)
 				end
 			end
@@ -137,7 +137,7 @@ function Astire_Death(e)
 	local x, y, z = e.self:GetX(), e.self:GetY(), e.self:GetZ();
 	if expedition.valid then
 		local chest = eq.unique_spawn(CHEST, 0, 0, x, y, z + 5, 0);
-		if chest ~= nil then
+		if chest.valid then
 			expedition:SetLootEventBySpawnID(chest:GetID(), "Astire, the Lunar Eclipse");
 		end
 	end
@@ -146,9 +146,9 @@ end
 
 function Guardian_Death(e)
 	local astire = eq.get_entity_list():GetNPCByNPCTypeID(ASTIRE);
-	if astire ~= nil and astire:IsEngaged() then
+	if astire.valid and astire:IsEngaged() then
 		-- the fallen Guardian's mitigation passes to Astire
-		astire:SetATK(astire:GetATK() + 50);
+		astire:ModifyNPCStat("atk", tostring(astire:GetNPCStat("atk") + 50)); -- Lua has no SetATK
 		astire:Emote("absorbs its guardian's power, its hide hardening!");
 	end
 end

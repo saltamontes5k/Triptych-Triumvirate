@@ -47,7 +47,7 @@ end
 
 function controller_var(name, default)
 	local ctrl = eq.get_entity_list():GetNPCByNPCTypeID(CONTROLLER);
-	if ctrl ~= nil then
+	if ctrl.valid then
 		return ctrl:GetEntityVariable(name) or default;
 	end
 	return default;
@@ -55,7 +55,7 @@ end
 
 function set_controller_var(name, value)
 	local ctrl = eq.get_entity_list():GetNPCByNPCTypeID(CONTROLLER);
-	if ctrl ~= nil then
+	if ctrl.valid then
 		ctrl:SetEntityVariable(name, value);
 	end
 end
@@ -87,7 +87,7 @@ end
 function Mayong_Timer(e)
 	if e.timer == "wrath" then
 		local target = e.self:GetTarget();
-		if target ~= nil then
+		if target.valid then
 			e.self:CastSpell(11682, target:GetID());  -- Wrath of a New God (frontal AE)
 		end
 		e.self:SetTimerMS("wrath", 20 * 1000);
@@ -118,9 +118,9 @@ function Mayong_Timer(e)
 			e.self:Depop();
 			local solusek = eq.spawn2(SOLUSEK, 0, 0,
 				SOLUSEK_SPAWN[1], SOLUSEK_SPAWN[2], SOLUSEK_SPAWN[3], 0);
-			if solusek ~= nil then
+			if solusek.valid then
 				local t = e.self:GetTarget();
-				if t ~= nil then
+				if t.valid then
 					solusek:AddToHateList(t, 1);
 				end
 			end
@@ -131,11 +131,12 @@ function Mayong_Timer(e)
 				e.self:SetTimerMS("sword", 5 * 1000);
 			end
 
-			-- balance: empower the healthier god
+			-- balance: empower the healthier god (only while Solusek is up: a dead
+			-- Solusek read as 0% HP and Mayong gained attack every 5 seconds)
 			local solusek = eq.get_entity_list():GetNPCByNPCTypeID(SOLUSEK);
-			if solusek ~= nil and math.abs(solusek:GetHPRatio() - pct) > 8 then
+			if solusek.valid and math.abs(solusek:GetHPRatio() - pct) > 8 then
 				local healthier = solusek:GetHPRatio() > pct and solusek or e.self;
-				healthier:SetATK(healthier:GetATK() + 25);
+				healthier:ModifyNPCStat("atk", tostring(healthier:GetNPCStat("atk") + 25)); -- Lua has no SetATK
 				healthier:Emote("draws strength from its waning rival!");
 			end
 		end
@@ -151,8 +152,8 @@ function Solusek_Combat(e)
 		if phase < 2 then
 			-- cannot be fought until Mayong has fallen once
 			e.self:Heal();
-			if e.other ~= nil then
-				e.self:RemoveFromHateList(e.other);
+			if e.other.valid then
+				e.self:WipeHateList(); -- was RemoveFromHateList(e.other), which Lua does not bind
 			end
 			e.self:Say("You face the god of fire before his time. Your audacity is noted.");
 			return;
@@ -177,7 +178,7 @@ end
 function Solusek_Timer(e)
 	if e.timer == "winds" then
 		local target = e.self:GetTarget();
-		if target ~= nil then
+		if target.valid then
 			e.self:CastSpell(11681, target:GetID());  -- Deadly Solar Winds
 		end
 		e.self:SetTimerMS("winds", 18 * 1000);
@@ -195,7 +196,7 @@ function Solusek_Timer(e)
 	elseif e.timer == "torrent" then
 		local victim = eq.get_entity_list():GetRandomClient(
 			e.self:GetX(), e.self:GetY(), e.self:GetZ(), 500);
-		if victim ~= nil then
+		if victim.valid then
 			eq.zone_emote(MT.Red, "Solusek Ro gazes in anger and prepares a massive torrent of energy!");
 			victim:Message(MT.Red, "RUN! The torrent is about to strike you!");
 			e.self:SetTimerMS("torrent_blast", 8 * 1000);
@@ -204,7 +205,7 @@ function Solusek_Timer(e)
 	elseif e.timer == "torrent_blast" then
 		local victim = eq.get_entity_list():GetRandomClient(
 			e.self:GetX(), e.self:GetY(), e.self:GetZ(), 500);
-		if victim ~= nil then
+		if victim.valid then
 			e.self:CastSpell(11960, victim:GetID());  -- Solar Strike as the torrent
 		end
 	elseif e.timer == "gods_phase_check" then
@@ -218,10 +219,10 @@ function Solusek_Timer(e)
 			eq.depop_all(FLAME);
 			local mayong = eq.spawn2(MAYONG, 0, 0,
 				MAYONG_SPAWN[1], MAYONG_SPAWN[2], MAYONG_SPAWN[3], 0);
-			if mayong ~= nil then
+			if mayong.valid then
 				mayong:SetHP(math.floor(mayong:GetMaxHP() * 0.70));
 				local t = e.self:GetTarget();
-				if t ~= nil then
+				if t.valid then
 					mayong:AddToHateList(t, 1);
 				end
 			end
@@ -242,9 +243,9 @@ function Mayong_Death(e)
 		eq.depop_all(BAT);
 		local solusek = eq.spawn2(SOLUSEK, 0, 0,
 			SOLUSEK_SPAWN[1], SOLUSEK_SPAWN[2], SOLUSEK_SPAWN[3], 0);
-		if solusek ~= nil then
+		if solusek.valid then
 			local t = e.self:GetTarget();
-			if t ~= nil then
+			if t.valid then
 				solusek:AddToHateList(t, 1);
 			end
 		end
@@ -266,19 +267,19 @@ function Solusek_Death(e)
 		eq.depop_all(FLAME);
 		local mayong = eq.spawn2(MAYONG, 0, 0,
 			MAYONG_SPAWN[1], MAYONG_SPAWN[2], MAYONG_SPAWN[3], 0);
-		if mayong ~= nil then
+		if mayong.valid then
 			mayong:SetHP(math.floor(mayong:GetMaxHP() * 0.70));
 			local t = e.self:GetTarget();
-			if t ~= nil then
+			if t.valid then
 				mayong:AddToHateList(t, 1);
 			end
 		end
 		local solusek = eq.spawn2(SOLUSEK, 0, 0,
 			SOLUSEK_SPAWN[1], SOLUSEK_SPAWN[2], SOLUSEK_SPAWN[3], 0);
-		if solusek ~= nil then
+		if solusek.valid then
 			solusek:SetHP(math.floor(solusek:GetMaxHP() * 0.75));
 			local t = e.self:GetTarget();
-			if t ~= nil then
+			if t.valid then
 				solusek:AddToHateList(t, 1);
 			end
 		end
@@ -306,7 +307,7 @@ function check_both_dead(e)
 	local x, y, z = e.self:GetX(), e.self:GetY(), e.self:GetZ();
 	if expedition.valid then
 		local chest = eq.unique_spawn(CHEST, 0, 0, x, y, z + 5, 0);
-		if chest ~= nil then
+		if chest.valid then
 			expedition:SetLootEventBySpawnID(chest:GetID(), "The Two Gods");
 		end
 	end

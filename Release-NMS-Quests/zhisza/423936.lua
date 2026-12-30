@@ -8,7 +8,7 @@ five minutes; the task's kill count (12) covers all three ambushes.
 local AMBUSH = 423937;
 
 function event_say(e)
-	if e.message:find("repair") or e.message:find("ready") then
+	if e.message:findi("repair") or e.message:findi("ready") then
 		if e.other and not e.other:IsTaskActive(620108) then
 			e.self:Say("The crack hums faintly. (You need the engineer's task to work here.)");
 			return;
@@ -26,7 +26,7 @@ function event_say(e)
 				e.self:GetY() + math.sin(ang) * 20,
 				e.self:GetZ(), 0);
 		end
-	elseif e.message:find("hail") then
+	elseif e.message:findi("hail") then
 		e.self:Say("A jagged crack races across the dome. Say 'repair' when you are ready for what comes.");
 	end
 end

@@ -20,7 +20,7 @@ local torment_enabled	= true;
 local dogs				= {} -- [Spawn ID, mob pointer] used for aggro linking
 
 function Keldovan_Spawn(e)
-	eq.start_timer("decrease_dog",90*1000);
+	eq.set_timer("decrease_dog",90*1000);
 end
 
 function Keldovan_Death(e)

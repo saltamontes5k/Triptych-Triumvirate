@@ -9,7 +9,7 @@ solo-friendly play (golem kills drive the task).
 local GOLEM = 423915;
 
 function event_say(e)
-	if e.message:find("ready") then
+	if e.message:findi("ready") then
 		if e.other and not e.other:IsTaskActive(620100) then
 			e.self:Say("The tongue sleeps until a seeker undertakes the task, mortal.");
 			return;
@@ -23,7 +23,7 @@ function event_say(e)
 			e.self:GetX() + math.random(-25, 25),
 			e.self:GetY() + math.random(-25, 25),
 			e.self:GetZ(), 0);
-	elseif e.message:find("hail") then
+	elseif e.message:findi("hail") then
 		e.self:Say("Ssspeak the word 'ready' when you would wake the stone, seeker.");
 	end
 end

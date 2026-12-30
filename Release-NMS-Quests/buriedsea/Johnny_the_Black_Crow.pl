@@ -9,14 +9,14 @@ my %chains = (
     625022 =>
         [
          "Har har.  That's more like it, $name.  I'm liking you already.  Now, unless you've got a map of " . quest::saylink("Redfeather Isle") . " tattooed to your backside, shove off, swabby.  Johnny is a busy man.",
-         ["What chests?", "Long story, that, involving bloodshed, betrayal, and burning sails.  The long and short of it is that a merchant vessel was downed just off the coast of Redfeather Isle and I've got the impression that the booty washed ashore, among the bird people.  If you somehow stumble upon the goods I've a mind to award you for the " . quest::saylink("effort") . "."],
-         ["Effort?", "Alright, if you insist, $name.  Head out to Redfeather Isle.  Look on the coast for boxes washed up on shore, or perhaps just under the water.  The merchant vessel's goods will be of no use to you, but they're of particular importance to some associates of mine."],
+         ["What chests?", "Long story, that, involving bloodshed, betrayal, and burning sails.  The long and short of it is that a merchant vessel was downed just off the coast of Redfeather Isle and I've got the impression that the booty washed ashore, among the bird people.  If you somehow stumble upon the goods I've a mind to award you for the " . quest::saylink("effort") . ".", ["Redfeather Isle"]],
+         ["Effort?", "Alright, if you insist, $name.  Head out to Redfeather Isle.  Look on the coast for boxes washed up on shore, or perhaps just under the water.  The merchant vessel's goods will be of no use to you, but they're of particular importance to some associates of mine.", ["effort"]],
         ],
     625023 =>
         [
          "Har har.  That's more like it, $name.  I'm liking you already.  Now, unless you've got a map of " . quest::saylink("Redfeather Isle") . " tattooed to your backside, shove off, swabby.  Johnny is a busy man.",
-         ["What landmarks?", "My map's no good without the landmarks on the island pinpointed.  I could see them from the waters but just as ghostly silhouettes.  Would need to get much " . quest::saylink("closer") . " to pinpoint their exact locations."],
-         ["I", "Scout out the island and get back to me with the information I need.  The bird people aren't quite so fearsome as the Black Crow, but they'll give you a fight if you get too close."],
+         ["What landmarks?", "My map's no good without the landmarks on the island pinpointed.  I could see them from the waters but just as ghostly silhouettes.  Would need to get much " . quest::saylink("closer") . " to pinpoint their exact locations.", ["Redfeather Isle"]],
+         ["I", "Scout out the island and get back to me with the information I need.  The bird people aren't quite so fearsome as the Black Crow, but they'll give you a fight if you get too close.", ["closer"]],
         ],
 );
 
@@ -51,10 +51,21 @@ sub EVENT_SAY {
     return;
   }
 
-  # find which hop the player triggered
+  # find which hop the player triggered. Clicking a saylink says the link
+  # word (hop element 2), not the scraped player line (element 0), so try
+  # the link words first; then the typed line, skipping scraped lines that
+  # were cut short at an apostrophe ("I", "It") and would match anything.
   my $hit = -1;
-  for my $i (0 .. $#hops) {
-    if ($text=~/\Q$hops[$i][0]\E/i) { $hit = $i; last; }
+  HOP: for my $i (0 .. $#hops) {
+    for my $w (@{ $hops[$i][2] || [] }) {
+      if (lc($text) eq lc($w)) { $hit = $i; last HOP; }
+    }
+  }
+  if ($hit < 0) {
+    for my $i (0 .. $#hops) {
+      next if length($hops[$i][0]) < 4;
+      if ($text=~/\Q$hops[$i][0]\E/i) { $hit = $i; last; }
+    }
   }
   return if $hit < 0;
   quest::say($hops[$hit][1]);
