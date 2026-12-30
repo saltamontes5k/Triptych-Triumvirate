@@ -141,35 +141,58 @@ three recipe fixes add exactly **14,236** new or rewired recipes:
   as well as after migrations, backs up before operator DDL, does not retry a lost-connection DDL,
   and fails closed. On the live database at the time of the port, `merchantlist_temp` already
   existed, while `spell_buckets` and `npc_types.walkspeed` were on the old layouts; the live
-  database has since reached custom 629 and now has the current `spell_buckets` columns and a
+  database has since reached custom 640 and has the current `spell_buckets` columns and a
   floating-point `walkspeed`.
+
+### Bots: code/tables parity, player side still off
+
+- **F156** (`1479c5481`) — embedded bot-table bootstrap (`utils/sql/bot_tables_bootstrap.sql`,
+  compiled into `common/database/fork_bot_tables.inc`), `DatabaseUpdate::CreateBotTables`,
+  corrected bot migrations 9037-9039, the embedded `world.exe bots:enable` path with the rule
+  saved last, and the stored-`false` guard in `world_boot` so bot tables no longer auto-enable
+  themselves. `CheckDbUpdates` now returns bool and all three callers handle failure.
+- **F158** (`fad233c21`) and **86e2b245a** — transactional bot saves and deletion, correct
+  `bot_id`/`pets_index` deletes, autosave-interval reloads, bounded cooldown persistence, and
+  `bot_persistence.h` plus its unit tests. Bot pet snapshots stay disabled by policy
+  (`SavePetSnapshots=false`).
+- **Live state:** `db_version` is 9332/9054/640, with **21 `bot%` tables** and their seed rows
+  (`bot_spells_entries` 2,840, `bot_spell_casting_chances` 2,465, `bot_create_combinations` 16,
+  `bot_command_settings` 101; `bot_data` empty). The tables were bootstrapped while the server
+  was stopped with `world.exe bots:enable`, then `Bots:Enabled` was set back to `false` in
+  ruleset `default` before starting. World booted without re-enabling it, so players still
+  cannot use bot commands. Enabling later is the rule switch plus the usual restart, not
+  another code port.
 
 ## Verification
 
-- Release build (`rebuild_server.bat`) succeeded earlier for the quest/plugin/F154/F05 batch;
-  `tests.exe` reports 132 tests, 100% correct. For v630-v640 the `common` library compiles cleanly
-  (Release); the running world/zone binaries were not relinked or restarted.
+- Full Release build (`rebuild_server.bat`) succeeds with the bot stack; `tests.exe` reports
+  **134 tests, 100% correct**. The server was stopped for the build and restarted cleanly.
 - All changed Lua files parse with the bundled LuaJIT and all changed Perl files pass the bundled
   `perl -c`; the Hemfar script and `CHRMSerpentSeeker.lua` are included.
 - The fork's Hemfar behavior fixture and Charm of Lore task-SQL fixture each pass 20/20 checks.
 - Scratch-database runs for v630-v637, v639 and v640 passed apply/check/idempotence/rollback, and
-  the new manifest checks return their expected pending rows on live peq: v630 861, v631 5,168,
-  v632 8,218, v633 135, v634 46, v635 62, v636 82, v637 4, v639 1, v640 1.
+  the manifest checks returned their pending rows before apply (v630 861, v631 5,168, v632 8,218,
+  v633 135, v634 46, v635 62, v636 82, v637 4, v639 1, v640 1). On the live database, v630-v640
+  applied through `world.exe database:updates`; all ten checks now return 0 rows, and the F153
+  pet check returns no rows (938 pets, 3 familiars, 7 Servant of Ro spell lists).
+
+Live post-deploy counts: 6,073 new recipe rows (889 Underfoot + 5,184 Seeds) and 12,084 F150
+container entries; 27 Katta ziggurat spawns; 10 Katta manifestation NPCs; 1 Bazaar liaison with
+40 Apprentice/Journeyman entries; 21 bot tables with `bots_version=9054` and
+`Bots:Enabled=false`; all processes (world, eqlaunch, loginserver, ucs, queryserv, zones) up.
 - `git diff --check` clean for the ported files.
-- The runtime quest tree has been synced with the new F149/F153 and Katta script files. The
-  new migrations are not applied to the live database yet: live is at custom 629, while the
-  binary gate is 640. The next World update runs v630-v640, followed by a zone reload/restart
-  for spawns, pets, merchants and scripts. No live client/zone behavior test was run; the Katta
-  ziggurat signs/z are reconstructed and need an in-game reachability check.
+- The runtime quest tree is synced with the F149/F153 and Katta scripts. No live client behavior
+  test was run; the Katta ziggurat signs/z are reconstructed and still need an in-game
+  reachability check. Bot tables are present but bot commands remain disabled by the rule.
 
 ## Not ported / still open
 
-- **F156/F158 bot table bootstrap and bot deletion**, and residual bot-persistence commit
-  `86e2b245a` — deferred until bots are enabled.
 - **F31 pet aggro** — gameplay decision; patch is ready but not applied.
 - **F144** Underfoot raid chests (orphaned by v602), **F137** fork SQL runner (local numbered
   migrations remain the route), **F66/F125** epic and SoF class gates (local epics are deliberately
   class-agnostic), **F52** (refuted on this perlbind), **F56** (withdrawn by the fork).
+- **Bot activation** — bot tables, commands, spell data and persistence are installed, but
+  `Bots:Enabled` remains false. Turning bots on is a separate product decision.
 
 ## Credit
 
