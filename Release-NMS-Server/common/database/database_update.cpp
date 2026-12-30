@@ -10,8 +10,68 @@
 #include "database_update_manifest_custom.cpp"
 #include "database_update_manifest_bots.cpp"
 #include "database_dump_service.h"
+#include "fork_schema_fixes.h"
 
 constexpr int BREAK_LENGTH = 70;
+
+void DatabaseUpdate::BackupOnce()
+{
+	if (m_skip_backup || m_backup_attempted) {
+		return;
+	}
+	DatabaseDumpService dump;
+	dump.SetDumpAllTables(true);
+	dump.SetDumpWithCompression(true);
+	dump.SetDumpTimeoutMinutes(m_dump_timeout_minutes);
+	dump.SetFailOnDumpFailure(m_fail_on_dump_failure);
+	dump.DatabaseDump();
+	m_backup_attempted = true;
+}
+
+// Table changes the database release lacks. They cannot run inside a migration
+// transaction: a table change commits on its own.
+bool DatabaseUpdate::ApplyForkSchemaFixes()
+{
+	auto *db = m_database;
+	for (const auto &f : kForkSchemaFixes) {
+		auto pending = db->QueryDatabase(f.pending);
+		if (!pending.Success()) {
+			LogError("Fork schema check [{}] failed [{}]", f.table, pending.ErrorMessage());
+			return false;
+		}
+		if (!pending.RowCount()) {
+			LogInfo("Fork schema fix [{}] in place", f.table);
+			continue;
+		}
+		if (!f.blocked.empty()) {
+			auto blocked = db->QueryDatabase(f.blocked);
+			if (!blocked.Success()) {
+				LogError("Fork schema check [{}] failed [{}]", f.table, blocked.ErrorMessage());
+				return false;
+			}
+			if (blocked.RowCount()) {
+				LogWarning("Fork schema fix [{}] left alone, the table has rows in its old layout. See F154 in docs/fork-remaining-fixes-2026-12.md", f.table);
+				continue;
+			}
+		}
+		if (m_fail_on_dump_failure) {
+			BackupOnce();
+		}
+		// Never repeat a table change after a lost connection.
+		auto repair = db->QueryDatabase(f.repair, false);
+		if (!repair.Success()) {
+			LogError("Fork schema fix [{}] failed [{}]", f.table, repair.ErrorMessage());
+			return false;
+		}
+		pending = db->QueryDatabase(f.pending);
+		if (!pending.Success() || pending.RowCount()) {
+			LogError("Fork schema fix [{}] had no effect [{}]", f.table, pending.ErrorMessage());
+			return false;
+		}
+		LogInfo("Fork schema fix [{}] applied", f.table);
+	}
+	return true;
+}
 
 DatabaseVersion DatabaseUpdate::GetDatabaseVersions()
 {
@@ -46,11 +106,17 @@ constexpr int LOOK_BACK_AMOUNT = 10;
 // this check will take action
 void DatabaseUpdate::CheckDbUpdates()
 {
+	m_backup_attempted = false;
 	InjectCustomVersionColumn();
 	InjectBotsVersionColumn();
 	auto v = GetDatabaseVersions();
 	auto b = GetBinaryDatabaseVersions();
 	if (CheckVersionsUpToDate(v, b)) {
+		if (!ApplyForkSchemaFixes()) {
+			LogError("Fatal | Database schema repairs failed to run");
+			LogError("Fatal | Shutting down");
+			std::exit(1);
+		}
 		return;
 	}
 
@@ -86,6 +152,11 @@ void DatabaseUpdate::CheckDbUpdates()
 				)
 			);
 		}
+	}
+	if (!ApplyForkSchemaFixes()) {
+		LogError("Fatal | Database schema repairs failed to run");
+		LogError("Fatal | Shutting down");
+		std::exit(1);
 	}
 }
 
@@ -193,12 +264,7 @@ bool DatabaseUpdate::UpdateManifest(
 		else if (!missing_migrations.empty()) {
 			LogInfo("Automatically backing up database before applying updates");
 			LogInfo("{}", Strings::Repeat("-", BREAK_LENGTH));
-			auto s = DatabaseDumpService();
-			s.SetDumpAllTables(true);
-			s.SetDumpWithCompression(true);
-			s.SetDumpTimeoutMinutes(m_dump_timeout_minutes);
-			s.SetFailOnDumpFailure(m_fail_on_dump_failure);
-			s.DatabaseDump();
+			BackupOnce();
 			LogInfo("{}", Strings::Repeat("-", BREAK_LENGTH));
 		}
 

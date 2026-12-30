@@ -46,6 +46,9 @@ public:
 	}
 
 private:
+	bool ApplyForkSchemaFixes();
+	void BackupOnce();
+	bool m_backup_attempted = false;
 	bool m_skip_backup = false;
 	int  m_dump_timeout_minutes = 15;
 	bool m_fail_on_dump_failure = true;
