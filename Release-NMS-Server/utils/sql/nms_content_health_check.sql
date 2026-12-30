@@ -623,3 +623,26 @@ SELECT 'v560 Underfoot missions solo-requestable (expect 6)' AS what, COUNT(*) A
   FROM tasks WHERE id IN (920136,920140,920148,920153,920157,920165) AND min_players=1 AND max_players=6;
 SELECT 'v560 Underfoot mission instances solo-requestable (expect 6)' AS what, COUNT(*) AS value
   FROM dynamic_zone_templates WHERE id IN (920136,920140,920148,920153,920157,920165) AND min_players=1 AND max_players=6;
+
+-- v628 task reward startup errors: unused type-6 copies off; v559 mission rewards restored.
+SELECT 'v628 unused type-6 task copies off (expect 0)' AS what, COUNT(*) AS value
+  FROM tasks WHERE id IN (920175,920176,920177,920181,920182,920190,920191,920194,
+                          920195,920196,920198,920199,920204,920205,920206,920207,
+                          920208,920216,920217,920218,920219,920220,920221)
+    AND enabled <> 0
+    AND NOT EXISTS (SELECT 1 FROM character_tasks c WHERE c.taskid = tasks.id)
+    AND EXISTS (SELECT 1 FROM reward_sources s
+                  JOIN reward_option_entries e ON e.reward_set_id = s.reward_set_id
+                  JOIN rewards r ON r.reward_id = e.reward_id
+                 WHERE s.source_type = 2 AND s.source_id = tasks.id AND r.reward_type = 6);
+SELECT 'v628 v559 Underfoot reward sets (expect 3)' AS what, COUNT(*) AS value
+  FROM reward_sets WHERE reward_set_id IN (920137,920139,920140) AND enabled = 1;
+SELECT 'v628 v559 Underfoot reward options (expect 9)' AS what, COUNT(*) AS value
+  FROM reward_options WHERE reward_set_id IN (920137,920139,920140) AND enabled = 1;
+SELECT 'v628 v559 Underfoot reward sources (expect 3)' AS what, COUNT(*) AS value
+  FROM reward_sources WHERE source_type = 2 AND source_id IN (920137,920139,920140)
+    AND reward_set_id = source_id AND enabled = 1;
+SELECT 'v628 v559 Underfoot reward rows (expect 9)' AS what, COUNT(*) AS value
+  FROM rewards WHERE reward_id IN (3839201371,3839201391,3839201401,3839201402,
+                                  3839201403,3839201404,3839201405,3839201406,
+                                  3839201407) AND enabled = 1;

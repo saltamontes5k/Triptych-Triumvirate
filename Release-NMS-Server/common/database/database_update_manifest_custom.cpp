@@ -76968,4 +76968,171 @@ SELECT 'v627_tipt_cell_c' AS k,
 )NMS627",
 		.content_schema_update = false,
 	},
+
+	// ------------------------------------------------------------------
+	// v628 (2026-12-30) -- Task reward startup errors. Twenty-three imported
+	// Seeds of Destruction task copies (920175..920221) carry faction payouts as
+	// unsupported reward type 6, so every zone rejects them at boot; no script
+	// offers the copies and no character holds them, so switch them off (keep a
+	// held copy on so the journal entry survives). Also restore the reward
+	// catalog rows v559 omitted when it imported Underfoot missions 920137,
+	// 920139 and 920140 from upstream full.sql; without them 920137 logs
+	// 'Task [920137] uses METHODSELECT but has no valid enabled reward set' on
+	// every boot and the two shared missions have no payouts.
+	// Twin: utils/sql/20261230_task_reward_startup_v628.sql.
+	// Rollback is not automatic; see the twin's header.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 628,
+		.description = "20261230_task_reward_startup_v628",
+		.check = "SELECT 1 FROM (SELECT   (SELECT COUNT(*) FROM tasks WHERE id IN (920175,920176,920177,920181,920182,920190,920191,920194,920195,920196,920198,920199,920204,920205,920206,920207,920208,920216,920217,920218,920219,920220,920221) AND enabled <> 0 AND NOT EXISTS (SELECT 1 FROM character_tasks c WHERE c.taskid = tasks.id) AND EXISTS (SELECT 1 FROM reward_sources s JOIN reward_option_entries e ON e.reward_set_id = s.reward_set_id JOIN rewards r ON r.reward_id = e.reward_id WHERE s.source_type = 2 AND s.source_id = tasks.id AND r.reward_type = 6)) AS copies_on,   (SELECT COUNT(*) FROM reward_sets WHERE reward_set_id IN (920137,920139,920140) AND enabled = 1) AS reward_sets,   (SELECT COUNT(*) FROM reward_options WHERE reward_set_id IN (920137,920139,920140) AND enabled = 1) AS reward_options,   (SELECT COUNT(*) FROM reward_option_entries WHERE reward_set_id IN (920137,920139,920140)) AS reward_option_entries,   (SELECT COUNT(*) FROM reward_sources WHERE source_type = 2 AND source_id IN (920137,920139,920140) AND reward_set_id = source_id AND enabled = 1) AS reward_sources,   (SELECT COUNT(*) FROM rewards WHERE reward_id IN (3839201371,3839201391,3839201401,3839201402,3839201403,3839201404,3839201405,3839201406,3839201407) AND enabled = 1) AS rewards ) x WHERE copies_on <> 0 OR reward_sets <> 3 OR reward_options <> 9 OR reward_option_entries <> 9 OR reward_sources <> 3 OR rewards <> 9",
+		.condition = "not_empty",
+		.match = "",
+		.sql = R"NMS628(
+-- v628 (2026-12-30) -- Task reward startup errors.
+--
+-- Two data defects made every zone log task-reward errors while it loaded:
+--
+--  * Twenty-three imported Seeds of Destruction task copies (ids 920175 to
+--    920221) carry faction payouts as reward type 6. The server's selectable
+--    reward catalog implements types 0-5 only (common/reward_selection.h), so
+--    each enabled type-6 row is rejected with 'Enabled reward [id] has invalid
+--    delivery data' on every zone boot. No script offers these copies; the
+--    canonical tasks (303000-303035 and 304115) are the ones players get, and
+--    the copy task sets are not opened by any script. Disable the copies while
+--    leaving any copy a character holds enabled, because the server removes a
+--    switched-off task from the journal (same data fix as fork F155).
+--
+--  * v559 copied the Underfoot Tier 6/7 mission rows from upstream full.sql
+--    but omitted their reward catalog rows. 920137 (Abandon All Hope) uses
+--    reward_method 3, so without its reward set every zone also logged
+--    'Task [920137] uses METHODSELECT but has no valid enabled reward set'.
+--    920139 and 920140 are shared tasks and were skipped by the loader, but
+--    their payouts (Brellium Tokens and the class spell options) were missing.
+--    Restore the exact upstream rows for all three.
+--
+-- Twin: utils/sql/20261230_task_reward_startup_v628.sql.
+-- Rollback: not automatic. Re-enabling the copies restores the type-6
+-- startup errors; deleting the restored reward rows would remove the 920137
+-- and Underfoot mission payouts. Any rollback needs an explicit data decision.
+--
+-- First part: switch off the unused type-6 copies that no character holds.
+UPDATE `tasks`
+   SET `enabled` = 0
+ WHERE `id` IN (
+    920175,920176,920177,920181,920182,920190,920191,920194,920195,920196,
+    920198,920199,920204,920205,920206,920207,920208,920216,920217,920218,
+    920219,920220,920221)
+   AND `enabled` <> 0
+   AND EXISTS (
+       SELECT 1
+         FROM `reward_sources` s
+         JOIN `reward_option_entries` e ON e.`reward_set_id` = s.`reward_set_id`
+         JOIN `rewards` r ON r.`reward_id` = e.`reward_id`
+        WHERE s.`source_type` = 2
+          AND s.`source_id` = `tasks`.`id`
+          AND r.`reward_type` = 6)
+   AND NOT EXISTS (
+       SELECT 1 FROM `character_tasks` c WHERE c.`taskid` = `tasks`.`id`);
+
+-- Second part: restore the missing reward catalog for 920137, 920139 and
+-- 920140, verbatim from upstream peq-rof2-2026-12-12-underfoot-t67 full.sql.
+INSERT INTO `reward_sets` (`reward_set_id`, `title`, `enabled`)
+VALUES
+  (920137, 'Abandon All Hope', 1),
+  (920139, 'A Desperate Deed', 1),
+  (920140, 'To Serve Sporali', 1)
+ON DUPLICATE KEY UPDATE
+  `title` = VALUES(`title`),
+  `enabled` = VALUES(`enabled`);
+
+INSERT INTO `rewards`
+  (`reward_id`, `reward_type`, `reward_data_id`, `amount`, `description`, `enabled`)
+VALUES
+  (3839201371, 4, 21, 13, '13 Brellium Tokens', 1),
+  (3839201391, 4, 21, 17, '17 Brellium Tokens', 1),
+  (3839201401, 4, 21, 26, '26 Brellium Tokens', 1),
+  (3839201402, 0, 119476, 1, 'Frozen Venom', 1),
+  (3839201403, 0, 119585, 1, 'Necrotize Ally', 1),
+  (3839201404, 0, 119609, 1, 'Storm of Arrows', 1),
+  (3839201405, 0, 119640, 1, 'Dire Implication', 1),
+  (3839201406, 0, 119667, 1, 'Field Armorer', 1),
+  (3839201407, 0, 119564, 1, 'Arcane Distillect', 1)
+ON DUPLICATE KEY UPDATE
+  `reward_type` = VALUES(`reward_type`),
+  `reward_data_id` = VALUES(`reward_data_id`),
+  `amount` = VALUES(`amount`),
+  `description` = VALUES(`description`),
+  `enabled` = VALUES(`enabled`);
+
+INSERT INTO `reward_options`
+  (`reward_set_id`, `option_id`, `sequence`, `label`, `common_to_all`,
+   `flags`, `enabled`, `class_mask`)
+VALUES
+  (920137, 1, 1, 'Brellium Tokens', 1, 0, 1, 65535),
+  (920139, 1, 1, 'Brellium Tokens', 1, 0, 1, 65535),
+  (920140, 1, 1, 'Brellium Tokens', 1, 0, 1, 65535),
+  (920140, 2, 2, 'Frozen Venom', 0, 0, 1, 16384),
+  (920140, 3, 3, 'Necrotize Ally', 0, 0, 1, 1024),
+  (920140, 4, 4, 'Storm of Arrows', 0, 0, 1, 8),
+  (920140, 5, 5, 'Dire Implication', 0, 0, 1, 16),
+  (920140, 6, 6, 'Field Armorer', 0, 0, 1, 1),
+  (920140, 7, 7, 'Arcane Distillect', 0, 0, 1, 4096)
+ON DUPLICATE KEY UPDATE
+  `sequence` = VALUES(`sequence`),
+  `label` = VALUES(`label`),
+  `common_to_all` = VALUES(`common_to_all`),
+  `flags` = VALUES(`flags`),
+  `enabled` = VALUES(`enabled`),
+  `class_mask` = VALUES(`class_mask`);
+
+INSERT INTO `reward_option_entries`
+  (`reward_set_id`, `option_id`, `sequence`, `reward_id`)
+VALUES
+  (920137, 1, 1, 3839201371),
+  (920139, 1, 1, 3839201391),
+  (920140, 1, 1, 3839201401),
+  (920140, 2, 1, 3839201402),
+  (920140, 3, 1, 3839201403),
+  (920140, 4, 1, 3839201404),
+  (920140, 5, 1, 3839201405),
+  (920140, 6, 1, 3839201406),
+  (920140, 7, 1, 3839201407)
+ON DUPLICATE KEY UPDATE
+  `sequence` = VALUES(`sequence`),
+  `reward_id` = VALUES(`reward_id`);
+
+INSERT INTO `reward_sources`
+  (`source_type`, `source_id`, `reward_set_id`, `enabled`)
+VALUES
+  (2, 920137, 920137, 1),
+  (2, 920139, 920139, 1),
+  (2, 920140, 920140, 1)
+ON DUPLICATE KEY UPDATE
+  `reward_set_id` = VALUES(`reward_set_id`),
+  `enabled` = VALUES(`enabled`);
+
+SELECT 'v628_task_reward_startup' AS k,
+  (SELECT COUNT(*) FROM tasks
+    WHERE id IN (920175,920176,920177,920181,920182,920190,920191,920194,
+                 920195,920196,920198,920199,920204,920205,920206,920207,
+                 920208,920216,920217,920218,920219,920220,920221)
+      AND enabled <> 0
+      AND NOT EXISTS (SELECT 1 FROM character_tasks c WHERE c.taskid = tasks.id)) AS copies_on,
+  (SELECT COUNT(*) FROM reward_sets
+    WHERE reward_set_id IN (920137,920139,920140) AND enabled = 1) AS reward_sets,
+  (SELECT COUNT(*) FROM reward_options
+    WHERE reward_set_id IN (920137,920139,920140) AND enabled = 1) AS reward_options,
+  (SELECT COUNT(*) FROM reward_option_entries
+    WHERE reward_set_id IN (920137,920139,920140)) AS reward_option_entries,
+  (SELECT COUNT(*) FROM reward_sources
+    WHERE source_type = 2 AND source_id IN (920137,920139,920140)
+      AND reward_set_id = source_id AND enabled = 1) AS reward_sources,
+  (SELECT COUNT(*) FROM rewards
+    WHERE reward_id IN (3839201371,3839201391,3839201401,3839201402,
+                        3839201403,3839201404,3839201405,3839201406,
+                        3839201407) AND enabled = 1) AS rewards;
+)NMS628",
+		.content_schema_update = false,
+	},
 };
