@@ -263,19 +263,19 @@ function matriarch_signal(e)
 	elseif e.signal == 297050 then
 		adds = true
 		if combat then
-			eq.set_timer("hatchling", 35 * 1000)
+			eq.set_timer("hatchlings", 35 * 1000)
 		end
 	elseif e.signal == 1297050 then
 		adds = false
-		eq.stop_timer("hatchling")
+		eq.stop_timer("hatchlings")
 	elseif e.signal == 297208 then
 		ae = true
 		if combat then
-			eq.set_timer("ae", math.random(5, 60) * 1000)
+			eq.set_timer("aoe", math.random(5, 60) * 1000)
 		end
 	elseif e.signal == 1297208 then
 		ae = false
-		eq.stop_timer("ae")
+		eq.stop_timer("aoe")
 	elseif e.signal == 297142 then
 		e.self:ModifyNPCStat("attack_delay", "12")
 	elseif e.signal == 1297142 then

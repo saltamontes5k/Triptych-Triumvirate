@@ -70,7 +70,7 @@ function PKK_Timer(e)
 		local instance_id = eq.get_zone_instance_id();
 		e.self:ForeachHateList(
 			function(ent, hate, damage, frenzy)
-				if(ent:IsClient() and ent:GetX() < 99 or ent:GetX() > 245 or ent:GetY() < 192 or ent:GetY() > 297) then
+				if(ent:IsClient() and (ent:GetX() < 99 or ent:GetX() > 245 or ent:GetY() < 192 or ent:GetY() > 297)) then
 					local currclient=ent:CastToClient();
 					--e.self:Shout("You will not evade me " .. currclient:GetName())
 					currclient:MovePCInstance(298,instance_id, e.self:GetX(),e.self:GetY(),e.self:GetZ(),0); -- Zone: tacvi

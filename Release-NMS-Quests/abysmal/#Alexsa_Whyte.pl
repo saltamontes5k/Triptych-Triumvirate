@@ -104,7 +104,7 @@ sub EVENT_ITEM {
 	}
 	# Tunat'Muram Sample
 	if ($client->GetGlobal("SkinSampleTM") !=1 && $client->GetGlobal("SkinSampleA") ==1 && $client->GetGlobal("SkinSampleFirst8") ==1) {	
-	if (plugin::check_handin(\%itemcount, 67603 => 1)&& !defined $qglobals{SkinSampleTM}) {
+	if (!defined $qglobals{SkinSampleTM} && plugin::check_handin(\%itemcount, 67603 => 1)) {
 			quest::setglobal('SkinSampleTM', 1, 5, 'F' );
 			quest::say("This is unbelievable, you retrieved a sample from the army's leader and you still live? You are truly a great adventurer. I must get this sample to our mages quickly. We must do some extended testing as we have not had any information on him till now.");			
 			CheckLast2();

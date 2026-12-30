@@ -116,8 +116,7 @@ end
 
 function MoveGroup(trial_group, src_x, src_y, src_z, distance, tgt_x, tgt_y, tgt_z, tgt_h, msg)
 	if trial_group ~= nil then
-		local trial_count = trial_group:GroupCount();
-		for i = 0, trial_count - 1, 1 do
+		for i = 0, 5, 1 do -- physical group slots, not GroupCount(); a gap can leave a member behind
 			local mob_v = trial_group:GetMember(i);
 			if mob_v ~= nil and mob_v.valid and mob_v:IsClient() then
 				local client_v = mob_v:CastToClient();

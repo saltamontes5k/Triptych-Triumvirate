@@ -12,7 +12,7 @@ function event_spawn(e)
 end
 
 function event_signal(e)
-	if e.signal == "2" then
+	if e.signal == 2 then -- signals are numbers; "2" never matched
 		local hate_count = 0;
 		for k,v in pairs(curse_callers) do
 			local callers_has_hate = eq.get_entity_list():GetNPCByNPCTypeID(v):GetHateList().entries() and true or false

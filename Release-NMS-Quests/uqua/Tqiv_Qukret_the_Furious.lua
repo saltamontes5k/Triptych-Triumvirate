@@ -4,7 +4,8 @@ end
 
 function event_timer(e)
 	local is_name_spawned = eq.get_entity_list():GetMobByNpcTypeID(292018);
-	if is_name_spawned then
+	-- the lookup returns an empty object, never nil, when no construct is up (fork fix F128)
+	if is_name_spawned.valid then
 		eq.spawn2(292021,0,0,-1227,-628,-5,0); -- NPC: #Tqiv_Qukret_the_Furious
 		eq.depop_with_timer();
 	end

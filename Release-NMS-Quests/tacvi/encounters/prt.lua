@@ -155,7 +155,7 @@ function PRT_Timer(e)
 		local instance_id = eq.get_zone_instance_id();
 		e.self:ForeachHateList(
 			function(ent, hate, damage, frenzy)
-				if(ent:IsClient() and ent:GetX() < 100 or ent:GetX() > 244 or ent:GetY() > -535 or ent:GetY() < -636) then
+				if(ent:IsClient() and (ent:GetX() < 100 or ent:GetX() > 244 or ent:GetY() > -535 or ent:GetY() < -636)) then
 					local currclient=ent:CastToClient();
 					currclient:MovePCInstance(298,instance_id, e.self:GetX(),e.self:GetY(),e.self:GetZ(),0); -- Zone: tacvi
 					currclient:Message(MT.Magenta,"Pixtt Riel Tavas says, 'You dare enter my chambers and then try to leave? Your punishment will be quite severe.");

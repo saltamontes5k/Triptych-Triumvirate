@@ -62,7 +62,7 @@ function M.move_group(group, src_x, src_y, src_z, distance, tgt_x, tgt_y, tgt_z,
 		return 0
 	end
 	local moved = 0
-	for i = 0, group:GroupCount() - 1 do
+	for i = 0, 5 do
 		local member = group:GetMember(i)
 		if member ~= nil and member.valid and member:IsClient() then
 			local client = member:CastToClient()
@@ -84,7 +84,7 @@ function M.move_party(client, src_x, src_y, src_z, distance, tgt_x, tgt_y, tgt_z
 	local moved = 0
 	local raid = client:GetRaid()
 	if raid ~= nil and raid.valid then
-		for i = 0, raid:RaidCount() - 1 do
+		for i = 0, 71 do
 			local member = raid:GetMember(i)
 			if member ~= nil and member.valid and member:IsClient() then
 				local raid_client = member:CastToClient()

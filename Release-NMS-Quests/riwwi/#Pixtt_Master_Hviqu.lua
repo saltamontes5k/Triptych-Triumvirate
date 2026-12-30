@@ -1,5 +1,10 @@
 function event_spawn(e)
 	eq.set_next_hp_event(40);
+	--ikaav mods (merged here: a second event_spawn further down replaced this one,
+	--so the 40% enrage event was never set)
+	e.self:ModSkillDmgTaken(1, -15); -- 1h slashing
+	e.self:ModSkillDmgTaken(3, -15); -- 2h slashing
+	e.self:ModSkillDmgTaken(7, 15); -- archery
 end
 
 function event_hp(e)
@@ -24,7 +29,7 @@ function event_timer(e)
 		
 		e.self:ForeachHateList(
 		  function(ent, hate, damage, frenzy)
-			if(ent:IsClient() and ent:GetX() < -402 or ent:GetX() > 70 or ent:GetY() > 645 or ent:GetY() < 475) then
+			if(ent:IsClient() and (ent:GetX() < -402 or ent:GetX() > 70 or ent:GetY() > 645 or ent:GetY() < 475)) then
 			  local currclient=ent:CastToClient();
 				eq.zone_emote(MT.White,"An officiator shouts, 'Keep it in the arena! If fools are to be slaughtered, do us the courtesy of allowing the crowd to observe!");
 				currclient:MovePC(282,-168,330,4.3,0);
@@ -35,12 +40,4 @@ function event_timer(e)
 		);
 		
 	end
-end
-
---ikaav mods
-
-function event_spawn(e)
-e.self:ModSkillDmgTaken(1, -15); -- 1h slashing
-e.self:ModSkillDmgTaken(3, -15); -- 2h slashing
-e.self:ModSkillDmgTaken(7, 15); -- archery
 end
