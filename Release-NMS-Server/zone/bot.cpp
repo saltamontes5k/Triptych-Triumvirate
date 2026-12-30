@@ -17,6 +17,7 @@
 */
 
 #include "bot.h"
+#include "bot_persistence.h"
 #include "object.h"
 #include "raids.h"
 #include "doors.h"
@@ -1398,36 +1399,52 @@ bool Bot::IsValidName(std::string& name)
 
 bool Bot::Save()
 {
-	auto bot_owner = GetBotOwner();
-	if (!bot_owner)
+	auto owner = GetBotOwner();
+	if (!owner) return false;
+	const uint32 original_id = GetBotID();
+	const bool blocked = RuleB(Bots, AllowBotBlockedBuffs);
+
+	// Each zone owns one profile database. Check its engines on first use,
+	// including the optional section if it is enabled by a later rule reload.
+	static bool basic_checked = false, blocked_checked = false;
+	if (!basic_checked || (blocked && !blocked_checked)) {
+		auto result = database.QueryDatabase(fmt::format(
+			"SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() "
+			"AND ENGINE='InnoDB' AND TABLE_NAME IN ('bot_data','bot_buffs','bot_timers','bot_stances','bot_settings'{})",
+			blocked ? ",'bot_blocked_buffs'" : ""));
+		if (!result.Success() || result.RowCount() != (blocked ? 6 : 5)) {
+			LogError("Bot [{}] needs all enabled save tables installed using InnoDB", original_id);
+			return false;
+		}
+		basic_checked = true;
+		blocked_checked = blocked;
+	}
+
+	if (!database.TransactionBeginStrict().Success()) {
+		LogError("Could not begin snapshot for bot [{}]", original_id);
 		return false;
-
-	if (!GetBotID()) { // New bot record
-		uint32 bot_id = 0;
-		if (!database.botdb.SaveNewBot(this, bot_id) || !bot_id) {
-			return false;
-		}
-		SetBotID(bot_id);
 	}
-	else { // Update existing bot record
-		if (!database.botdb.SaveBot(this)) {
-			return false;
-		}
-	}
+	auto fail = [&](const char *section) {
+		LogError("Failed saving bot [{}] section [{}]", GetBotID(), section);
+		database.TransactionRollbackStrict();
+		SetBotID(original_id);
+		owner->Message(Chat::Red, "Failed to save %s (%s). Check the zone log.", GetCleanName(), section);
+		return false;
+	};
 
-	// All of these continue to process if any fail
-	database.botdb.SaveBuffs(this);
-	database.botdb.SaveTimers(this);
-	database.botdb.SaveStance(this);
-	database.botdb.SaveBotSettings(this);
+	if (!original_id) {
+		uint32 id = 0;
+		if (!database.botdb.SaveNewBot(this, id) || !id) return fail("new bot");
+		SetBotID(id);
+	} else if (!database.botdb.SaveBot(this)) return fail("bot data");
 
-	if (RuleB(Bots, AllowBotBlockedBuffs)) {
-		database.botdb.SaveBotBlockedBuffs(this);
-	}
-
-	if (!SavePet())
-		bot_owner->Message(Chat::White, "Failed to save pet for '%s'", GetCleanName());
-
+	if (!database.botdb.SaveBuffs(this)) return fail("buffs");
+	if (!database.botdb.SaveTimers(this)) return fail("timers");
+	if (!database.botdb.SaveStance(this)) return fail("stance");
+	if (!database.botdb.SaveBotSettings(this)) return fail("settings");
+	if (blocked && !database.botdb.SaveBotBlockedBuffs(this)) return fail("blocked buffs");
+	if (BotPersistence::SavePetSnapshots && !SavePet()) return fail("pet");
+	if (!database.TransactionCommitStrict().Success()) return fail("commit");
 	return true;
 }
 
@@ -1437,6 +1454,12 @@ bool Bot::DeleteBot()
 	if (!bot_owner) {
 		return false;
 	}
+
+	// F158: the bot goes completely or not at all. After the commit there is nothing to roll back.
+	if (!database.TransactionBeginStrict().Success()) {
+		return false;
+	}
+	struct Rollback { ~Rollback() { database.TransactionRollbackStrict(); } } rollback;
 
 	if (!database.botdb.DeleteHealRotation(GetBotID())) {
 		return false;
@@ -1459,14 +1482,6 @@ bool Bot::DeleteBot()
 	if (!DeletePet()) {
 		bot_owner->Message(Chat::White, "Failed to delete pet for '%s'", GetCleanName());
 		return false;
-	}
-
-	if (GetGroup()) {
-		RemoveBotFromGroup(this, GetGroup());
-	}
-
-	if (GetRaid()) {
-		RemoveBotFromRaid(this);
 	}
 
 	if (!RuleB(Bots, BotSoftDeletes)) {
@@ -1493,10 +1508,28 @@ bool Bot::DeleteBot()
 		if (!database.botdb.DeleteBotBlockedBuffs(GetBotID())) {
 			return false;
 		}
+
+		if (!database.botdb.DeleteInspectMessage(GetBotID())) {
+			return false;
+		}
+
+		BotSpellSettingsRepository::DeleteWhere(content_db, fmt::format("bot_id = {}", GetBotID()));
 	}
 
 	if (!database.botdb.DeleteBot(GetBotID())) {
 		return false;
+	}
+
+	if (!database.TransactionCommitStrict().Success()) {
+		return false;
+	}
+
+	if (GetGroup()) {
+		RemoveBotFromGroup(this, GetGroup());
+	}
+
+	if (GetRaid()) {
+		RemoveBotFromRaid(this);
 	}
 
 	return true;
@@ -1561,7 +1594,7 @@ bool Bot::LoadPet()
 	}
 
 	MakePet(pet_spell_id, spells[pet_spell_id].teleport_zone, pet_name.c_str());
-	if (!GetPet()->IsNPC()) {
+	if (!GetPet() || !GetPet()->IsNPC()) {
 		DeletePet();
 		return false;
 	}
@@ -1617,16 +1650,17 @@ bool Bot::SavePet()
 		return false;
 	}
 
-	database.botdb.SavePetBuffs(GetBotID(), pet_buffs);
-	database.botdb.SavePetItems(GetBotID(), pet_items);
-
-	return true;
+	return database.botdb.SavePetBuffs(GetBotID(), pet_buffs) &&
+		database.botdb.SavePetItems(GetBotID(), pet_items);
 }
 
+// Triptych does not save bots' pets, so usually nothing is stored. Saying "no" here stopped every
+// bot deletion (F158). Depop() takes care of the pet in the zone.
 bool Bot::DeletePet()
 {
-	return false;
-	// NUKED BY NMS
+	return database.botdb.DeletePetItems(GetBotID()) &&
+		database.botdb.DeletePetBuffs(GetBotID()) &&
+		database.botdb.DeletePetStats(GetBotID());
 }
 
 bool Bot::Process()
@@ -1725,15 +1759,9 @@ bool Bot::Process()
 		}
 	}
 
-	if (m_auto_save_timer.Check()) {
-		clock_t t = std::clock(); /* Function timer start */
-		Save();
-		LogDebug(
-			"ZoneDatabase::SaveBotData [{}], done Took [{}] seconds",
-			GetBotID(),
-			((float)(std::clock() - t)) / CLOCKS_PER_SEC
-		);
-		m_auto_save_timer.Start(RuleI(Bots, AutosaveIntervalSeconds) * 1000);
+	BotPersistence::Schedule(m_auto_save_timer, RuleI(Bots, AutosaveIntervalSeconds));
+	if (m_auto_save_timer.Check() && !Save()) {
+		LogError("Periodic save failed for bot [{}]", GetBotID());
 	}
 
 	if (ForcedMovement) {
@@ -3620,7 +3648,7 @@ bool Bot::Spawn(Client* botCharacterOwner) {
 		LoadPet();
 		SentPositionPacket(0.0f, 0.0f, 0.0f, 0.0f, 0);
 		m_ping_timer.Start(8000);
-		m_auto_save_timer.Start(RuleI(Bots, AutosaveIntervalSeconds) * 1000);
+		BotPersistence::Schedule(m_auto_save_timer, RuleI(Bots, AutosaveIntervalSeconds));
 
 		m_dont_heal_me_before                = 0;
 		m_dont_buff_me_before                = Timer::GetCurrentTime() + 400;

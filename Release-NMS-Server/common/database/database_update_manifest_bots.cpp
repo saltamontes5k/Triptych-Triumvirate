@@ -30,9 +30,9 @@ DROP TABLE bot_guild_members;
 	ManifestEntry{
 		.version = 9037,
 		.description = "2023_01_22_add_name_index.sql",
-		.check = "show index from bot_data WHERE key_name = 'name`",
-		.condition = "",
-		.match = "empty",
+		.check = "show index from bot_data WHERE key_name = 'name'",
+		.condition = "empty",
+		.match = "",
 		.sql = R"(
 create index `name` on bot_data(`name`);
 )",
@@ -41,8 +41,8 @@ create index `name` on bot_data(`name`);
 		.version = 9038,
 		.description = "2023_02_16_add_caster_range.sql",
 		.check = "SHOW COLUMNS FROM `bot_data` LIKE 'caster_range'",
-		.condition = "",
-		.match = "empty",
+		.condition = "empty",
+		.match = "",
 		.sql = R"(
 ALTER TABLE `bot_data`
 ADD COLUMN `caster_range` INT(11) UNSIGNED NOT NULL DEFAULT '300' AFTER `archery_setting`;
@@ -52,8 +52,8 @@ ADD COLUMN `caster_range` INT(11) UNSIGNED NOT NULL DEFAULT '300' AFTER `archery
 		.version = 9039,
 		.description = "2023_03_31_remove_bot_groups.sql",
 		.check = "SHOW TABLES LIKE 'bot_groups'",
-		.condition = "",
-		.match = "not_empty",
+		.condition = "not_empty",
+		.match = "",
 		.sql = R"(
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS `bot_groups`;

@@ -28,6 +28,7 @@
 #include "fixed_memory_test.h"
 #include "fixed_memory_variable_test.h"
 #include "atobool_test.h"
+#include "bot_persistence_test.h"
 #include "hextoi_32_64_test.h"
 #include "housing_inventory_maintenance_test.h"
 #include "string_util_test.h"
@@ -54,6 +55,7 @@ int main()
 		tests.add(new FixedMemoryHashTest());
 		tests.add(new FixedMemoryVariableHashTest());
 		tests.add(new atoboolTest());
+		tests.add(new BotPersistenceTest());
 		tests.add(new hextoi_32_64_Test());
 		tests.add(new StringUtilTest());
 		tests.add(new DataVerificationTest());

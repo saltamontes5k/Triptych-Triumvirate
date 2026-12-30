@@ -45,6 +45,7 @@
 
 #include "zonedb.h"
 #include "bot.h"
+#include "bot_persistence.h"
 #include "client.h"
 
 #include <fmt/format.h>
@@ -580,7 +581,11 @@ bool BotDatabase::SaveBot(Bot* b)
 	e.disease                = b->GetBaseDR();
 	e.corruption             = b->GetBaseCorrup();
 
-	return BotDataRepository::UpdateOne(database, e);
+	// A matching row can have zero changed fields. In a strict snapshot
+	// a query failure is independently recorded by DBcore.
+	if (BotDataRepository::UpdateOne(database, e)) return true;
+	return database.TransactionStrictActive() && !database.TransactionStrictFailed() &&
+		BotDataRepository::FindOne(database, e.bot_id).bot_id == e.bot_id;
 }
 
 bool BotDatabase::DeleteBot(const uint32 bot_id)
@@ -589,9 +594,7 @@ bool BotDatabase::DeleteBot(const uint32 bot_id)
 		return false;
 	}
 
-	BotDataRepository::DeleteOne(database, bot_id);
-
-	return true;
+	return BotDataRepository::DeleteOne(database, bot_id) == 1;
 }
 
 bool BotDatabase::LoadBuffs(Bot* b)
@@ -715,7 +718,6 @@ bool BotDatabase::SaveBuffs(Bot* b)
 		const int inserted = BotBuffsRepository::InsertMany(database, v);
 
 		if (!inserted) {
-			DeleteBuffs(b->GetBotID());
 			return false;
 		}
 	}
@@ -729,15 +731,9 @@ bool BotDatabase::DeleteBuffs(const uint32 bot_id)
 		return false;
 	}
 
-	BotBuffsRepository::DeleteWhere(
-		database,
-		fmt::format(
-			"`bot_id` = {}",
-			bot_id
-		)
-	);
-
-	return true;
+	return database.QueryDatabase(fmt::format(
+		"DELETE FROM `{}` WHERE `bot_id` = {}", BotBuffsRepository::TableName(), bot_id
+	)).Success();
 }
 
 bool BotDatabase::LoadStance(const uint32 bot_id, int& bot_stance)
@@ -854,10 +850,11 @@ bool BotDatabase::LoadTimers(Bot* b)
 	BotTimer t{ };
 
 	for (const auto& e : l) {
-		if (e.timer_value < (Timer::GetCurrentTime() + e.recast_time)) {
+		auto expiry = BotPersistence::Restore(e.timer_value, e.recast_time, Timer::GetCurrentTime());
+		if (expiry) {
 			t.timer_id    = e.timer_id;
-			t.timer_value = e.timer_value;
-			t.recast_time = e.recast_time;
+			t.timer_value = expiry;
+			t.recast_time = e.recast_time & ~BotPersistence::RemainingV1;
 			t.is_spell    = e.is_spell;
 			t.is_disc     = e.is_disc;
 			t.spell_id    = e.spell_id;
@@ -895,15 +892,18 @@ bool BotDatabase::SaveTimers(Bot* b)
 
 	if (!v.empty()) {
 		for (auto& bot_timer : v) {
-			if (bot_timer.timer_value <= Timer::GetCurrentTime()) {
+			if (bot_timer.recast_time >= BotPersistence::RemainingV1) return false;
+			const auto remaining = BotPersistence::Remaining(
+				bot_timer.timer_value, bot_timer.recast_time, Timer::GetCurrentTime());
+			if (!remaining) {
 				continue;
 			}
 
 			auto e = BotTimersRepository::BotTimers{
 				.bot_id = b->GetBotID(),
 				.timer_id = bot_timer.timer_id,
-				.timer_value = bot_timer.timer_value,
-				.recast_time = bot_timer.recast_time,
+				.timer_value = remaining,
+				.recast_time = bot_timer.recast_time | BotPersistence::RemainingV1,
 				.is_spell = bot_timer.is_spell,
 				.is_disc = bot_timer.is_disc,
 				.spell_id = bot_timer.spell_id,
@@ -918,18 +918,9 @@ bool BotDatabase::SaveTimers(Bot* b)
 			return true;
 		}
 
-		BotTimersRepository::DeleteWhere(
-			database,
-			fmt::format(
-				"`bot_id` = {}",
-				b->GetBotID()
-			)
-		);
-
 		const int inserted = BotTimersRepository::InsertMany(database, l);
 
 		if (!inserted) {
-			DeleteTimers(b->GetBotID());
 			return false;
 		}
 	}
@@ -943,15 +934,9 @@ bool BotDatabase::DeleteTimers(const uint32 bot_id)
 		return false;
 	}
 
-	BotTimersRepository::DeleteWhere(
-		database,
-		fmt::format(
-			"`bot_id` = {}",
-			bot_id
-		)
-	);
-
-	return true;
+	return database.QueryDatabase(fmt::format(
+		"DELETE FROM `{}` WHERE `bot_id` = {}", BotTimersRepository::TableName(), bot_id
+	)).Success();
 }
 
 bool BotDatabase::QueryInventoryCount(const uint32 bot_id, uint32& item_count)
@@ -1068,9 +1053,10 @@ bool BotDatabase::DeleteItems(const uint32 bot_id)
 		return false;
 	}
 
-	BotInventoriesRepository::DeleteOne(database, bot_id);
-
-	return true;
+	// F158: DeleteOne goes by the row's own number and took an item of some other bot instead
+	return database.QueryDatabase(fmt::format(
+		"DELETE FROM `{}` WHERE `bot_id` = {}", BotInventoriesRepository::TableName(), bot_id
+	)).Success();
 }
 
 bool BotDatabase::LoadItemBySlot(const uint32 bot_id, const uint32 slot_id, uint32& item_id)
@@ -1565,9 +1551,10 @@ bool BotDatabase::DeletePetItems(const uint32 bot_id)
 		return true;
 	}
 
-	BotPetInventoriesRepository::DeleteOne(database, saved_pet_index);
-
-	return true;
+	// F158: by pet, not by the row's own number, as in DeleteItems
+	return database.QueryDatabase(fmt::format(
+		"DELETE FROM `{}` WHERE `pets_index` = {}", BotPetInventoriesRepository::TableName(), saved_pet_index
+	)).Success();
 }
 
 bool BotDatabase::LoadInspectMessage(const uint32 bot_id, InspectMessage_Struct& inspect_message)
@@ -2325,7 +2312,9 @@ bool BotDatabase::SaveBotSettings(Mob* m)
 		query = fmt::format("`bot_id` = {} AND `stance` = {}", bot_id, stance_id);
 	}
 
-	BotSettingsRepository::DeleteWhere(database, query);
+	if (!database.QueryDatabase("DELETE FROM `bot_settings` WHERE " + query).Success()) {
+		return false;
+	}
 
 	std::vector<BotSettingsRepository::BotSettings> v;
 
@@ -2515,18 +2504,9 @@ bool BotDatabase::SaveBotBlockedBuffs(Bot* b)
 			return true;
 		}
 
-		BotBlockedBuffsRepository::DeleteWhere(
-			database,
-			fmt::format(
-				"`bot_id` = {}",
-				b->GetBotID()
-			)
-		);
-
 		const int inserted = BotBlockedBuffsRepository::InsertMany(database, l);
 
 		if (!inserted) {
-			DeleteBotBlockedBuffs(b->GetBotID());
 			return false;
 		}
 	}
@@ -2540,15 +2520,9 @@ bool BotDatabase::DeleteBotBlockedBuffs(const uint32 bot_id)
 		return false;
 	}
 
-	BotBlockedBuffsRepository::DeleteWhere(
-		database,
-		fmt::format(
-			"`bot_id` = {}",
-			bot_id
-		)
-	);
-
-	return true;
+	return database.QueryDatabase(fmt::format(
+		"DELETE FROM `{}` WHERE `bot_id` = {}", BotBlockedBuffsRepository::TableName(), bot_id
+	)).Success();
 }
 
 void BotDatabase::CheckBotSpells() {

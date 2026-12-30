@@ -24,7 +24,7 @@ class DatabaseUpdate {
 public:
 	DatabaseVersion GetDatabaseVersions();
 	DatabaseVersion GetBinaryDatabaseVersions();
-	void CheckDbUpdates();
+	bool CheckDbUpdates();
 	std::string GetQueryResult(const ManifestEntry& e);
 	static bool ShouldRunMigration(ManifestEntry &e, std::string query_result);
 	bool UpdateManifest(std::vector<ManifestEntry> entries, int version_low, int version_high);
@@ -46,6 +46,7 @@ public:
 	}
 
 private:
+	bool CreateBotTables();
 	bool ApplyForkSchemaFixes();
 	void BackupOnce();
 	bool m_backup_attempted = false;

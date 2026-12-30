@@ -13,8 +13,11 @@ void WorldserverCLI::DatabaseUpdates(int argc, char **argv, argh::parser &cmd, s
 	}
 
 	DatabaseUpdate update;
-	update.SetDatabase(&database)
+	if (!update.SetDatabase(&database)
 		->SetSkipBackup(cmd[{"--skip-backup"}] )
 		->SetContentDatabase(&content_db)
-		->CheckDbUpdates();
+		->CheckDbUpdates()) {
+		LogError("Database update failed");
+		std::exit(EXIT_FAILURE);
+	}
 }

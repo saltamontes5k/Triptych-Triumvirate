@@ -8,6 +8,7 @@ SET(tests_sources
 
 SET(tests_headers
 	atobool_test.h
+	bot_persistence_test.h
 	data_verification_test.h
 	fixed_memory_test.h
 	fixed_memory_variable_test.h
