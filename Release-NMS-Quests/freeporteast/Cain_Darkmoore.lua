@@ -25,7 +25,7 @@ function event_say(e)
 		e.self:Say("Here is the second volume of the book you requested, may it serve you well!");
 		e.other:SummonItem(51122); -- Item: Tradeskill Basics : Volume II
 	elseif(e.message:findi("green and blue")) then
-		if(e.other:Class() == "Warrior") then
+		if(e.other:HasClassID(Class.WARRIOR)) then
 			e.self:Say("The green and blue was a test for all skilled warriors. All one needed do was return to me four orc legionnaire shoulderpads. Two from the loathsome green skinned Deathfist Clan and two from the vile blue skinned Crushbone Clan. But we have no more bunker battle blades to spare. We must prepare for war!!");
 		end
 	end

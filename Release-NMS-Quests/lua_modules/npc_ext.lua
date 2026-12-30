@@ -27,7 +27,7 @@ function NPC:RandomRoam(maxx,maxy,maxz,los)
 	maxz = maxz or 15;
 	los = los or 5;
 
-	if(self:IsEngaged() ~= 1) then
+	if not self:IsEngaged() then -- IsEngaged returns a boolean; ~= 1 was always true
 		local curx = self:GetX();
 		local cury = self:GetY();
 		local origx = self:GetSpawnPointX();
@@ -43,8 +43,8 @@ function NPC:RandomRoam(maxx,maxy,maxz,los)
 			local posy = origy + randomy;
 			local negx = origx - randomx;
 			local negy = origy - randomy;
-			local newx = math.random(posx,negx);
-			local newy = math.random(posy,negy);
+			local newx = math.random(negx,posx); -- low bound first: PUC Lua rejects an empty interval
+			local newy = math.random(negy,posy);
 			local newz = self:FindGroundZ(newx,newy, 5) + 1;
 
 			if(newz > -999999 and origz > (newz - maxz + 1) and origz < (newz + maxz - 1)) then

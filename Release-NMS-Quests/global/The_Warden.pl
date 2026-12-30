@@ -15,26 +15,26 @@ sub EVENT_SPAWN {
 		if ($c->CalculateDistance($x, $y, $z) < 150) {
 			my $random = int(rand(6)) + 1;
 			if ($random == 1) {
-				$client->MovePC($zoneid, $jailX + 10, $jailY - 10, $jailZ, $jailW);
+				$c->MovePC($zoneid, $jailX + 10, $jailY - 10, $jailZ, $jailW);
 			}
 			elsif ($random == 2) {
-				$client->MovePC($zoneid, $jailX - 10, $jailY + 10, $jailZ, $jailW);
+				$c->MovePC($zoneid, $jailX - 10, $jailY + 10, $jailZ, $jailW);
 			}
 			elsif ($random == 3) {
-				$client->MovePC($zoneid, $jailX + 10, $jailY - 10, $jailZ, $jailW);
+				$c->MovePC($zoneid, $jailX + 10, $jailY - 10, $jailZ, $jailW);
 			}
 			elsif ($random == 4) {
-				$client->MovePC($zoneid, $jailX - 10, $jailY + 10, $jailZ, $jailW);
+				$c->MovePC($zoneid, $jailX - 10, $jailY + 10, $jailZ, $jailW);
 			}
 			elsif ($random == 5) {
-				$client->MovePC($zoneid, $jailX + 10, $jailY + 10, $jailZ, $jailW);
+				$c->MovePC($zoneid, $jailX + 10, $jailY + 10, $jailZ, $jailW);
 			}
 			elsif ($random == 6) {
-				$client->MovePC($zoneid, $jailX - 10, $jailY - 10, $jailZ, $jailW);
+				$c->MovePC($zoneid, $jailX - 10, $jailY - 10, $jailZ, $jailW);
 			}
-			my $classplural = "${class}s";
-			$client->Message(15, "What we've got here, is a failure to communicate.  Some $classplural you just can't reach.");
-			$client->CastSpell(5068, $userid);
+			my $classplural = $c->GetClassName() . "s"; # $class/$userid/$client are not set in EVENT_SPAWN
+			$c->Message(15, "What we've got here, is a failure to communicate.  Some $classplural you just can't reach.");
+			$c->CastSpell(5068, $c->GetID());
 		}
 	}
 }

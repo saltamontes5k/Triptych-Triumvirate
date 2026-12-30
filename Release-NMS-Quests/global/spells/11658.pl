@@ -5,6 +5,6 @@ $ClientID = $entity_list->GetClientByID($caster_id);
 $NPCTarget = $ClientID->GetTarget();
 $NPCTypeID = $NPCTarget->GetNPCTypeID();
         if($NPCTypeID == 20286){
-              $ClientID->SignalClient($ClientID, 667);
+              $ClientID->SignalClient(667);
         }
 }

@@ -88,10 +88,11 @@ sub EVENT_ITEM {
                 if (plugin::check_handin(\%itemcount, $item_id => 1, "platinum" => 5000)) {
                     plugin::Whisper("Perfect! Here, I had a Glamour almost ready. I'll just need to attune it to your $item_name! Enjoy!");
                     $client->SummonFixedItem($glamour_id);
-                } elsif (plugin::check_handin(\%itemcount, $item_id => 1)
-                         && $client->GetAlternateCurrencyValue(6) >= 2
+                } elsif ($client->GetAlternateCurrencyValue(6) >= 2
+                         && plugin::check_handin(\%itemcount, $item_id => 1)
                          && plugin::SpendTriuneOfFate($client, 2)) {
-                    # Triune payment: the handin above consumed the item, the purse covers the fee
+                    # Triune payment: the purse is checked before the handin takes the item,
+                    # so a player short of Triune gets the item back
                     plugin::Whisper("Fate pays as well as coin! Here, I had a Glamour almost ready. I'll just need to attune it to your $item_name! Enjoy!");
                     $client->SummonFixedItem($glamour_id);
                 } else {

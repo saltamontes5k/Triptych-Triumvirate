@@ -3,6 +3,26 @@ local M={}
 local cfg=require('steppes_encounter_config')
 local model=require('steppes_encounter_state')
 local json=require('json') -- Existing installed MIT Lua module, not a new runtime dependency.
+-- Fork fix (FORK_FIXES.md): this server has no eq.shared_task_member_count binding,
+-- so the shared-task checks below raised errors. Count live members from the
+-- shared-task tables instead; on a query failure assume the task is still live
+-- rather than ending the encounter. Steps aside if a server build adds the binding.
+if eq.shared_task_member_count==nil then
+ eq.shared_task_member_count=function(shared_task_id)
+  local db,stmt
+  local ok,count=pcall(function()
+   db=Database(Database.Default)
+   stmt=db:prepare('SELECT COUNT(*) FROM shared_task_members WHERE shared_task_id = CAST(? AS UNSIGNED)')
+   stmt:execute({tostring(shared_task_id)})
+   local row=stmt:fetch_array()
+   return row and tonumber(row[1]) or 0
+  end)
+  if stmt then stmt:close() end
+  if db then db:close() end
+  if ok then return count end
+  return 1
+ end
+end
 local busy,queues={},{}
 local prefix='hj.steppes.scene.v2.'
 local OWNER,TOKEN,BIND='steppes.owner','steppes.token','steppes.bound_id'

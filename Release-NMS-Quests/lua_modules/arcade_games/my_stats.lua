@@ -28,7 +28,7 @@ return Arcade.game {
 		canvas:banner(c:GetName(), "gold", { y = 6, size = 22 })
 		canvas:line(60, 44, 260, 44, "gray", 1)
 
-		local class_name = CLASSES[c:GetClassID()] or "Adventurer"
+		local class_name = CLASSES[c:GetClass()] or "Adventurer" -- fork fix: Lua has GetClass, not GetClassID
 		canvas:text(16, 56, "Level " .. c:GetLevel() .. " " .. class_name, { size = 14 })
 
 		local hp, max_hp = c:GetHP(), c:GetMaxHP()

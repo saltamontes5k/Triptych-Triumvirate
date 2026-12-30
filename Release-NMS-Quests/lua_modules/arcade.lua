@@ -288,10 +288,10 @@ end
 -- slide obj.field from its current value to `to` over ms; calls done(game)
 function GameMetatable.tween(self, obj, field, to, ms, ease, done)
 	local from = obj[field] or 0
+	obj[field] = from -- fork fix: was inside the table constructor below (a Lua syntax error)
 	table.insert(self._tweens, {
 		obj = obj, field = field, from = from, to = to,
 		t0 = os.clock(), ms = ms or 250, ease = ease or "out", done = done,
-		obj[field] = from,
 	})
 end
 

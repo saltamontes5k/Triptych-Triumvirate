@@ -123,7 +123,7 @@ sub MoveGroupInstance{
 	{
 		if($ent)
 		{
-			$ent->MovePC($zone_id, $instance_id, $x_dest, $y_dest, $z_dest, $heading_dest);
+			$ent->MovePCInstance($zone_id, $instance_id, $x_dest, $y_dest, $z_dest, $heading_dest);
 		}
 	}
 }

@@ -108,7 +108,7 @@ function M.siphon(e)
  if e.spell_id~=D.wand.spell or eq.get_zone_id()~=395 or not e.target.valid then return 0 end
  local c=eq.get_entity_list():GetClientByID(e.caster_id)
  if not c.valid or not active(c,D.wand.task,1)or not has(c,D.wand.attuned)then return 0 end
- local n=e.target:CastToNPC();if not n.valid then return 0 end
+ local n=(e.target:IsNPC() and e.target:CastToNPC() or NPC());if not n.valid then return 0 end -- the spell can land on a player
  local allowed=false;for _,id in ipairs(D.wand.eligible)do if n:GetNPCTypeID()==id then allowed=true end end
  local owner=tonumber(n:GetEntityVariable('spirit_owner'))
  if owner and owner~=c:CharacterID()then c:Message(13,'That spirit is already speaking to another investigator.');return 1 end

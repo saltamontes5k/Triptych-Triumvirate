@@ -8,10 +8,14 @@ function event_scale_calc(e)
 		local lowest_group_hp	= 9999999;
 		local hp_diff			= 0;
 
+		-- Group slots are 0-5, and GetMember returns an object even for an empty
+		-- slot (whose GetMaxHP() is 0), so the old 1-6 loop with "if member"
+		-- skipped slot 0 and always found a 0 HP "member": every grouped owner
+		-- got the 1.5 scale (FORK_FIXES.md F120).
 		if group.valid then
-			for i = 1,6,1 do
-				member = group:GetMember(i);
-				if member then
+			for i = 0, 5 do
+				local member = group:GetMember(i);
+				if member.valid then
 					local member_hp = member:GetMaxHP();
 
 					if member_hp < lowest_group_hp then

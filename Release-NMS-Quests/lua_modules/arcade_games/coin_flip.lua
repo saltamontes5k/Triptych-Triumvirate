@@ -68,6 +68,6 @@ return Arcade.game {
 	keys = {
 		h = function(g) g:flip("heads") end,
 		t = function(g) g:flip("tails") end,
-		escape = function(g) g.you and g.you:NMSWindowClose(g.win_id) end,
+		escape = function(g) if g.you then g.you:NMSWindowClose(g.win_id) end end, -- fork fix: 'a and b()' is not a Lua statement
 	},
 }

@@ -35,20 +35,20 @@ sub EVENT_SAY
 }
 
 sub EVENT_ITEM{
-  if ($platinum ==10){
+  if (plugin::check_handin(\%itemcount, platinum => 10)) {
   quest::scribespells(10, 1);
 }
- if ($platinum ==50){
+ if (plugin::check_handin(\%itemcount, platinum => 50)) {
   quest::scribespells(20, 11);
 }
-if ($platinum ==100){
+if (plugin::check_handin(\%itemcount, platinum => 100)) {
   quest::scribespells(30, 21);
 }
-if ($platinum ==200){
+if (plugin::check_handin(\%itemcount, platinum => 200)) {
   quest::scribespells(40, 31);
 }
 
-if ($platinum ==300){
+if (plugin::check_handin(\%itemcount, platinum => 300)) {
   quest::scribespells(50, 41);
 }
 plugin::return_items(\%itemcount);

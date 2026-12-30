@@ -139,6 +139,6 @@ return Arcade.game {
 		right = function(g) g:steer("right")(g) end,
 		d = function(g) g:steer("right")(g) end,
 		n = function(g) if not g.alive then g:start() end end,
-		escape = function(g) g.you and g.you:NMSWindowClose(g.win_id) end,
+		escape = function(g) if g.you then g.you:NMSWindowClose(g.win_id) end end, -- fork fix: 'a and b()' is not a Lua statement
 	},
 }

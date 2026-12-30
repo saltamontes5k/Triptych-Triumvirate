@@ -6,6 +6,6 @@ $NPCTarget = $ClientID->GetTarget();
 $NPCTypeID = $NPCTarget->GetNPCTypeID();
         if($NPCTypeID == 20284){
               $npc->Kill();
-              $ClientID->SignalClient($ClientID, 666);
+              $ClientID->SignalClient(666);
         }
 }

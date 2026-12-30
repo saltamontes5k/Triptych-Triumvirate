@@ -33,7 +33,7 @@ function event_scale_calc(e)
     }
 
     for id, v in pairs(skill_matrix) do
-        if ( e.owner:GetClass() == v[1]) then
+        if ( e.owner:HasClassID(v[1])) then -- any of the owner's classes (fork fix F125)
             if(e.owner:GetSkill(v[2]) >= v[3]) then
                 max_skills = max_skills + 1;
             end

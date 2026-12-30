@@ -7,7 +7,7 @@ local timer='achievement_mesa_bixie_dust'
 function M.effect(e)
  if e.spell_id~=D.spell then return 0 end
  if eq.get_zone_id()~=397 or not e.target or not e.target.valid then return 1 end
- local c=eq.get_entity_list():GetClientByID(e.caster_id);local n=e.target:CastToNPC()
+ local c=eq.get_entity_list():GetClientByID(e.caster_id);local n=(e.target:IsNPC() and e.target:CastToNPC() or NPC())
  if not c.valid or not n.valid or not targets[n:GetNPCTypeID()]or n:GetOwnerID()~=0 then return 1 end
  -- Native item casting owns charge consumption, equipment and cast range.
  -- Retain an explicit item guard so direct spell invocations cannot calm giants.

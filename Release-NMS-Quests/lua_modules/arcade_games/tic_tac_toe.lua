@@ -163,6 +163,6 @@ return Arcade.game {
 
 	keys = {
 		n = function(g) g:new_board() end,
-		escape = function(g) g.you and g.you:NMSWindowClose(g.win_id) end,
+		escape = function(g) if g.you then g.you:NMSWindowClose(g.win_id) end end, -- fork fix: 'a and b()' is not a Lua statement
 	},
 }

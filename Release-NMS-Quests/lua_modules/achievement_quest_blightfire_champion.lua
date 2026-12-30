@@ -68,7 +68,7 @@ end
 function M.sleep(e)
  local d=D.moorwalkers;if e.spell_id~=d.spell then return 0 end
  if not e.target or not e.target.valid then return 1 end
- local c=eq.get_entity_list():GetClientByID(e.caster_id);local n=e.target:CastToNPC()
+ local c=eq.get_entity_list():GetClientByID(e.caster_id);local n=(e.target:IsNPC() and e.target:CastToNPC() or NPC())
  if eq.get_zone_id()~=395 or not c.valid or not n.valid then return 1 end
  local activity=d.targets[n:GetNPCTypeID()]
  if activity==nil or not active(c,d.task,activity)or c:CountItem(d.item)==0 or n:GetOwnerID()~=0 then return 1 end

@@ -2,7 +2,7 @@
 function event_say(e)
 	if(e.message:findi("hail")) then
 		e.self:Emote("grunts as she tries to fill two buckets of [water]. Her frail arms strain at her work and pain fills her eyes with tears.");
-	elseif(e.other:Class() == "Paladin") then
+	elseif(e.other:HasClassID(Class.PALADIN)) then
 		if(e.message:findi("water")) then
 			e.self:Say("Aye, water, m'lord. For my brother. He is very sick. He's needin' drink. He's burnin' up. I am sick myself but still able to move, a little. I must [take this water to him] before he gets worse.");
 		elseif(e.message:findi("i will take it")) then

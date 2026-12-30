@@ -6,7 +6,9 @@ sub EVENT_SAY {
 }
 
 sub EVENT_ITEM {
- if((plugin::check_handin(\%itemcount, 1687 => 1)) && ($ulevel>=46) && ($class=="Monk")){
+ # Level checked before the hand-in so an under-level character keeps the Eye (FORK_FIXES.md F66/F118).
+ # Class is deliberately not gated here: this tree unlocks epics for every class.
+ if(($ulevel>=46) && plugin::check_handin(\%itemcount, 1687 => 1)){
    my $x = $npc->GetX();
    my $y = $npc->GetY();
    my $z = $npc->GetZ();

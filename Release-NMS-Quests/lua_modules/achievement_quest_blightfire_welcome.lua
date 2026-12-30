@@ -75,7 +75,7 @@ end
 function M.trade(e)B.trade(e);sync(e.other)end
 function M.mining(e)
  if e.spell_id~=D.pick.spell or eq.get_zone_id()~=395 or not e.target.valid then return 0 end
- local n=e.target:CastToNPC();if not n.valid then return 0 end
+ local n=(e.target:IsNPC() and e.target:CastToNPC() or NPC());if not n.valid then return 0 end -- the spell can land on a player
  local mine=D.pick.rocks[n:GetSpawnPointID()];if not mine then return 0 end
  local c=eq.get_entity_list():GetClientByID(e.caster_id)
  if not c.valid or c:CountItemEquippedByID(D.pick.item)==0 or not active(c,D.pick.task,mine*2-1)then return 1 end
@@ -91,7 +91,7 @@ function M.capture(e)
  if e.spell_id~=D.trap.spell then return 0 end
  local c=eq.get_entity_list():GetClientByID(e.caster_id)
  if eq.get_zone_id()~=395 or not c.valid or not e.target.valid or not active(c,D.trap.task,1)or c:CountItem(D.trap.item)==0 then return 1 end
- local n=e.target:CastToNPC();if not n.valid or n:GetOwnerID()~=0 then return 1 end
+ local n=(e.target:IsNPC() and e.target:CastToNPC() or NPC());if not n.valid or n:GetOwnerID()~=0 then return 1 end
  local allowed=false;for _,id in ipairs(D.trap.cubs)do if n:GetNPCTypeID()==id then allowed=true end end
  if not allowed then c:Message(13,'This trap can only capture a slashclaw cub.');return 1 end
  c:Message(15,'The slashclaw cub mews weakly as it is captured in the trap.')
