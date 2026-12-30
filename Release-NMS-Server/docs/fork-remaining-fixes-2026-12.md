@@ -76,6 +76,11 @@ decision: the 246xxx `#Chaotic_Manifestation` NPCs spawn only in `takd`, not `ka
   re-pull no longer stacks another 50% (or 1.6x for Lord Brekt).
 - **F20** — Bot pickpocket uses numeric `steal_skill`/`steal_chance` like the player path; latent
   while bots are off.
+- **F05** — Hemfar and the Charm of Lore: enrolment and artifacts live in character buckets,
+  receipt checks and distinct-artifact counting gate the one charm, `CHRMSerpentSeeker.lua` scales
+  it from the ledger, the shadowing `394227.pl` ID script is removed, and task 3666 is reshaped
+  for the 20-step loader by custom migration v629. The fork's Hemfar and task-SQL fixtures pass
+  20/20 each. v629 is not applied to the live database yet; the next World update check runs it.
 - **F154** — `DatabaseUpdate::ApplyForkSchemaFixes` runs the three guarded schema repairs the
   database release skips: create `merchantlist_temp` when missing; convert an empty old-layout
   `spell_buckets` to the current columns (leave rows in the old layout alone with a warning); and
@@ -88,16 +93,17 @@ decision: the 246xxx `#Chaotic_Manifestation` NPCs spawn only in `takd`, not `ka
 ## Verification
 
 - Release build (`rebuild_server.bat`) succeeds; `tests.exe` reports 132 tests, 100% correct.
-- All 128 changed Lua files parse with the bundled LuaJIT; all 44 changed Perl files pass the
-  bundled `perl -c`.
+- All changed Lua files parse with the bundled LuaJIT and all changed Perl files pass the bundled
+  `perl -c`; the Hemfar script and `CHRMSerpentSeeker.lua` are included.
+- The fork's Hemfar behavior fixture and Charm of Lore task-SQL fixture each pass 20/20 checks.
 - `git diff --check` clean for the ported files.
-- No live client/zone behavior test was run. The Katta portal-key source and the runtime tree
-  sync/reload remain owed; the parallel GoD working-tree batch was left untouched.
+- The runtime quest tree has been synced with these files; a reload/zone restart is still needed.
+  Migration v629 and the F154 schema repairs are not applied to the live database yet and will
+  run on the next World update check. No live client/zone behavior test was run. The Katta
+  portal-key source remains an owner decision; the parallel GoD batch was left to its own commit.
 
 ## Not ported / still open
 
-- **F05 Hemfar/Charm of Lore** — separate bundle needing server data-bucket write-through, Perl
-  `TrySetBucket`, the charm script and a task-3666 migration.
 - **F159 Bazaar mercenary liaison** — SQL-only feature, but placement and Apprentice/Journeyman
   tier list are a product decision.
 - **F156/F158 bot table bootstrap and bot deletion**, and residual bot-persistence commit
@@ -106,7 +112,7 @@ decision: the 246xxx `#Chaotic_Manifestation` NPCs spawn only in `takd`, not `ka
 - **F144** Underfoot raid chests (orphaned by v602), **F137** fork SQL runner (local numbered
   migrations remain the route), **F66/F125** epic and SoF class gates (local epics are deliberately
   class-agnostic), **F52** (refuted on this perlbind), **F56** (withdrawn by the fork).
-- The 80–85 armor/recipe content batch (F141–F155) and F05 are still separate follow-up passes.
+- The 80–85 armor/recipe content batch (F141–F155) is still a separate follow-up pass.
 
 ## Credit
 
