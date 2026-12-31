@@ -60,6 +60,7 @@
 #include "fork_pet_values_v641.inc"
 #include "mistwalker_temp_pet_v642.inc"
 #include "pet_strength_floor_v643.inc"
+#include "kithicor_runtime_v644.inc"
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
 // Release-NMS-Quests/bazaar/Epic_Creature.pl.
@@ -77443,6 +77444,37 @@ SELECT 'v628_task_reward_startup' AS k,
 		.condition = "not_empty",
 		.match = "",
 		.sql = kPetStrengthFloorV643,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v644 (2026-12-31) -- Kithicor/DoDH runtime journals + native Kithicor
+	// task reconciliation (v558 reversal). Creates kithicor_poison_custody
+	// (24 base columns + recipe_kind/recipe_context/abort_only and the
+	// recipe_outbox index required by common/shared_core/original_trade_custody.h
+	// Installed()), kithicor_mission_phases/actions/personal_burns,
+	// sod_scene_actor_bindings (+11 Kithicor rows), sod_task_scene_runs,
+	// sod_task_scene_actions, sod_task_ward_uses, dodh_hard_notebook_chests
+	// (DoDH hard notebook chest journal), sod_task_reward_quotes and
+	// sod_task_popularity_events (Oceangreen 001 DDL; SodRewardQuote covers
+	// Kithicor 920191-920196). Re-enables native
+	// Kithicor tasks 920191-920196 (303010-303012 stay enabled), repoints
+	// achievement_criteria 6327/7002552/7002553 to 920191-920193, and moves
+	// tasksets 3/4/5 from the custom ids to the native ids. The read-only
+	// pending check uses information_schema plus existing content tables;
+	// the 11 binding rows are written before the content updates so a partial
+	// apply still reads as pending and re-runs idempotently.
+	// Twin: utils/sql/20261231_kithicor_runtime_v644.sql (keep in sync).
+	// Compiled copy: common/database/kithicor_runtime_v644.inc.
+	// Rollback: utils/sql/20261231_kithicor_runtime_v644_rollback.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 644,
+		.description = "20261231_kithicor_runtime_v644",
+		.check = "SELECT 1 AS pending FROM DUAL WHERE (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND engine='InnoDB' AND table_name IN ('kithicor_poison_custody','kithicor_mission_phases','kithicor_mission_actions','kithicor_personal_burns','sod_scene_actor_bindings','sod_task_scene_runs','sod_task_scene_actions','sod_task_ward_uses','dodh_hard_notebook_chests','sod_task_reward_quotes','sod_task_popularity_events')) <> 11 OR (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name IN ('kithicor_poison_custody','kithicor_mission_phases','kithicor_mission_actions','kithicor_personal_burns','sod_scene_actor_bindings','sod_task_scene_runs','sod_task_scene_actions','sod_task_ward_uses','dodh_hard_notebook_chests','sod_task_reward_quotes','sod_task_popularity_events')) <> 88 OR (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='kithicor_poison_custody' AND column_name IN ('recipe_kind','recipe_context','abort_only')) <> 3 OR (SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='kithicor_poison_custody' AND index_name IN ('PRIMARY','actor_pending','old_session','native_action','recipe_outbox')) <> 5 OR (SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='kithicor_poison_custody' AND index_name IN ('PRIMARY','actor_pending','old_session','native_action','recipe_outbox')) <> 12 OR (SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='dodh_hard_notebook_chests' AND index_name='PRIMARY') <> 2 OR (SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='sod_task_reward_quotes' AND index_name='PRIMARY') <> 3 OR (SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='sod_task_popularity_events') <> 2 OR (SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='sod_task_popularity_events') <> 5 OR (SELECT COUNT(*) FROM tasks WHERE id IN (920191,920192,920193,920194,920195,920196) AND enabled = 1) <> 6 OR (SELECT COUNT(*) FROM tasks WHERE id IN (303010,303011,303012) AND enabled = 1) <> 3 OR (SELECT COUNT(*) FROM achievement_criteria WHERE (id = 6327 AND target_id = 920191) OR (id = 7002552 AND target_id = 920192) OR (id = 7002553 AND target_id = 920193)) <> 3 OR (SELECT COUNT(*) FROM tasksets WHERE (id = 3 AND taskid = 920191) OR (id = 4 AND taskid = 920192) OR (id = 5 AND taskid = 920193)) <> 3 OR (SELECT COUNT(*) FROM tasksets WHERE (id = 3 AND taskid = 303010) OR (id = 4 AND taskid = 303011) OR (id = 5 AND taskid = 303012)) <> 0 OR (SELECT COUNT(*) FROM tasksets WHERE (id = 3 AND taskid = 0) OR (id = 4 AND taskid = 0) OR (id = 5 AND taskid = 0) OR (id = 6 AND taskid = 0) OR (id = 7 AND taskid = 0) OR (id = 6 AND taskid = 920194) OR (id = 7 AND taskid = 920196)) <> 7",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kKithicorRuntimeV644,
 		.content_schema_update = false,
 	},
 
