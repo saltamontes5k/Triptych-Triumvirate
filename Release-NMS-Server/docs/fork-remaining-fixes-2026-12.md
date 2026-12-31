@@ -223,3 +223,13 @@ tables and moves the native Kithicor tasks 920191–920196 to canonical; the tra
 DoDH server hooks, 30 Kithicor/DoDH quest files and the `NMS_sod_utils.pl` native mappings are in the tree. See
 [kithicor-dodh-port-2026-12.md](kithicor-dodh-port-2026-12.md) for decisions, verification and the owed deployment
 (v644 pending live, rebuilt binaries not yet deployed, runtime quests not yet synced, live probe not run).
+
+## Oceangreen / Field of Scale / Rathe slice parity (2026-12-31)
+
+The remaining SoD slice gap (native Oceangreen, Field of Scale and Rathe quests/scripts, FoS food/transform/message-admission runtime,
+FoS/Rathe Lua bindings, reward-quote/Chronobine/faction delivery, shared completion/popularity, and the merchant-language requirement
+gate) is ported from nightstalker6669/EQEmu `b827c9ac3d` plus the ns-develop quest tree; v645 creates the five remaining runtime tables,
+enables 36/36 slice tasks, turns on the three slice rules and repoints 14 criteria. The EQS `Custom:SoDMercTiers` bucket cap is
+kept in place of upstream `FilterSodMercenaryOffers`, with native group chains mapped into the same theme flags. See
+[sod-slices-parity-port-2026-12.md](sod-slices-parity-port-2026-12.md) for decisions, verification and the owed deployment
+(v645 pending live, rebuilt binaries not yet deployed, runtime quests not yet synced, live probe not run).

@@ -23,6 +23,8 @@ Trigger: FORK_FIXES.md "DoDH scene modules" note (rof2_dodh_* query `kithicor_po
    trade writer were not taken. The Field-of-Scale-only food/transform/message-admission runtime is disabled by `zone/kithicor_trade_stubs.cpp`
    (the writer is copied intact). The local EQS Fall of Illsalin implementation (`fall_escrow.inc`, `fall_selector.inc`,
    `client_spirit_shroud.cpp`) is retained; b827 `fall_shroud.inc`/`client_spirit_shroud_native.cpp` and their Fall hooks were skipped.
+   **Follow-up (2026-12-31):** the Field-of-Scale/Oceangreen/Rathe slice port in
+   [sod-slices-parity-port-2026-12.md](sod-slices-parity-port-2026-12.md) deletes `zone/kithicor_trade_stubs.cpp` and wires the real food/transform/message-admission runtime.
 
 ## Database (custom migration v644)
 
@@ -94,15 +96,16 @@ login needs an explicit go-ahead in chat; it was not run.
 
 ## Accepted residual gaps
 
-- **Chronobines/XP quote fidelity:** `SodRewardQuote::Freeze`/`RecordCompletion` are wired for personal and shared tasks, but the full SoD reward-quote
-  runtime (`ApplySodFrozenQuote`, `SodFrozenExperience`, popularity-scaled alt-currency payout, `sod_task_recipient_reward_inputs`) is not ported.
-  Chronobine rewards (alt currency 15) pay the catalog maximum rather than the popularity-scaled quote; task XP rewards pay the catalog amount (1)
-  rather than frozen level-based XP. Faction rewards (type 6) are delivered atomically via `GrantSodFaction`.
-- **Shared popularity events:** `RecordCompletion` is called for personal tasks; shared-task completion does not record popularity events, so shared
-  quote freezes use zero popularity (maximum quote).
+- **Chronobines/XP quote fidelity — closed by the following slice port:** at Kithicor/DoDH time the full reward-quote runtime was absent. The
+  2026-12-31 [SoD slice parity port](sod-slices-parity-port-2026-12.md) adds `ApplySodFrozenQuote`, `SodFrozenExperience`, `GrantSodChronobines`,
+  popularity-scaled alt-currency (currency 15) payout and `sod_task_recipient_reward_inputs`; this is not yet live-verified. Faction rewards
+  (type 6) remain delivered atomically via `GrantSodFaction`.
+- **Shared popularity events — closed by the following slice port:** shared-task archive now calls `SodRewardQuote::RecordCompletion`, so shared
+  completions record popularity events and frozen quotes use the recorded count (static review only; not yet live-verified).
 - **Fall of Illsalin:** local EQS Fall implementation is retained; b827 `fall_shroud.inc`/`client_spirit_shroud_native.cpp` and their hooks were not ported.
-- **Field of Scale / Oceangreen / Rathe / Void F/G slices:** remain off; FoS food/transform/message-admission paths are stubbed false; `ObserveSodRunestone`
-  (Oceangreen 920180) was not ported.
+- **Field of Scale / Oceangreen / Rathe slices — closed by the following slice port:** the 2026-12-31 [SoD slice parity port](sod-slices-parity-port-2026-12.md)
+  installs the native quests/scripts, the FoS food/transform/message-admission runtime, `ObserveSodRunestone` (Oceangreen 920180), the FoS/Rathe
+  Lua bindings and v645 (code complete; not live-applied). Void F/G runtime is unchanged by that port (local Void F flow retained; native Void F tasks stay disabled).
 - **Legacy custom Kithicor tasks 303010–303012** stay enabled with no giver (their `.pl` wrappers are shadowed by the native `.lua` scripts);
   existing characters with that history keep it, and the plugin still counts it as a fallback.
 - **Oldkithicor scouts 456002/456003:** the native `.lua` scripts grant the pendant/medallion on the "will"/"need" phrase and only while

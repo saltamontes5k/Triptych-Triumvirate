@@ -4,6 +4,8 @@
 > Implementation record and verification: [kithicor-dodh-port-2026-12.md](kithicor-dodh-port-2026-12.md).
 > Decisions applied: all phases 0–4; native 920191–920196 canonical; custom `Custom:SoDMercTiers` kept; pin `b827c9ac3d`;
 > FoS food/transform/message-admission stubbed; local Fall retained. This plan text below is kept as the design record.
+> **Follow-up 2026-12-31:** the Oceangreen / Field of Scale / Rathe slices and the FoS food/transform/message-admission runtime are now ported
+> (v645, code complete, not live-applied) — see [sod-slices-parity-port-2026-12.md](sod-slices-parity-port-2026-12.md).
 > Trigger: [Russianranger/Triptych-Triumvirate FORK_FIXES.md](https://github.com/Russianranger/Triptych-Triumvirate/blob/main/FORK_FIXES.md)
 > ("Reviewed and left alone" → "DoDH scene modules"): `rof2_dodh_*` query `kithicor_poison_custody`,
 > which no migration creates, and call `Zone:RequestDodhDesertingEnd`, which is not in the C++.
@@ -158,7 +160,7 @@ All DDL goes in the next free custom migration (currently **v644**; re-grep the 
    `sod_task_ward_uses` (code-correct name), `sod_task_reward_quotes`, `sod_task_popularity_events`,
    and `dodh_hard_notebook_chests`. `sod_original_delivery_decisions`, `sod_weighted_delivery_actions`,
    `sod_original_message_selectors` and `sod_task_recipient_reward_inputs` were deliberately not created
-   (FoS food/transform/message-admission paths are stubbed off; no ported code reaches them).
+   (FoS food/transform/message-admission paths were stubbed off at v644; superseded by the 2026-12-31 SoD slice port, which deletes the stub and wires the real files).
 6. **Content reconciliation** (v528 already imported static rows):
    - tasks 920191–920196 exist but `enabled=0`; enabling them is a v545/v558 reversal decision
      (see Decision 2).
