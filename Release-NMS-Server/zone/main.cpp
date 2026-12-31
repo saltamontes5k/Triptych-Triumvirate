@@ -92,6 +92,9 @@ volatile bool RunLoops = true;
 extern volatile bool is_zone_loaded;
 
 static std::atomic<int> shutdown_request{0};
+// -1 marks a non-signal request (world messages / direct Shutdown() callers).
+constexpr int kShutdownRequestFromWorld = -1;
+static_assert(std::atomic<int>::is_always_lock_free, "zone shutdown request must be lock-free for signal delivery");
 
 static uint64 CurrentThreadIdHash()
 {
@@ -126,7 +129,6 @@ double frame_time = 0.0;
 void Shutdown();
 void UpdateWindowTitle(char *iNewTitle);
 void CatchSignal(int sig_num);
-namespace { volatile sig_atomic_t housing_shutdown_requested = 0; }
 
 extern void MapOpcodes();
 
@@ -587,20 +589,19 @@ int main(int argc, char **argv)
 		// watchdog reports the stall instead of leaving a log that just stops.
 		EQ::FreezeWatchdog::Get().Heartbeat();
 
-		if (housing_shutdown_requested) { Shutdown(); return; }
-		//Advance the timer to our current point in time
-		Timer::SetCurrentTime();
-
 		const int requested_shutdown = shutdown_request.exchange(0, std::memory_order_acq_rel);
 		if (requested_shutdown != 0) {
 			LogInfo(
-				"Received signal [{}] serviced on zone event loop thread [{}]",
+				"Shutdown request [{}] serviced on zone event loop thread [{}]",
 				requested_shutdown,
 				CurrentThreadIdHash()
 			);
-			Shutdown();
+			EQ::EventLoop::Get().Shutdown();
 			return;
 		}
+
+		//Advance the timer to our current point in time
+		Timer::SetCurrentTime();
 
 		/**
 		 * Calculate frame time
@@ -728,6 +729,12 @@ int main(int argc, char **argv)
 
 	EQ::EventLoop::Get().Run();
 
+	// Save and destroy the zone after callbacks finish, while its dependencies are alive.
+	if (zone) {
+		zone->Shutdown(true);
+	}
+	LogInfo("Shutting down...");
+
 	entity_list.Clear();
 	entity_list.RemoveAllEncounters(); // gotta do it manually or rewrite lots of shit :P
 
@@ -739,10 +746,6 @@ int main(int argc, char **argv)
 
 	safe_delete(Config);
 
-	if (zone != 0) {
-		zone->SetSaveZoneState(false);
-		zone->Shutdown(true);
-	}
 	//Fix for Linux world server problem.
 	safe_delete(npc_scale_manager);
 	command_deinit();
@@ -759,12 +762,9 @@ int main(int argc, char **argv)
 
 void Shutdown()
 {
-	if (zone) {
-		zone->Shutdown(true);
-	}
-	LogInfo("Shutting down...");
-	EQEmuLogSys::Instance()->CloseFileLogs();
-	EQ::EventLoop::Get().Shutdown();
+	// Signals and world messages only request shutdown; the zone event loop stops
+	// at the next frame boundary and main() tears the zone down after Run() returns.
+	shutdown_request.store(kShutdownRequestFromWorld, std::memory_order_release);
 }
 
 void CatchSignal(int sig_num)
