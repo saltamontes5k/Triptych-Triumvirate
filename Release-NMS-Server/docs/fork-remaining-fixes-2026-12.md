@@ -221,8 +221,8 @@ The FORK_FIXES "DoDH scene modules" gap (`kithicor_poison_custody` table and `Zo
 Kithicor progression and DoDH server runtime) is ported from nightstalker6669/EQEmu `b827c9ac3d`: v644 creates the runtime
 tables and moves the native Kithicor tasks 920191–920196 to canonical; the trade writer, Lua bindings, task/reward hooks,
 DoDH server hooks, 30 Kithicor/DoDH quest files and the `NMS_sod_utils.pl` native mappings are in the tree. See
-[kithicor-dodh-port-2026-12.md](kithicor-dodh-port-2026-12.md) for decisions, verification and the owed deployment
-(v644 pending live, rebuilt binaries not yet deployed, runtime quests not yet synced, live probe not run).
+[kithicor-dodh-port-2026-12.md](kithicor-dodh-port-2026-12.md) for decisions, verification and deployment
+(v644 applied live 2026-12-31, binaries relinked, runtime synced, 35 zones up; in-game probe not run).
 
 ## Oceangreen / Field of Scale / Rathe slice parity (2026-12-31)
 
@@ -231,5 +231,5 @@ FoS/Rathe Lua bindings, reward-quote/Chronobine/faction delivery, shared complet
 gate) is ported from nightstalker6669/EQEmu `b827c9ac3d` plus the ns-develop quest tree; v645 creates the five remaining runtime tables,
 enables 36/36 slice tasks, turns on the three slice rules and repoints 14 criteria. The EQS `Custom:SoDMercTiers` bucket cap is
 kept in place of upstream `FilterSodMercenaryOffers`, with native group chains mapped into the same theme flags. See
-[sod-slices-parity-port-2026-12.md](sod-slices-parity-port-2026-12.md) for decisions, verification and the owed deployment
-(v645 pending live, rebuilt binaries not yet deployed, runtime quests not yet synced, live probe not run).
+[sod-slices-parity-port-2026-12.md](sod-slices-parity-port-2026-12.md) for decisions, verification and deployment
+(v645 applied live 2026-12-31, binaries relinked, runtime synced, 35 zones up; focused in-game probe passed, with deeper subsystem probes still listed there).

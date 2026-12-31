@@ -105,7 +105,7 @@ login needs an explicit go-ahead in chat; it was not run.
 - **Fall of Illsalin:** local EQS Fall implementation is retained; b827 `fall_shroud.inc`/`client_spirit_shroud_native.cpp` and their hooks were not ported.
 - **Field of Scale / Oceangreen / Rathe slices — closed by the following slice port:** the 2026-12-31 [SoD slice parity port](sod-slices-parity-port-2026-12.md)
   installs the native quests/scripts, the FoS food/transform/message-admission runtime, `ObserveSodRunestone` (Oceangreen 920180), the FoS/Rathe
-  Lua bindings and v645 (code complete; not live-applied). Void F/G runtime is unchanged by that port (local Void F flow retained; native Void F tasks stay disabled).
+  Lua bindings and v645 (deployed live 2026-12-31). Void F/G runtime is unchanged by that port (local Void F flow retained; native Void F tasks stay disabled).
 - **Legacy custom Kithicor tasks 303010–303012** stay enabled with no giver (their `.pl` wrappers are shadowed by the native `.lua` scripts);
   existing characters with that history keep it, and the plugin still counts it as a fallback.
 - **Oldkithicor scouts 456002/456003:** the native `.lua` scripts grant the pendant/medallion on the "will"/"need" phrase and only while

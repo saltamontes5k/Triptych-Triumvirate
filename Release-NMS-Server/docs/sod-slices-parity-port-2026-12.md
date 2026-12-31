@@ -1,10 +1,11 @@
 # Oceangreen / Field of Scale / Rathe slice parity — port record (2026-12-31)
 
-> **Status: code complete, compile/link/test verified; NOT deployed and NOT live-applied.**
-> `CUSTOM_BINARY_DATABASE_VERSION` is 645 in the tree, but the live DB is still at **644** (no v645 tables,
-> slice rules still false, 15 of 36 slice tasks enabled). The server (world + 35 zones) was left running;
-> runtime quests/plugins were not synced and no live probe was run. Rebuilt `zone.exe`/`world.exe` were linked
-> to `.tmp_research/linktest/` only. Owed deployment steps are listed below.
+> **Status: deployed 2026-12-31.** Backup taken (`.tmp_research/backup-pre-v645-20261231/`: `peq_pre_v645.sql` 513 MB,
+> old `zone.exe`/`world.exe` and runtime `NMS_sod_utils.pl`), servers stopped, binaries rebuilt/relinked, v645 applied live
+> (custom version **645**; world also wrote `backups/peq-2026-12-31.zip`), runtime quests/plugins synced, and world + 35 zones
+> restarted with no startup quest/SQL errors. A focused in-game probe passed (native Oceangreen/FoS/Rathe giver offers
+> 920175/920204/920216 plus the Ylatra legacy-raid fallback) and its test rows/expedition were cleaned up. Deeper subsystem
+> live checks remain listed under "Still not live-probed" below.
 
 Follows the Kithicor / DoDH port in [kithicor-dodh-port-2026-12.md](kithicor-dodh-port-2026-12.md).
 Trigger: user request to bring the remaining Oceangreen, Field of Scale and Rathe quests, scripts, faction and
@@ -124,7 +125,7 @@ subsystems to near parity and adjust only the mercenary side for the EQS `Custom
   but are empty, and the fetched upstream packs contain no rows for them; the loaders/filters are ported but inert. No v645 rows are added.
 - **Scratch verification** (clone of live at 644, separate DB): pre-check pending → apply → clean → idempotent re-apply → rollback → re-apply;
   partial-state recovery; 29/29 CHECK/PK enforcement tests (valid 920200/920203 admission rows accepted; invalid task/activity/hex/root/
-  counter/status/time/generation/nonce/proof and duplicate keys rejected). Live stayed at 644. Scratch DB and dump were removed.
+  counter/status/time/generation/nonce/proof and duplicate keys rejected). Live stayed at 644 during scratch testing; v645 was applied live later in the deployment step. Scratch DB and dump were removed.
 
 ## Verification
 
@@ -132,7 +133,7 @@ subsystems to near parity and adjust only the mercenary side for the EQS `Custom
   `zone.exe` and `world.exe` linked to `.tmp_research/linktest/` with no unresolved symbols; `tests.exe` rebuilt and passed **134/134**.
 - **Quests:** 58 new Lua files pass LuaJIT `loadfile`; `NMS_sod_utils.pl` passes `perl -c`; mocked quest selftest 81/0; legacy-offer helper
   selftest PASS (ready/request/request hard, raid+mission create/enter, prereqs, hail notes); mocked plugin selftest 79/0 (prior plugin
-  selftest 21/0). `quests`/`plugins` staging trees were not synced to the runtime tree.
+  selftest 21/0). `quests`/`plugins` staging trees were synced to the runtime tree during deployment.
 - **Schema:** twin/compiled-body equality re-checked after the literal split (concatenation == twin, 17,535 bytes); scratch evidence above.
 - **Static checks:** all new/modified includes resolve; brace/paren checks clean; old stub symbols defined exactly once;
   `git diff --check` reports only CRLF artifacts on files that are already CRLF.
@@ -149,17 +150,36 @@ subsystems to near parity and adjust only the mercenary side for the EQS `Custom
 4. **Local live tuning preserved** (see static-content audit) and Rathe NPC placement remains definitions-only as upstream ships it.
 5. **Dormant content:** merchant language requirements, reward-progression gates and spell-exchange policies are ported but have no
    content rows in this DB. Task spell rewards/filters and the Chronobine/XP quote paths compiled and static-selftested only.
-6. **Not live-verified:** no in-game probe/login was run this turn; this needs an explicit go-ahead.
+6. **Live verification scope:** the deployed probe covered native giver offers/acceptance for all three slices and the Ylatra legacy-raid fallback. Not yet live-probed: FoS food/transform/message admission trades, Chronobine/frozen-XP/faction reward delivery through completion, shared-task archive/popularity, Oceangreen runestone/scene/ward mechanics, FoS Kurn zone-point entry, and the custom mercenary bucket (J2–J5) end to end.
 
-## Owed deployment (needs an explicit in-chat go-ahead / maintenance window)
+## Deployment performed (2026-12-31)
 
-1. Back up `peq` (pre-v645 dump) and copy the current `zone.exe`/`world.exe` and runtime `NMS_sod_utils.pl`.
-2. Stop servers (`stop-servers.bat`); rebuild/relink (`rebuild_server.bat`) or deploy the verified `.tmp_research/linktest/` binaries
-   (built with `CUSTOM_BINARY_DATABASE_VERSION 645`).
-3. Apply v645 (`world.exe database:updates` with MariaDB bin on PATH, or next boot with auto-updates); confirm live
-   `db_version.custom_version = 645`, five new tables, 13 bindings, 36/36 slice tasks enabled, 3 rules true, 17 native criteria.
-4. Robocopy `Release-NMS-Quests` → `Build/bin/Release/quests` (`/E /XD plugins`) and `Release-NMS-Plugins` → `.../quests/plugins` (`/E`).
-5. Start servers; confirm world + 35 zones and scan logs for `[QuestErrors]`/script/SQL errors.
-6. In-game probe acceptance (explicit go-ahead required): Oceangreen giver/920180 runestone + Blackburrow access; FoS Phara/Bone Mask and
-   native tasks, FoS food/transform/message flow, shared Kithicor/FoS/Rathe tasks and archive/reward quote (Chronobines, XP, faction);
-   Rathe 920222; merc tier bucket J2–J5 offers/hire; legacy fallback spot checks.
+1. **Backup:** `.tmp_research/backup-pre-v645-20261231/` — `peq_pre_v645.sql` (~513 MB), old `zone.exe`/`world.exe`, old runtime
+   `NMS_sod_utils.pl`. The world CLI additionally wrote `Build/bin/Release/backups/peq-2026-12-31.zip` before applying v645.
+2. **Stop + relink:** `stop-servers.bat` (all processes stopped, housing offline recovery clean); `rebuild_server.bat` rebuilt and
+   relinked `zone.exe`/`world.exe` with `CUSTOM_BINARY_DATABASE_VERSION 645`.
+3. **Apply v645:** `world.exe database:updates` reported `[645] [20261231_sod_slices_v645] [ok]` and set custom version 645.
+4. **Live verification:** `db_version = 9332 / 9054 / 645`; five new InnoDB tables (58 columns, 16 CHECKs); 13 actor bindings
+   (11 Kithicor + 2 Oceangreen); 36/36 native slice tasks enabled; all three slice rules true; 17 native achievement criteria;
+   the v645 manifest `.check` returned no pending rows. Static content/tasksets were already matching and were not duplicated.
+5. **Runtime sync:** robocopy `Release-NMS-Quests` → `Build/bin/Release/quests` (`/E /XD plugins`) and `Release-NMS-Plugins` →
+   `.../quests/plugins` (`/E`); new modules/helper/wrappers and plugin hashes verified in the runtime tree.
+6. **Restart:** `start-servers.bat`; world + eqlaunch + 35 zones up, no `[QuestErrors]`/script/SQL errors in the logs;
+   `tests.exe` 134/134 after the relink.
+7. **In-game probe:** all steps passed.
+   - Oceangreen Hills, Sergeant Bronal Cadran (466141): "useful" offered native **920175 Man the Defenses**; accepted and confirmed.
+   - Field of Scale, Trakanon (452079): "useful" offered native **920204 Supplies**; accepted and confirmed.
+   - Korascian Warrens, Sterik Gristmaker (476122): "prove" offered native **920216 Retinue of the Frog-God**; accepted and confirmed.
+   - Korascian Warrens, Ylatra the Vassal (476110): "request" through `legacy_sod_offers.lua` created the legacy raid expedition
+     **303063 Eriak's Downfall** and assigned the task; the expected "Eriak's Downfall is prepared" message appeared.
+   - Cleanup probe: `#taskcredit unassign` for 920175/920204/920216/303063, `#dz destroy 1106914`, `#zone poknowledge`,
+     restored original coordinates and saved. DB confirmed no test tasks/activities/completions/reward instances/quote rows or
+     dynamic-zone membership remain; the tester character is back in Plane of Knowledge at the original position. No script/SQL errors were logged.
+
+### Still not live-probed
+
+FoS food/transform/message-admission trades and carry/receipt state; Chronobine/frozen-XP/faction delivery through task completion and
+reward selection; shared-task archive/popularity and shared reward quotes; Oceangreen runestone/scene/ward mechanics; FoS Kurn
+zone-point mission entry; Rathe 920222 shared mission; custom mercenary bucket J2–J5 end to end; legacy raid/mission entry beyond
+expedition creation. These paths compile, link and pass their static/unit checks (and the scratch schema tests), but need focused
+in-game scenarios when desired.

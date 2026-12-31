@@ -5,7 +5,7 @@
 > Decisions applied: all phases 0–4; native 920191–920196 canonical; custom `Custom:SoDMercTiers` kept; pin `b827c9ac3d`;
 > FoS food/transform/message-admission stubbed; local Fall retained. This plan text below is kept as the design record.
 > **Follow-up 2026-12-31:** the Oceangreen / Field of Scale / Rathe slices and the FoS food/transform/message-admission runtime are now ported
-> (v645, code complete, not live-applied) — see [sod-slices-parity-port-2026-12.md](sod-slices-parity-port-2026-12.md).
+> (v645, deployed live 2026-12-31) — see [sod-slices-parity-port-2026-12.md](sod-slices-parity-port-2026-12.md).
 > Trigger: [Russianranger/Triptych-Triumvirate FORK_FIXES.md](https://github.com/Russianranger/Triptych-Triumvirate/blob/main/FORK_FIXES.md)
 > ("Reviewed and left alone" → "DoDH scene modules"): `rof2_dodh_*` query `kithicor_poison_custody`,
 > which no migration creates, and call `Zone:RequestDodhDesertingEnd`, which is not in the C++.
