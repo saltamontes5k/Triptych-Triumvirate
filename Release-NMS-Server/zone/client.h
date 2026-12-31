@@ -1745,6 +1745,18 @@ public:
 	float CalcNewPriceMod(Mob* other = 0, bool reverse = false);
 	float CalcPriceMod(Mob* other = 0, bool reverse = false);
 	void ResetTrade();
+	// Return whatever this client has in a trade (items and coins), notify any
+	// reciprocal partner, reset both sides and close the trade windows.
+	void AbortTradeSession(const char* reason = nullptr);
+	// Heal a leftover non-reciprocal trade session (refunding any escrow) so it
+	// cannot permanently mark the client busy or be clobbered by a new trade.
+	void SettleStaleTrade();
+	// Outgoing player-trade request tracking (server-authoritative handshake).
+	bool HasPendingTradeRequest();
+	bool HasPendingTradeRequestTo(uint32 target_id);
+	void SetTradeRequest(uint32 target_id);
+	void ClearTradeRequest();
+	uint32 GetTradeRequestTarget() const { return m_trade_request_target; }
 	void DropInst(const EQ::ItemInstance* inst);
 	bool TrainDiscipline(uint32 itemid);
 	bool MemorizeSpellFromItem(uint32 item_id);
@@ -2806,6 +2818,8 @@ private:
 	uint32 mercid; // current merc
 	uint8 mercSlot; // selected merc slot
 	time_t                                                         m_trader_transaction_date;
+	uint32                                                         m_trade_request_target{};
+	time_t                                                         m_trade_request_time{};
 	uint32                                                         m_trader_count{};
 	uint32                                                         m_buyer_id;
 	uint32                                                         m_barter_time;
@@ -3302,5 +3316,8 @@ public:
 	void CheckAutoIdleAFK(PlayerPositionUpdateClient_Struct *p);
 	void SyncWorldPositionsToClient(bool ignore_idle = false);
 };
+
+// Canonical fingerprint of both sides' coin offers and trade-slot item trees.
+std::string CaptureTradeOfferFingerprint(Client* owner, Client* partner);
 
 #endif

@@ -40,6 +40,7 @@
 #include "worldserver.h"
 #include <limits>
 #include <numeric>
+#include <ctime>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -68,40 +69,106 @@ void Trade::Reset()
 	state = TradeNone;
 	with_id = 0;
 	pp=0; gp=0; sp=0; cp=0;
+	accepted_offer_fingerprint.clear();
 }
 
 // Initiate a trade with another mob
 // initiate_with specifies whether to start trade with other mob as well
-void Trade::Start(uint32 mob_id, bool initiate_with)
+// Validates both sides before mutating either; refuses over a live session or escrow.
+bool Trade::Start(uint32 mob_id, bool initiate_with)
 {
+	if (!owner || mob_id == 0 || mob_id == owner->GetID()) {
+		return false;
+	}
+	Mob* with = entity_list.GetMob(mob_id);
+	if (!with || with == owner || !with->trade || with->trade == this) {
+		return false;
+	}
+	if (initiate_with) {
+		if (IsBusy() || with->trade->IsBusy()) {
+			return false;
+		}
+	}
+	else if (with->trade->IsBusy()) {
+		return false;
+	}
+
 	Reset();
 	state = Trading;
 	with_id = mob_id;
 
 	// Autostart on other mob?
 	if (initiate_with) {
-		Mob *with = With();
-		if (with) {
-			with->trade->Start(owner->GetID(), false);
+		Mob *partner = With();
+		if (!partner || !partner->trade || !partner->trade->Start(owner->GetID(), false)) {
+			Reset();
+			return false;
 		}
 	}
+	if (owner->IsClient()) {
+		owner->CastToClient()->ClearTradeRequest();
+	}
+	if (with && with->IsClient()) {
+		with->CastToClient()->ClearTradeRequest();
+	}
+	return true;
+}
+
+// True only when both sides still point at each other and the partner still exists.
+bool Trade::IsLive()
+{
+	if (!owner || state == TradeNone || with_id == 0 || with_id == owner->GetID()) {
+		return false;
+	}
+	Mob* with = With();
+	if (!with || with == owner || !with->trade) {
+		return false;
+	}
+	return with->trade->With() == owner;
+}
+
+bool Trade::HasEscrow()
+{
+	if (pp || gp || sp || cp) {
+		return true;
+	}
+	if (!owner || !owner->IsClient()) {
+		return false;
+	}
+	Client* client = owner->CastToClient();
+	for (int16 slot = EQ::invslot::TRADE_BEGIN; slot <= EQ::invslot::TRADE_END; ++slot) {
+		if (client->GetInv().GetItem(slot)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+void Trade::InvalidateAccept()
+{
+	if (state != TradeNone) {
+		state = Trading;
+	}
+	accepted_offer_fingerprint.clear();
 }
 
 // Add item from a given slot to trade bucket (automatically does bag data too)
-void Trade::AddEntity(uint16 trade_slot_id, uint32 stack_size) {
-	// TODO: review for inventory saves / consider changing return type to bool so failure can be passed to desync handler
-
+bool Trade::AddEntity(uint16 trade_slot_id, uint32 stack_size) {
 	if (!owner || !owner->IsClient()) {
 		// This should never happen
 		LogDebug("Programming error: NPC's should not call Trade::AddEntity()");
-		return;
+		return false;
 	}
 
-	// If one party accepted the trade then an item was added, their state needs to be reset
-	owner->trade->state = Trading;
 	Mob* with = With();
-	if (with)
-		with->trade->state = Trading;
+	if (!with || with == owner || !with->trade || with->trade->With() != owner || !IsLive()) {
+		owner->CastToClient()->Message(Chat::Red, "You are no longer in that trade.");
+		return false;
+	}
+
+	// Adding an item clears acceptance on both sides and invalidates old offer snapshots.
+	InvalidateAccept();
+	with->trade->InvalidateAccept();
 
 	// Item always goes into trade bucket from cursor
 	Client* client = owner->CastToClient();
@@ -109,7 +176,7 @@ void Trade::AddEntity(uint16 trade_slot_id, uint32 stack_size) {
 
 	if (!inst) {
 		client->Message(Chat::Red, "Error: Could not find item on your cursor!");
-		return;
+		return false;
 	}
 
 	EQ::ItemInstance* inst2 = client->GetInv().GetItem(trade_slot_id);
@@ -119,7 +186,7 @@ void Trade::AddEntity(uint16 trade_slot_id, uint32 stack_size) {
 	if (stack_size > 0) {
 		if (!inst->IsStackable() || !inst2 || !inst2->GetItem() || (inst->GetID() != inst2->GetID()) || (stack_size > inst->GetCharges())) {
 			client->Kick("Error stacking item in trade");
-			return;
+			return false;
 		}
 
 		uint32 _stack_size = 0;
@@ -135,17 +202,25 @@ void Trade::AddEntity(uint16 trade_slot_id, uint32 stack_size) {
 
 		LogTrading("[{}] added partial item [{}] stack (qty: [{}]) to trade slot [{}]", owner->GetName(), inst->GetItem()->Name, stack_size, trade_slot_id);
 
-		if (_stack_size > 0)
+		if (_stack_size > 0) {
 			inst->SetCharges(_stack_size);
-		else
+			// Persist the cursor remainder; the trade-slot stack is persisted below.
+			auto s = client->GetInv().cursor_cbegin(), e = client->GetInv().cursor_cend();
+			database.SaveCursor(client->CharacterID(), s, e);
+		}
+		else {
 			client->DeleteItemInInventory(EQ::invslot::slotCursor, 0, false, true, true);
+		}
+		// Persist the updated trade-slot stack so a relog/crash cannot restore the
+		// pre-merge charges and duplicate the merged items.
+		database.SaveInventory(client->CharacterID(), inst2, trade_slot_id);
 
 		SendItemData(inst2, trade_slot_id);
 	}
 	else {
 		if (inst2 && inst2->GetID()) {
 			client->Kick("Attempting to add null item to trade");
-			return;
+			return false;
 		}
 
 		SendItemData(inst, trade_slot_id);
@@ -155,6 +230,7 @@ void Trade::AddEntity(uint16 trade_slot_id, uint32 stack_size) {
 		client->PutItemInInventory(trade_slot_id, *inst);
 		client->DeleteItemInInventory(EQ::invslot::slotCursor);
 	}
+	return true;
 }
 
 // Retrieve mob the owner is trading with
@@ -172,7 +248,7 @@ void Trade::SendItemData(const EQ::ItemInstance* inst, int16 dest_slot_id)
 
 	// @merth: This needs to be redone with new item classes
 	Mob* mob = With();
-	if (!mob->IsClient())
+	if (!mob || !mob->IsClient())
 		return; // Not sending packets to NPCs!
 
 	Client* with = mob->CastToClient();
@@ -198,9 +274,213 @@ Mob *Trade::GetOwner() const
 	return owner;
 }
 
+namespace {
+
+void AppendTradeItemFingerprint(std::string& out, const EQ::ItemInstance* inst, int depth)
+{
+	if (!inst || !inst->GetItem()) {
+		out += "-;";
+		return;
+	}
+	out += fmt::format(
+		"{}:{}:{}:{}:{}",
+		inst->GetItem()->ID,
+		inst->GetSerialNumber(),
+		inst->GetCharges(),
+		inst->IsAttuned() ? 1 : 0,
+		inst->GetAugmentItemID(0)
+	);
+	for (int socket = EQ::invaug::SOCKET_BEGIN; socket <= EQ::invaug::SOCKET_END; ++socket) {
+		const auto* aug = inst->GetAugment(socket);
+		out += fmt::format(":{}:{}:{}:{}", socket, aug && aug->GetItem() ? aug->GetItem()->ID : 0, aug ? aug->GetSerialNumber() : 0, aug ? aug->GetCharges() : 0);
+	}
+	out += "[";
+	if (depth < 4 && inst->IsClassBag()) {
+		for (int16 bag_slot = EQ::invbag::SLOT_BEGIN; bag_slot <= EQ::invbag::SLOT_END; ++bag_slot) {
+			AppendTradeItemFingerprint(out, inst->GetItem(bag_slot), depth + 1);
+		}
+	}
+	out += "];";
+}
+
+} // namespace
+
+std::string CaptureTradeOfferFingerprint(Client* owner, Client* partner)
+{
+	// Build each side independently and order them canonically so the two
+	// participants produce the same fingerprint regardless of argument order.
+	auto build_side = [](Client* client) -> std::string {
+		std::string out;
+		if (!client || !client->trade) {
+			return "none|";
+		}
+		out += fmt::format("{}:{}:{}:{}|", client->trade->pp, client->trade->gp, client->trade->sp, client->trade->cp);
+		for (int16 slot = EQ::invslot::TRADE_BEGIN; slot <= EQ::invslot::TRADE_END; ++slot) {
+			AppendTradeItemFingerprint(out, client->GetInv().GetItem(slot), 0);
+		}
+		out += "#";
+		return out;
+	};
+	std::string first = build_side(owner);
+	std::string second = build_side(partner);
+	if (second < first) {
+		std::swap(first, second);
+	}
+	return first + "||" + second;
+}
+
+void Client::SetTradeRequest(uint32 target_id)
+{
+	m_trade_request_target = target_id;
+	m_trade_request_time = time(nullptr);
+}
+
+void Client::ClearTradeRequest()
+{
+	m_trade_request_target = 0;
+	m_trade_request_time = 0;
+}
+
+bool Client::HasPendingTradeRequestTo(uint32 target_id)
+{
+	if (!m_trade_request_target || m_trade_request_target != target_id) {
+		return false;
+	}
+	if (m_trade_request_time == 0 || (time(nullptr) - m_trade_request_time) > 60) {
+		ClearTradeRequest();
+		return false;
+	}
+	return true;
+}
+
+bool Client::HasPendingTradeRequest()
+{
+	if (!m_trade_request_target) {
+		return false;
+	}
+	if (m_trade_request_time == 0 || (time(nullptr) - m_trade_request_time) > 60) {
+		ClearTradeRequest();
+		return false;
+	}
+	return true;
+}
+
+void Client::SettleStaleTrade()
+{
+	if (!trade || trade->IsLive()) {
+		return;
+	}
+	const bool escrow = trade->HasEscrow();
+	if (trade->state == TradeNone && trade->with_id == 0 && !escrow) {
+		return;
+	}
+	Mob* stale_partner = trade->With();
+	LogTrading(
+		"Settling stale trade for [{}] state [{}] with_id [{}] escrow [{}]",
+		GetName(), static_cast<int>(trade->state), trade->with_id, escrow
+	);
+	if (escrow) {
+		FinishTrade(this);
+	}
+	trade->Reset();
+	if (stale_partner && stale_partner != this && stale_partner->trade && stale_partner->trade->With() == this && !stale_partner->IsClient()) {
+		stale_partner->trade->Reset();
+	}
+}
+
+void Client::AbortTradeSession(const char* reason)
+{
+	if (!trade) {
+		return;
+	}
+	Mob* partner = trade->With();
+	const bool live = trade->IsLive();
+	const bool own_escrow = trade->HasEscrow();
+	const bool had_state = trade->state != TradeNone || trade->with_id != 0;
+
+	if (reason && *reason) {
+		Message(Chat::Yellow, "%s", reason);
+	}
+
+	auto notify_closed = [](Client* other) {
+		if (!other) {
+			return;
+		}
+		auto cancel = new EQApplicationPacket(OP_CancelTrade, sizeof(CancelTrade_Struct));
+		auto* ct = (CancelTrade_Struct*)cancel->pBuffer;
+		ct->fromid = other->GetID();
+		ct->action = 0;
+		other->QueuePacket(cancel);
+		safe_delete(cancel);
+		EQApplicationPacket end1(OP_FinishWindow, 0);
+		other->QueuePacket(&end1);
+		EQApplicationPacket end2(OP_FinishWindow2, 0);
+		other->QueuePacket(&end2);
+	};
+
+	if (live && partner && partner != this) {
+		if (own_escrow) {
+			FinishTrade(this); // self-return our items/coins
+		}
+		if (partner->IsClient()) {
+			Client* other = partner->CastToClient();
+			if (other != this && other->trade && other->trade->With() == this) {
+				if (other->trade->HasEscrow()) {
+					other->FinishTrade(other);
+				}
+				other->trade->Reset();
+				notify_closed(other);
+			}
+		}
+		else if (partner->trade && partner->trade->With() == this) {
+			partner->trade->Reset();
+		}
+		trade->Reset();
+	}
+	else {
+		if (own_escrow) {
+			FinishTrade(this);
+		}
+		if (partner && partner != this && partner->trade && partner->trade->With() == this) {
+			if (partner->IsClient()) {
+				Client* other = partner->CastToClient();
+				if (other != this && other->trade->HasEscrow()) {
+					other->FinishTrade(other);
+				}
+				other->trade->Reset();
+				notify_closed(other);
+			}
+			else {
+				partner->trade->Reset();
+			}
+		}
+		if (had_state || own_escrow) {
+			trade->Reset();
+		}
+	}
+
+	ClearTradeRequest();
+	EQApplicationPacket end1(OP_FinishWindow, 0);
+	QueuePacket(&end1);
+	EQApplicationPacket end2(OP_FinishWindow2, 0);
+	QueuePacket(&end2);
+}
+
 
 void Client::ResetTrade() {
-	AddMoneyToPP(trade->cp, trade->sp, trade->gp, trade->pp, true);
+	if (!trade) {
+		return;
+	}
+	// Refund coin escrow and clear the buckets so a repeated or mid-trade call
+	// can never pay the same coins out twice (second call is a no-op).
+	if (trade->pp || trade->gp || trade->sp || trade->cp) {
+		AddMoneyToPP(trade->cp, trade->sp, trade->gp, trade->pp, true);
+		trade->pp = 0;
+		trade->gp = 0;
+		trade->sp = 0;
+		trade->cp = 0;
+	}
+	trade->accepted_offer_fingerprint.clear();
 
 	// step 1: process bags
 	for (int16 trade_slot = EQ::invslot::TRADE_BEGIN; trade_slot <= EQ::invslot::TRADE_END; ++trade_slot) {

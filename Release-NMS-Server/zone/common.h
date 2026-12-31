@@ -6,6 +6,7 @@
 #include "../common/timer.h"
 
 #include <cereal/cereal.hpp>
+#include <string>
 
 #define	HIGHEST_RESIST 9 //Max resist type value
 #define MAX_SPELL_PROJECTILE 10 //Max amount of spell projectiles that can be active by a single mob.
@@ -859,13 +860,24 @@ public:
 
 	// Initiate a trade with another mob
 	// Also puts other mob into trader mode with this mob
-	void Start(uint32 mob_id, bool initiate_with=true);
+	// Refuses (returns false) when either side is already trading or has escrow;
+	// never clears a live session. Both sides are validated before either mutates.
+	bool Start(uint32 mob_id, bool initiate_with=true);
 
 	// Mob the owner is trading with
 	Mob* With();
 
+	// True when both sides still point at each other and the partner exists.
+	bool IsLive();
+	// True when this side holds coins or trade-slot items.
+	bool HasEscrow();
+	// A trade may not be started or replaced while either is true.
+	bool IsBusy() { return IsLive() || HasEscrow(); }
+	// Offer changed: both sides must accept again and old acceptance snapshots die.
+	void InvalidateAccept();
+
 	// Add item from cursor slot to trade bucket (automatically does bag data too)
-	void AddEntity(uint16 trade_slot_id, uint32 stack_size);
+	bool AddEntity(uint16 trade_slot_id, uint32 stack_size);
 
 
 public:
@@ -875,12 +887,15 @@ public:
 	int32 gp;
 	int32 sp;
 	int32 cp;
+	// Fingerprint of both offers captured when this side accepted; empty otherwise.
+	std::string accepted_offer_fingerprint;
+	// Mob id this side is trading with (0 when none). Read-only for callers; use With().
+	uint32 with_id;
 
 private:
 	// Send item data for trade item to other person involved in trade
 	void SendItemData(const EQ::ItemInstance* inst, int16 dest_slot_id);
 
-	uint32 with_id;
 	Mob* owner;
 public:
 	Mob *GetOwner() const;
@@ -939,4 +954,3 @@ struct DataBucketCache
 
 
 #endif
-

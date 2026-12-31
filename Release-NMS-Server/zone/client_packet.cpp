@@ -16,6 +16,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 */
 
 #include "../common/global_define.h"
+#include <cmath>
 #include "vergalid_mission_lua.h"
 #include "fire_run_terminal_scene.h"
 #include "fire_run_action_scene.h"
@@ -5454,33 +5455,35 @@ void Client::Handle_OP_CancelTask(const EQApplicationPacket *app)
 		task_state->CancelTask(this, cts->SequenceNumber, static_cast<TaskType>(cts->type));
 }
 
+namespace {
+bool TradeTargetAlive(Mob* target);
+bool TradeRangeOk(const Client* self, const Mob* target);
+void QueueTradeBusy(Client* recipient, uint32 from_mob_id, uint32 to_mob_id);
+void QueueTradeWindowClose(Client* client);
+} // namespace
+
 void Client::Handle_OP_CancelTrade(const EQApplicationPacket *app)
 {
 	if (app->size != sizeof(CancelTrade_Struct)) {
 		LogError("Wrong size: OP_CancelTrade, size=[{}], expected [{}]", app->size, sizeof(CancelTrade_Struct));
 		return;
 	}
-	Mob* with = trade->With();
-	if (with && with->IsClient()) {
-		CancelTrade_Struct* msg = (CancelTrade_Struct*)app->pBuffer;
-
-		// Forward cancel packet to other client
-		msg->fromid = with->GetID();
-		//msg->action = 1;
-
-		with->CastToClient()->QueuePacket(app);
-
-		// Put trade items/cash back into inventory
-		FinishTrade(this);
-		trade->Reset();
+	if (trade && (trade->IsLive() || trade->HasEscrow() || trade->state != TradeNone || trade->with_id != 0)) {
+		// Return escrow and reset both sides server-side; the partner's client is
+		// notified and its later reciprocal cancel sees an already-ended session.
+		AbortTradeSession(nullptr);
 	}
-	else if (with) {
-		CancelTrade_Struct* msg = (CancelTrade_Struct*)app->pBuffer;
-		msg->fromid = with->GetID();
-		QueuePacket(app);
-		FinishTrade(this);
-		trade->Reset();
+	else {
+		// Cancelling before the request was accepted: close the invited window.
+		const uint32 pending_target = GetTradeRequestTarget();
+		if (HasPendingTradeRequest()) {
+			ClearTradeRequest();
+			if (Mob* target = entity_list.GetMob(pending_target); target && target->IsClient()) {
+				QueueTradeBusy(target->CastToClient(), GetID(), target->GetID());
+			}
+		}
 	}
+	ClearTradeRequest();
 
 	if (ClientVersion() == EQ::versions::ClientVersion::RoF2 && RuleB(Parcel, EnableParcelMerchants)) {
 		DoParcelCancel();
@@ -12770,6 +12773,29 @@ void Client::Handle_OP_MoveMultipleItems(const EQApplicationPacket *app)
 			return; // Packet size does not match expected size
 		}
 
+		// Ctrl-click multi-moves never legitimately touch the trade window. A
+		// crafted packet can otherwise resolve into trade/trade-bag slots through
+		// CalcSlotId and mutate escrow without the trade state machine seeing it.
+		auto touches_trade = [](const InventorySlot_Struct& slot) {
+			if (slot.Type == EQ::invtype::typeTrade) {
+				return true;
+			}
+			if (slot.Slot >= EQ::invslot::TRADE_BEGIN && slot.Slot <= EQ::invslot::TRADE_END) {
+				return true;
+			}
+			if (slot.Slot >= EQ::invbag::TRADE_BAGS_BEGIN && slot.Slot <= EQ::invbag::TRADE_BAGS_END) {
+				return true;
+			}
+			return false;
+		};
+		for (uint32 i = 0; i < multi_move->count; ++i) {
+			if (touches_trade(multi_move->moves[i].from_slot) || touches_trade(multi_move->moves[i].to_slot)) {
+				LogTrading("Rejecting multi-item move touching trade slots from [{}]", GetName());
+				Message(Chat::Yellow, "Offered items cannot be moved this way; cancel the trade to change your offer.");
+				return;
+			}
+		}
+
 		const int16 from_parent = multi_move->moves[0].from_slot.Slot;
 		const int16 to_parent   = multi_move->moves[0].to_slot.Slot;
 
@@ -16825,21 +16851,144 @@ void Client::Handle_OP_TrackUnknown(const EQApplicationPacket *app)
 	return;
 }
 
+namespace {
+
+// Generous server-side reach gate (50 units) against forged remote trades. The
+// stock client already enforces a tighter partner-size+20 reach; tall-NPC hand-ins
+// can legitimately exceed 20, so keep this bounded but forgiving.
+constexpr double kTradeRangeSquared = 2500.0;
+
+bool TradeTargetAlive(Mob* target)
+{
+	if (!target || target->IsCorpse()) {
+		return false;
+	}
+	if (target->IsClient()) {
+		Client* client = target->CastToClient();
+		return client && !client->IsDead() && !client->IsLD();
+	}
+	return target->GetHP() > 0;
+}
+
+bool TradeRangeOk(const Client* self, const Mob* target)
+{
+	if (!self || !target) {
+		return false;
+	}
+	const auto& a = self->GetPosition();
+	const auto& b = target->GetPosition();
+	const double dx = static_cast<double>(a.x) - static_cast<double>(b.x);
+	const double dy = static_cast<double>(a.y) - static_cast<double>(b.y);
+	const double dz = static_cast<double>(a.z) - static_cast<double>(b.z);
+	return std::isfinite(dx) && std::isfinite(dy) && std::isfinite(dz) &&
+		(dx * dx + dy * dy + dz * dz) <= kTradeRangeSquared;
+}
+
+void QueueTradeBusy(Client* recipient, uint32 from_mob_id, uint32 to_mob_id)
+{
+	if (!recipient || !from_mob_id || !to_mob_id || from_mob_id == to_mob_id) {
+		return;
+	}
+	auto app = new EQApplicationPacket(OP_TradeBusy, sizeof(TradeBusy_Struct));
+	auto* msg = (TradeBusy_Struct*)app->pBuffer;
+	msg->to_mob_id = to_mob_id;
+	msg->from_mob_id = from_mob_id;
+	msg->type = 1;
+	msg->unknown09 = 0xEF;
+	msg->unknown10 = 0xFF;
+	msg->unknown11 = 0xFF;
+	recipient->QueuePacket(app);
+	safe_delete(app);
+}
+
+void QueueTradeWindowClose(Client* client)
+{
+	if (!client) {
+		return;
+	}
+	EQApplicationPacket end1(OP_FinishWindow, 0);
+	client->QueuePacket(&end1);
+	EQApplicationPacket end2(OP_FinishWindow2, 0);
+	client->QueuePacket(&end2);
+}
+
+} // namespace
+
 void Client::Handle_OP_TradeAcceptClick(const EQApplicationPacket *app)
 {
-	Mob* with = trade ? trade->With() : nullptr;
-	if (DodhBrovilGate::HandleTradeAccept(*this, with)) return;
-	if(with&&with->IsNPC()&&FungalItemSource::NativeEvents::OriginalTrade(*this,*with->CastToNPC()))return;
-	if(with&&with->IsNPC()&&FireRunActionSource::NativeRunTerminalSource::HandleOriginalAccept(*this,*with->CastToNPC()))return;
-	trade->state = TradeAccepted;
+	if (!trade) {
+		return;
+	}
+	Mob* with = trade->With();
+	// Only a reciprocal, live session can complete or run the NPC accept hooks.
+	if (!with || with == this || !with->trade || !trade->IsLive()) {
+		LogTrading("Rejecting stale/forged trade accept from [{}] (partner [{}])", GetName(), with ? with->GetName() : "none");
+		if (trade->HasEscrow() && !trade->IsLive()) {
+			SettleStaleTrade();
+		}
+		else {
+			QueueTradeWindowClose(this);
+		}
+		return;
+	}
 
-	if (with && with->IsClient()) {
-		//finish trade...
-		// Have both accepted?
+	// Custom NPC hand-in gates run before generic logic. They may leave the window
+	// open for a retry (player trade still live); once they finish the player's
+	// session is reset, so reset the NPC/bot partner state too.
+	auto finish_custom_hook = [&]() {
+		if (!trade || !trade->IsLive()) {
+			if (with && with != this && with->trade && with->trade->With() == this && !with->IsClient()) {
+				with->trade->Reset();
+			}
+		}
+	};
+	if (with->IsNPC()) {
+		if (DodhBrovilGate::HandleTradeAccept(*this, with)) {
+			finish_custom_hook();
+			return;
+		}
+		if (FungalItemSource::NativeEvents::OriginalTrade(*this, *with->CastToNPC())) {
+			finish_custom_hook();
+			return;
+		}
+		if (FireRunActionSource::NativeRunTerminalSource::HandleOriginalAccept(*this, *with->CastToNPC())) {
+			finish_custom_hook();
+			return;
+		}
+	}
+
+	if (!trade->IsLive()) {
+		return;
+	}
+
+	if (with->IsClient()) {
 		Client* other = with->CastToClient();
+		if (other == this || !other->trade || other->trade->With() != this ||
+			!TradeTargetAlive(other) || !TradeTargetAlive(this) || !TradeRangeOk(this, other)) {
+			LogTrading("Rejecting invalid player trade accept from [{}] partner [{}]", GetName(), other ? other->GetName() : "none");
+			Message(Chat::Yellow, "The trade has been cancelled.");
+			AbortTradeSession(nullptr);
+			return;
+		}
+
+		// Capture both offers the first time this side accepts; re-verify before transfer.
+		if (trade->state != TradeAccepted) {
+			trade->accepted_offer_fingerprint = CaptureTradeOfferFingerprint(this, other);
+		}
+		trade->state = TradeAccepted;
 		other->QueuePacket(app);
 
 		if (other->trade->state == trade->state) {
+			const std::string current_offer = CaptureTradeOfferFingerprint(this, other);
+			if (trade->accepted_offer_fingerprint.empty() || other->trade->accepted_offer_fingerprint.empty() ||
+				trade->accepted_offer_fingerprint != current_offer || other->trade->accepted_offer_fingerprint != current_offer) {
+				LogTrading("Trade offer changed between accept and completion: [{}] <-> [{}]", GetName(), other->GetName());
+				Message(Chat::Yellow, "The trade has been cancelled because the offer changed.");
+				other->Message(Chat::Yellow, "The trade has been cancelled because the offer changed.");
+				AbortTradeSession(nullptr);
+				return;
+			}
+
 			other->trade->state = TradeCompleting;
 			trade->state = TradeCompleting;
 
@@ -16887,7 +17036,13 @@ void Client::Handle_OP_TradeAcceptClick(const EQApplicationPacket *app)
 		}
 	}
 	// Trading with a Mob object that is not a Client.
-	else if (with) {
+	else if (with->IsNPC() || with->IsBot()) {
+		if (!TradeTargetAlive(with) || !TradeRangeOk(this, with)) {
+			Message(Chat::Yellow, "You are too far away to trade with that target.");
+			AbortTradeSession(nullptr);
+			return;
+		}
+		trade->state = TradeAccepted;
 		auto outapp = new EQApplicationPacket(OP_FinishTrade, 0);
 		QueuePacket(outapp);
 		safe_delete(outapp);
@@ -16895,11 +17050,14 @@ void Client::Handle_OP_TradeAcceptClick(const EQApplicationPacket *app)
 			FinishTrade(with->CastToNPC());
 		}
 		// TODO: Log Bot trades
-		else if (with->IsBot())
+		else if (with->IsBot()) {
 			with->CastToBot()->FinishTrade(this, Bot::BotTradeClientNormal);
+		}
+		if (with->trade) {
+			with->trade->Reset();
+		}
 		trade->Reset();
 	}
-
 
 	return;
 }
@@ -16910,15 +17068,40 @@ void Client::Handle_OP_TradeBusy(const EQApplicationPacket *app)
 		LogError("Wrong size: OP_TradeBusy, size=[{}], expected [{}]", app->size, sizeof(TradeBusy_Struct));
 		return;
 	}
-	// Trade request recipient is cancelling the trade due to being busy
-	// Trade requester gets message "I'm busy right now"
-	// Send busy message on to trade initiator if client
+	// Busy/decline/withdraw notices are only valid between two clients with an
+	// outstanding invitation. Never forward an arbitrary spoofed to/from pair.
 	TradeBusy_Struct* msg = (TradeBusy_Struct*)app->pBuffer;
-	Mob* tradee = entity_list.GetMob(msg->to_mob_id);
-
-	if (tradee && tradee->IsClient()) {
-		tradee->CastToClient()->QueuePacket(app);
+	if (msg->from_mob_id != GetID() || msg->to_mob_id == 0 || msg->to_mob_id == GetID()) {
+		LogTrading("Dropping malformed TradeBusy from [{}] (to [{}], from [{}])", GetName(), msg->to_mob_id, msg->from_mob_id);
+		return;
 	}
+	Mob* recipient_mob = entity_list.GetMob(msg->to_mob_id);
+	if (!recipient_mob || !recipient_mob->IsClient()) {
+		return;
+	}
+	Client* recipient = recipient_mob->CastToClient();
+	// Either we are the invited party declining the recipient's request, or we are
+	// the requester withdrawing our pending request to the recipient.
+	const bool declining_their_request = recipient->HasPendingTradeRequestTo(GetID());
+	const bool withdrawing_our_request = HasPendingTradeRequestTo(recipient->GetID());
+	if (!declining_their_request && !withdrawing_our_request) {
+		LogTrading("Dropping unsolicited TradeBusy from [{}] to [{}]", GetName(), recipient->GetName());
+		return;
+	}
+	if (declining_their_request) {
+		recipient->ClearTradeRequest();
+	}
+	if (withdrawing_our_request) {
+		ClearTradeRequest();
+	}
+	auto outapp = new EQApplicationPacket(OP_TradeBusy, sizeof(TradeBusy_Struct));
+	auto* out = (TradeBusy_Struct*)outapp->pBuffer;
+	*out = *msg;
+	out->from_mob_id = GetID();
+	out->to_mob_id = recipient->GetID();
+	recipient->QueuePacket(outapp);
+	safe_delete(outapp);
+	LogTrading("Trade busy/withdraw [{}] -> [{}]", GetName(), recipient->GetName());
 	return;
 }
 
@@ -17131,50 +17314,107 @@ void Client::Handle_OP_TradeRequest(const EQApplicationPacket *app)
 	// Trade session not started until OP_TradeRequestAck is sent
 
 	TradeRequest_Struct* msg = (TradeRequest_Struct*)app->pBuffer;
-	Mob* tradee = entity_list.GetMob(msg->to_mob_id);
+	const uint32 target_id = msg->to_mob_id;
+	Mob* tradee = entity_list.GetMob(target_id);
 
 	// If the tradee is an untargettable mob - ignore
 	// Helps in cases where servers use invisible_man, body type 11 for quests
 	// and the client opens a trade by mistake.
-	if (tradee && (tradee->GetBodyType() == 11)) {
+	if (!tradee || tradee == this || !tradee->trade || tradee->GetBodyType() == 11) {
 		return;
 	}
 
 	CommonBreakInvisible();
+	if (!TradeTargetAlive(this)) {
+		return;
+	}
+
+	SettleStaleTrade();
+	if (HasPendingTradeRequest()) {
+		Message(Chat::Yellow, "You already have a pending trade request.");
+		return;
+	}
+	if (trade->IsBusy()) {
+		Message(Chat::Yellow, "You are already trading.");
+		LogTrading("Refusing trade request from busy [{}] to [{}]", GetName(), tradee->GetName());
+		QueueTradeBusy(this, tradee->GetID(), GetID());
+		return;
+	}
 
 	// Pass trade request on to recipient
-	if (tradee && tradee->IsClient()) {
+	if (tradee->IsClient()) {
+		Client* other = tradee->CastToClient();
+		other->SettleStaleTrade();
+		if (other->trade->IsBusy() || other->HasPendingTradeRequest()) {
+			Message(Chat::Yellow, "%s is already trading.", other->GetCleanName());
+			QueueTradeBusy(this, tradee->GetID(), GetID());
+			LogTrading("Trade request [{}] -> [{}] refused: target busy", GetName(), other->GetName());
+			return;
+		}
+		if (!TradeTargetAlive(other)) {
+			Message(Chat::Yellow, "%s cannot trade right now.", other->GetCleanName());
+			QueueTradeBusy(this, tradee->GetID(), GetID());
+			return;
+		}
+		if (IsHardcore() || other->IsHardcore()) {
+			Message(Chat::Red, "A Discordant may not trade with other players.");
+			QueueTradeBusy(this, tradee->GetID(), GetID());
+			return;
+		}
+		if (IsSeasonal() != other->IsSeasonal()) {
+			Message(Chat::Red, "Seasonal Characters may not trade with other players who are not Seasonal.");
+			QueueTradeBusy(this, tradee->GetID(), GetID());
+			return;
+		}
+		if (!TradeRangeOk(this, other)) {
+			Message(Chat::Yellow, "You are too far away to trade with %s.", other->GetCleanName());
+			QueueTradeBusy(this, tradee->GetID(), GetID());
+			return;
+		}
+
 		// if we are idling we need to sync client positions otherwise clients will not be aware of each other
 		if (m_is_idle) {
 			SyncWorldPositionsToClient(true);
 		}
-		if (tradee->CastToClient()->IsIdle()) {
-			tradee->CastToClient()->SyncWorldPositionsToClient(true);
+		if (other->IsIdle()) {
+			other->SyncWorldPositionsToClient(true);
 		}
 
-		if (IsHardcore() || tradee->CastToClient()->IsHardcore()) {
-			Message(Chat::Red, "A Discordant may not trade with other players.");
-			return;
-		}
-
-		if (IsSeasonal() != tradee->CastToClient()->IsSeasonal()) {
-			Message(Chat::Red, "Seasonal Characters may not trade with other players who are not Seasonal.");
-			return;
-		}
-
-		tradee->CastToClient()->QueuePacket(app);
+		// Server-authoritative handshake: record our pending request and forward a
+		// normalized packet (never trust the client-supplied from_mob_id).
+		SetTradeRequest(other->GetID());
+		auto outapp = new EQApplicationPacket(OP_TradeRequest, sizeof(TradeRequest_Struct));
+		auto* out = (TradeRequest_Struct*)outapp->pBuffer;
+		out->to_mob_id = other->GetID();
+		out->from_mob_id = GetID();
+		other->QueuePacket(outapp);
+		safe_delete(outapp);
+		LogTrading("Trade request [{}] -> [{}] forwarded", GetName(), other->GetName());
 	}
-	else if (tradee && (tradee->IsNPC() || tradee->IsBot())) {
-        if (!tradee->IsEngaged()) {
-            trade->Start(msg->to_mob_id);
-            EQApplicationPacket *outapp = new EQApplicationPacket(OP_TradeRequestAck, sizeof(TradeRequest_Struct));
-            TradeRequest_Struct *acc = (TradeRequest_Struct *) outapp->pBuffer;
-            acc->from_mob_id = msg->to_mob_id;
-            acc->to_mob_id = msg->from_mob_id;
-            FastQueuePacket(&outapp);
-            safe_delete(outapp);
-        }
-    }
+	else if (tradee->IsNPC() || tradee->IsBot()) {
+		if (tradee->IsEngaged() || !TradeTargetAlive(tradee) || !TradeRangeOk(this, tradee)) {
+			Message(Chat::Yellow, "%s is busy right now.", tradee->GetCleanName());
+			QueueTradeBusy(this, tradee->GetID(), GetID());
+			return;
+		}
+		if (tradee->trade->IsLive() || tradee->trade->HasEscrow()) {
+			Message(Chat::Yellow, "%s is busy right now.", tradee->GetCleanName());
+			QueueTradeBusy(this, tradee->GetID(), GetID());
+			return;
+		}
+		if (!trade->Start(target_id)) {
+			Message(Chat::Yellow, "%s is busy right now.", tradee->GetCleanName());
+			QueueTradeBusy(this, tradee->GetID(), GetID());
+			LogTrading("Trade request [{}] -> NPC/bot [{}] could not start", GetName(), tradee->GetName());
+			return;
+		}
+		auto outapp = new EQApplicationPacket(OP_TradeRequestAck, sizeof(TradeRequest_Struct));
+		auto* acc = (TradeRequest_Struct*)outapp->pBuffer;
+		acc->from_mob_id = tradee->GetID();
+		acc->to_mob_id = GetID();
+		FastQueuePacket(&outapp);
+		safe_delete(outapp);
+	}
 	return;
 	}
 
@@ -17189,19 +17429,95 @@ void Client::Handle_OP_TradeRequestAck(const EQApplicationPacket *app)
 	// Send ack on to trade initiator if client
 	TradeRequest_Struct* msg = (TradeRequest_Struct*)app->pBuffer;
 	Mob* tradee = entity_list.GetMob(msg->to_mob_id);
-
-	if (tradee && tradee->IsClient()) {
-		// if we are idling we need to sync client positions otherwise clients will not be aware of each other
-		if (m_is_idle) {
-			SyncWorldPositionsToClient(true);
-		}
-		if (tradee->CastToClient()->IsIdle()) {
-			tradee->CastToClient()->SyncWorldPositionsToClient(true);
-		}
-
-		trade->Start(msg->to_mob_id);
-		tradee->CastToClient()->QueuePacket(app);
+	if (!tradee || !tradee->IsClient() || tradee == this || !tradee->trade || msg->from_mob_id != GetID()) {
+		LogTrading("Dropping malformed trade ack from [{}] (to [{}], from [{}])", GetName(), msg->to_mob_id, msg->from_mob_id);
+		return;
 	}
+	Client* requester = tradee->CastToClient();
+	const uint32 pending_target = requester->GetTradeRequestTarget();
+	const bool pending_to_us = requester->HasPendingTradeRequestTo(GetID());
+
+	auto refuse = [&](const char* message_text, bool clear_requester) {
+		LogTrading("Refusing trade ack from [{}] for requester [{}]: {}", GetName(), requester->GetName(), message_text ? message_text : "");
+		if (message_text && *message_text) {
+			Message(Chat::Yellow, "%s", message_text);
+		}
+		if (clear_requester && pending_target == GetID()) {
+			requester->ClearTradeRequest();
+			QueueTradeBusy(requester, GetID(), requester->GetID());
+			requester->Message(Chat::Yellow, "%s is unable to trade right now.", GetCleanName());
+		}
+		if (trade && (trade->IsLive() || trade->HasEscrow())) {
+			// The accepter's client optimistically opened this trade window; refund
+			// and close the session it replaced rather than leave escrow orphaned.
+			AbortTradeSession(nullptr);
+		}
+		else {
+			QueueTradeWindowClose(this);
+		}
+	};
+
+	if (!pending_to_us) {
+		if (pending_target == GetID()) {
+			refuse("That trade request has expired.", true);
+		}
+		else {
+			// An answer nobody asked for: leave both clients' own trades untouched.
+			LogTrading("Dropping unsolicited trade ack from [{}] naming [{}]", GetName(), requester->GetName());
+		}
+		return;
+	}
+
+	// We may not accept while our own outgoing request is still waiting.
+	if (HasPendingTradeRequest()) {
+		const uint32 our_pending = GetTradeRequestTarget();
+		ClearTradeRequest();
+		if (Mob* pending_mob = entity_list.GetMob(our_pending); pending_mob && pending_mob->IsClient() && pending_mob != requester) {
+			QueueTradeBusy(pending_mob->CastToClient(), GetID(), pending_mob->GetID());
+		}
+		refuse("Finish or cancel your other trade request first.", true);
+		return;
+	}
+
+	SettleStaleTrade();
+	requester->SettleStaleTrade();
+	if (!TradeTargetAlive(this) || !TradeTargetAlive(requester)) {
+		refuse("That player is unable to trade right now.", true);
+		return;
+	}
+	if (trade->IsLive() || trade->HasEscrow()) {
+		refuse("You are already trading.", true);
+		return;
+	}
+	if (requester->trade->IsBusy()) {
+		refuse("That player is already trading.", true);
+		return;
+	}
+	if (!TradeRangeOk(this, requester) || !TradeRangeOk(requester, this)) {
+		refuse("You are too far away to trade.", true);
+		return;
+	}
+
+	// if we are idling we need to sync client positions otherwise clients will not be aware of each other
+	if (m_is_idle) {
+		SyncWorldPositionsToClient(true);
+	}
+	if (requester->IsIdle()) {
+		requester->SyncWorldPositionsToClient(true);
+	}
+
+	requester->ClearTradeRequest();
+	if (!trade->Start(requester->GetID())) {
+		refuse("The trade could not be started.", true);
+		return;
+	}
+	auto outapp = new EQApplicationPacket(OP_TradeRequestAck, sizeof(TradeRequest_Struct));
+	auto* acc = (TradeRequest_Struct*)outapp->pBuffer;
+	acc->from_mob_id = GetID();
+	acc->to_mob_id = requester->GetID();
+	requester->QueuePacket(outapp);
+	safe_delete(outapp);
+	LogTrading("Trade ack accepted: [{}] <-> [{}]", GetName(), requester->GetName());
 	return;
 }
 

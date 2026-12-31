@@ -1100,19 +1100,13 @@ void Client::OnDisconnect(bool hard_disconnect) {
 
 	RemoveAllAuras();
 
-	auto* o = trade->With();
-	if (o) {
+	if (trade && (trade->IsLive() || trade->HasEscrow() || trade->state != TradeNone || trade->with_id != 0)) {
 		LogTrading("Client disconnected during a trade. Returning their items");
-		FinishTrade(this);
-
-		if (o->IsClient()) {
-			o->CastToClient()->FinishTrade(o);
-		}
-
-		/* Reset both sides of the trade */
-		trade->Reset();
-		o->trade->Reset();
+		// Returns this client's escrow, refunds/notifies a reciprocal client
+		// partner, resets any stale partner link and clears pending requests.
+		AbortTradeSession(nullptr);
 	}
+	ClearTradeRequest();
 
 	database.SetIngame(CharacterID(), 0); //We change ingame status regardless of if a player logs out to zone or not, because we only want to trigger it on their first login from world.
 
@@ -1776,6 +1770,13 @@ void Client::OPMoveCoin(const EQApplicationPacket* app)
 		return;
 	}
 
+	// Coins may only be escrowed into a live, reciprocal trade. A stale or forged
+	// partner must not deduct coins or corrupt another session's acceptance state.
+	if (mc->to_slot == 3 && trader && (!trade || !trade->IsLive())) {
+		LogTrading("Rejecting trade coin move for [{}] without a live trade", GetName());
+		return;
+	}
+
 	switch(mc->from_slot)
 	{
 		case -1:	// destroy
@@ -2009,6 +2010,17 @@ void Client::OPMoveCoin(const EQApplicationPacket* app)
 	// we have to adjust the amount we take as well
 	amount_to_take = (amount_to_add * CoinTypeCoppers(mc->cointype2)) / CoinTypeCoppers(mc->cointype1);
 
+	// Reject destination overflow before touching either bucket. The old signed
+	// comparison wrapped negative values and could corrupt coin escrow.
+	if (to_bucket) {
+		const uint64_t cap = 2147483647ULL;
+		if (amount_to_add > cap || static_cast<uint64_t>(*to_bucket) + amount_to_add > cap) {
+			LogTrading("Rejecting coin move for [{}] that would overflow the destination bucket", GetName());
+			Message(Chat::Red, "That coin move is too large.");
+			return;
+		}
+	}
+
 	// now we should have a from_bucket, a to_bucket, an amount_to_take
 	// and an amount_to_add
 
@@ -2057,14 +2069,18 @@ void Client::OPMoveCoin(const EQApplicationPacket* app)
 	// if this is a trade move, inform the person being traded with
 	if(mc->to_slot == 3 && trader && trader->IsClient())
 	{
+		Client* recipient = trader->CastToClient();
+		if (recipient == this || !trade->IsLive() || !recipient->trade || recipient->trade->With() != this) {
+			LogTrading("Rejecting trade coin move for [{}] with non-reciprocal partner", GetName());
+			return;
+		}
 
 		// If one party accepted the trade then some coin was added, their state needs to be reset
 		trade->state = Trading;
-		Mob* with = trade->With();
-		if (with)
-			with->trade->state = Trading;
+		recipient->trade->state = Trading;
+		trade->accepted_offer_fingerprint.clear();
+		recipient->trade->accepted_offer_fingerprint.clear();
 
-		Client* recipient = trader->CastToClient();
 		recipient->Message(Chat::Yellow, "%s adds some coins to the trade.", GetName());
 		recipient->Message(Chat::Yellow, "The total trade is: %i PP, %i GP, %i SP, %i CP",
 			trade->pp, trade->gp,

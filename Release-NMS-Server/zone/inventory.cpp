@@ -1952,6 +1952,26 @@ bool Client::IsBankSlot(uint32 slot)
 // In the future, this can be optimized by pushing all changes through one database REPLACE call
 bool Client::SwapItem(MoveItem_Struct* move_in) {
 	if(!move_in||!FirePersonalOccurrenceSource::NativeInventoryFence::SlotAllowed(&m_inv,move_in->from_slot)||!FirePersonalOccurrenceSource::NativeInventoryFence::SlotAllowed(&m_inv,move_in->to_slot))return false;
+	const bool from_trade =
+		(move_in->from_slot >= (uint32)EQ::invslot::TRADE_BEGIN && move_in->from_slot <= (uint32)EQ::invslot::TRADE_END) ||
+		(move_in->from_slot >= (uint32)EQ::invbag::TRADE_BAGS_BEGIN && move_in->from_slot <= (uint32)EQ::invbag::TRADE_BAGS_END);
+	if (from_trade) {
+		// Taking an offered item out (or destroying/swapping it) is an offer change,
+		// never a silent inventory move. Fail closed: refund both sides and close the
+		// trade so no accept state can outlive what the partner saw.
+		LogTrading(
+			"Player [{}] attempted to move an item out of trade slot [{}] to [{}]; aborting trade",
+			GetName(), move_in->from_slot, move_in->to_slot
+		);
+		RecordPlayerEventLog(
+			PlayerEvent::POSSIBLE_HACK,
+			PlayerEvent::PossibleHackEvent{.message = fmt::format(
+				"Trade escrow withdrawal attempt: from_slot [{}] to_slot [{}]", move_in->from_slot, move_in->to_slot
+			)}
+		);
+		AbortTradeSession("Trade cancelled: offered items cannot be removed from the trade window. Your items and coins have been returned.");
+		return false;
+	}
 	const auto house_swap = Housing::HouseInventory::TryZoneSwap(*this, move_in->from_slot, move_in->to_slot, move_in->number_in_stack);
 	if (house_swap == Housing::HouseInventory::SwapDisposition::Rejected) return false;
 	if (house_swap == Housing::HouseInventory::SwapDisposition::Moved) {
@@ -2495,27 +2515,27 @@ bool Client::SwapItem(MoveItem_Struct* move_in) {
 			Kick("Trade with non-cursor item");
 			return false;
 		}
-		if (with) {
-			LogInventory("Trade item move from slot [{}] to slot [{}] (trade with [{}])", src_slot_id, dst_slot_id, with->GetName());
-			// Fill Trade list with items from cursor
-			if (!m_inv[EQ::invslot::slotCursor]) {
-				Message(Chat::Red, "Error: Cursor item not located on server!");
-				return false;
-			}
-
-			trade->AddEntity(dst_slot_id, move_in->number_in_stack);
-			if (dstitemid == 0)
-			{
-				SendCursorBuffer();
-			}
-
-			return true;
-		} else {
-			SummonItem(src_inst->GetID(), src_inst->GetCharges());
-			DeleteItemInInventory(EQ::invslot::slotCursor);
-
-			return true;
+		if (!trade || !trade->IsLive() || !with) {
+			Message(Chat::Yellow, "You are not in an active trade.");
+			LogTrading("Rejecting trade-slot add for [{}] without a live trade", GetName());
+			return false;
 		}
+		LogInventory("Trade item move from slot [{}] to slot [{}] (trade with [{}])", src_slot_id, dst_slot_id, with->GetName());
+		// Fill Trade list with items from cursor
+		if (!m_inv[EQ::invslot::slotCursor]) {
+			Message(Chat::Red, "Error: Cursor item not located on server!");
+			return false;
+		}
+
+		if (!trade->AddEntity(dst_slot_id, move_in->number_in_stack)) {
+			return false;
+		}
+		if (dstitemid == 0)
+		{
+			SendCursorBuffer();
+		}
+
+		return true;
 	}
 
 	bool all_to_stack = false;

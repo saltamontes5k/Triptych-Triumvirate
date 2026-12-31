@@ -1052,6 +1052,14 @@ void Client::SendZoneInPackets()
 }
 
 void Client::SendLogoutPackets() {
+	// Death, sacrifice, camp and zoning all run through here: never let an open
+	// trade stay escrowed or leave a partner pointing at a departing client.
+	if (trade && (trade->IsLive() || trade->HasEscrow() || trade->state != TradeNone || trade->with_id != 0)) {
+		LogTrading("Client [{}] logging out/dying with a trade session; returning escrow", GetName());
+		AbortTradeSession(nullptr);
+	}
+	ClearTradeRequest();
+
 
 	auto outapp = new EQApplicationPacket(OP_CancelTrade, sizeof(CancelTrade_Struct));
 	CancelTrade_Struct* ct = (CancelTrade_Struct*) outapp->pBuffer;

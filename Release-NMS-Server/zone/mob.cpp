@@ -573,9 +573,15 @@ Mob::~Mob()
 
 	if (trade) {
 		Mob *with = trade->With();
-		if (with && with->IsClient()) {
-			with->CastToClient()->FinishTrade(with);
-			with->trade->Reset();
+		// Only settle a partner that still points back at us. A stale link must
+		// never reset another mob's current trade.
+		if (with && with != this && with->trade && with->trade != trade && with->trade->With() == this) {
+			if (with->IsClient()) {
+				with->CastToClient()->AbortTradeSession(nullptr);
+			}
+			else {
+				with->trade->Reset();
+			}
 		}
 		delete trade;
 	}
