@@ -16,6 +16,7 @@
 #include "expedition_request.h"
 #include "lua_client.h"
 #include "tss_ashengate.h"
+#include "por_tunare_custody.h"
 #include "guild_banner_portal.h"
 #include "achievement_state_updates.h"
 #include "lua_expedition.h"
@@ -2414,6 +2415,12 @@ bool Lua_Client::CompleteSharedTaskAchievement(uint32 achievement_id)
 		shared_task_id,
 		achievement_id
 	);
+}
+
+bool Lua_Client::ReconcileTunareGive()
+{
+	Lua_Safe_Call_Bool();
+	return TunareCustody::Reconcile(*self);
 }
 
 std::string Lua_Client::GetSharedTaskIdentity()
@@ -5074,6 +5081,7 @@ luabind::scope lua_register_client() {
 	.def("ClearZoneFlag", (void(Lua_Client::*)(uint32))&Lua_Client::ClearZoneFlag)
 	.def("CompleteAchievement", (bool(Lua_Client::*)(uint32))&Lua_Client::CompleteAchievement)
 	.def("CompleteSharedTaskAchievement", &Lua_Client::CompleteSharedTaskAchievement)
+	.def("ReconcileTunareGive", &Lua_Client::ReconcileTunareGive)
 	.def("GetVergalidMissionUUID", &Lua_Client::GetVergalidMissionUUID)
 	.def("GetVergalidEventLockout", &Lua_Client::GetVergalidEventLockout)
 	.def("AddVergalidEventLockout", &Lua_Client::AddVergalidEventLockout)

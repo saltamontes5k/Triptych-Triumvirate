@@ -20,6 +20,7 @@
 #include "dodh_longshadow_source.h"
 #include "dodh_backflag_loot.h"
 #include "sod_orders_loot.h"
+#include "por_tunare_custody.h"
 #include "corpse.h"
 #include "dynamic_zone.h"
 #include "underfoot_brell_raid.h"
@@ -186,6 +187,7 @@ Corpse::Corpse(
 	SetCash(npc->GetCopper(), npc->GetSilver(), npc->GetGold(), npc->GetPlatinum());
 
 	npctype_id = npc_type_id;
+	TunareCustody::Capture(*this, *npc);
 	FireRunActionSource::OriginalMissionMaterialDeath::CaptureActualCorpse(*this,*npc);
 	FireRunActionSource::OriginalTerminalDeath::CaptureActualCorpse(*this,*npc);
 	SetPlayerKillItemID(0);
@@ -1775,6 +1777,26 @@ void Corpse::LootCorpseItem(Client *c, const EQApplicationPacket *app)
 		if (prevent_loot) {
 			lootitem->auto_loot = -1;
 			c->QueuePacket(app);
+			safe_delete(inst);
+			return;
+		}
+
+		const auto tunare = item_data
+			? TunareCustody::Loot(*c, *this, *inst, item_data->lootslot)
+			: TunareCustody::LootResult::Unrelated;
+		if (tunare != TunareCustody::LootResult::Unrelated) {
+			const bool issued = tunare == TunareCustody::LootResult::Issued;
+			if (issued || tunare == TunareCustody::LootResult::AlreadyIssued) {
+				RemoveItem(item_data->lootslot);
+				if (issued) {
+					c->CheckItemDiscoverability(inst->GetID());
+					c->UpdateAchievementForOwnItem(inst->GetID());
+					c->UpdateAchievementForLoot(inst->GetID(), 1);
+				}
+			} else {
+				lootitem->auto_loot = -1;
+			}
+			if (tunare != TunareCustody::LootResult::InventoryReload) c->QueuePacket(app);
 			safe_delete(inst);
 			return;
 		}

@@ -446,6 +446,7 @@ public:
 		uint32 value
 	);
 	bool CompleteSharedTaskAchievement(uint32 achievement_id);
+	bool ReconcileTunareGive();
 	std::string GetVergalidMissionUUID(uint32 task);
 	std::string GetVergalidEventLockout(const std::string& event);
 	bool AddVergalidEventLockout(const std::string& event);
