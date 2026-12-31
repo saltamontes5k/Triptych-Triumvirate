@@ -61,6 +61,7 @@
 #include "mistwalker_temp_pet_v642.inc"
 #include "pet_strength_floor_v643.inc"
 #include "kithicor_runtime_v644.inc"
+#include "sod_slices_v645.inc"
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
 // Release-NMS-Quests/bazaar/Epic_Creature.pl.
@@ -77475,6 +77476,38 @@ SELECT 'v628_task_reward_startup' AS k,
 		.condition = "not_empty",
 		.match = "",
 		.sql = kKithicorRuntimeV644,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v645 (2026-12-31) -- SoD slice runtime tables + native Oceangreen /
+	// Field of Scale / Rathe content reconciliation. Creates
+	// sod_weighted_delivery_state, sod_weighted_delivery_actions,
+	// sod_original_delivery_decisions (final 003 shape: named
+	// fos_delivery_foundation_v3/fos_delivery_route_v3/fos_delivery_final_v3
+	// plus the four remaining 002 CHECKs), sod_original_message_selectors and
+	// sod_task_recipient_reward_inputs. Adds the two missing Oceangreen actor
+	// bindings (920180 Chief 467914, 920183 Kegrak 467912), enables the 21
+	// disabled native slice tasks (Oceangreen 920175-920177, 920181, 920182,
+	// 920190; Field of Scale 920198, 920199, 920204-920210; Rathe
+	// 920216-920221), turns EnableOceangreenSlice / EnableFieldOfScaleSlice /
+	// EnableRatheSlice true, re-asserts tasksets 11-17/18-21 with INSERT IGNORE,
+	// and repoints 14 legacy achievement criteria (6341,6342,6346,7002555,
+	// 7002556,6357,6358,6359,6399-6404) to native 920175-920222. The read-only
+	// pending check uses information_schema plus existing content tables; the
+	// binding rows are written before the content updates so a partial apply
+	// still reads as pending and re-runs idempotently.
+	// Twin: utils/sql/20261231_sod_slices_v645.sql (keep in sync).
+	// Compiled copy: common/database/sod_slices_v645.inc.
+	// Rollback: utils/sql/20261231_sod_slices_v645_rollback.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 645,
+		.description = "20261231_sod_slices_v645",
+		.check = "SELECT 1 AS pending FROM DUAL WHERE (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND engine='InnoDB' AND table_name IN ('sod_weighted_delivery_state','sod_weighted_delivery_actions','sod_original_delivery_decisions','sod_original_message_selectors','sod_task_recipient_reward_inputs')) <> 5 OR (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name IN ('sod_weighted_delivery_state','sod_weighted_delivery_actions','sod_original_delivery_decisions','sod_original_message_selectors','sod_task_recipient_reward_inputs')) <> 58 OR (SELECT COUNT(*) FROM information_schema.check_constraints WHERE constraint_schema=DATABASE() AND table_name IN ('sod_weighted_delivery_state','sod_weighted_delivery_actions','sod_original_delivery_decisions','sod_original_message_selectors')) <> 16 OR (SELECT COUNT(*) FROM information_schema.check_constraints WHERE constraint_schema=DATABASE() AND table_name='sod_original_delivery_decisions' AND constraint_name IN ('fos_delivery_foundation_v3','fos_delivery_route_v3','fos_delivery_final_v3')) <> 3 OR (SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='sod_weighted_delivery_state') <> 1 OR (SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='sod_weighted_delivery_state') <> 4 OR (SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='sod_weighted_delivery_actions') <> 2 OR (SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='sod_weighted_delivery_actions') <> 6 OR (SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='sod_original_delivery_decisions') <> 1 OR (SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='sod_original_delivery_decisions') <> 1 OR (SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='sod_original_message_selectors') <> 3 OR (SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='sod_original_message_selectors') <> 5 OR (SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='sod_task_recipient_reward_inputs' AND index_name='PRIMARY') <> 3 OR (SELECT COUNT(*) FROM tasks WHERE id IN (920175,920176,920177,920178,920179,920180,920181,920182,920183,920190,920197,920198,920199,920200,920201,920202,920203,920204,920205,920206,920207,920208,920209,920210,920211,920212,920213,920214,920215,920216,920217,920218,920219,920220,920221,920222) AND enabled=1) <> 36 OR (SELECT COUNT(*) FROM achievement_criteria WHERE target_id BETWEEN 920175 AND 920222) <> 17 OR (SELECT COUNT(*) FROM rule_values WHERE ruleset_id=1 AND rule_name IN ('SodProgression:EnableOceangreenSlice','SodProgression:EnableFieldOfScaleSlice','SodProgression:EnableRatheSlice') AND rule_value='true') <> 3",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kSodSlicesV645,
 		.content_schema_update = false,
 	},
 
