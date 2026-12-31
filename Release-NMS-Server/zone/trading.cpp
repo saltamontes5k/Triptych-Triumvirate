@@ -365,6 +365,28 @@ bool Client::HasPendingTradeRequest()
 	return true;
 }
 
+void Client::SendTradeWindowClose(uint32 from_mob_id)
+{
+	if (!from_mob_id) {
+		from_mob_id = GetID();
+	}
+	// The stock RoF2 trade/Give window ignores OP_FinishWindow and OP_FinishWindow2;
+	// it closes on OP_CancelTrade (CancelAndClose) or OP_FinishTrade (CompleteTrade).
+	// Answer every cancel or stale teardown with OP_CancelTrade so the window cannot
+	// stay open on a session the server has already ended. Keep the FinishWindow pair
+	// after it for older clients, the way the stock server does.
+	auto cancel = new EQApplicationPacket(OP_CancelTrade, sizeof(CancelTrade_Struct));
+	auto* ct = (CancelTrade_Struct*)cancel->pBuffer;
+	ct->fromid = from_mob_id;
+	ct->action = 0;
+	QueuePacket(cancel);
+	safe_delete(cancel);
+	EQApplicationPacket end1(OP_FinishWindow, 0);
+	QueuePacket(&end1);
+	EQApplicationPacket end2(OP_FinishWindow2, 0);
+	QueuePacket(&end2);
+}
+
 void Client::SettleStaleTrade()
 {
 	if (!trade || trade->IsLive()) {
@@ -375,9 +397,10 @@ void Client::SettleStaleTrade()
 		return;
 	}
 	Mob* stale_partner = trade->With();
+	const uint32 stale_with_id = trade->with_id;
 	LogTrading(
 		"Settling stale trade for [{}] state [{}] with_id [{}] escrow [{}]",
-		GetName(), static_cast<int>(trade->state), trade->with_id, escrow
+		GetName(), static_cast<int>(trade->state), stale_with_id, escrow
 	);
 	if (escrow) {
 		FinishTrade(this);
@@ -386,37 +409,35 @@ void Client::SettleStaleTrade()
 	if (stale_partner && stale_partner != this && stale_partner->trade && stale_partner->trade->With() == this && !stale_partner->IsClient()) {
 		stale_partner->trade->Reset();
 	}
+	// A stock client may still show this session's window; close it with the packet
+	// the client acts on instead of leaving the window inert.
+	SendTradeWindowClose(stale_partner && stale_partner != this ? stale_partner->GetID() : (stale_with_id ? stale_with_id : GetID()));
 }
 
-void Client::AbortTradeSession(const char* reason)
+void Client::AbortTradeSession(const char* reason, bool client_initiated)
 {
 	if (!trade) {
 		return;
 	}
 	Mob* partner = trade->With();
+	const uint32 partner_id = trade->with_id;
 	const bool live = trade->IsLive();
 	const bool own_escrow = trade->HasEscrow();
 	const bool had_state = trade->state != TradeNone || trade->with_id != 0;
+	const bool partner_is_client = partner && partner != this && partner->IsClient();
 
 	if (reason && *reason) {
 		Message(Chat::Yellow, "%s", reason);
 	}
 
-	auto notify_closed = [](Client* other) {
-		if (!other) {
-			return;
-		}
-		auto cancel = new EQApplicationPacket(OP_CancelTrade, sizeof(CancelTrade_Struct));
-		auto* ct = (CancelTrade_Struct*)cancel->pBuffer;
-		ct->fromid = other->GetID();
-		ct->action = 0;
-		other->QueuePacket(cancel);
-		safe_delete(cancel);
-		EQApplicationPacket end1(OP_FinishWindow, 0);
-		other->QueuePacket(&end1);
-		EQApplicationPacket end2(OP_FinishWindow2, 0);
-		other->QueuePacket(&end2);
-	};
+	// Which id the client sees as the canceller: the stock client prints 1450
+	// "You have cancelled the trade." when it is the client's own id, else 1448
+	// "<name> has cancelled the trade." (1449 when the id is unknown). Either way
+	// the trade/Give window closes.
+	const uint32 self_from =
+		(client_initiated && partner_is_client) ? GetID() :
+		(partner && partner != this) ? partner->GetID() :
+		(partner_id ? partner_id : GetID());
 
 	if (live && partner && partner != this) {
 		if (own_escrow) {
@@ -429,7 +450,9 @@ void Client::AbortTradeSession(const char* reason)
 					other->FinishTrade(other);
 				}
 				other->trade->Reset();
-				notify_closed(other);
+				// The stock server forwards a player cancel with the receiver's own id;
+				// a server-initiated abort names the other side as the canceller.
+				other->SendTradeWindowClose(client_initiated ? other->GetID() : GetID());
 			}
 		}
 		else if (partner->trade && partner->trade->With() == this) {
@@ -448,7 +471,7 @@ void Client::AbortTradeSession(const char* reason)
 					other->FinishTrade(other);
 				}
 				other->trade->Reset();
-				notify_closed(other);
+				other->SendTradeWindowClose(client_initiated ? other->GetID() : GetID());
 			}
 			else {
 				partner->trade->Reset();
@@ -460,10 +483,9 @@ void Client::AbortTradeSession(const char* reason)
 	}
 
 	ClearTradeRequest();
-	EQApplicationPacket end1(OP_FinishWindow, 0);
-	QueuePacket(&end1);
-	EQApplicationPacket end2(OP_FinishWindow2, 0);
-	QueuePacket(&end2);
+	// Always close our own window too: a stock client can keep its Give/trade window
+	// open after sending its own cancel until the server answers OP_CancelTrade.
+	SendTradeWindowClose(self_from);
 }
 
 

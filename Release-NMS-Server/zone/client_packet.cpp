@@ -5459,7 +5459,7 @@ namespace {
 bool TradeTargetAlive(Mob* target);
 bool TradeRangeOk(const Client* self, const Mob* target);
 void QueueTradeBusy(Client* recipient, uint32 from_mob_id, uint32 to_mob_id);
-void QueueTradeWindowClose(Client* client);
+void QueueTradeWindowClose(Client* client, uint32 from_mob_id = 0);
 } // namespace
 
 void Client::Handle_OP_CancelTrade(const EQApplicationPacket *app)
@@ -5468,13 +5468,16 @@ void Client::Handle_OP_CancelTrade(const EQApplicationPacket *app)
 		LogError("Wrong size: OP_CancelTrade, size=[{}], expected [{}]", app->size, sizeof(CancelTrade_Struct));
 		return;
 	}
+	bool aborted = false;
 	if (trade && (trade->IsLive() || trade->HasEscrow() || trade->state != TradeNone || trade->with_id != 0)) {
-		// Return escrow and reset both sides server-side; the partner's client is
-		// notified and its later reciprocal cancel sees an already-ended session.
-		AbortTradeSession(nullptr);
+		// Return escrow and reset both sides server-side. Both clients are answered
+		// with OP_CancelTrade: the stock Give/trade window only closes on that (or
+		// on OP_FinishTrade), not on OP_FinishWindow/2.
+		AbortTradeSession(nullptr, true);
+		aborted = true;
 	}
 	else {
-		// Cancelling before the request was accepted: close the invited window.
+		// Cancelling before the request was accepted: withdraw the request.
 		const uint32 pending_target = GetTradeRequestTarget();
 		if (HasPendingTradeRequest()) {
 			ClearTradeRequest();
@@ -5490,11 +5493,12 @@ void Client::Handle_OP_CancelTrade(const EQApplicationPacket *app)
 		SetEngagedWithParcelMerchant(false);
 	}
 
-	EQApplicationPacket end_trade1(OP_FinishWindow, 0);
-	QueuePacket(&end_trade1);
-
-	EQApplicationPacket end_trade2(OP_FinishWindow2, 0);
-	QueuePacket(&end_trade2);
+	if (!aborted) {
+		// No server session is left (or there never was one), but the client may still
+		// be showing a window from an earlier teardown. Answer its cancel with the
+		// packet that closes that window; it is ignored when no window is open.
+		SendTradeWindowClose(GetID());
+	}
 	return;
 }
 
@@ -16901,15 +16905,14 @@ void QueueTradeBusy(Client* recipient, uint32 from_mob_id, uint32 to_mob_id)
 	safe_delete(app);
 }
 
-void QueueTradeWindowClose(Client* client)
+void QueueTradeWindowClose(Client* client, uint32 from_mob_id)
 {
 	if (!client) {
 		return;
 	}
-	EQApplicationPacket end1(OP_FinishWindow, 0);
-	client->QueuePacket(&end1);
-	EQApplicationPacket end2(OP_FinishWindow2, 0);
-	client->QueuePacket(&end2);
+	// OP_FinishWindow/2 alone leave a stock RoF2 trade/Give window open; route
+	// through the helper that also sends OP_CancelTrade.
+	client->SendTradeWindowClose(from_mob_id);
 }
 
 } // namespace
@@ -16923,7 +16926,9 @@ void Client::Handle_OP_TradeAcceptClick(const EQApplicationPacket *app)
 	// Only a reciprocal, live session can complete or run the NPC accept hooks.
 	if (!with || with == this || !with->trade || !trade->IsLive()) {
 		LogTrading("Rejecting stale/forged trade accept from [{}] (partner [{}])", GetName(), with ? with->GetName() : "none");
-		if (trade->HasEscrow() && !trade->IsLive()) {
+		if (trade->HasResidualState()) {
+			// Refund and reset any leftover session; this also closes the window the
+			// stock client may still be showing.
 			SettleStaleTrade();
 		}
 		else {
@@ -17329,12 +17334,13 @@ void Client::Handle_OP_TradeRequest(const EQApplicationPacket *app)
 		return;
 	}
 
+	const bool self_had_session = trade->HasResidualState();
 	SettleStaleTrade();
 	if (HasPendingTradeRequest()) {
 		Message(Chat::Yellow, "You already have a pending trade request.");
 		return;
 	}
-	if (trade->IsBusy()) {
+	if (self_had_session || trade->IsBusy()) {
 		Message(Chat::Yellow, "You are already trading.");
 		LogTrading("Refusing trade request from busy [{}] to [{}]", GetName(), tradee->GetName());
 		QueueTradeBusy(this, tradee->GetID(), GetID());
@@ -17344,8 +17350,12 @@ void Client::Handle_OP_TradeRequest(const EQApplicationPacket *app)
 	// Pass trade request on to recipient
 	if (tradee->IsClient()) {
 		Client* other = tradee->CastToClient();
+		// Capture before settling: a non-reciprocal leftover session can still own a
+		// window on the target's stock client. Settle it (which closes that window)
+		// and refuse this request as busy instead of forwarding into the dead UI.
+		const bool target_had_session = other->trade->HasResidualState();
 		other->SettleStaleTrade();
-		if (other->trade->IsBusy() || other->HasPendingTradeRequest()) {
+		if (target_had_session || other->trade->IsBusy() || other->HasPendingTradeRequest()) {
 			Message(Chat::Yellow, "%s is already trading.", other->GetCleanName());
 			QueueTradeBusy(this, tradee->GetID(), GetID());
 			LogTrading("Trade request [{}] -> [{}] refused: target busy", GetName(), other->GetName());
@@ -17453,7 +17463,9 @@ void Client::Handle_OP_TradeRequestAck(const EQApplicationPacket *app)
 			AbortTradeSession(nullptr);
 		}
 		else {
-			QueueTradeWindowClose(this);
+			// The accepter's client opened its window when it sent the ack; name the
+			// requester as the canceller so the stock client closes that window.
+			QueueTradeWindowClose(this, requester ? requester->GetID() : 0);
 		}
 	};
 
@@ -17479,17 +17491,22 @@ void Client::Handle_OP_TradeRequestAck(const EQApplicationPacket *app)
 		return;
 	}
 
+	// Leftover non-reciprocal sessions are settled (and their client windows closed)
+	// before a new trade starts. Never start a trade on a side that just had a stale
+	// window closed: its client may already be showing the wrong window.
+	const bool self_had_session = trade->HasResidualState();
+	const bool requester_had_session = requester->trade->HasResidualState();
 	SettleStaleTrade();
 	requester->SettleStaleTrade();
 	if (!TradeTargetAlive(this) || !TradeTargetAlive(requester)) {
 		refuse("That player is unable to trade right now.", true);
 		return;
 	}
-	if (trade->IsLive() || trade->HasEscrow()) {
+	if (self_had_session || trade->IsLive() || trade->HasEscrow()) {
 		refuse("You are already trading.", true);
 		return;
 	}
-	if (requester->trade->IsBusy()) {
+	if (requester_had_session || requester->trade->IsBusy()) {
 		refuse("That player is already trading.", true);
 		return;
 	}

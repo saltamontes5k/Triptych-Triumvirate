@@ -871,6 +871,8 @@ public:
 	bool IsLive();
 	// True when this side holds coins or trade-slot items.
 	bool HasEscrow();
+	// Any session state remains, even when the session is no longer reciprocal.
+	bool HasResidualState() { return state != TradeNone || with_id != 0 || HasEscrow(); }
 	// A trade may not be started or replaced while either is true.
 	bool IsBusy() { return IsLive() || HasEscrow(); }
 	// Offer changed: both sides must accept again and old acceptance snapshots die.

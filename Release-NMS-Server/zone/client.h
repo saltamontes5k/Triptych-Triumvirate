@@ -1747,7 +1747,11 @@ public:
 	void ResetTrade();
 	// Return whatever this client has in a trade (items and coins), notify any
 	// reciprocal partner, reset both sides and close the trade windows.
-	void AbortTradeSession(const char* reason = nullptr);
+	// client_initiated is true when the client's own cancel packet triggered this.
+	void AbortTradeSession(const char* reason = nullptr, bool client_initiated = false);
+	// Send the packets a stock RoF2 client acts on to leave its trade/Give window.
+	// OP_FinishWindow/2 alone are ignored by that window; OP_CancelTrade closes it.
+	void SendTradeWindowClose(uint32 from_mob_id = 0);
 	// Heal a leftover non-reciprocal trade session (refunding any escrow) so it
 	// cannot permanently mark the client busy or be clobbered by a new trade.
 	void SettleStaleTrade();
