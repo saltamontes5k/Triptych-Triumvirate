@@ -32,6 +32,7 @@
 #include "fire_material_loot_source.h"
 #include "fire_native_item_custody.h"
 #include "dodh_backflag_loot.h"
+#include "sod_orders_loot.h"
 #include "../common/repositories/character_corpse_items_repository.h"
 #include "queryserv.h"
 #include "housing_house_inventory_swap.h"
@@ -1443,6 +1444,7 @@ void Client::PutLootInInventory(int16 slot_id, const EQ::ItemInstance &inst, Loo
 		fire_original_loot_saved=database.SaveInventory(CharacterID(), &inst, slot_id);
 	}
 	DodhBackflag::InventorySave(*this, inst, fire_original_loot_placed, fire_original_loot_saved);
+	SodOrdersLoot::Saved(*this,inst,fire_original_loot_saved&&fire_original_loot_placed);
 	FireRunActionSource::NativeRunLootSource::ObserveActualInventorySave(
 	 *this,inst,slot_id,fire_original_loot_saved&&fire_original_loot_placed);
 	UpdateAchievementForOwnItem(inst.GetItem()->ID);

@@ -1,5 +1,8 @@
 #include "../common/global_define.h"
+#include "../common/fungal_unknown_inventory.h"
 #include "../common/misc_functions.h"
+#include "../common/faction.h"
+#include "../common/merchant_language.h"
 #include "../common/repositories/character_activities_repository.h"
 #include "../common/repositories/character_tasks_repository.h"
 #include "../common/repositories/completed_tasks_repository.h"
@@ -66,6 +69,154 @@ bool TaskManager::LoadTaskSets()
 		LogTasksDetail("Adding task_id [{}] to task_set [{}]", task_set.taskid, task_set.id);
 	}
 
+	return true;
+}
+
+bool TaskManager::LoadTaskRewardProgression(
+	const std::unordered_map<uint32_t, RewardSelectionSet> &sets,
+	std::unordered_map<uint32_t, Tasks::RewardProgressionPolicy> &policies)
+{
+	policies.clear();
+	auto tables = content_db.QueryDatabase(
+		"SELECT TABLE_NAME FROM information_schema.TABLES "
+		"WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN "
+		"('task_reward_progression_members','task_reward_option_gates')"
+	);
+	if (!tables.Success()) {
+		return false;
+	}
+	if (tables.RowCount() == 0) {
+		return true; // Existing servers without progression content are unchanged.
+	}
+	if (tables.RowCount() != 2) {
+		LogError("Task reward progression schema is incomplete");
+		return false;
+	}
+	auto members = content_db.QueryDatabase(
+		"SELECT task_id, qualifying_task_id FROM task_reward_progression_members "
+		"ORDER BY task_id, qualifying_task_id"
+	);
+	auto gates = content_db.QueryDatabase(
+		"SELECT task_id, option_id, minimum_completions FROM task_reward_option_gates "
+		"ORDER BY task_id, option_id"
+	);
+	if (!members.Success() || !gates.Success()) {
+		return false;
+	}
+	for (auto row : members) {
+		const auto task_id = Strings::ToUnsignedInt(row[0]);
+		const auto member_id = Strings::ToUnsignedInt(row[1]);
+		if (!sets.contains(task_id)) {
+			continue; // Content may be staged while its source task is disabled.
+		}
+		const auto source = GetTaskData(task_id);
+		const auto member = GetTaskData(member_id);
+		if (!source || !member || source->type == TaskType::Shared ||
+			member->type == TaskType::Shared) {
+			LogError("Invalid progression membership [{}/{}]", task_id, member_id);
+			return false;
+		}
+		auto &ids = policies[task_id].qualifying_tasks;
+		if (std::find(ids.begin(), ids.end(), member_id) != ids.end()) {
+			return false;
+		}
+		ids.push_back(member_id);
+	}
+	for (auto row : gates) {
+		const auto task_id = Strings::ToUnsignedInt(row[0]);
+		const auto option_id = Strings::ToUnsignedInt(row[1]);
+		const auto minimum = Strings::ToUnsignedInt(row[2]);
+		const auto set = sets.find(task_id);
+		if (set == sets.end()) {
+			continue;
+		}
+		const auto policy = policies.find(task_id);
+		if (policy == policies.end() || minimum == 0 ||
+			minimum > policy->second.qualifying_tasks.size()) {
+			return false;
+		}
+		const auto &options = set->second.options;
+		if (std::none_of(options.begin(), options.end(), [&](const auto &option) {
+			return option.option_id == option_id && !option.common_to_all;
+		}) || !policy->second.option_minimum_completions.emplace(option_id, minimum).second) {
+			return false;
+		}
+	}
+	for (const auto &[task_id, policy] : policies) {
+		if (policy.option_minimum_completions.empty() ||
+			std::find(policy.qualifying_tasks.begin(), policy.qualifying_tasks.end(),
+				task_id) == policy.qualifying_tasks.end()) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool TaskManager::MeetsSpellExchangeRequirements(Client *client, uint32_t task_id) const
+{
+	const auto it = m_task_spell_policies.find(task_id);
+	if (it == m_task_spell_policies.end()) return true;
+	if (!client) return false;
+	const auto &p = it->second;
+	const auto skill = p.language_id >= 0 ? client->GetLanguageSkill(p.language_id) : 0;
+	if (!EQ::MerchantLanguage::Eligible(p.language_id, p.language_skill, skill)) return false;
+	if (p.faction_id) {
+		FactionMods mods{};
+		mods.base = client->GetModCharacterFactionLevel(p.faction_id);
+		if (CalculateFaction(&mods, 0) > p.maximum_faction_con) return false;
+	}
+	return true;
+}
+
+bool TaskManager::LoadTaskSpellPolicies(
+	const std::unordered_map<uint32_t, RewardSelectionSet> &sets,
+	std::unordered_map<uint32_t, EQ::SpellTask::Policy> &policies)
+{
+	policies.clear();
+	auto exists = content_db.QueryDatabase("SHOW TABLES LIKE 'task_spell_exchange_policies'");
+	if (!exists.Success()) return false;
+	if (!exists.RowCount()) return true;
+	auto rows = content_db.QueryDatabase(
+		"SELECT task_id, return_item_id, language_required, language_skill_required, "
+		"faction_id, maximum_faction_con, hide_known_spells FROM task_spell_exchange_policies");
+	if (!rows.Success()) return false;
+	for (auto row : rows) {
+		const auto id = Strings::ToUnsignedInt(row[0]);
+		const auto set = sets.find(id);
+		if (set == sets.end()) continue; // Disabled sources may have staged content.
+		const auto task = GetTaskData(id);
+		const auto language = Strings::ToInt(row[2]);
+		const auto skill = Strings::ToUnsignedInt(row[3]);
+		const auto faction = Strings::ToUnsignedInt(row[4]);
+		const auto con = Strings::ToUnsignedInt(row[5]);
+		const auto hide = Strings::ToUnsignedInt(row[6]);
+		const auto refund = Strings::ToUnsignedInt(row[1]);
+		// These historical exchanges are personal tasks. Unregistered shared tasks
+		// retain their existing admission and reward behavior.
+		if (!task || task->type == TaskType::Shared || !refund || hide > 1 ||
+			!EQ::MerchantLanguage::ValidRequirement(language, skill) ||
+			((faction == 0) != (con == 0)) || con > 9) return false;
+		bool has_refund = false;
+		for (const auto &option : set->second.options) {
+			if (option.common_to_all || option.rewards.empty()) return false;
+			const bool refund_option = option.rewards.size() == 1 &&
+				option.rewards[0].type == RewardSelectionRewardType::Item &&
+				option.rewards[0].data_id == refund && option.rewards[0].amount == 1 &&
+				option.class_mask == 65535;
+			has_refund |= refund_option;
+			for (const auto &reward : option.rewards) {
+				if (reward.type != RewardSelectionRewardType::Item || reward.amount != 1) return false;
+				const auto item = database.GetItem(reward.data_id);
+				if (!item || (!refund_option && !IsValidSpell(item->Scroll.Effect)) ||
+					(refund_option && item->Scroll.Effect > 0)) return false;
+			}
+		}
+		if (!has_refund || !policies.emplace(id, EQ::SpellTask::Policy{
+			.return_item_id = refund, .language_id = static_cast<int16_t>(language),
+			.language_skill = static_cast<uint8_t>(skill), .faction_id = faction,
+			.maximum_faction_con = static_cast<uint8_t>(con), .hide_known_spells = hide != 0
+		}).second) return false;
+	}
 	return true;
 }
 
@@ -152,6 +303,18 @@ bool TaskManager::LoadTaskRewardSets()
 		staged_reward_sets.emplace(task_id, std::move(reward_set));
 	}
 
+	std::unordered_map<uint32_t, Tasks::RewardProgressionPolicy> staged_progression;
+	if (!LoadTaskRewardProgression(staged_reward_sets, staged_progression)) {
+		LogError("Invalid task reward progression; preserving previous reward catalog");
+		restore_existing_flags();
+		return false;
+	}
+	std::unordered_map<uint32_t, EQ::SpellTask::Policy> staged_spell_policies;
+	if (!LoadTaskSpellPolicies(staged_reward_sets, staged_spell_policies)) {
+		LogError("Invalid spell exchange policies; preserving previous reward catalog");
+		restore_existing_flags();
+		return false;
+	}
 	for (auto &[task_id, task] : m_task_data) {
 		if (
 			task.reward_method != METHODSELECT ||
@@ -169,6 +332,8 @@ bool TaskManager::LoadTaskRewardSets()
 		}
 	}
 	m_task_reward_sets = std::move(staged_reward_sets);
+	m_task_reward_progression = std::move(staged_progression);
+	m_task_spell_policies = std::move(staged_spell_policies);
 
 	LogInfo(
 		"Loaded [{}] selectable task reward set(s)",
@@ -484,6 +649,17 @@ bool TaskManager::SaveClientState(Client *client, ClientTaskState *cts)
 			int updated_activity_count = 0;
 
 			for (int activity_index = 0; activity_index < task_data->activity_count; ++activity_index) {
+				// A Food/finite Purify physical/semantic COMMIT may be unknown or may have
+				// committed before native acknowledgement. The existing exact
+				// character custody hold prevents stale teardown overwriting
+				// ONLY the affected native delivery count. Other activities/tasks keep
+				// their ordinary persistence. Reconnect loads the durable row.
+				if (((task_id==920198 && activity_index==1) ||
+				     (task_id==920207 && (activity_index==1 || activity_index==7 || activity_index==9))) &&
+				    !FungalInventory::UnknownInventory::SaveAllowed(character_id)) {
+					all_saved=false;
+					continue;
+				}
 				if (!active_task.activity[activity_index].updated) {
 					continue;
 				}
@@ -976,9 +1152,21 @@ void TaskManager::SharedTaskSelector(Client* client, Mob* mob, const std::vector
 	}
 }
 
+bool TaskManager::CanOfferOriginalMessage(Client* client,Mob* mob,uint32_t id) {
+ if(!client||!mob||!mob->IsNPC()||id<920200||id>920203||!client->GetTaskState()||
+  client->GetTaskState()->HasActiveSharedTask()||client->HasTaskRequestCooldownTimer()||!client->CanRequestSodTask(id,mob->GetNPCTypeID()))return false;
+ const auto* task=GetTaskData(id);if(!SupportsTaskRewardMethod(client,task)||!ValidateLevel(id,client->GetLevel()))return false;
+ const auto request=SharedTask::GetRequestCharacters(database,client->CharacterID());
+ if(!CanOfferSharedTask(id,request)||request.character_ids.empty())return false;
+ auto members=database.QueryDatabase(fmt::format("SELECT COUNT(*) FROM shared_task_members WHERE character_id IN ({})",Strings::Join(request.character_ids,",")));
+ return members.Success()&&members.RowCount()==1&&SharedTaskAdmission::Number(members.begin()[0])==std::optional<uint64_t>(0);
+}
+
 bool TaskManager::CanOfferSharedTask(int task_id, const SharedTaskRequest& request)
 {
-	// todo: are there non repeatable shared tasks? (would need to check all group/raid members)
+	if (!request.leader_id || request.members.empty()) {
+		return false;
+	}
 	const auto task = GetTaskData(task_id);
 	if (!task)
 	{
@@ -1012,6 +1200,12 @@ bool TaskManager::CanOfferSharedTask(int task_id, const SharedTaskRequest& reque
 		return false;
 	}
 
+	if (!task->repeatable) {
+		const auto completed = SharedTaskAdmission::CompletedMember(database, task_id, request.character_ids);
+		if (!completed || *completed) {
+			return false;
+		}
+	}
 	return true;
 }
 
@@ -1028,7 +1222,7 @@ void TaskManager::SendTaskSelector(Client* client, Mob* mob, const std::vector<i
 		if (!SupportsTaskRewardMethod(client, task_data)) {
 			continue;
 		}
-		if (!ValidateLevel(task_index, player_level)) {
+		if (!MeetsSpellExchangeRequirements(client, task_index) || !ValidateLevel(task_index, player_level)) {
 			continue;
 		}
 		if (client->IsTaskActive(task_index)) {
@@ -1058,7 +1252,7 @@ void TaskManager::SendTaskSelector(Client* client, Mob* mob, const std::vector<i
 		if (!SupportsTaskRewardMethod(client, task_data)) {
 			continue;
 		}
-		if (!ValidateLevel(task_list[i], player_level)) {
+		if (!MeetsSpellExchangeRequirements(client, task_list[i]) || !ValidateLevel(task_list[i], player_level)) {
 			continue;
 		}
 		if (client->IsTaskActive(task_list[i])) {

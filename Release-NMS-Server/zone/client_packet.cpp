@@ -19,6 +19,9 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 #include "dodh_exchange.h"
 #include "dodh_longshadow_source.h"
 #include "kithicor_poison_trade.h"
+#include "sod_food_delivery.h"
+#include "sod_message_admission.h"
+#include "sod_fieldofscale_crystal_source.h"
 #include <cmath>
 #include "vergalid_mission_lua.h"
 #include "fire_run_terminal_scene.h"
@@ -2835,6 +2838,7 @@ void Client::Handle_OP_AcceptNewTask(const EQApplicationPacket *app)
 	{
 		if (task_state->CanAcceptNewTask(this, ant->task_id, ant->task_master_id))
 		{
+			SodMessageAdmission::NativeChoice message_choice(*this,ant->task_id,ant->task_master_id);
 			task_state->AcceptNewTask(this, ant->task_id, ant->task_master_id, std::time(nullptr));
 		}
 		task_state->ClearLastOffers();
@@ -2921,7 +2925,7 @@ void Client::Handle_OP_AdventureMerchantPurchase(const EQApplicationPacket *app)
 	bool found = false;
 	std::list<MerchantList> merchantlists = zone->merchanttable[merchantid];
 	for (auto merchantlist : merchantlists) {
-		if (GetLevel() < merchantlist.level_required) {
+		if (GetLevel() < merchantlist.level_required || !MeetsMerchantLanguageRequirement(merchantlist)) {
 			continue;
 		}
 
@@ -3111,7 +3115,7 @@ void Client::Handle_OP_AdventureMerchantRequest(const EQApplicationPacket *app)
 	std::list<MerchantList>::const_iterator itr;
 	for (itr = merlist.begin(); itr != merlist.end(); ++itr) {
 		const MerchantList &ml = *itr;
-		if (GetLevel() < ml.level_required) {
+		if (GetLevel() < ml.level_required || !MeetsMerchantLanguageRequirement(ml)) {
 			continue;
 		}
 
@@ -3493,7 +3497,7 @@ void Client::Handle_OP_AltCurrencyMerchantRequest(const EQApplicationPacket *app
 		std::list<MerchantList>::const_iterator itr;
 		for (itr = merlist.begin(); itr != merlist.end() && count < 255; ++itr) {
 			const MerchantList &ml = *itr;
-			if (GetLevel() < ml.level_required) {
+			if (GetLevel() < ml.level_required || !MeetsMerchantLanguageRequirement(ml)) {
 				continue;
 			}
 
@@ -3561,7 +3565,7 @@ void Client::Handle_OP_AltCurrencyPurchase(const EQApplicationPacket *app)
 		std::list<MerchantList>::const_iterator itr;
 		for (itr = merlist.begin(); itr != merlist.end(); ++itr) {
 			MerchantList ml = *itr;
-			if (GetLevel() < ml.level_required) {
+			if (GetLevel() < ml.level_required || !MeetsMerchantLanguageRequirement(ml)) {
 				continue;
 			}
 
@@ -3772,7 +3776,7 @@ void Client::Handle_OP_AltCurrencySell(const EQApplicationPacket *app)
 		std::list<MerchantList>::const_iterator itr;
 		for (itr = merlist.begin(); itr != merlist.end(); ++itr) {
 			MerchantList ml = *itr;
-			if (GetLevel() < ml.level_required) {
+			if (GetLevel() < ml.level_required || !MeetsMerchantLanguageRequirement(ml)) {
 				continue;
 			}
 
@@ -3903,7 +3907,7 @@ void Client::Handle_OP_AltCurrencySellSelection(const EQApplicationPacket *app)
 			std::list<MerchantList>::const_iterator itr;
 			for (itr = merlist.begin(); itr != merlist.end(); ++itr) {
 				MerchantList ml = *itr;
-				if (GetLevel() < ml.level_required) {
+				if (GetLevel() < ml.level_required || !MeetsMerchantLanguageRequirement(ml)) {
 					continue;
 				}
 
@@ -5470,6 +5474,10 @@ void QueueTradeWindowClose(Client* client, uint32 from_mob_id = 0);
 
 void Client::Handle_OP_CancelTrade(const EQApplicationPacket *app)
 {
+	if(OriginalTradeTransforms::Pending(*this)){
+		if(app->size==sizeof(CancelTrade_Struct))OriginalTradeTransforms::DeclineOriginalMessageTrade(*this);
+		OriginalTradeTransforms::PollPending(*this);return;
+	}
 	if (app->size != sizeof(CancelTrade_Struct)) {
 		LogError("Wrong size: OP_CancelTrade, size=[{}], expected [{}]", app->size, sizeof(CancelTrade_Struct));
 		return;
@@ -11107,6 +11115,8 @@ void Client::Handle_OP_ItemVerifyRequest(const EQApplicationPacket *app)
 		}
 		auto* p_inst = (EQ::ItemInstance*) inst;
 
+		SodFieldOfScaleCrystalSource::Frame fos_crystal_click(*this,slot_id,inst,target_id);
+
 		if (parse->ItemHasQuestSub(p_inst, EVENT_ITEM_CLICK)) {
 			parse->EventItem(EVENT_ITEM_CLICK, this, p_inst, nullptr, "", slot_id);
 		}
@@ -12668,6 +12678,7 @@ void Client::Handle_OP_MercenaryTimerRequest(const EQApplicationPacket *app)
 
 void Client::Handle_OP_MoveCoin(const EQApplicationPacket *app)
 {
+	if(OriginalTradeTransforms::Pending(*this)){OriginalTradeTransforms::PollPending(*this);return;}
 	if (app->size != sizeof(MoveCoin_Struct)) {
 		LogError("Wrong size on OP_MoveCoin. Got: [{}], Expected: [{}]", app->size, sizeof(MoveCoin_Struct));
 		DumpPacket(app);
@@ -15471,6 +15482,10 @@ void Client::Handle_OP_ShopPlayerBuy(const EQApplicationPacket *app)
 		}
 
 		if (mp->itemslot == ml.slot) {
+			if (!MeetsMerchantLanguageRequirement(ml)) {
+				Message(Chat::Red, "Your language skill is too low to purchase that item.");
+				return;
+			}
 			// Enforce the same faction / data-bucket gates the merchant window
 			// applies in BulkSendMerchantInventory — the buy path is authoritative
 			// and must not accept slots the window never offered.
@@ -16926,6 +16941,7 @@ void QueueTradeWindowClose(Client* client, uint32 from_mob_id)
 
 void Client::Handle_OP_TradeAcceptClick(const EQApplicationPacket *app)
 {
+	if(OriginalTradeTransforms::Pending(*this)){OriginalTradeTransforms::PollPending(*this);return;}
 	if (!trade) {
 		return;
 	}
@@ -16956,6 +16972,14 @@ void Client::Handle_OP_TradeAcceptClick(const EQApplicationPacket *app)
 	};
 	if (with->IsNPC()) {
 		if (KithicorPoisonTrade::OriginalAccept(*this, *with->CastToNPC())) {
+			finish_custom_hook();
+			return;
+		}
+		if (OriginalTradeFood::OriginalAccept(*this, *with->CastToNPC())) {
+			finish_custom_hook();
+			return;
+		}
+		if (OriginalTradeTransforms::OriginalAccept(*this, *with->CastToNPC())) {
 			finish_custom_hook();
 			return;
 		}
@@ -17326,6 +17350,7 @@ void Client::Handle_OP_TraderBuy(const EQApplicationPacket *app)
 
 void Client::Handle_OP_TradeRequest(const EQApplicationPacket *app)
 {
+	if(OriginalTradeTransforms::Pending(*this)){OriginalTradeTransforms::PollPending(*this);return;}
 	if (app->size != sizeof(TradeRequest_Struct)) {
 		LogError("Wrong size: OP_TradeRequest, size=[{}], expected [{}]", app->size, sizeof(TradeRequest_Struct));
 		return;
@@ -17445,6 +17470,7 @@ void Client::Handle_OP_TradeRequest(const EQApplicationPacket *app)
 
 void Client::Handle_OP_TradeRequestAck(const EQApplicationPacket *app)
 {
+	if(OriginalTradeTransforms::Pending(*this)){OriginalTradeTransforms::PollPending(*this);return;}
 	if (app->size != sizeof(TradeRequest_Struct)) {
 		LogError("Wrong size: OP_TradeRequestAck, size=[{}], expected [{}]", app->size, sizeof(TradeRequest_Struct));
 		return;
@@ -18570,6 +18596,7 @@ void Client::Handle_OP_SharedTaskAccept(const EQApplicationPacket* app)
 	{
 		if (task_state->CanAcceptNewTask(this, buf->task_id, buf->npc_entity_id))
 		{
+			SodMessageAdmission::NativeChoice message_choice(*this,buf->task_id,buf->npc_entity_id);
 			task_state->AcceptNewTask(this, buf->task_id, buf->npc_entity_id, std::time(nullptr));
 		}
 		task_state->ClearLastOffers();

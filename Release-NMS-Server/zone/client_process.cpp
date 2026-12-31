@@ -1,3 +1,5 @@
+#include "original_trade_transform_hooks.h"
+#include "../common/merchant_language.h"
 #include "housing_guild_portal.h"
 /*	EQEMu: Everquest Server Emulator
 	Copyright (C) 2001-2003 EQEMu Development Team (http://eqemulator.net)
@@ -63,6 +65,7 @@ extern WorldServer worldserver;
 extern EntityList entity_list;
 
 bool Client::Process() {
+	if((Connected()||IsLD())&&OriginalTradeTransforms::Pending(*this))OriginalTradeTransforms::PollPending(*this);
 	bool ret = true;
 
 	if (IsOffline()) {
@@ -1251,6 +1254,23 @@ bool Client::PassesMerchantBucket(const MerchantList& ml)
 	return zone->CompareDataBucket(ml.bucket_comparison, ml.bucket_value, b.value);
 }
 
+bool Client::MeetsMerchantLanguageRequirement(const MerchantList &entry) const
+{
+	static_assert(EQ::MerchantLanguage::LanguageCount == MAX_PP_LANGUAGE);
+	static_assert(EQ::MerchantLanguage::MaximumSkill == Language::MaxValue);
+	if (!EQ::MerchantLanguage::ValidRequirement(entry.language_required, entry.language_skill_required)) {
+		return false;
+	}
+	if (!entry.language_skill_required) {
+		return true;
+	}
+	return EQ::MerchantLanguage::Eligible(
+		entry.language_required,
+		entry.language_skill_required,
+		GetLanguageSkill(static_cast<uint8>(entry.language_required))
+	);
+}
+
 void Client::BulkSendMerchantInventory(int merchant_id, int npcid) {
 	const EQ::ItemData* handy_item = nullptr;
 	const EQ::ItemData *item = nullptr;
@@ -1275,6 +1295,14 @@ void Client::BulkSendMerchantInventory(int merchant_id, int npcid) {
 	for (const auto& ml : merchant_list) {
 		if (slot_id > merchant_slots) {
 			break;
+		}
+
+		if (!MeetsMerchantLanguageRequirement(ml)) {
+			// Keep hidden permanent slots out of the shared resale catalogue.
+			if (ml.slot >= slot_id) {
+				slot_id = ml.slot + 1;
+			}
+			continue;
 		}
 
 		if (!PassesMerchantBucket(ml)) {

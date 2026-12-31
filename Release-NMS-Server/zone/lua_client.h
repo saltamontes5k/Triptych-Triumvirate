@@ -395,6 +395,17 @@ public:
 	bool CanRequestSodVoidGRaid(uint32 template_id);
 	int GetSodGroupThemeState(int theme);
 	int GetSodJourneymanTierState(int tier);
+	// Field of Scale / Oceangreen / Rathe slice bindings (b827c9ac3d).
+	bool SodRatheEnterMission(Lua_NPC npc);
+	std::string SodRatheThrallRun();
+	bool SodHiranTravel(Lua_NPC npc, bool return_to_keep);
+	bool SodChiefKey(Lua_NPC giver);
+	std::string SodActorGrounding(Lua_NPC actor);
+	bool SodFieldOfScalePublicRun(uint32 task);
+	uint32 SodFieldOfScalePublicExpires(uint32 task);
+	bool SodFieldOfScaleEnterMission(uint32 task, uint32 door_db, uint32 door_id);
+	Lua_NPC SodFieldOfScaleEye();
+	Lua_NPC SodFieldOfScaleCrystalTarget();
 	// Kithicor progression + shared SoD scene bindings (5a9d8a0b3c / b827c9ac3d).
 	bool SodKithicorTravel(Lua_NPC giver, bool return_to_camp);
 	bool SodKithicorBook(uint32 door_id);

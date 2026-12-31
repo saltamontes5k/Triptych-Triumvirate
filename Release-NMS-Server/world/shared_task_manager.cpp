@@ -1,4 +1,5 @@
 #include "shared_task_manager.h"
+#include "sod_original_transform_world.h"
 #include "cliententry.h"
 #include "clientlist.h"
 #include "dynamic_zone.h"
@@ -25,6 +26,8 @@
 #include "../common/shared_task_admission.h"
 #include "../common/shared_task_average.h"
 #include "../common/sod_reward_quote.h"
+#include "../common/sod_message_admission.h"
+#include "../common/sod_shared_activity.h"
 #include "../common/sod_task_activation.h"
 #include "../common/underfoot_progression.h"
 #include "../common/shared_task_completion.h"
@@ -168,15 +171,43 @@ void SharedTaskManager::AttemptSharedTaskCreation(
 {
 	if(fire_origin && (requested_task_id!=920170 || !FireSharedCorrelation::RequestShape(*fire_origin) ||
 	 !FireSharedCorrelation::DeliveredSource(*m_database,requested_character_id,*fire_origin))) return;
+	namespace Message=SodMessageAdmission;
+	const bool message=Message::Task(requested_task_id);
+	struct MessageTransaction {Database* db;bool active=false;~MessageTransaction(){if(active)db->TransactionRollbackStrict();}} message_tx{m_database};
+	std::optional<Message::Attempt> message_attempt;
+	if(message) {
+		if(!sod_origin||sod_origin->task!=requested_task_id||sod_origin->requester!=requested_character_id||!SodAdmission::Shape(*sod_origin))return;
+		if(!m_database->TransactionBeginStrict().Success())return;message_tx.active=true;
+		try {
+			message_attempt=Message::ForWorld(*m_database,*sod_origin,npc_type_id);
+			if(!message_attempt)return; // No durable original-note nonce: no free request.
+			const auto known=Message::S::ReadFinal(*m_database,message_attempt->key,message_attempt->context,true);
+			if(known.state==Message::X::DecisionState::Known)return; // Same-key replay never allocates another run.
+			auto available=Message::S::Q(*m_content_database,fmt::format("SELECT enabled,type,title FROM tasks WHERE id={}",requested_task_id));
+			bool allowed=available.RowCount()==1;
+			if(allowed){auto row=available.begin();allowed=row[2]&&Message::S::N(row[0])==1&&Message::S::N(row[1])==1&&std::string(row[2])==(requested_task_id==920200?"Raising Cabilis":"Sarnak Recovery");}
+			auto live=Message::S::Q(*m_database,fmt::format("SELECT active FROM housing_inventory_sessions WHERE character_id={} FOR UPDATE",requested_character_id));
+			auto* owner=ClientList::Instance()->FindCLEByCharacterID(requested_character_id);
+			if(!allowed||!RuleB(SodProgression,EnableFieldOfScaleSlice)||!RuleB(TaskSystem,RecordCompletedTasks)||!SodAdmission::Fresh(*sod_origin)||
+			 live.RowCount()!=1||Message::S::N(live.begin()[0])!=1||!owner||!owner->Server()||owner->Server()->GetZoneID()!=452||owner->Server()->GetInstanceID()!=0) {
+				Message::RefuseSubmittedLocked(*m_database,*message_attempt,4);
+				if(m_database->TransactionCommitStrict().Success())message_tx.active=false;
+				return; // Actual World-serialized refusal, never guessed by a Zone timeout.
+			}
+			EQEmu::SharedCore::OriginalTradeCustody::ValidateWorldOutboxUnderTransaction(*m_database,message_attempt->key,message_attempt->context);
+		}catch(...){return;} // SQL/commit ambiguity remains held for same-key readback.
+	}
 	// Proof is emitted by the trusted Zone native roster, never a client field.
 	if(SodRewardQuote::Shared(requested_task_id)) {
-		if(!sod_origin||sod_origin->task!=requested_task_id||sod_origin->requester!=requested_character_id||!SodAdmission::Shape(*sod_origin)||!SodAdmission::Fresh(*sod_origin))return;
-		static std::map<std::pair<uint32_t,uint64_t>,uint64_t> used;
-		const auto now=SodAdmission::Milliseconds();
-		for(auto i=used.begin();i!=used.end();)if(now-i->second>5000)i=used.erase(i);else ++i;
-		if(!used.emplace(std::make_pair(requested_character_id,sod_origin->nonce),now).second)return;
-		auto* cle=ClientList::Instance()->FindCLEByCharacterID(requested_character_id);
-		if(!cle||!cle->Server()||cle->Server()->GetZoneID()!=sod_origin->zone||cle->Server()->GetInstanceID()!=sod_origin->instance)return;
+		if(!sod_origin||sod_origin->task!=requested_task_id||sod_origin->requester!=requested_character_id||!SodAdmission::Shape(*sod_origin)||(!message&&!SodAdmission::Fresh(*sod_origin)))return;
+		if(!message) { // Messages use the durable unique native nonce, not an ephemeral replay cache.
+			static std::map<std::pair<uint32_t,uint64_t>,uint64_t> used;
+			const auto now=SodAdmission::Milliseconds();
+			for(auto i=used.begin();i!=used.end();)if(now-i->second>5000)i=used.erase(i);else ++i;
+			if(!used.emplace(std::make_pair(requested_character_id,sod_origin->nonce),now).second)return;
+			auto* cle=ClientList::Instance()->FindCLEByCharacterID(requested_character_id);
+			if(!cle||!cle->Server()||cle->Server()->GetZoneID()!=sod_origin->zone||cle->Server()->GetInstanceID()!=sod_origin->instance)return;
+		}
 	}
 	auto task = GetSharedTaskDataByTaskId(requested_task_id);
 	if (task.id != 0 && task.type == TASK_TYPE_SHARED) {
@@ -278,7 +309,7 @@ void SharedTaskManager::AttemptSharedTaskCreation(
 		LogError("Unable to load shared task [{}] activities for admission", task.id);
 		return;
 	}
-	if (!m_database->TransactionBeginStrict().Success()) {
+	if (!message && !m_database->TransactionBeginStrict().Success()) {
 		LogError("Unable to begin shared task admission transaction");
 		return;
 	}
@@ -389,12 +420,17 @@ void SharedTaskManager::AttemptSharedTaskCreation(
 		m_database->TransactionRollbackStrict();
 		return;
 	}
+	if(message) {
+		try{Message::AcceptLocked(*m_database,*message_attempt,uint64_t(created_db_shared_task.id),uint32_t(shared_task_entity.accepted_time));}
+		catch(...){return;}
+	}
 	if (!m_database->TransactionCommitStrict().Success()) {
 		m_database->TransactionRollbackStrict();
 		LogError("Unable to commit shared task admission; no member acceptance sent");
 		return;
 	}
 
+	message_tx.active=false; // Known canonical admission/receipt commit completed together.
 	// state
 	new_shared_task.SetSharedTaskActivityState(shared_task_activity_state);
 
@@ -448,8 +484,21 @@ void SharedTaskManager::AttemptSharedTaskCreation(
 	);
 }
 
+void SharedTaskManager::AttemptSharedTaskCreation(uint32 requested_task_id, uint32 requested_character_id,
+	uint32 npc_type_id, const FireSharedCorrelation::Trailer *fire_origin, const SodAdmission::Proof *sod_origin)
+{
+	// b827 shape (five arguments) kept for world/sod_original_transform_world.inc;
+	// this tree added the Underfoot proof parameter between them.
+	AttemptSharedTaskCreation(requested_task_id, requested_character_id, npc_type_id,
+		fire_origin, nullptr, sod_origin);
+}
+
 void SharedTaskManager::RemoveMember(SharedTask* s, const SharedTaskMember& member, bool remove_from_db)
 {
+	if (!EnsureCompletionArchived(s)) {
+		return;
+	}
+
 	LogTasksDetail("shared_task_id [{}] member [{}]", s->GetDbSharedTask().id, member.character_name);
 
 	RemovePlayerFromSharedTask(s, member.character_id);
@@ -465,7 +514,7 @@ void SharedTaskManager::RemoveMember(SharedTask* s, const SharedTaskMember& memb
 	}
 
 	// todo: filter requirements
-	if (s->GetMembers().size() < s->GetTaskData().min_players)
+	if (s->GetMembers().size() < (SodRewardQuote::Shared(s->GetTaskData().id)?1:s->GetTaskData().min_players))
 	{
 		SendMembersMessageID(s, Chat::Red, TaskStr::MIN_PLAYERS);
 		StartTerminateTimer(s);
@@ -474,6 +523,10 @@ void SharedTaskManager::RemoveMember(SharedTask* s, const SharedTaskMember& memb
 
 void SharedTaskManager::RemoveEveryoneFromSharedTask(SharedTask *t, uint32 requested_character_id)
 {
+	if (!EnsureCompletionArchived(t)) {
+		return;
+	}
+
 	// caller validates leader
 	LogTasksDetail("Leader [{}]", requested_character_id);
 
@@ -502,6 +555,10 @@ void SharedTaskManager::RemoveEveryoneFromSharedTask(SharedTask *t, uint32 reque
 
 void SharedTaskManager::Terminate(SharedTask& s, bool send_fail, bool erase)
 {
+	if (!EnsureCompletionArchived(&s)) {
+		return;
+	}
+
 	LogTasksDetail("shared task [{}]", s.GetDbSharedTask().id);
 	for (const auto& member : s.GetMembers())
 	{
@@ -523,28 +580,33 @@ void SharedTaskManager::Terminate(SharedTask& s, bool send_fail, bool erase)
 
 void SharedTaskManager::DeleteSharedTask(int64 shared_task_id)
 {
-	LogTasksDetail(
-		"shared_task_id [{}]",
-		shared_task_id
-	);
-
-	// remove internally
-	m_shared_tasks.erase(
-		std::remove_if(
-			m_shared_tasks.begin(),
-			m_shared_tasks.end(),
-			[&](SharedTask const &s) {
-				return s.GetDbSharedTask().id == shared_task_id;
-			}
-		),
-		m_shared_tasks.end()
-	);
-
-	// database
-	SharedTasksRepository::DeleteWhere(*m_database, fmt::format("id = {}", shared_task_id));
-	SharedTaskMembersRepository::DeleteWhere(*m_database, fmt::format("shared_task_id = {}", shared_task_id));
-	SharedTaskActivityStateRepository::DeleteWhere(*m_database, fmt::format("shared_task_id = {}", shared_task_id));
-	SharedTaskDynamicZonesRepository::DeleteWhere(*m_database, fmt::format("shared_task_id = {}", shared_task_id));
+	// A task already absent from the cache (for example the stale completed-row
+	// cleanup in LoadSharedTaskState) can be deleted directly; a cached task must
+	// archive first or keep its active rows for retry.
+	auto task = FindSharedTaskById(shared_task_id);
+	if (task && !EnsureCompletionArchived(task)) {
+		return;
+	}
+	if (!m_database->TransactionBeginStrict().Success()) {
+		return;
+	}
+	for (const auto *table : {"shared_task_members", "shared_task_activity_state", "shared_task_dynamic_zones"}) {
+		if (!m_database->QueryDatabase(fmt::format(
+			"DELETE FROM {} WHERE shared_task_id = {}", table, shared_task_id)).Success()) {
+			m_database->TransactionRollbackStrict();
+			return;
+		}
+	}
+	if (!m_database->QueryDatabase(fmt::format("DELETE FROM shared_tasks WHERE id = {}", shared_task_id)).Success() ||
+		!m_database->TransactionCommitStrict().Success()) {
+		m_database->TransactionRollbackStrict();
+		return;
+	}
+	// Cache is removed only after durable active-row cleanup. Archive and reward
+	// mapping/selection/grant tables are deliberately not touched.
+	m_shared_tasks.erase(std::remove_if(m_shared_tasks.begin(), m_shared_tasks.end(),
+		[&](const SharedTask &s) { return s.GetDbSharedTask().id == shared_task_id; }), m_shared_tasks.end());
+	m_archived_shared_tasks.erase(shared_task_id);
 }
 
 void SharedTaskManager::LoadSharedTaskState()
@@ -768,6 +830,12 @@ void SharedTaskManager::SharedTaskActivityUpdate(
 )
 {
 	auto shared_task = FindSharedTaskByTaskIdAndCharacterId(task_id, source_character_id);
+	if(task_id==920197) {
+		// Finite physical deliveries0/1 originate ONLY from the durable kind3
+		// original accept outbox. Generic optimistic packets cannot spend inputs.
+		if(activity_id==0||activity_id==1)return;
+		if(shared_task)try{if(SodOriginalTransform::RunPending(*m_database,shared_task->GetDbSharedTask().id))return;}catch(...){return;}
+	}
 	const bool longshadow_trade = DodhLongshadowOutbox::Policy::FindRoute(task_id, activity_id);
 	const bool longshadow_source = DodhLongshadowOutbox::Policy::FindSourceActivity(task_id, activity_id) ||
 		DodhLongshadowOutbox::Policy::DeathActivity(task_id, activity_id) ||
@@ -864,37 +932,9 @@ void SharedTaskManager::SharedTaskActivityUpdate(
 						a.done_count
 					);
 
-					// loop through members - send update
-					for (auto &m: shared_task->GetMembers()) {
-
-						// confirm task update to client(s)
-						const bool fungal=FungalItemWire::Correlated(shared_task->GetTaskData().id,activity_id);
-						FungalItemWire::Trailer fungal_ack;
-						if(fungal&&!FungalItemWorldSource::NativeStage::StampActualAck(shared_task->GetDbSharedTask().id,activity_id,fungal_ack))return;
-						const bool fire_activity = task_id == FireSharedActivityOrigin::Task;
-						const uint64_t fire_original_run = shared_task->GetDbSharedTask().id;
-						if(fire_activity && !fire_original_run) return;
-						auto p = std::make_unique<ServerPacket>(
-							ServerOP_SharedTaskUpdate,
-							sizeof(ServerSharedTaskActivityUpdate_Struct) + (fire_activity ? sizeof(FireSharedActivityOrigin::Trailer) : 0) +
-							 (fungal ? sizeof(FungalItemWire::Trailer) : 0)
-						);
-
-						auto d = reinterpret_cast<ServerSharedTaskActivityUpdate_Struct *>(p->pBuffer);
-						d->source_character_id = m.character_id;
-						d->task_id             = task_id;
-						d->activity_id         = activity_id;
-						d->done_count          = done_count;
-						d->ignore_quest_update = ignore_quest_update;
-						if(fire_activity) FireSharedActivityOrigin::Write(p->pBuffer,fire_original_run);
-						if(fungal)FungalItemWire::Write(p->pBuffer,sizeof(ServerSharedTaskActivityUpdate_Struct),fungal_ack);
-
-						// get requested character zone server
-						ClientListEntry *c = ClientList::Instance()->FindCLEByCharacterID(m.character_id);
-						if (c && c->Server()) {
-							c->Server()->SendPacket(p.get());
-						}
-					}
+					// Send the absolute native activity update (with the SoD run
+					// trailer, fungal ack and Fire origin trailers).
+					SendActivityUpdate(shared_task, activity_id, done_count, ignore_quest_update);
 
 					break;
 				}
@@ -970,6 +1010,8 @@ void SharedTaskManager::SaveSharedTaskActivityState(
 
 	if(FungalItemWorldSource::NativeStage::SelectedSave(shared_task_id)){
 	 FungalItemWorldSource::NativeStage::CommitActualSave(*m_database,shared_task_id,shared_task_db_activities);return;}
+	if(SodOriginalTransformWorld::Save::Selected(shared_task_id)){
+	 SodOriginalTransformWorld::Save::CommitActualSave(*m_database,shared_task_id,shared_task_db_activities);return;}
 	SharedTaskActivityStateRepository::DeleteWhere(*m_database, fmt::format("shared_task_id = {}", shared_task_id));
 	SharedTaskActivityStateRepository::InsertMany(*m_database, shared_task_db_activities);
 }
@@ -1371,7 +1413,7 @@ void SharedTaskManager::AddPlayerByCharacterIdAndName(
 		s->AddCharacterToMemberHistory(character_id);
 
 		// min players should be the only thing to check, other failed reqs prevent player add
-		if (s->GetMembers().size() >= s->GetTaskData().min_players)
+		if (s->GetMembers().size() >= (SodRewardQuote::Shared(s->GetTaskData().id)?1:s->GetTaskData().min_players))
 		{
 			s->terminate_timer.Disable();
 		}
@@ -1758,7 +1800,8 @@ std::vector<CharacterTaskTimersRepository::CharacterTaskTimers> SharedTaskManage
 bool SharedTaskManager::CanRequestSharedTask(uint32_t task_id, const SharedTaskRequest& request, const SodAdmission::Proof* sod_origin)
 {
 	auto task = GetSharedTaskDataByTaskId(task_id);
-	if (task.id == 0) {
+	if (task.id == 0 || task.type != TASK_TYPE_SHARED || !request.leader_id ||
+		request.members.empty() || request.character_ids.size() != request.members.size()) {
 		return false;
 	}
 	// SoD activation applies to every NEW shared admission. Fails closed while
@@ -1769,6 +1812,18 @@ bool SharedTaskManager::CanRequestSharedTask(uint32_t task_id, const SharedTaskR
 	if (SodProgression::FindVoidFTask(task_id) &&
 		request.group_type == SharedTaskRequestGroupType::Raid) {
 		return false;
+	}
+	if(task_id==920209) {
+		// Original Lost and Found is a public Field of Scale scene: only one
+		// group at a time, with the native fifteen-minute expiry. World admits
+		// synchronously/serially and commits before another request is handled.
+		// Do not create an invented DZ or a private progression flag for it.
+		auto occupied=m_database->QueryDatabase(
+			"SELECT COUNT(*) FROM shared_tasks WHERE task_id=920209 AND completion_time IS NULL "
+			"AND (expire_time IS NULL OR expire_time>NOW())");
+		if(!occupied.Success() || occupied.RowCount()!=1)return false;
+		const auto count=SharedTaskAdmission::Number(occupied.begin()[0]);
+		if(!count || *count!=0)return false;
 	}
 
 	// Authored Depths of Darkhollow earned prerequisites. These gates only
@@ -1991,11 +2046,33 @@ bool SharedTaskManager::CanRequestSharedTask(uint32_t task_id, const SharedTaskR
 
 bool SharedTaskManager::CanAddPlayer(SharedTask *s, uint32_t character_id, std::string player_name, bool accepted)
 {
+	if (!EnsureCompletionArchived(s)) {
+		return false;
+	}
+	if (!s || !character_id) {
+		return false;
+	}
+	if(SodRewardQuote::Shared(s->GetTaskData().id) && !SodProgression::IsKithicorSharedTask(s->GetTaskData().id)) {
+		// FoS/Oceangreen/Rathe public mission scenes must still be at state 0
+		// (not yet started/terminal) before a late native member can be added.
+		auto state=m_database->QueryDatabase(fmt::format("SELECT state FROM sod_task_scene_runs WHERE shared_task_id={}",s->GetDbSharedTask().id));
+		if(!state.Success()||state.RowCount()>1||(state.RowCount()==1&&SharedTaskAdmission::Number(state.begin()[0])!=std::optional<uint64_t>(0)))return false;
+	}
 	// SoD activation applies to every NEW membership add; earned completions and
 	// existing members are never re-validated here. Fails closed while the
 	// matching SodProgression rule is off.
 	if (!SodProgression::MayStartOrJoinTask(*m_content_database, s->GetTaskData().id, true)) {
 		return false;
+	}
+	if (!s->GetTaskData().repeatable) {
+		const auto completed = SharedTaskAdmission::CompletedMember(*m_database,
+			s->GetTaskData().id, {character_id});
+		if (!completed || *completed) {
+			SendLeaderMessage(s, Chat::Red, completed ?
+				"That player has already completed this nonrepeatable task." :
+				"Unable to verify shared task eligibility. Please try again later.");
+			return false;
+		}
 	}
 	if (s->GetTaskData().id == VergalidMission::End) {
 		if (s->dynamic_zone_ids.size() != 1) return false;
@@ -2162,10 +2239,21 @@ bool SharedTaskManager::CanAddPlayer(SharedTask *s, uint32_t character_id, std::
 	return allow_invite;
 }
 
-void SharedTaskManager::RecordSharedTaskCompletion(SharedTask *s)
+std::optional<int64_t> SharedTaskManager::RecordSharedTaskCompletion(SharedTask *s, int64_t completion_time)
 {
 	// shared task
 	auto& t  = s->GetDbSharedTask();
+
+	SharedTaskCompletion::Header header{static_cast<uint64_t>(t.id), static_cast<uint32_t>(t.task_id),
+		t.accepted_time, t.expire_time, completion_time};
+	std::vector<SharedTaskCompletion::Member> members;
+	for (const auto &m : s->GetMembers()) {
+		members.push_back({m.character_id, m.is_leader});
+	}
+	std::vector<SharedTaskCompletion::Activity> activities;
+	for (const auto &a : s->GetActivityState()) {
+		activities.push_back({a.activity_id, a.done_count, a.updated_time, a.completed_time});
+	}
 
 	// Underfoot missions archive the native completion together with the World-side
 	// physical attendance witness the next gate reads. The witness is rebuilt only
@@ -2180,42 +2268,33 @@ void SharedTaskManager::RecordSharedTaskCompletion(SharedTask *s)
 			tier8 ? *tier8_mission : UnderfootProgression::Victory{
 			tier67_mission->task, tier67_mission->zone, tier67_mission->version, tier67_mission->title
 		};
-		SharedTaskCompletion::Header header{static_cast<uint64_t>(t.id), static_cast<uint32_t>(t.task_id),
-			t.accepted_time, t.expire_time, t.completion_time};
-		std::vector<SharedTaskCompletion::Member> members;
-		for (const auto &m : s->GetMembers()) {
-			members.push_back({m.character_id, m.is_leader});
-		}
-		std::vector<SharedTaskCompletion::Activity> activities;
-		for (const auto &a : s->GetActivityState()) {
-			activities.push_back({a.activity_id, a.done_count, a.updated_time, a.completed_time});
-		}
 		auto prior = m_database->QueryDatabase(fmt::format(
 			"SELECT COUNT(*) FROM completed_shared_tasks WHERE id={} AND task_id={} "
 			"AND accepted_time <=> FROM_UNIXTIME({}) AND completion_time>0",
 			t.id, t.task_id, t.accepted_time));
 		if (!prior.Success() || prior.RowCount() != 1) {
 			LogError("Unable to verify shared task [{}] completion archive", t.id);
-			return;
+			return std::nullopt;
 		}
 		if (SharedTaskAdmission::Number(prior.begin()[0]) == 1) {
 			// Rebuild World's ordinary archive cache without reconstructing attendance
 			// from the current location, including tasks won before this feature.
-			if (!SharedTaskCompletion::Archive(*m_database, header, members, activities)) {
+			const auto rebuilt = SharedTaskCompletion::Archive(*m_database, header, members, activities);
+			if (!rebuilt) {
 				LogError("Unable to rebuild shared task [{}] completion archive", t.id);
 			}
-			return;
+			return rebuilt;
 		}
 		if (s->dynamic_zone_ids.size() != 1) {
 			LogError("Unable to archive shared task [{}] without one mission dynamic zone", t.id);
-			return;
+			return std::nullopt;
 		}
 		const auto *dz = DynamicZone::FindDynamicZoneByID(s->dynamic_zone_ids.front());
 		if (!dz || !dz->IsValid() || dz->IsExpired() || dz->GetType() != DynamicZoneType::Mission ||
 			dz->GetZoneID() != victory.zone || dz->GetZoneVersion() != victory.version ||
 			dz->GetName() != victory.title) {
 			LogError("Unable to verify shared task [{}] mission dynamic zone", t.id);
-			return;
+			return std::nullopt;
 		}
 		const auto tier = hatchlings ? SharedTaskCompletion::UnderfootTier::Hatchlings :
 			tier8 ? SharedTaskCompletion::UnderfootTier::Tier8 : SharedTaskCompletion::UnderfootTier::Tier67;
@@ -2229,54 +2308,49 @@ void SharedTaskManager::RecordSharedTaskCompletion(SharedTask *s)
 				attendance.characters.push_back(member.character_id);
 			}
 		}
-		if (!SharedTaskCompletion::Archive(*m_database, header, members, activities, &attendance)) {
+		const auto archived = SharedTaskCompletion::Archive(*m_database, header, members, activities, &attendance);
+		if (!archived) {
 			LogError("Unable to archive shared task [{}] with Underfoot attendance", t.id);
 		}
-		return;
-	}
-	auto ct = CompletedSharedTasksRepository::NewEntity();
-
-	ct.id              = t.id;
-	ct.task_id         = t.task_id;
-	ct.accepted_time   = t.accepted_time;
-	ct.expire_time     = t.expire_time;
-	ct.completion_time = t.completion_time;
-	ct.is_locked       = t.is_locked;
-
-	CompletedSharedTasksRepository::InsertOne(*m_database, ct);
-
-	// completed members
-	std::vector<CompletedSharedTaskMembersRepository::CompletedSharedTaskMembers> completed_members = {};
-
-	for (auto &m: s->GetMembers()) {
-		auto cm = CompletedSharedTaskMembersRepository::NewEntity();
-
-		cm.shared_task_id = t.id;
-		cm.character_id   = m.character_id;
-		cm.is_leader      = m.is_leader;
-
-		completed_members.emplace_back(cm);
+		return archived;
 	}
 
-	CompletedSharedTaskMembersRepository::InsertMany(*m_database, completed_members);
-
-	// activities
-	std::vector<CompletedSharedTaskActivityStateRepository::CompletedSharedTaskActivityState> completed_states = {};
-
-	for (auto &a: s->GetActivityState()) {
-		auto cs = CompletedSharedTaskActivityStateRepository::NewEntity();
-
-		cs.shared_task_id = t.id;
-		cs.activity_id    = (int) a.activity_id;
-		cs.done_count     = (int) a.done_count;
-		cs.updated_time   = a.updated_time;
-		cs.completed_time = a.completed_time;
-
-		completed_states.emplace_back(cs);
+	// Every other shared task (including SoD FoS/Oceangreen/Rathe) archives through
+	// the single strict transaction, which also commits the terminal scene
+	// receipt and the frozen reward-quote completion event.
+	const auto archived = SharedTaskCompletion::Archive(*m_database, header, members, activities);
+	if (!archived) {
+		LogError("Unable to archive shared task [{}]", t.id);
 	}
+	return archived;
+}
 
-	CompletedSharedTaskActivityStateRepository::InsertMany(*m_database, completed_states);
-
+void SharedTaskManager::SendActivityUpdate(SharedTask *s, uint32_t activity_id, uint32_t done_count, bool ignore_quest_update)
+{
+	for (const auto &m : s->GetMembers()) {
+		const bool fungal=FungalItemWire::Correlated(s->GetTaskData().id,activity_id);
+		FungalItemWire::Trailer fungal_ack;
+		if(fungal&&!FungalItemWorldSource::NativeStage::StampActualAck(s->GetDbSharedTask().id,activity_id,fungal_ack))return;
+		const bool fire=s->GetTaskData().id==FireSharedActivityOrigin::Task;
+		const bool sod=SodRewardQuote::Shared(s->GetTaskData().id);
+		const uint64_t original_run=s->GetDbSharedTask().id;
+		if(fire && !original_run) return;
+		auto p = std::make_unique<ServerPacket>(ServerOP_SharedTaskUpdate,sizeof(ServerSharedTaskActivityUpdate_Struct)+
+		 (fire?sizeof(FireSharedActivityOrigin::Trailer):0)+(fungal?sizeof(FungalItemWire::Trailer):0)+(sod?sizeof(SodSharedActivity::Trailer):0));
+		auto d = reinterpret_cast<ServerSharedTaskActivityUpdate_Struct *>(p->pBuffer);
+		d->source_character_id = m.character_id;
+		d->task_id = s->GetTaskData().id;
+		d->activity_id = activity_id;
+		d->done_count = done_count;
+		d->ignore_quest_update = ignore_quest_update;
+		if(fire) FireSharedActivityOrigin::Write(p->pBuffer,original_run);
+		if(sod)SodSharedActivity::Write(p->pBuffer,original_run);
+		if(fungal)FungalItemWire::Write(p->pBuffer,sizeof(ServerSharedTaskActivityUpdate_Struct),fungal_ack);
+		auto c = ClientList::Instance()->FindCLEByCharacterID(m.character_id);
+		if (c && c->Server()) {
+			c->Server()->SendPacket(p.get());
+		}
+	}
 }
 
 void SharedTaskManager::AddReplayTimers(SharedTask *s)
@@ -2404,6 +2478,7 @@ const std::vector<SharedTask> &SharedTaskManager::GetSharedTasks() const
 
 void SharedTaskManager::SetSharedTasks(const std::vector<SharedTask> &shared_tasks)
 {
+	m_archived_shared_tasks.clear();
 	SharedTaskManager::m_shared_tasks = shared_tasks;
 }
 
@@ -2461,24 +2536,32 @@ bool SharedTaskManager::HandleCompletedActivities(SharedTask* s)
 	return res.is_task_complete;
 }
 
-void SharedTaskManager::HandleCompletedTask(SharedTask* s)
+bool SharedTaskManager::HandleCompletedTask(SharedTask *s)
 {
 	auto db_task = s->GetDbSharedTask();
-	if (db_task.completion_time > 0)
-	{
-		LogTasksDetail("shared task [{}] already completed", db_task.id);
-		return;
+	if (m_archived_shared_tasks.count(db_task.id)) {
+		return true;
 	}
-
-	LogTasksDetail("Marking shared task [{}] completed", db_task.id);
-	db_task.completion_time = std::time(nullptr);
+	const bool first_completion = db_task.completion_time <= 0;
+	const auto completed = RecordSharedTaskCompletion(s,
+		first_completion ? std::time(nullptr) : db_task.completion_time);
+	if (!completed) {
+		LogError("Unable to archive shared task [{}]; retaining run and members for retry", db_task.id);
+		return false;
+	}
+	db_task.completion_time = *completed;
 	db_task.is_locked = true;
-	SharedTasksRepository::UpdateOne(*m_database, db_task);
 	s->SetDbSharedTask(db_task);
+	m_archived_shared_tasks.insert(db_task.id);
+	if (first_completion) {
+		AddReplayTimers(s);
+	}
+	return true;
+}
 
-	RecordSharedTaskCompletion(s);
-
-	AddReplayTimers(s);
+bool SharedTaskManager::EnsureCompletionArchived(SharedTask *s)
+{
+	return s && ((s->GetDbSharedTask().completion_time <= 0 && !HandleCompletedActivities(s)) || HandleCompletedTask(s));
 }
 
 void SharedTaskManager::StartTerminateTimer(SharedTask* s)
@@ -2494,6 +2577,8 @@ void SharedTaskManager::Process()
 		return;
 	}
 
+	ProcessOriginalTransforms();
+	ProcessOriginalMessageAdmissions();
 	// Replay durable receipts for authored Longshadow and Bellfast missions.
 	// Keep replay outside the active-run loop because completion can archive.
 	const bool receipt_mission_active = std::any_of(m_shared_tasks.begin(), m_shared_tasks.end(), [](const auto& task) {
@@ -2525,6 +2610,22 @@ void SharedTaskManager::Process()
 	std::vector<int64_t> delete_tasks;
 	for (auto& shared_task : m_shared_tasks)
 	{
+		bool original_pending=false;
+		if(shared_task.GetTaskData().id==920197)try{original_pending=SodOriginalTransform::RunPending(*m_database,shared_task.GetDbSharedTask().id);}catch(...){original_pending=true;}
+		const bool needs_archive = !original_pending && !m_archived_shared_tasks.count(shared_task.GetDbSharedTask().id) &&
+			(shared_task.GetDbSharedTask().completion_time > 0 || HandleCompletedActivities(&shared_task));
+		if (needs_archive) {
+			if (!HandleCompletedTask(&shared_task)) {
+				continue;
+			}
+			// Native retry only; suppress custom EVENT_TASK_UPDATE replay. Native
+			// activity/task completion and reward occurrence guards still run.
+			for (const auto &a : shared_task.GetActivityState()) {
+				if (a.completed_time > 0) {
+					SendActivityUpdate(&shared_task, a.activity_id, a.done_count, true);
+				}
+			}
+		}
 		if (shared_task.GetMembers().empty() || shared_task.terminate_timer.Check() || shared_task.IsExpired())
 		{
 			Terminate(shared_task, false, false);
@@ -2541,3 +2642,5 @@ void SharedTaskManager::Process()
 }
 
 #include "fungal_item_world_source_impl.inc"
+
+#include "sod_original_transform_world.inc"

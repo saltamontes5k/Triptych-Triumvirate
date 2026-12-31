@@ -845,6 +845,7 @@ bool RemoveItemByItemUniqueId(const std::string &item_unique_id, uint32 quantity
 	void SendSingleTraderItem(uint32 character_id, const std::string &serial_number);
 	void BulkSendMerchantInventory(int merchant_id, int npcid);
 	bool PassesMerchantBucket(const MerchantList& ml);
+	bool MeetsMerchantLanguageRequirement(const MerchantList &entry) const;
 
 	inline uint8 GetLanguageSkill(uint8 language_id) const { return m_pp.languages[language_id]; }
 
@@ -1047,6 +1048,7 @@ bool RemoveItemByItemUniqueId(const std::string &item_unique_id, uint32 quantity
 	void CalculateLeadershipExp(uint64 &add_exp, uint8 conlevel);
 	void CalculateExp(uint64 in_add_exp, uint64 &add_exp, uint64 &add_aaxp, uint8 conlevel, bool resexp);
 	void SetEXP(ExpSource exp_source, uint64 set_exp, uint64 set_aaxp, bool resexp = false, NPC* npc = nullptr);
+	uint64 CalculateLevelBasedExp(uint8 exp_percentage, uint8 max_level, bool ignore_mods);
 	void AddLevelBasedExp(ExpSource exp_source, uint8 exp_percentage, uint8 max_level = 0, bool ignore_mods = false);
 	void SetLeadershipEXP(uint64 group_exp, uint64 raid_exp);
 	void AddLeadershipEXP(uint64 group_exp, uint64 raid_exp);
@@ -2024,6 +2026,7 @@ public:
 	bool CanRequestSodVoidGRaid(uint32 template_id);
 	bool CanEnterSodProgressionZone(uint32 destination, int version, uint32 instance, bool preflight);
 	bool CanRequestSodTask(uint32 task_id, uint32 npc_type_id);
+	bool ObserveSodRunestone(uint32 spell_id, int32 slot_id, uint32 serial);
 	int GetUnderfootTier67Mask();
 	int GetUnderfootTier8Mask();
 	bool CanEnterUnderfootPublicZone(uint32 zone_id);
@@ -2341,6 +2344,8 @@ public:
 	// selectable reward and frozen task quote before persisting the native
 	// faction hit and character_task_rewards receipt in one strict transaction.
 	// Returns 1=delivered, 0=retry, -1=ambiguous.
+	// Native task entry + Chronobine balance commit together; 1=delivered,0=retry,-1=ambiguous.
+	int GrantSodChronobines(uint32 pending_reward_id, uint64 reward_entry_id, uint32 amount);
 	int GrantSodFaction(uint32 pending_reward_id, uint64 reward_entry_id, uint32 faction_id, uint32 amount);
 	bool PersistSodFaction(int32 faction_id, int32 value, uint8 temp);
 	bool SetAlternateCurrencyValue(uint32 currency_id, uint32 new_amount);

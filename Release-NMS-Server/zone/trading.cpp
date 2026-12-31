@@ -16,7 +16,9 @@
 	along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 #include "client.h"
+#include "original_trade_transform_hooks.h"
 #include "dodh_exchange.h"
+#include "sod_food_delivery.h"
 #include "kithicor_poison_trade.h"
 #include "fire_run_terminal_scene.h"
 
@@ -627,6 +629,7 @@ void Client::ResetTrade() {
 }
 
 void Client::FinishTrade(Mob* tradingWith, bool finalizer, void* event_entry, std::list<void*>* event_details) {
+	if(OriginalTradeTransforms::Pending(*this))return;
 	if (!tradingWith) {
 		return;
 	}
@@ -835,6 +838,8 @@ void Client::FinishTrade(Mob* tradingWith, bool finalizer, void* event_entry, st
 	}
 	else if(tradingWith->IsNPC()) {
 		if(KithicorPoisonTrade::RejectUnissued(*this,*tradingWith->CastToNPC()))return;
+		if(OriginalTradeFood::RejectUnissued(*this,*tradingWith->CastToNPC()))return;
+		if(OriginalTradeTransforms::ClaimsOffer(*this,*tradingWith->CastToNPC()))return;
 		if(DodhOriginalExchange::ClaimsOffer(*this,*tradingWith->CastToNPC()) ||
 			DodhOriginalExchange::ClaimsMonocleOffer(*this,*tradingWith->CastToNPC()) ||
 			DodhOriginalExchange::ClaimsPublicRoute(*this,*tradingWith->CastToNPC()) ||

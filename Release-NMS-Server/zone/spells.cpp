@@ -2020,6 +2020,14 @@ void Mob::CastedSpellFinished(uint16 spell_id, uint32 target_id, CastingSlot slo
 	{
 		DeleteChargeFromSlot = GetItemSlotToConsumeCharge(spell_id, inventory_slot);
 	}
+	// Expose completed native item-click custody without retaining an item pointer.
+	const uint32 completed_cast_item_id =
+		IsClient() && IsFromItem && item && item->GetItem()->Click.Effect == spell_id
+			? item->GetID() : 0;
+	const int32 completed_cast_item_slot = completed_cast_item_id
+		? static_cast<int32>(inventory_slot) : -1;
+
+	const uint32 sod_completed_stone_serial=completed_cast_item_id==88304&&item?item->GetSerialNumber():0;
 
 	FirePersonalOccurrenceSource::NativeItemCustody::FinishTicket fire_finish;
 	if(IsClient() && IsFromItem && !FirePersonalOccurrenceSource::NativeItemCustody::FinishEntry(
@@ -2037,6 +2045,8 @@ void Mob::CastedSpellFinished(uint16 spell_id, uint32 target_id, CastingSlot slo
 	// we're done casting, now try to apply the spell
 	bool spell_success = SpellFinished(spell_id, spell_target, slot, mana_used, inventory_slot, resist_adjust, false,-1, 0xFFFFFFFF, 0, true);
 	if(fire_finish.Selected() && !FirePersonalOccurrenceSource::NativeItemCustody::Finished(fire_finish,spell_success))return;
+	if(spell_success && IsClient()&&completed_cast_item_id==88304&&spell_id==7651&&sod_completed_stone_serial)
+		CastToClient()->ObserveSodRunestone(spell_id,completed_cast_item_slot,sod_completed_stone_serial);
 	if (slot <= CastingSlot::MaxGems && slot >= CastingSlot::Gem1 || !IsClient()) {
 		if (target && !target->IsMezzed()) {
 			if(IsOfClientBotMerc() && IsEffectInSpell(spell_id, SE_CurrentHP)) {
@@ -5777,6 +5787,13 @@ void Mob::BuffDetachCaster(Mob *caster) {
 // returns true if the spell should fail, false otherwise
 bool Mob::IsImmuneToSpell(uint16 spell_id, Mob *caster)
 {
+	// Exact approved FoS guardian in its owned mission version only. FR350 is
+	// retained content, not the implementation of its original fire immunity.
+	if(RuleB(SodProgression,EnableFieldOfScaleSlice) && zone &&
+	 zone->GetZoneID()==454 && zone->GetInstanceVersion()==2 && zone->GetInstanceID() &&
+	 IsNPC() && CastToNPC()->GetNPCTypeID()==452916 &&
+	 !GetEntityVariable("sod_fos_run").empty() && IsValidSpell(spell_id) && spells[spell_id].resist_type==RESIST_FIRE)return true;
+
 	int effect_index;
 
 	if(caster == nullptr)

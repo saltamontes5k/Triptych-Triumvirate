@@ -19,6 +19,7 @@
 #include "fire_material_loot_source.h"
 #include "dodh_longshadow_source.h"
 #include "dodh_backflag_loot.h"
+#include "sod_orders_loot.h"
 #include "corpse.h"
 #include "dynamic_zone.h"
 #include "underfoot_brell_raid.h"
@@ -1841,6 +1842,7 @@ void Corpse::LootCorpseItem(Client *c, const EQApplicationPacket *app)
 		}
 
 		DodhBackflag::Transfer backflag(*c, *inst, *this);
+		SodOrdersLoot::Scope sod_orders_native_loot(*c,*inst,*this);
 		/* First add it to the looter - this will do the bag contents too */
 		if (lootitem->auto_loot > 0) {
 			if (!c->AutoPutLootInInventory(*inst, true, true, bag_item_data)) {

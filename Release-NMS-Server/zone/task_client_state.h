@@ -13,6 +13,8 @@
 constexpr float MAX_TASK_SELECT_DISTANCE = 60.0f; // client closes window at this distance
 
 namespace FirePersonalOccurrenceSource { class NativeItemCustody; class PublishedNativeUseSink; class OriginalConstructDeathQueue; class OriginalConstructNativeHail; class PreparedConstructPlan; class NativeConstructParticipants; }
+namespace SodFoodDelivery { struct NativeTaskAccess; }
+namespace OriginalTradeTransforms { struct NativeTaskAccess; }
 
 struct TaskOffer
 {
@@ -118,6 +120,8 @@ public:
 
 private:
  friend class FungalItemSource::NativeEvents;
+ friend struct SodFoodDelivery::NativeTaskAccess;
+ friend struct OriginalTradeTransforms::NativeTaskAccess;
  friend class FirePersonalOccurrenceSource::NativeItemCustody;
  friend class FirePersonalOccurrenceSource::PublishedNativeUseSink;
  friend class FirePersonalOccurrenceSource::PreparedConstructPlan;

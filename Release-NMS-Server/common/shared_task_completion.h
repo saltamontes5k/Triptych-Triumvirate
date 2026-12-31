@@ -2,6 +2,7 @@
 
 #include "database.h"
 #include "shared_task_admission.h"
+#include "sod_reward_quote.h"
 
 #include <optional>
 #include <set>
@@ -206,12 +207,23 @@ inline std::optional<int64_t> Archive(
 		return std::nullopt;
 	}
 
-	// SOD-only siblings of the upstream file are deliberately omitted here:
-	// SodProgression::IsTerminalSceneMission's sod_task_scene_runs receipt and
-	// SodRewardQuote::RecordCompletion. This fork has no sod_reward_quote.h and no
-	// sod_task_scene_runs table yet, while tasks 920211-920215/920222 are enabled
-	// shared tasks whose archive would otherwise fail its transaction. Re-add both
-	// with the SOD runtime/reward-quote port.
+	if (SodProgression::IsTerminalSceneMission(task.task_id)) {
+		// Final native goals are already archived and verified above. Commit
+		// the terminal encounter receipt with completion, before any Zone
+		// death callback can mistake a completed member for a missing one.
+		if (!db.QueryDatabase(fmt::format(
+			"UPDATE sod_task_scene_runs SET state=2,updated_at=UNIX_TIMESTAMP() "
+			"WHERE shared_task_id={} AND task_id={} AND instance_id>0 AND model_version=2 "
+			"AND state IN (1,2,4,5,6)", task.id, task.task_id)).Success()) return std::nullopt;
+		auto terminal = db.QueryDatabase(fmt::format(
+			"SELECT COUNT(*) FROM sod_task_scene_runs WHERE shared_task_id={} AND task_id={} "
+			"AND instance_id>0 AND model_version=2 AND state=2", task.id, task.task_id));
+		if (!terminal.Success() || terminal.RowCount()!=1 ||
+			SharedTaskAdmission::Number(terminal.begin()[0])!=std::optional<uint64_t>(1)) return std::nullopt;
+	}
+
+	if (!SodRewardQuote::RecordCompletion(db, task.task_id, 1, task.id,
+		static_cast<uint32_t>(*completed))) return std::nullopt;
 
 	// Persist the final active snapshot in the same commit as the archive.
 	if (!db.QueryDatabase(fmt::format(

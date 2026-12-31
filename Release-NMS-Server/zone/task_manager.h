@@ -4,6 +4,8 @@
 #include "tasks.h"
 #include "task_client_state.h"
 #include "reward_selection.h"
+#include "../common/task_reward_progression.h"
+#include "../common/task_spell_rewards.h"
 #include "../common/types.h"
 #include "../common/repositories/character_tasks_repository.h"
 #include <list>
@@ -26,6 +28,7 @@ public:
 	bool SaveClientState(Client *client, ClientTaskState *cts);
 	void SendTaskSelector(Client* client, Mob* mob, const std::vector<int>& tasks);
 	bool ValidateLevel(int task_id, int player_level);
+	bool CanOfferOriginalMessage(Client*,Mob*,uint32_t task);
 	std::string GetTaskName(uint32 task_id);
 	TaskType GetTaskType(uint32 task_id);
 	void TaskSetSelector(Client* client, Mob* mob, int task_set_id, bool ignore_cooldown);
@@ -76,6 +79,18 @@ public:
 		auto it = m_task_reward_sets.find(task_id);
 		return it != m_task_reward_sets.end() ? &it->second : nullptr;
 	}
+	const Tasks::RewardProgressionPolicy *GetTaskRewardProgression(uint32_t task_id) const
+	{
+		const auto it = m_task_reward_progression.find(task_id);
+		return it == m_task_reward_progression.end() ? nullptr : &it->second;
+	}
+
+	bool MeetsSpellExchangeRequirements(Client *client, uint32_t task_id) const;
+	bool HideKnownSpellRewards(uint32_t task_id) const
+	{
+		const auto it = m_task_spell_policies.find(task_id);
+		return it != m_task_spell_policies.end() && it->second.hide_known_spells;
+	}
 
 	static TaskManager* Instance()
 	{
@@ -87,6 +102,13 @@ private:
 	std::vector<int>                              m_task_sets[MAXTASKSETS];
 	std::unordered_map<uint32_t, TaskInformation> m_task_data;
 	std::unordered_map<uint32_t, RewardSelectionSet> m_task_reward_sets;
+	std::unordered_map<uint32_t, Tasks::RewardProgressionPolicy> m_task_reward_progression;
+	std::unordered_map<uint32_t, EQ::SpellTask::Policy> m_task_spell_policies;
+	bool LoadTaskSpellPolicies(const std::unordered_map<uint32_t, RewardSelectionSet> &sets,
+		std::unordered_map<uint32_t, EQ::SpellTask::Policy> &policies);
+	bool LoadTaskRewardProgression(
+		const std::unordered_map<uint32_t, RewardSelectionSet> &sets,
+		std::unordered_map<uint32_t, Tasks::RewardProgressionPolicy> &policies);
 	void SendActiveTaskDescription(
 		Client *client,
 		int task_id,

@@ -23,6 +23,7 @@
 #include "client.h"
 #include "entity.h"
 #include "spawn2.h"
+#include "sod_actor_grounding.h"
 #include "spawngroup.h"
 #include "worldserver.h"
 #include "zone.h"
@@ -286,6 +287,24 @@ bool Spawn2::Process() {
 		}
 
 		NPC *npc = new NPC(tmp, this, loc, GravityBehavior::Water);
+
+		// SoD Oceangreen slice: grounded actors (b827c9ac3d).
+		if (RuleB(SodProgression, EnableOceangreenSlice) &&
+			zone->GetZoneID() == 468 && zone->GetInstanceID() && zone->GetInstanceVersion() == 2) {
+			const auto binding = SodActorGrounding::Binding(npc->GetNPCTypeID());
+			if (binding && spawn2_id == binding->spawn_id) {
+				const auto ground = SodActorGrounding::Resolve(*npc, *binding);
+				if (!ground) {
+					LogSpawns("SoD actor [{}] spawn [{}] rejected: native grounding failed", npc->GetNPCTypeID(), spawn2_id);
+					delete npc;
+					timer.Start(60000);
+					return true;
+				}
+				npc->SetPosition(binding->x, binding->y, ground->origin);
+				npc->m_SpawnPoint.z = ground->origin;
+				npc->SaveGuardSpot();
+			}
+		}
 
 		npcthis = npc;
 
@@ -1422,4 +1441,3 @@ bool SpawnConditionManager::Check(uint16 condition, int16 min_value) {
 
 	return(cond.value >= min_value);
 }
-

@@ -33,6 +33,7 @@
 #include "../common/underfoot_progression.h"
 
 #include "sod_progression.h"
+#include "task_shared_reward_identity.h"
 
 #include "bot.h"
 
@@ -554,6 +555,37 @@ void Client::Handle_OP_ZoneChange(const EQApplicationPacket *app) {
 			redirected_zone    = routed_zone_id != target_zone_id;
 			target_zone_id     = static_cast<uint16>(routed_zone_id);
 			target_instance_id = routed_instance_id;
+		}
+	}
+
+	// The original Kurn walk-through trigger reaches this native zone-point
+	// path before the remote click door. Select only the active owned mission;
+	// retain the original point and its target geometry for the transfer below.
+	if (RuleB(SodProgression, EnableFieldOfScaleSlice) && zone_mode == ZoneUnsolicited && zone_point &&
+		zone->GetZoneID() == 452 && zone->GetInstanceID() == 0 && zone->GetInstanceVersion() == 0 &&
+		(zone_point->number == 200 || zone_point->number == 210) &&
+		zone_point->target_zone_id == 455 && zone_point->target_zone_instance == 0 &&
+		target_zone_id == 455 && target_instance_id == 0 && GetTaskState()) {
+		const auto& active = GetTaskState()->GetActiveSharedTask();
+		if (active.task_id == 920211 || active.task_id == 920214) {
+			const auto run = TaskSharedRewardIdentity::ReadRun(database, CharacterID(), active.task_id);
+			if (!run || GetSharedTaskId() <= 0 || run->id != static_cast<uint64_t>(GetSharedTaskId()) ||
+				active.accepted_time <= 0 || run->accepted_time != static_cast<uint32_t>(active.accepted_time)) {
+				SendZoneCancel(zc);
+				return;
+			}
+			const int version = active.task_id == 920214 ? 2 : 1;
+			uint32 matched = 0;
+			for (auto* owned : GetDynamicZones(455, version)) {
+				if (!owned || owned->GetType() != DynamicZoneType::Mission || !owned->IsValid() ||
+					owned->IsExpired() || !owned->HasZoneInLocation()) continue;
+				if (!SodProgression::MissionEntry(database, content_db, CharacterID(), run->id,
+					455, version, owned->GetInstanceID(), false)) continue;
+				if (matched) { SendZoneCancel(zc); return; }
+				matched = owned->GetInstanceID();
+			}
+			if (!matched) { SendZoneCancel(zc); return; }
+			target_instance_id = matched;
 		}
 	}
 

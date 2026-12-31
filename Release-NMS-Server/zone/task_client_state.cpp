@@ -17,11 +17,15 @@
 #include "../common/kithicor_mission.h"
 #include "../common/sod_content_bindings.h"
 #include "../common/sod_reward_quote.h"
+#include "../common/sod_shared_activity.h"
+#include "../common/task_reward_progression.h"
+#include "../common/task_spell_rewards.h"
 #include "../common/shared_core/dodh_longshadow_sources.h"
 #include "dodh_longshadow_source.h"
 #include "kithicor_poison_trade.h"
 #include "sod_progression.h"
 #include "sod_admission.h"
+#include "sod_message_admission.h"
 #include "../common/underfoot_progression.h"
 #include "worldserver.h"
 #include "dynamic_zone.h"
@@ -251,6 +255,8 @@ struct PersistedTaskRewardSelection {
 	uint32_t                  reward_set_id = 0;
 	uint32_t                  selected_option_id = 0;
 	TaskRewardSelectionStatus status = TaskRewardSelectionStatus::Pending;
+	std::optional<uint32_t> progression_count;
+	std::optional<bool> hide_known_spells = false;
 };
 
 uint64_t ParseTaskRewardUInt64(const char *value)
@@ -280,6 +286,11 @@ PersistedTaskRewardSelection ParseTaskRewardSelection(
 	selection.status = static_cast<TaskRewardSelectionStatus>(
 		ParseTaskRewardUInt32(row[6])
 	);
+	if (row[7]) {
+		selection.progression_count = ParseTaskRewardUInt32(row[7]);
+	}
+	selection.hide_known_spells = row[8] && (std::string(row[8]) == "0" || std::string(row[8]) == "1")
+		? std::optional<bool>(std::string(row[8]) == "1") : std::nullopt;
 	return selection;
 }
 
@@ -366,6 +377,22 @@ bool RewardSelectionsMatch(
 		left.data_id == right.data_id &&
 		left.amount == right.amount &&
 		left.description == right.description;
+}
+
+std::optional<RewardSelectionSet> FilterSpellRewards(
+	const RewardSelectionSet &set, Client *client,
+	std::optional<bool> hide_known, uint32_t locked_option_id)
+{
+	return EQ::SpellTask::Filter(set, hide_known, client->GetClassesBits(), locked_option_id,
+		[client](uint32_t item_id) {
+			const auto item = database.GetItem(item_id);
+			if (!item) return EQ::SpellTask::Learning::Invalid;
+			const auto spell = item->Scroll.Effect;
+			if (spell <= 0) return EQ::SpellTask::Learning::NotSpell;
+			if (!IsValidSpell(spell)) return EQ::SpellTask::Learning::Invalid;
+			return client->HasSpellScribed(spell) || client->HasDisciplineLearned(spell)
+				? EQ::SpellTask::Learning::Known : EQ::SpellTask::Learning::Unknown;
+		});
 }
 
 std::vector<RewardSelectionReward> ResolveTaskRewards(
@@ -991,6 +1018,9 @@ int ClientTaskState::UpdateTasks(Client* client, const TaskUpdateFilter& filter,
 			continue;
 		}
 
+		// Orders credit is emitted only by the exact acknowledged native loot save.
+		if(filter.type==TaskActivityType::Loot && ((client_task.task_id==920183&&filter.item_id==17285)||(client_task.task_id==920182&&filter.item_id==17312)))continue;
+
 		// legacy eqemu task update logic loops through group on kill of npc to update a single task
 		// shared tasks only require one client to receive an update to propagate
 		if (filter.type == TaskActivityType::Kill && task->type == TaskType::Shared && client != filter.exp_client)
@@ -1364,11 +1394,20 @@ int ClientTaskState::IncrementDoneCount(
 			 actual->accepted_time!=static_cast<uint32_t>(info->accepted_time)) return 0;
 			fire_activity_run=actual->id;
 		}
+		uint64_t sod_activity_run=0;
+		if(SodRewardQuote::Shared(info->task_id)) {
+			const auto actual=TaskSharedRewardIdentity::ReadRun(database,client->CharacterID(),info->task_id);
+			if(!actual||actual->id!=static_cast<uint64_t>(client->GetSharedTaskId())||
+			 actual->accepted_time!=static_cast<uint32_t>(info->accepted_time))return 0;
+			sod_activity_run=actual->id;
+		}
+		// Physical goal6/13 requires the SAME one-use post-COMMIT shared origin.
+		// World echo follows its ordinary m_shared_task_update path and skips this shim.
 		if(!FireSharedTransformSource::NativeSharedTransform::ClaimActualSubmission(
 			*client,info->task_id,activity_id,fire_activity_run)) return 0;
-
-		// struct
-		auto pack = new ServerPacket(ServerOP_SharedTaskUpdate, sizeof(ServerSharedTaskActivityUpdate_Struct)+(fire_activity_run?sizeof(FireSharedActivityOrigin::Trailer):0));
+		// Same one native update; stamp before optimistic local count synchronization/send.
+		auto pack = new ServerPacket(ServerOP_SharedTaskUpdate,sizeof(ServerSharedTaskActivityUpdate_Struct)+
+			(fire_activity_run?sizeof(FireSharedActivityOrigin::Trailer):0)+(sod_activity_run?sizeof(SodSharedActivity::Trailer):0));
 		auto *r   = (ServerSharedTaskActivityUpdate_Struct *) pack->pBuffer;
 
 		// fill
@@ -1378,6 +1417,7 @@ int ClientTaskState::IncrementDoneCount(
 		r->done_count          = info->activity[activity_id].done_count + count;
 		r->ignore_quest_update = ignore_quest_update;
 		if(fire_activity_run) FireSharedActivityOrigin::Write(pack->pBuffer,fire_activity_run);
+		if(sod_activity_run)SodSharedActivity::Write(pack->pBuffer,sod_activity_run);
 
 		LogTasksDetail(
 			"shared_task sending client [{}] task_id [{}] activity_id [{}] count [{}] ignore_quest_update [{}]",
@@ -1578,6 +1618,39 @@ int ClientTaskState::DispatchEventTaskComplete(Client* client, ClientTaskInforma
 	return 0;
 }
 
+static std::optional<uint64_t> SodFrozenExperience(Client& client,uint32 task,uint64 occurrence,bool create)
+{
+	if(create) {
+		const auto amount=client.CalculateLevelBasedExp(SodRewardQuote::Shared(task)?2:1,80,RuleB(TaskSystem,ExpRewardsIgnoreLevelBasedEXPMods));
+		if(amount>UINT32_MAX)return std::nullopt;
+		if(!database.QueryDatabase(fmt::format("INSERT INTO sod_task_recipient_reward_inputs (character_id,task_id,occurrence_id,experience_amount) VALUES ({},{},{},{}) ON DUPLICATE KEY UPDATE occurrence_id=occurrence_id",client.CharacterID(),task,occurrence,amount)).Success())return std::nullopt;
+	}
+	auto r=database.QueryDatabase(fmt::format("SELECT experience_amount FROM sod_task_recipient_reward_inputs WHERE character_id={} AND task_id={} AND occurrence_id={}",client.CharacterID(),task,occurrence));
+	if(!r.Success()||r.RowCount()!=1)return std::nullopt;
+	auto amount=SharedTaskAdmission::Number(r.begin()[0]);return amount&&*amount<=UINT32_MAX?amount:std::nullopt;
+}
+
+static std::optional<RewardSelectionSet> ApplySodFrozenQuote(
+	const RewardSelectionSet& original, Client* client, uint32 task, uint64 occurrence, bool preview=false)
+{
+	if(!SodRewardQuote::Range(task).maximum)return original;
+	if(!client)return std::nullopt;
+	auto q=preview&&!occurrence?SodRewardQuote::Preview(database,task):SodRewardQuote::ForRecipient(database,client->CharacterID(),task,occurrence);
+	if(!q||!EQ::RewardSelection::IsCommonOnly(original))return std::nullopt;
+	auto xp=SodFrozenExperience(*client,task,occurrence,false);
+	if(!xp&&preview)xp=client->CalculateLevelBasedExp(SodRewardQuote::Shared(task)?2:1,80,RuleB(TaskSystem,ExpRewardsIgnoreLevelBasedEXPMods));
+	if(!xp)return std::nullopt;
+	auto set=original;uint32 count=0,xp_count=0;
+	for(auto& option:set.options)for(auto& reward:option.rewards) {
+		if(reward.type==RewardSelectionRewardType::AlternateCurrency&&reward.data_id==15){reward.amount=q->amount;++count;}
+		if(reward.type==RewardSelectionRewardType::Experience){reward.amount=*xp;reward.data_id=static_cast<uint32>(RewardSelectionExperienceMode::NormalOnly);++xp_count;}
+	}
+	// A zero native EXP multiplier is a frozen zero award, not an invalid
+	// catalogue/session entry and not a reason to block the other rewards.
+	for(auto& option:set.options)option.rewards.erase(std::remove_if(option.rewards.begin(),option.rewards.end(),[](const auto& reward){return reward.type==RewardSelectionRewardType::Experience&&reward.amount==0;}),option.rewards.end());
+	return count==1&&xp_count==1?std::optional<RewardSelectionSet>(set):std::nullopt;
+}
+
 bool ClientTaskState::RewardTask(
 	Client *c,
 	const TaskInformation *ti,
@@ -1604,6 +1677,9 @@ bool ClientTaskState::RewardTask(
 		return false;
 	}
 
+	if (SodRewardQuote::Range(client_task.task_id).maximum &&
+		(!RuleB(TaskSystem,RecordCompletedTasks)||!TaskManager::Instance()->SaveClientState(c, this))) return false;
+
 	std::optional<RewardSelectionSession> task_reward_session;
 	if (ti->reward_method == METHODSELECT) {
 		const auto task_id = static_cast<uint32_t>(client_task.task_id);
@@ -1620,13 +1696,28 @@ bool ClientTaskState::RewardTask(
 			return false;
 		}
 
+		std::optional<uint32_t> progression_count;
+		if (const auto policy = TaskManager::Instance()->GetTaskRewardProgression(task_id)) {
+			if (!RuleB(TaskSystem, RecordCompletedTasks)) {
+				LogError("Task [{}] progression requires completed task history", task_id);
+				return false;
+			}
+			progression_count = Tasks::DistinctRewardCompletions(*policy,
+				[&](uint32_t id) { return id == task_id || IsTaskCompleted(id); });
+		}
+
 		const auto accepted_time =
 			static_cast<uint32_t>(std::max(client_task.accepted_time, 0));
-		const auto source_instance_id = EnsureTaskRewardInstance(
-			c->CharacterID(),
-			task_id,
-			accepted_time
-		);
+		const auto shared_identity_matches = ti->type == TaskType::Shared
+			? TaskSharedRewardIdentity::LocalMatches(database, c->CharacterID(), task_id, accepted_time)
+			: std::optional<bool>(true);
+		if (!shared_identity_matches || !*shared_identity_matches) {
+			LogError("Shared selectable task [{}] has stale or unverifiable local identity for character [{}]", task_id, c->CharacterID());
+			return false;
+		}
+		const auto source_instance_id = ti->type == TaskType::Shared
+			? TaskSharedRewardIdentity::Ensure(database, c->CharacterID(), task_id, accepted_time)
+			: EnsureTaskRewardInstance(c->CharacterID(), task_id, accepted_time);
 		if (!source_instance_id) {
 			LogError(
 				"Failed to reserve or recover a selectable reward occurrence "
@@ -1637,16 +1728,20 @@ bool ClientTaskState::RewardTask(
 			return false;
 		}
 
+		if(SodRewardQuote::Range(task_id).maximum && !SodFrozenExperience(*c,task_id,*source_instance_id,true))return false;
+
 		auto pending = database.QueryDatabase(fmt::format(
 			"INSERT IGNORE INTO character_task_reward_selections "
 			"(character_id, task_id, accepted_time, source_instance_id, "
-			"reward_set_id, status) "
-			"VALUES ({}, {}, {}, {}, {}, 0)",
+			"reward_set_id, status, progression_count, hide_known_spells) "
+			"VALUES ({}, {}, {}, {}, {}, 0, {}, {})",
 			c->CharacterID(),
 			task_id,
 			accepted_time,
 			*source_instance_id,
-			reward_set->reward_set_id
+			reward_set->reward_set_id,
+			progression_count ? std::to_string(*progression_count) : "NULL",
+			TaskManager::Instance()->HideKnownSpellRewards(task_id) ? 1 : 0
 		));
 		if (!pending.Success()) {
 			LogError(
@@ -1679,11 +1774,13 @@ bool ClientTaskState::RewardTask(
 			persisted.accepted_time = accepted_time;
 			persisted.source_instance_id = *source_instance_id;
 			persisted.reward_set_id = reward_set->reward_set_id;
+			persisted.progression_count = progression_count;
+			persisted.hide_known_spells = TaskManager::Instance()->HideKnownSpellRewards(task_id);
 		}
 		else {
 			auto existing = database.QueryDatabase(fmt::format(
 				"SELECT pending_reward_id, task_id, accepted_time, "
-				"source_instance_id, reward_set_id, selected_option_id, status "
+				"source_instance_id, reward_set_id, selected_option_id, status, progression_count, hide_known_spells "
 				"FROM character_task_reward_selections "
 				"WHERE character_id = {} AND source_instance_id = {} "
 				"LIMIT 1",
@@ -1716,13 +1813,26 @@ bool ClientTaskState::RewardTask(
 			return false;
 		}
 
+		auto eligible_set = Tasks::FilterRewardProgression(*reward_set,
+			TaskManager::Instance()->GetTaskRewardProgression(task_id),
+			persisted.progression_count);
+		if (eligible_set) {
+			eligible_set = FilterSpellRewards(*eligible_set, c,
+				persisted.hide_known_spells, persisted.selected_option_id);
+		}
+		if (eligible_set) eligible_set = ApplySodFrozenQuote(*eligible_set, c, persisted.task_id, persisted.source_instance_id);
+		if (!eligible_set) {
+			LogError("Task reward [{}] has no valid progression snapshot",
+				persisted.pending_reward_id);
+			return false;
+		}
 		const bool can_present =
 			(persisted.status == TaskRewardSelectionStatus::Pending &&
 				!persisted.selected_option_id) ||
 			persisted.status == TaskRewardSelectionStatus::Retryable;
 		if (can_present) {
 			task_reward_session = BuildTaskRewardSelectionSession(
-				*reward_set,
+				*eligible_set,
 				persisted.task_id,
 				persisted.source_instance_id,
 				persisted.pending_reward_id,
@@ -2045,7 +2155,7 @@ void ClientTaskState::SendRewardSelection(Client *client, uint32_t task_id)
 	if (active_source_instance_id) {
 		auto existing = database.QueryDatabase(fmt::format(
 			"SELECT pending_reward_id, task_id, accepted_time, "
-			"source_instance_id, reward_set_id, selected_option_id, status "
+			"source_instance_id, reward_set_id, selected_option_id, status, progression_count, hide_known_spells "
 			"FROM character_task_reward_selections WHERE character_id = {} "
 			"AND task_id = {} AND source_instance_id = {} "
 			"ORDER BY pending_reward_id DESC LIMIT 1",
@@ -2073,8 +2183,27 @@ void ClientTaskState::SendRewardSelection(Client *client, uint32_t task_id)
 		persisted.status == TaskRewardSelectionStatus::Ambiguous
 			? persisted.selected_option_id
 			: 0;
+	const auto policy = TaskManager::Instance()->GetTaskRewardProgression(task_id);
+	auto progression_count = persisted.progression_count;
+	if (!persisted.pending_reward_id && policy && RuleB(TaskSystem, RecordCompletedTasks)) {
+		// Preview the next completion; an owned pending occurrence always uses
+		// its frozen count instead of current character progression.
+		progression_count = Tasks::DistinctRewardCompletions(*policy,
+			[&](uint32_t id) { return id == task_id || IsTaskCompleted(id); });
+	}
+	auto eligible_set = Tasks::FilterRewardProgression(*reward_set,
+		policy, progression_count);
+	if (eligible_set) {
+		eligible_set = FilterSpellRewards(*eligible_set, client,
+			(persisted.pending_reward_id ? persisted.hide_known_spells : std::optional(TaskManager::Instance()->HideKnownSpellRewards(task_id))), selected_option_id);
+	}
+	if (eligible_set) eligible_set = ApplySodFrozenQuote(*eligible_set, client, task_id, source_instance_id, true);
+	if (!eligible_set) {
+		client->GetRewardSelection().Clear(RewardSelectionChannel::Preview);
+		return;
+	}
 	const auto session = BuildTaskRewardSelectionSession(
-		*reward_set,
+		*eligible_set,
 		task_id,
 		source_instance_id,
 		pending_reward_id,
@@ -2087,6 +2216,68 @@ void ClientTaskState::SendRewardSelection(Client *client, uint32_t task_id)
 	}
 }
 
+// Recover only already-earned FoS and Rathe group entitlements. The immutable World
+// archive and original per-member occurrence replace neither membership nor
+// task/goal state; the existing pending selection and per-entry writer deliver.
+static void RestoreArchivedFieldOfScaleSelections(Client& client)
+{
+	if (!client.ClientDataLoaded()) return;
+	auto earned = database.QueryDatabase(fmt::format(
+		"SELECT h.task_id,h.shared_task_id,h.occurrence_id,UNIX_TIMESTAMP(st.accepted_time) "
+		"FROM character_shared_task_reward_instances h "
+		"JOIN completed_shared_tasks st ON st.id=h.shared_task_id AND st.task_id=h.task_id "
+		"JOIN completed_shared_task_members m ON m.shared_task_id=st.id AND m.character_id=h.character_id "
+		"LEFT JOIN character_task_reward_selections r ON r.character_id=h.character_id AND r.source_instance_id=h.occurrence_id "
+		"WHERE h.character_id={} AND (h.task_id BETWEEN 920211 AND 920215 OR h.task_id=920222) "
+		"AND st.is_locked=1 AND st.completion_time IS NOT NULL AND st.completion_time>=st.accepted_time "
+		"AND r.pending_reward_id IS NULL ORDER BY h.shared_task_id LIMIT 100", client.CharacterID()));
+	if (!earned.Success()) return;
+	for (auto row : earned) {
+		const auto task_id=SharedTaskAdmission::Number(row[0]), run=SharedTaskAdmission::Number(row[1]),
+			occurrence=SharedTaskAdmission::Number(row[2]), accepted=SharedTaskAdmission::Number(row[3]);
+		if (!task_id || *task_id>UINT32_MAX || !SodProgression::IsTerminalSceneMission(static_cast<uint32>(*task_id)) || !run || !*run ||
+			!occurrence || !*occurrence || !accepted || !*accepted || *accepted>UINT32_MAX) continue;
+		const auto* task=TaskManager::Instance()->GetTaskData(static_cast<int>(*task_id));
+		const auto* rewards=TaskManager::Instance()->GetTaskRewardSet(static_cast<uint32_t>(*task_id));
+		if (!task || task->type!=TaskType::Shared || task->reward_method!=METHODSELECT ||
+			!task->has_reward_selection || task->activity_count<=0 || !rewards ||
+			rewards->reward_set_id!=*task_id || !EQ::RewardSelection::IsCommonOnly(*rewards) ||
+			TaskManager::Instance()->GetTaskRewardProgression(static_cast<uint32_t>(*task_id))) continue;
+		auto goals=database.QueryDatabase(fmt::format(
+			"SELECT activity_id,done_count,UNIX_TIMESTAMP(completed_time) FROM completed_shared_task_activity_state "
+			"WHERE shared_task_id={} ORDER BY activity_id", *run));
+		if (!goals.Success() || goals.RowCount()!=static_cast<uint32_t>(task->activity_count)) continue;
+		bool complete=true; int index=0;
+		for (auto goal : goals) {
+			const auto id=SharedTaskAdmission::Number(goal[0]), done=SharedTaskAdmission::Number(goal[1]),
+				completed=SharedTaskAdmission::Number(goal[2]);
+			const auto& definition=task->activity_information[index];
+			if (!id || *id!=static_cast<uint32_t>(index) || !done ||
+				(!definition.optional && (definition.goal_count<=0 || *done<static_cast<uint32_t>(definition.goal_count) ||
+				 !completed || !*completed))) complete=false;
+			++index;
+		}
+		if (!complete || !SodRewardQuote::ForRecipient(database,client.CharacterID(),static_cast<uint32_t>(*task_id),*occurrence) ||
+			!SodFrozenExperience(client,static_cast<uint32_t>(*task_id),*occurrence,true)) continue;
+		// Unique character/source occurrence is the existing idempotency key.
+		// Recheck the immutable ownership proof in the insert; never overwrite
+		// a selection or a paid component, and never mint another occurrence.
+		auto queued=database.QueryDatabase(fmt::format(
+			"INSERT IGNORE INTO character_task_reward_selections "
+			"(character_id,task_id,accepted_time,source_instance_id,reward_set_id,status,progression_count,hide_known_spells) "
+			"SELECT h.character_id,h.task_id,UNIX_TIMESTAMP(st.accepted_time),h.occurrence_id,{},0,NULL,{} "
+			"FROM character_shared_task_reward_instances h "
+			"JOIN completed_shared_tasks st ON st.id=h.shared_task_id AND st.task_id=h.task_id "
+			"JOIN completed_shared_task_members m ON m.shared_task_id=st.id AND m.character_id=h.character_id "
+			"WHERE h.character_id={} AND h.shared_task_id={} AND h.task_id={} AND h.occurrence_id={} "
+			"AND UNIX_TIMESTAMP(st.accepted_time)={} AND st.is_locked=1 "
+			"AND st.completion_time IS NOT NULL AND st.completion_time>=st.accepted_time",
+			rewards->reward_set_id,TaskManager::Instance()->HideKnownSpellRewards(static_cast<uint32_t>(*task_id))?1:0,
+			client.CharacterID(),*run,*task_id,*occurrence,*accepted));
+		if (!queued.Success()) LogError("Unable to restore earned FoS reward for character [{}] run [{}]",client.CharacterID(),*run);
+	}
+}
+
 void ClientTaskState::RestorePendingRewardSelection(Client *client)
 {
 	if (
@@ -2096,6 +2287,8 @@ void ClientTaskState::RestorePendingRewardSelection(Client *client)
 	) {
 		return;
 	}
+
+	RestoreArchivedFieldOfScaleSelections(*client);
 
 	auto &selection = client->GetRewardSelection();
 
@@ -2147,7 +2340,7 @@ void ClientTaskState::RestorePendingRewardSelection(Client *client)
 
 	auto pending = database.QueryDatabase(fmt::format(
 		"SELECT pending_reward_id, task_id, accepted_time, source_instance_id, "
-		"reward_set_id, selected_option_id, status "
+		"reward_set_id, selected_option_id, status, progression_count, hide_known_spells "
 		"FROM character_task_reward_selections "
 		"WHERE character_id = {} AND "
 		"((status = 0 AND selected_option_id = 0) OR status = 2) "
@@ -2180,8 +2373,21 @@ void ClientTaskState::RestorePendingRewardSelection(Client *client)
 				continue;
 			}
 
+			auto eligible_set = Tasks::FilterRewardProgression(*reward_set,
+				TaskManager::Instance()->GetTaskRewardProgression(persisted.task_id),
+				persisted.progression_count);
+			if (eligible_set) {
+				eligible_set = FilterSpellRewards(*eligible_set, client,
+					persisted.hide_known_spells, persisted.selected_option_id);
+			}
+			if (eligible_set) eligible_set = ApplySodFrozenQuote(*eligible_set, client, persisted.task_id, persisted.source_instance_id);
+			if (!eligible_set) {
+				LogError("Pending task reward [{}] has no valid progression snapshot",
+					persisted.pending_reward_id);
+				continue;
+			}
 			const auto session = BuildTaskRewardSelectionSession(
-				*reward_set,
+				*eligible_set,
 				persisted.task_id,
 				persisted.source_instance_id,
 				persisted.pending_reward_id,
@@ -2242,6 +2448,7 @@ RewardSelectionDeliveryResult ClientTaskState::ClaimRewardSelection(
 	if (
 		!client ||
 		!TaskManager::Instance() ||
+		!client->ClientDataLoaded() ||
 		client->ClientVersion() != EQ::versions::ClientVersion::RoF2 ||
 		claim.session.source.source != RewardSelectionSource::Task ||
 		!claim.session.pending_reward_id ||
@@ -2254,7 +2461,7 @@ RewardSelectionDeliveryResult ClientTaskState::ClaimRewardSelection(
 
 	auto selection_result = database.QueryDatabase(fmt::format(
 		"SELECT pending_reward_id, task_id, accepted_time, source_instance_id, "
-		"reward_set_id, selected_option_id, status "
+		"reward_set_id, selected_option_id, status, progression_count, hide_known_spells "
 		"FROM character_task_reward_selections "
 		"WHERE pending_reward_id = {} AND character_id = {} LIMIT 1",
 		claim.session.pending_reward_id,
@@ -2288,8 +2495,19 @@ RewardSelectionDeliveryResult ClientTaskState::ClaimRewardSelection(
 		return RewardSelectionDeliveryResult::RetryableFailure;
 	}
 
+	auto eligible_set = Tasks::FilterRewardProgression(*reward_set,
+		TaskManager::Instance()->GetTaskRewardProgression(persisted.task_id),
+		persisted.progression_count);
+	if (eligible_set) {
+		eligible_set = FilterSpellRewards(*eligible_set, client,
+			persisted.hide_known_spells, persisted.selected_option_id);
+	}
+	if (eligible_set) eligible_set = ApplySodFrozenQuote(*eligible_set, client, persisted.task_id, persisted.source_instance_id);
+	if (!eligible_set) {
+		return RewardSelectionDeliveryResult::RetryableFailure;
+	}
 	const auto expected_rewards = ResolveTaskRewards(
-		*reward_set,
+		*eligible_set,
 		claim.selected_option_id,
 		client->GetClassesBits()
 	);
@@ -2331,6 +2549,22 @@ RewardSelectionDeliveryResult ClientTaskState::ClaimRewardSelection(
 		return RewardSelectionDeliveryResult::RetryableFailure;
 	}
 
+	// Reject an owned lore reward before locking the choice or delivering any
+	// common XP. A player can then choose another unlocked bone/cash option.
+	// Locked retries use their per-entry delivery ledger instead: an item may
+	// already have been granted successfully before another entry failed.
+	if (!persisted.selected_option_id) {
+		for (const auto &reward : expected_rewards) {
+			if (reward.type != RewardSelectionRewardType::Item) {
+				continue;
+			}
+			const auto item = database.GetItem(reward.data_id);
+			if (!item || client->CheckLoreConflict(item)) {
+				client->Message(Chat::Red, "You cannot claim an item you already own in its lore group. Please choose another reward.");
+				return RewardSelectionDeliveryResult::RetryableFailure;
+			}
+		}
+	}
 	const auto now = static_cast<uint32_t>(std::time(nullptr));
 	auto lock = database.QueryDatabase(fmt::format(
 		"UPDATE character_task_reward_selections "
@@ -2338,7 +2572,7 @@ RewardSelectionDeliveryResult ClientTaskState::ClaimRewardSelection(
 		"attempt_count = attempt_count + 1, last_attempt_at = {}, "
 		"last_error = '' "
 		"WHERE pending_reward_id = {} AND character_id = {} "
-		"AND reward_set_id = {} AND "
+		"AND reward_set_id = {} AND hide_known_spells = {} AND "
 		"((selected_option_id = 0 AND status = 0) OR "
 		"(selected_option_id = {} AND status = 2))",
 		claim.selected_option_id,
@@ -2346,6 +2580,7 @@ RewardSelectionDeliveryResult ClientTaskState::ClaimRewardSelection(
 		persisted.pending_reward_id,
 		client->CharacterID(),
 		persisted.reward_set_id,
+		persisted.hide_known_spells.value_or(false) ? 1 : 0,
 		claim.selected_option_id
 	));
 	if (!lock.Success() || lock.RowsAffected() == 0) {
@@ -2432,49 +2667,33 @@ RewardSelectionDeliveryResult ClientTaskState::ClaimRewardSelection(
 			}
 		}
 
-		if (
-			SodRewardQuote::Range(persisted.task_id).maximum &&
-			reward.type == RewardSelectionRewardType::Faction
-		) {
-			const auto faction_result = client->GrantSodFaction(
-				persisted.pending_reward_id,
-				reward.entry_id,
-				reward.data_id,
-				static_cast<uint32>(reward.amount)
-			);
-			if (faction_result == 1) {
-				// Receipt was committed WITH the faction write; no second finalization.
-				continue;
-			}
-			if (faction_result < 0) {
-				batch_result = RewardSelectionDeliveryResult::Ambiguous;
-			}
+		if (SodRewardQuote::Range(persisted.task_id).maximum &&
+			((reward.type==RewardSelectionRewardType::AlternateCurrency && reward.data_id==15) || reward.type==RewardSelectionRewardType::Faction)) {
+			const auto result=reward.type==RewardSelectionRewardType::Faction
+				? client->GrantSodFaction(persisted.pending_reward_id,reward.entry_id,reward.data_id,static_cast<uint32>(reward.amount))
+				: client->GrantSodChronobines(persisted.pending_reward_id,reward.entry_id,static_cast<uint32>(reward.amount));
+			if(result==1)continue; // Receipt was committed WITH balance; no second finalization.
+			if(result<0)batch_result=RewardSelectionDeliveryResult::Ambiguous;
 			else {
-				auto retry = database.QueryDatabase(fmt::format(
-					"UPDATE character_task_rewards "
-					"SET status = 2, last_error = 'atomic task reward not committed' "
-					"WHERE character_id = {} AND pending_reward_id = {} "
-					"AND reward_id = {} AND status = 0",
-					client->CharacterID(),
-					persisted.pending_reward_id,
-					reward.entry_id
-				));
-				if (!retry.Success() || retry.RowsAffected() != 1) {
-					batch_result = RewardSelectionDeliveryResult::Ambiguous;
-				}
-				else if (batch_result == RewardSelectionDeliveryResult::Delivered) {
-					batch_result =
-						RewardSelectionDeliveryResult::RetryableFailure;
-				}
+				auto retry=database.QueryDatabase(fmt::format("UPDATE character_task_rewards SET status=2,last_error='atomic task reward not committed' WHERE character_id={} AND pending_reward_id={} AND reward_id={} AND status=0",client->CharacterID(),persisted.pending_reward_id,reward.entry_id));
+				if(!retry.Success()||retry.RowsAffected()!=1)batch_result=RewardSelectionDeliveryResult::Ambiguous;
+				else if(batch_result==RewardSelectionDeliveryResult::Delivered)batch_result=RewardSelectionDeliveryResult::RetryableFailure;
 			}
 			continue;
 		}
 
-		const auto grant_result = ClientRewardSelection::GrantReward(
-			*client,
-			reward,
-			policy
-		);
+		auto grant_result = SodRewardQuote::Range(persisted.task_id).maximum && reward.type==RewardSelectionRewardType::Experience && reward.amount==0
+			? RewardSelectionDeliveryResult::Delivered : ClientRewardSelection::GrantReward(*client,reward,policy);
+		if(SodRewardQuote::Range(persisted.task_id).maximum && reward.type==RewardSelectionRewardType::Experience && grant_result==RewardSelectionDeliveryResult::Delivered) {
+			// Existing native SetEXP may persist level changes before its final
+			// Save. Verify the actual character-data write, not Save's legacy
+			// unconditional true. Any gap/lost acknowledgement stays ambiguous;
+			// the existing owned status-zero receipt forbids automatic replay.
+			auto ack=database.QueryDatabase(fmt::format("SELECT exp,aa_exp,aa_points,level FROM character_data WHERE id={}",client->CharacterID()));
+			bool same=ack.Success()&&ack.RowCount()==1;
+			if(same){auto row=ack.begin();same=SharedTaskAdmission::Number(row[0])==std::optional<uint64_t>(client->GetEXP())&&SharedTaskAdmission::Number(row[1])==std::optional<uint64_t>(client->GetAAXP())&&SharedTaskAdmission::Number(row[2])==std::optional<uint64_t>(client->GetAAPoints())&&SharedTaskAdmission::Number(row[3])==std::optional<uint64_t>(client->GetLevel());}
+			if(!same)grant_result=RewardSelectionDeliveryResult::Ambiguous;
+		}
 		if (grant_result == RewardSelectionDeliveryResult::Delivered) {
 			auto finalized = database.QueryDatabase(fmt::format(
 				"UPDATE character_task_rewards "
@@ -3625,6 +3844,7 @@ void ClientTaskState::AcceptNewTask(
 			client->Message(Chat::Red,(task_id==920193||SodProgression::IsFieldOfScaleSharedTask(task_id))?"This task requires one to six eligible players and active mercenaries.":"This task requires three to six eligible players and active mercenaries.");
 			return;
 		}
+		if(sod && !SodMessageAdmission::BindNonce(*client,*sod))return;
 		// struct
 		auto pack = new ServerPacket(ServerOP_SharedTaskRequest, sizeof(ServerSharedTaskRequest_Struct)+(correlated?sizeof(fire_origin):0)+(sod?sizeof(SodAdmission::Proof):0));
 		auto *r   = (ServerSharedTaskRequest_Struct *) pack->pBuffer;
@@ -3641,6 +3861,19 @@ void ClientTaskState::AcceptNewTask(
 		safe_delete(pack);
 
 		return;
+	}
+
+	const bool world_shared_confirmation = task->type == TaskType::Shared && client->m_requesting_shared_task;
+	// A message requester still owns the original inventory hold when World
+	// confirms admission. Its normal LoadClientTaskState reload is fenced, so
+	// retain the canonical identity here without bypassing that inventory fence.
+	std::optional<TaskSharedRewardIdentity::Run> message_admitted_run;
+	if (world_shared_confirmation && SodMessageAdmission::Task(task_id)) {
+		message_admitted_run = TaskSharedRewardIdentity::ReadRun(database, client->CharacterID(), task_id);
+		if (!message_admitted_run || message_admitted_run->accepted_time != accept_time) {
+			LogError("Unable to verify original message shared admission for character [{}] task [{}]", client->CharacterID(), task_id);
+			return;
+		}
 	}
 
 	bool max_tasks = false;
@@ -3681,7 +3914,12 @@ void ClientTaskState::AcceptNewTask(
 		}
 	}
 
-	if (enforce_level_requirement && !TaskManager::Instance()->ValidateLevel(task_id, client->GetLevel())) {
+	if (!TaskManager::Instance()->MeetsSpellExchangeRequirements(client, task_id)) {
+		client->Message(Chat::Red, "You do not meet this spell exchange's language or faction requirements.");
+		return;
+	}
+
+	if (!world_shared_confirmation && enforce_level_requirement && !TaskManager::Instance()->ValidateLevel(task_id, client->GetLevel())) {
 		client->MessageString(Chat::Yellow, TASK_NOT_RIGHT_LEVEL);
 		return;
 	}
@@ -3874,6 +4112,9 @@ void ClientTaskState::AcceptNewTask(
 	client->MessageString(Chat::DefaultText, YOU_ASSIGNED_TASK, task->title.c_str());
 
 	const bool acceptance_saved = TaskManager::Instance()->SaveClientState(client, this);
+	if (acceptance_saved && message_admitted_run) {
+		client->SetSharedTaskId(message_admitted_run->id);
+	}
 	FungalItemSource::NativeEvents::Accepted(*client,fungal_actual_reserved_occurrence,acceptance_saved,*active_slot);
 	RecordFirePersonalAcceptanceBeforeCallbacks(
 		fire_acceptance, client, task->type, *active_slot, acceptance_saved
@@ -4219,6 +4460,21 @@ bool ClientTaskState::CanAcceptNewTask(Client* client, int task_id, int npc_enti
 
 	if (SodProgression::RequiresActivationGate(task_id) &&
 		(!giver->IsNPC() || !client->CanRequestSodTask(task_id, giver->GetNPCTypeID()))) return false;
+
+	if (task_id >= 920236 && task_id <= 920245) {
+		const bool kelliad = task_id <= 920240;
+		auto* npc = giver->IsNPC() ? giver->CastToNPC() : nullptr;
+		if (!npc || npc->GetDepop() || npc->GetHP() <= 0 || zone->GetInstanceID() != 0 ||
+			zone->GetInstanceVersion() != 0 || zone->GetZoneID() != (kelliad ? 358 : 362) ||
+			npc->GetNPCTypeID() != (kelliad ? 358020u : 362092u) ||
+			npc->GetSpawnPointID() != (kelliad ? 101765u : 102581u)) {
+			return false;
+		}
+		if (task_id == 920236 &&
+			client->GetModCharacterFactionLevel(1055) < RuleI(Faction, ApprehensivelyFactionMinimum)) {
+			return false;
+		}
+	}
 
 	if (UnderfootProgression::RequestRequiringProof(task_id) &&
 		(!giver->IsNPC() || !client->CanRequestUnderfootMission(task_id, giver->CastToNPC()))) return false;

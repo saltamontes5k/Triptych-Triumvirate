@@ -3257,6 +3257,7 @@ bool NPC::Death(Mob* killer_mob, int64 damage, uint16 spell, EQ::skills::SkillTy
 		}
 
 
+		AddSodDeathLoot(give_exp_client,killer_mob);
 		corpse = new Corpse(
 			this,
 			&m_loot_items,

@@ -129,6 +129,8 @@ extern volatile bool RunLoops;
 #include "../common/shared_task_admission.h"
 #include "../common/sod_faction_reward.h"
 #include "../common/sod_reward_quote.h"
+#include "../common/sod_admission.h"
+#include "sod_progression.h"
 #include "rof_tier_one_raid.h"
 #include "underfoot_brell_raid.h"
 #include "nms_vault.h"
@@ -10587,6 +10589,33 @@ void Client::SetFactionLevel(
 	}
 }
 
+bool Client::ObserveSodRunestone(uint32 spell,int32 slot,uint32 serial) {
+	if(spell!=7651||slot<0||!serial||!zone||zone->GetZoneID()!=468||zone->GetInstanceVersion()!=2||!zone->GetInstanceID()||
+	 !IsTaskActive(920180)||!SodProgression::MissionEntry(database,content_db,CharacterID(),GetSharedTaskId(),468,2,zone->GetInstanceID(),false))return false;
+	auto* item=GetInv().GetItem(slot);
+	if(!item||item->GetID()!=88304||item->GetSerialNumber()!=serial||!item->GetItem()||item->GetItem()->Click.Effect!=7651||item->GetItem()->Click.Type!=1)return false;
+	// Approved local ward anchor. Physical collision/disable binding remains a
+	// separate activation hold; this receipt never teleports or invents a wall.
+	const auto dx=GetX()+198.0f,dy=GetY()-279.5f,dz=GetZ()+68.5f;
+	if(dx*dx+dy*dy+dz*dz>625.0f)return false;
+	if(!database.TransactionBeginStrict().Success())return false;
+	const auto fail=[&](){database.TransactionRollbackStrict();return false;};
+	auto scene=database.QueryDatabase(fmt::format("SELECT state FROM sod_task_scene_runs WHERE shared_task_id={} AND task_id=920180 AND instance_id={} AND model_version=2 FOR UPDATE",GetSharedTaskId(),zone->GetInstanceID()));
+	if(!scene.Success()||scene.RowCount()!=1||SharedTaskAdmission::Number(scene.begin()[0])!=std::optional<uint64_t>(1))return fail();
+	const auto now=SodAdmission::Milliseconds();
+	if(!database.QueryDatabase(fmt::format("INSERT INTO sod_task_ward_uses (shared_task_id,character_id,used_at) VALUES ({},{},{}) ON DUPLICATE KEY UPDATE used_at=VALUES(used_at)",GetSharedTaskId(),CharacterID(),now)).Success())return fail();
+	auto uses=database.QueryDatabase(fmt::format("SELECT COUNT(*) FROM sod_task_ward_uses u JOIN shared_task_members m ON m.shared_task_id=u.shared_task_id AND m.character_id=u.character_id WHERE u.shared_task_id={} AND u.used_at>={} AND u.used_at<={}",GetSharedTaskId(),now-15000,now));
+	if(!uses.Success()||uses.RowCount()!=1)return fail();auto count=SharedTaskAdmission::Number(uses.begin()[0]);if(!count)return fail();
+	bool opened=false;
+	if(*count>=2) {
+		auto update=database.QueryDatabase(fmt::format("UPDATE sod_task_scene_runs SET state=4,updated_at=UNIX_TIMESTAMP() WHERE shared_task_id={} AND task_id=920180 AND instance_id={} AND model_version=2 AND state=1",GetSharedTaskId(),zone->GetInstanceID()));
+		if(!update.Success()||update.RowsAffected()!=1)return fail();opened=true;
+	}
+	if(!database.TransactionCommitStrict().Success()){database.TransactionRollbackStrict();return false;}
+	if(opened)UpdateTaskActivity(920180,1,1);
+	return opened;
+}
+
 int Client::GrantSodFaction(uint32 pending, uint64 entry, uint32 faction, uint32 amount)
 {
 	if (!pending || !entry || !faction || !amount || amount > INT32_MAX ||
@@ -10692,6 +10721,91 @@ bool Client::PersistSodFaction(int32 faction, int32 value, uint8 temp)
 	factionvalues[faction] = static_cast<int16>(value);
 	m_sod_faction_committed = true;
 	return true;
+}
+
+int Client::GrantSodChronobines(uint32 pending, uint64 entry, uint32 amount)
+{
+	// EQS adaptation: local has no m_mercenary_persistence_failed member.
+	if (!pending || !entry || !amount || !alternate_currency_loaded ||
+		m_inventory_session_rejected || !zone || !zone->DoesAlternateCurrencyExist(15)) {
+		return 0;
+	}
+	if (!database.TransactionBeginStrict().Success()) {
+		return 0;
+	}
+	const auto fail = [&]() {
+		database.TransactionRollbackStrict();
+		return 0;
+	};
+	auto owned = database.QueryDatabase(fmt::format(
+		"SELECT s.task_id,s.source_instance_id,r.status FROM character_task_reward_selections s "
+		"JOIN character_task_rewards r ON r.pending_reward_id=s.pending_reward_id AND r.character_id=s.character_id "
+		"WHERE s.pending_reward_id={} AND s.character_id={} AND r.reward_id={} AND s.selected_option_id>0 AND s.status=0 FOR UPDATE",
+		pending, CharacterID(), entry));
+	if (!owned.Success() || owned.RowCount() != 1) {
+		return fail();
+	}
+	auto row = owned.begin();
+	auto task = SharedTaskAdmission::Number(row[0]), source = SharedTaskAdmission::Number(row[1]), status = SharedTaskAdmission::Number(row[2]);
+	if (!task || *task > UINT32_MAX || !source || !status || (*status != 0 && *status != 1)) {
+		return fail();
+	}
+	auto quote = SodRewardQuote::ForRecipient(database, CharacterID(), static_cast<uint32>(*task), *source);
+	if (!quote || quote->amount != amount) {
+		return fail();
+	}
+	if (!database.QueryDatabase(fmt::format(
+			"INSERT INTO character_alt_currency (char_id,currency_id,amount) VALUES ({},15,0) "
+			"ON DUPLICATE KEY UPDATE char_id=char_id", CharacterID())).Success()) {
+		return fail();
+	}
+	auto wallet = database.QueryDatabase(fmt::format(
+		"SELECT amount FROM character_alt_currency WHERE char_id={} AND currency_id=15 FOR UPDATE", CharacterID()));
+	if (!wallet.Success() || wallet.RowCount() != 1) {
+		return fail();
+	}
+	auto balance = SharedTaskAdmission::Number(wallet.begin()[0]);
+	if (!balance || *balance > INT32_MAX) {
+		return fail();
+	}
+	if (*status == 1) {
+		// Read-only recovery of our atomic receipt; never add the amount again.
+		if (!database.TransactionCommitStrict().Success()) {
+			m_inventory_session_rejected = true;
+			return -1;
+		}
+		alternate_currency[15] = static_cast<uint32>(*balance);
+		SendAlternateCurrencyValue(15);
+		return 1;
+	}
+	if (*balance != GetAlternateCurrencyValue(15) || amount > INT32_MAX - *balance) {
+		return fail();
+	}
+	const uint32 next = static_cast<uint32>(*balance) + amount;
+	auto paid = database.QueryDatabase(fmt::format(
+		"UPDATE character_alt_currency SET amount={} WHERE char_id={} AND currency_id=15 AND amount={}",
+		next, CharacterID(), *balance));
+	auto receipt = database.QueryDatabase(fmt::format(
+		"UPDATE character_task_rewards SET status=1,granted_at=UNIX_TIMESTAMP(),last_error='' "
+		"WHERE character_id={} AND pending_reward_id={} AND reward_id={} AND status=0",
+		CharacterID(), pending, entry));
+	if (!paid.Success() || paid.RowsAffected() != 1 || !receipt.Success() || receipt.RowsAffected() != 1) {
+		return fail();
+	}
+	if (!database.TransactionCommitStrict().Success()) {
+		database.TransactionRollbackStrict();
+		// A lost commit acknowledgement may already have persisted BOTH rows.
+		// Prevent stale in-memory wallet writes until reconnect/reconciliation.
+		m_inventory_session_rejected = true;
+		return -1;
+	}
+	alternate_currency[15] = next;
+	SendAlternateCurrencyValue(15);
+	if (parse->PlayerHasQuestSub(EVENT_ALT_CURRENCY_GAIN)) {
+		const auto export_string = fmt::format("15 {} {}", amount, next);
+		parse->EventPlayer(EVENT_ALT_CURRENCY_GAIN, this, export_string, 0);
+	}
+	return 1;
 }
 
 void Client::SetFactionLevel2(uint32 char_id, int32 faction_id, uint8 char_class, uint8 char_race, uint8 char_deity, int32 value, uint8 temp)
