@@ -147,6 +147,7 @@ static DWORD EvoTabEnumerationBound = 22;
 static DWORD g_evoExcludeInventory = 1;
 
 static void InitializeEvolvingTabDetours();
+static void InitializeConsiderAgnosticFix();
 
 static void InitializeEvolvingTabPatch() {
   __try {
@@ -511,6 +512,81 @@ typedef void   (__thiscall *EvoItemDtor_t)(void *item, int flag);
 static DWORD EvoRebase(DWORD staticVa) {
   return staticVa - 0x400000 + baseAddress;
 }
+
+// --- Consider: agnostic / unknown deity alignment ---------------------------
+// The player-con renderer (sub_522E20) maps a deity id to the PvP alignment
+// team through sub_59E880: 201..216 -> 1 good, 2 neutral or 3 evil. Any other
+// id -- including both Agnostic ids (140 and 396) -- fell through to 0, which
+// breaks the pvpcon==4 player-con renderer in two ways:
+//   * the (AVATAR) alignment line selects on target team 1/2/3 and leaves the
+//     line buffer unset for 0, so it prints "NULL";
+//   * an agnostic local player has team 0 and misses the neutral (2) and
+//     good/evil (1/3) demeanour cases, falling through to the threatening line.
+//
+// Map unknown deity ids to the neutral team for the renderer, and let the
+// renderer see an agnostic local player as a neutral deity for the duration of
+// the call so EQPlayer::NotOnSameDeity compares against the neutral list too
+// (the raw agnostic id is absent from every list and would be treated as a
+// different team from neutral followers). Both stock helpers and the local
+// player's real deity are left untouched outside the consider call.
+DETOUR_TRAMPOLINE_EMPTY(int __cdecl ConsiderRender_Trampoline(void *pcData, void *spawn, void *packet));
+
+int __cdecl ConsiderRender_Detour(void *pcData, void *spawn, void *packet) {
+  DWORD original_deity = 0;
+  DWORD *local_deity = nullptr;
+  __try {
+    void *local = *(void **)EvoRebase(0x00DD2630); // pinstLocalPlayer
+    if (local) {
+      local_deity = (DWORD *)((char *)local + 0x518);
+      const DWORD deity = *local_deity;
+      if (deity < 201 || deity > 216) {
+        original_deity = deity;
+        *local_deity = 202; // Brell Serilis, a neutral-team deity
+      }
+    }
+  }
+  __except (EXCEPTION_EXECUTE_HANDLER) {
+    local_deity = nullptr;
+  }
+  const int result = ConsiderRender_Trampoline(pcData, spawn, packet);
+  if (local_deity) {
+    *local_deity = original_deity;
+  }
+  return result;
+}
+
+static void InitializeConsiderAgnosticFix() {
+  __try {
+    const DWORD base = baseAddress;
+    if (!base) {
+      return;
+    }
+
+    // sub_59E880 default path: xor eax,eax; ret; lea ecx,[ecx] @ 0x0059E8AE.
+    const DWORD DeityTeamDefaultAddr = 0x0059E8AE - 0x400000 + base;
+    unsigned char expected_default[] = {0x33, 0xC0, 0xC3, 0x8D, 0x49, 0x00};
+    unsigned char actual_default[sizeof(expected_default)] = {};
+    memcpy(actual_default, (const void *)DeityTeamDefaultAddr, sizeof(expected_default));
+    if (memcmp(actual_default, expected_default, sizeof(expected_default)) == 0) {
+      unsigned char neutral[] = {0xB8, 0x02, 0x00, 0x00, 0x00, 0xC3}; // mov eax,2; ret
+      PatchA((LPVOID)DeityTeamDefaultAddr, neutral, sizeof(neutral));
+    }
+
+    // Renderer entry sub_522E20: sub esp,0x520; cmp dword [esp+0x528],0; ...
+    const DWORD ConsiderRenderAddr = 0x00522E20 - 0x400000 + base;
+    unsigned char expected_render[] = {0x81, 0xEC, 0x20, 0x05, 0x00, 0x00, 0x83, 0xBC};
+    unsigned char actual_render[sizeof(expected_render)] = {};
+    memcpy(actual_render, (const void *)ConsiderRenderAddr, sizeof(expected_render));
+    if (memcmp(actual_render, expected_render, sizeof(expected_render)) == 0) {
+      AddDetour(ConsiderRenderAddr, (PBYTE)ConsiderRender_Detour,
+                (PBYTE)ConsiderRender_Trampoline, 20);
+    }
+  }
+  __except (EXCEPTION_EXECUTE_HANDLER) {
+    // A patch fault must never fail client load; cons stay stock.
+  }
+}
+
 
 // Phase-2 diagnostics: nms_client_evolve.log records the tap/append chain so
 // a missing aug row names the stage that dropped it. Off in shipped builds -
@@ -3184,6 +3260,7 @@ void InitHooks() {
   InitializeCriticalSection(&gDetourCS);
   InitializeEvolvingTabPatch();
   InitializeConsiderGatePatch();
+  InitializeConsiderAgnosticFix();
 
   if (isMQInjectsEnabled) {
     InitializeMQ2Detours();
