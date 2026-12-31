@@ -7,11 +7,20 @@
 #
 #   Group chain tasks per theme + raid request tasks:
 #     oceangreen-group  303000-303005,     oceangreen-raid  303060, 303078
-#                       303080-303081
+#                       303080-303081, native 920177-920180
 #     kithicor-group    303010-303012, native 920191-920193
 #                                         kithicor-raid    303061
-#     kunark-group      303020-303024     kunark-raid      303062
-#     rathe-group       303030-303036     rathe-raid       303063, 303079
+#     kunark-group      303020-303024, native 920211-920215
+#                                         kunark-raid      303062
+#     rathe-group       303030-303036, native 920216-920222
+#                                         rathe-raid       303063, 303079
+#
+#   Native SoD group chains count for the same flag as the legacy EQS 303xxx
+#   chains: a theme's group flag is complete when the stored subflag is set,
+#   OR the whole native chain is done, OR the whole legacy chain is done (see
+#   the per-theme *_group_done helpers; shared tasks pass the just-completed
+#   task id so EVENT_TASK_COMPLETE can count it before it is archived).
+#
 #     korafax-kuua      303040-303051     korafax-raid-1/2/3  303064-303066
 #                                         discord-tower    303067
 #                                         korafax-raid-4   303069 (Lord Brekt capstone)
@@ -52,25 +61,39 @@ my %SOD_TASK_FLAG = (
     303000 => 'oceangreen-group', 303001 => 'oceangreen-group',
     303002 => 'oceangreen-group', 303003 => 'oceangreen-group',
     303004 => 'oceangreen-group', 303005 => 'oceangreen-group',
+    # Native Oceangreen chain (920177-920180) counts for the same flag as the
+    # legacy EQS 303000-303005/303080-303081 chain.
+    920177 => 'oceangreen-group', 920178 => 'oceangreen-group',
+    920179 => 'oceangreen-group', 920180 => 'oceangreen-group',
     303010 => 'kithicor-group',   303011 => 'kithicor-group',
     303012 => 'kithicor-group',
     # Native Kithicor chain (920191-920193) counts for the same flag as the
-    # legacy EQS 303010-303012 chain; see _sod_kithicor_group_done.
+    # legacy EQS 303010-303012 chain.
     920191 => 'kithicor-group',   920192 => 'kithicor-group',
     920193 => 'kithicor-group',
     303020 => 'kunark-group',     303021 => 'kunark-group',
     303022 => 'kunark-group',     303023 => 'kunark-group',
     303024 => 'kunark-group',
+    # Native Field of Scale chain (920211-920215) counts for kunark-group.
+    920211 => 'kunark-group',     920212 => 'kunark-group',
+    920213 => 'kunark-group',     920214 => 'kunark-group',
+    920215 => 'kunark-group',
     303030 => 'rathe-group',      303031 => 'rathe-group',
     303032 => 'rathe-group',      303033 => 'rathe-group',
     303034 => 'rathe-group',      303035 => 'rathe-group',
     303036 => 'rathe-group',
+    # Native Rathe chain (920216-920222) counts for rathe-group.
+    920216 => 'rathe-group',      920217 => 'rathe-group',
+    920218 => 'rathe-group',      920219 => 'rathe-group',
+    920220 => 'rathe-group',      920221 => 'rathe-group',
+    920222 => 'rathe-group',
     303040 => 'korafax-kuua',     303041 => 'korafax-kuua',
     303042 => 'korafax-kuua',     303043 => 'korafax-kuua',
     303044 => 'korafax-kuua',     303045 => 'korafax-kuua',
     303046 => 'korafax-kuua',     303047 => 'korafax-kuua',
     303048 => 'korafax-kuua',     303049 => 'korafax-kuua',
     303050 => 'korafax-kuua',     303051 => 'korafax-kuua',
+    # Legacy Oceangreen chain tail (also in the Blackburrow allow-list).
     303080 => 'oceangreen-group', 303081 => 'oceangreen-group',
     303060 => 'oceangreen-raid',  303061 => 'kithicor-raid',
     303062 => 'kunark-raid',      303063 => 'rathe-raid',
@@ -103,6 +126,22 @@ my %SOD_CHAIN_TASKS = (
 my %SOD_CHAIN_ANY = (
     'oceangreen-raid' => 1,
     'rathe-raid'      => 1,
+);
+
+# Group chains per theme: the *_group_done helpers treat a theme's group flag
+# as complete when the stored subflag is set, OR all native SoD chain tasks
+# are done, OR all legacy EQS 303xxx chain tasks are done. Legacy lists are
+# the group entries of %SOD_CHAIN_TASKS (kept in sync there).
+my %SOD_GROUP_CHAINS = (
+    oceangreen => { native => [920177, 920178, 920179, 920180],
+                    legacy => $SOD_CHAIN_TASKS{'oceangreen-group'} },
+    kithicor   => { native => [920191, 920192, 920193],
+                    legacy => $SOD_CHAIN_TASKS{'kithicor-group'} },
+    kunark     => { native => [920211, 920212, 920213, 920214, 920215],
+                    legacy => $SOD_CHAIN_TASKS{'kunark-group'} },
+    rathe      => { native => [920216, 920217, 920218, 920219, 920220,
+                               920221, 920222],
+                    legacy => $SOD_CHAIN_TASKS{'rathe-group'} },
 );
 
 my @SOD_THEMES       = ('oceangreen', 'kithicor', 'kunark', 'rathe');
@@ -365,13 +404,17 @@ sub _sod_prereq_met {
     return $client->IsTaskCompleted($pre) ? 1 : 0;
 }
 
-# Kithicor group completion: stored subflag OR all native 920191/920192/920193
-# OR all legacy 303010/303011/303012. $current lets EVENT_TASK_COMPLETE count
-# the task that just finished, because 920192/920193 are shared tasks and their
-# completed list is refreshed only after the completion event fires.
-sub _sod_kithicor_group_done {
-    my ($client, $current) = @_;
-    return 1 if _sod_subflag($client, 'kithicor-group');
+# Theme group completion: stored subflag OR all native SoD chain tasks OR all
+# legacy EQS 303xxx chain tasks (see %SOD_GROUP_CHAINS). $current lets
+# EVENT_TASK_COMPLETE count the task that just finished, because shared tasks
+# (FoS 920211-920215, Rathe 920222, Kithicor 920192/920193) are not yet in
+# IsTaskCompleted while the completion event fires -- their completed list is
+# refreshed only after the event.
+sub _sod_group_done {
+    my ($client, $theme, $current) = @_;
+    return 1 if _sod_subflag($client, "$theme-group");
+    my $chains = $SOD_GROUP_CHAINS{$theme};
+    return 0 unless $chains;
     my %just = ();
     $just{$current} = 1 if defined $current;
     my $done = sub {
@@ -379,15 +422,49 @@ sub _sod_kithicor_group_done {
         return 1 if $just{$tid};
         return $client->IsTaskCompleted($tid) ? 1 : 0;
     };
-    return 1 if $done->(920191) && $done->(920192) && $done->(920193);
-    return 1 if $done->(303010) && $done->(303011) && $done->(303012);
+    foreach my $kind (qw(native legacy)) {
+        my $all = 1;
+        foreach my $tid (@{$chains->{$kind}}) {
+            if (!$done->($tid)) { $all = 0; last; }
+        }
+        return 1 if $all;
+    }
     return 0;
 }
 
+sub _sod_oceangreen_group_done {
+    my ($client, $current) = @_;
+    return _sod_group_done($client, 'oceangreen', $current);
+}
+
+sub _sod_kithicor_group_done {
+    my ($client, $current) = @_;
+    return _sod_group_done($client, 'kithicor', $current);
+}
+
+sub _sod_kunark_group_done {
+    my ($client, $current) = @_;
+    return _sod_group_done($client, 'kunark', $current);
+}
+
+sub _sod_rathe_group_done {
+    my ($client, $current) = @_;
+    return _sod_group_done($client, 'rathe', $current);
+}
+
+# Group flag => native+legacy completion helper, for the group-aware callers.
+my %SOD_GROUP_DONE = (
+    'oceangreen-group' => \&_sod_oceangreen_group_done,
+    'kithicor-group'   => \&_sod_kithicor_group_done,
+    'kunark-group'     => \&_sod_kunark_group_done,
+    'rathe-group'      => \&_sod_rathe_group_done,
+);
+
 sub _sod_theme_done {
     my ($client, $theme) = @_;
-    if ($theme eq 'kithicor') {
-        return 1 if _sod_kithicor_group_done($client);
+    my $group_done = $SOD_GROUP_DONE{"$theme-group"};
+    if ($group_done) {
+        return 1 if $group_done->($client);
     } elsif (_sod_subflag($client, "$theme-group")) {
         return 1;
     }
@@ -547,11 +624,11 @@ sub SodOnTaskComplete {
     my ($client, $task_id) = @_;
     return unless exists $SOD_TASK_FLAG{$task_id};
     my $flag = $SOD_TASK_FLAG{$task_id};
-    # Kithicor group counts either task family; do not run the per-task chain
-    # loop below (it bails at the first missing legacy task and would ignore
-    # a native 920191-920193 completion).
-    if ($flag eq 'kithicor-group') {
-        if (_sod_kithicor_group_done($client, $task_id)) {
+    # A theme's group chain counts either task family (native SoD 920xxx or
+    # legacy EQS 303xxx); do not run the per-task chain loop below (it bails at
+    # the first missing legacy task and would ignore a native completion).
+    if (my $group_done = $SOD_GROUP_DONE{$flag}) {
+        if ($group_done->($client, $task_id)) {
             plugin::SetSubflag($client, 'SoD', $flag, 1);
             _sod_update_merc_tier($client);
         }
@@ -604,11 +681,14 @@ sub _sod_update_merc_tier {
 sub SodMercTierBackfill {
     my ($client) = @_;
     return if $client->GetGM();
-    # Backfill the Kithicor group flag for characters whose native (or legacy)
+    # Backfill every theme group flag for characters whose native (or legacy)
     # chain completed before the flag existed or outside EVENT_TASK_COMPLETE.
-    if (!_sod_subflag($client, 'kithicor-group')
-            && _sod_kithicor_group_done($client)) {
-        plugin::SetSubflag($client, 'SoD', 'kithicor-group', 1);
+    foreach my $flag (sort keys %SOD_GROUP_DONE) {
+        next if _sod_subflag($client, $flag);
+        my $group_done = $SOD_GROUP_DONE{$flag};
+        if ($group_done->($client)) {
+            plugin::SetSubflag($client, 'SoD', $flag, 1);
+        }
     }
     _sod_update_merc_tier($client);
 }
@@ -634,11 +714,9 @@ sub SodKorafaxAccess {
     my ($client) = @_;
     my ($g, $r) = (0, 0);
     foreach my $theme (@SOD_THEMES) {
-        if ($theme eq 'kithicor') {
-            $g += _sod_kithicor_group_done($client) ? 1 : 0;
-        } else {
-            $g += _sod_subflag($client, "$theme-group");
-        }
+        my $group_done = $SOD_GROUP_DONE{"$theme-group"};
+        $g += ($group_done ? $group_done->($client)
+                           : _sod_subflag($client, "$theme-group")) ? 1 : 0;
         $r += _sod_subflag($client, "$theme-raid");
     }
     return 1 if $g == 4;
@@ -1021,7 +1099,10 @@ sub SodLoremaster {
 sub SodReport {
     my ($client) = @_;
     foreach my $theme (@SOD_THEMES) {
-        my $g = _sod_subflag($client, "$theme-group") ? "group" : "";
+        my $group_done = $SOD_GROUP_DONE{"$theme-group"};
+        my $group_flag = $group_done ? $group_done->($client)
+                                     : _sod_subflag($client, "$theme-group");
+        my $g = $group_flag ? "group" : "";
         my $r = _sod_subflag($client, "$theme-raid") ? "raid" : "";
         my $state = ($g || $r) ? "done (" . join("+", grep { $_ } ($g, $r)) . ")" : "not done";
         plugin::YellowText(ucfirst($theme) . ": $state");
