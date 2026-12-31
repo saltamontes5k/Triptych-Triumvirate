@@ -8,7 +8,8 @@
 #   Group chain tasks per theme + raid request tasks:
 #     oceangreen-group  303000-303005,     oceangreen-raid  303060, 303078
 #                       303080-303081
-#     kithicor-group    303010-303012     kithicor-raid    303061
+#     kithicor-group    303010-303012, native 920191-920193
+#                                         kithicor-raid    303061
 #     kunark-group      303020-303024     kunark-raid      303062
 #     rathe-group       303030-303036     rathe-raid       303063, 303079
 #     korafax-kuua      303040-303051     korafax-raid-1/2/3  303064-303066
@@ -53,6 +54,10 @@ my %SOD_TASK_FLAG = (
     303004 => 'oceangreen-group', 303005 => 'oceangreen-group',
     303010 => 'kithicor-group',   303011 => 'kithicor-group',
     303012 => 'kithicor-group',
+    # Native Kithicor chain (920191-920193) counts for the same flag as the
+    # legacy EQS 303010-303012 chain; see _sod_kithicor_group_done.
+    920191 => 'kithicor-group',   920192 => 'kithicor-group',
+    920193 => 'kithicor-group',
     303020 => 'kunark-group',     303021 => 'kunark-group',
     303022 => 'kunark-group',     303023 => 'kunark-group',
     303024 => 'kunark-group',
@@ -360,9 +365,32 @@ sub _sod_prereq_met {
     return $client->IsTaskCompleted($pre) ? 1 : 0;
 }
 
+# Kithicor group completion: stored subflag OR all native 920191/920192/920193
+# OR all legacy 303010/303011/303012. $current lets EVENT_TASK_COMPLETE count
+# the task that just finished, because 920192/920193 are shared tasks and their
+# completed list is refreshed only after the completion event fires.
+sub _sod_kithicor_group_done {
+    my ($client, $current) = @_;
+    return 1 if _sod_subflag($client, 'kithicor-group');
+    my %just = ();
+    $just{$current} = 1 if defined $current;
+    my $done = sub {
+        my ($tid) = @_;
+        return 1 if $just{$tid};
+        return $client->IsTaskCompleted($tid) ? 1 : 0;
+    };
+    return 1 if $done->(920191) && $done->(920192) && $done->(920193);
+    return 1 if $done->(303010) && $done->(303011) && $done->(303012);
+    return 0;
+}
+
 sub _sod_theme_done {
     my ($client, $theme) = @_;
-    return 1 if _sod_subflag($client, "$theme-group");
+    if ($theme eq 'kithicor') {
+        return 1 if _sod_kithicor_group_done($client);
+    } elsif (_sod_subflag($client, "$theme-group")) {
+        return 1;
+    }
     return 1 if _sod_subflag($client, "$theme-raid");
     return 0;
 }
@@ -519,6 +547,16 @@ sub SodOnTaskComplete {
     my ($client, $task_id) = @_;
     return unless exists $SOD_TASK_FLAG{$task_id};
     my $flag = $SOD_TASK_FLAG{$task_id};
+    # Kithicor group counts either task family; do not run the per-task chain
+    # loop below (it bails at the first missing legacy task and would ignore
+    # a native 920191-920193 completion).
+    if ($flag eq 'kithicor-group') {
+        if (_sod_kithicor_group_done($client, $task_id)) {
+            plugin::SetSubflag($client, 'SoD', $flag, 1);
+            _sod_update_merc_tier($client);
+        }
+        return;
+    }
     # Any-completed chains (themes with two raid victories) set immediately.
     if ($SOD_CHAIN_ANY{$flag}) {
         plugin::SetSubflag($client, 'SoD', $flag, 1);
@@ -566,6 +604,12 @@ sub _sod_update_merc_tier {
 sub SodMercTierBackfill {
     my ($client) = @_;
     return if $client->GetGM();
+    # Backfill the Kithicor group flag for characters whose native (or legacy)
+    # chain completed before the flag existed or outside EVENT_TASK_COMPLETE.
+    if (!_sod_subflag($client, 'kithicor-group')
+            && _sod_kithicor_group_done($client)) {
+        plugin::SetSubflag($client, 'SoD', 'kithicor-group', 1);
+    }
     _sod_update_merc_tier($client);
 }
 
@@ -590,7 +634,11 @@ sub SodKorafaxAccess {
     my ($client) = @_;
     my ($g, $r) = (0, 0);
     foreach my $theme (@SOD_THEMES) {
-        $g += _sod_subflag($client, "$theme-group");
+        if ($theme eq 'kithicor') {
+            $g += _sod_kithicor_group_done($client) ? 1 : 0;
+        } else {
+            $g += _sod_subflag($client, "$theme-group");
+        }
         $r += _sod_subflag($client, "$theme-raid");
     }
     return 1 if $g == 4;
