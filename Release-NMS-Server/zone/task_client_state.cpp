@@ -13,7 +13,15 @@
 #include "../common/shared_tasks.h"
 #include "../common/dodh_bellfast_admission.h"
 #include "../common/dodh_longshadow_admission.h"
+#include "../common/dodh_longshadow_travel.h"
+#include "../common/kithicor_mission.h"
+#include "../common/sod_content_bindings.h"
+#include "../common/sod_reward_quote.h"
+#include "../common/shared_core/dodh_longshadow_sources.h"
+#include "dodh_longshadow_source.h"
+#include "kithicor_poison_trade.h"
 #include "sod_progression.h"
+#include "sod_admission.h"
 #include "../common/underfoot_progression.h"
 #include "worldserver.h"
 #include "dynamic_zone.h"
@@ -449,6 +457,18 @@ std::optional<RewardSelectionSession> BuildTaskRewardSelectionSession(
 	return session;
 }
 
+ResolvedRewardSelectionClaim CommonTaskRewardClaim(
+	const RewardSelectionSession &session, uint32_t character_classes)
+{
+	ResolvedRewardSelectionClaim claim;
+	claim.session = session;
+	claim.selected_option_id = EQ::RewardSelection::CommonOnlySelection;
+	claim.selected_wire_option_id = EQ::RewardSelection::CommonOnlySelection;
+	claim.rewards = ResolveTaskRewards(
+		session.reward_set, claim.selected_option_id, character_classes);
+	return claim;
+}
+
 } // namespace
 
 ClientTaskState::ClientTaskState()
@@ -843,6 +863,11 @@ void ClientTaskState::RecordCompletedTask(uint32_t character_id, const TaskInfor
 	if (RuleB(TasksSystem, KeepOneRecordPerCompletedTask))
 	{
 		size_t before = m_completed_tasks.size();
+		const bool sod_history = SodProgression::IsBoundTask(client_task.task_id);
+		const auto loaded_end = m_completed_tasks.begin() + std::min(m_completed_tasks.size(),
+			static_cast<size_t>(std::max(0, m_last_completed_task_loaded)));
+		const auto loaded_erased = std::count_if(m_completed_tasks.begin(), loaded_end,
+			[&](const CompletedTaskInformation& c) { return c.task_id == client_task.task_id; });
 
 		m_completed_tasks.erase(std::remove_if(m_completed_tasks.begin(), m_completed_tasks.end(),
 			[&](const CompletedTaskInformation& completed) { return completed.task_id == client_task.task_id; }
@@ -854,8 +879,14 @@ void ClientTaskState::RecordCompletedTask(uint32_t character_id, const TaskInfor
 
 		if (erased > 0)
 		{
-			m_last_completed_task_loaded -= erased;
-			DeleteCompletedTaskFromDatabase(character_id, client_task.task_id);
+			if (sod_history) {
+				// Pending failed replacements are not loaded DB records. Do not
+				// underflow the cursor when replacing another pending attempt.
+				m_last_completed_task_loaded -= loaded_erased;
+			} else {
+				m_last_completed_task_loaded -= erased;
+				DeleteCompletedTaskFromDatabase(character_id, client_task.task_id);
+			}
 		}
 	}
 
@@ -970,6 +1001,17 @@ int ClientTaskState::UpdateTasks(Client* client, const TaskUpdateFilter& filter,
 		for (const ClientActivityInformation& client_activity : client_task.activity)
 		{
 			const ActivityInformation& activity = task->activity_information[client_activity.activity_id];
+
+			// These four house defenders reuse types elsewhere. Require the
+			// actual reviewed source spawn, never a type-only match.
+			if (client_task.task_id==920191 && client_activity.activity_id==14 && filter.type==TaskActivityType::Kill) {
+				if (!filter.mob || !filter.mob->IsNPC() || zone->GetZoneID()!=456 ||
+					zone->GetInstanceVersion()!=0 || zone->GetInstanceID()!=0) continue;
+				auto* npc=filter.mob->CastToNPC();
+				const auto spawn=npc->GetSpawnPointID(), type=npc->GetNPCTypeID();
+				if (!((spawn==128274 && type==456140) || (spawn==128292 && type==456019) ||
+					(spawn==128304 && type==456031) || (spawn==128305 && type==456116))) continue;
+			}
 
 			if (CanUpdate(client, filter, client_task.task_id, activity, client_activity))
 			{
@@ -1190,9 +1232,53 @@ bool ClientTaskState::UpdateTasksOnDeliver(Client* client, std::vector<EQ::ItemI
 			continue;
 		}
 
+		// Poisoning is an actual item hand-in to six DISTINCT native chest
+		// identities, not six repetitions on a single chest. Only the bounded
+		// writer's actual post-COMMIT one-use callback can acknowledge debit.
+		if (item->GetID()==38504 && m_active_shared_task.task_id==920193 && zone->GetZoneID()==457 && zone->GetInstanceVersion()==2) {
+			const auto run=client->GetSharedTaskId();
+			unsigned chest=0;
+			for (unsigned n=1;n<=6;++n) {
+				const auto role=SodContent::Role(content_db,920193,fmt::format("victual_{}",n));
+				if (role && *role==npc->GetNPCTypeID()) { if(chest) { chest=0;break; } chest=n; }
+			}
+			if (!chest || run<=0 || !client->IsTaskActivityActive(920193,10)) continue;
+			if (!KithicorPoisonTrade::ConsumeAcknowledgment(*client,*npc,*item)) continue;
+			// The acknowledged writer owns this exact status0 reservation already.
+			// Requiring a new INSERT would reject every legitimate hand-in.
+			auto acknowledged=database.QueryDatabase(fmt::format(
+				"UPDATE kithicor_mission_actions a "
+				"JOIN kithicor_mission_phases p ON p.shared_task_id=a.shared_task_id AND p.phase=a.phase "
+				"JOIN shared_task_dynamic_zones sd ON sd.shared_task_id=p.shared_task_id AND sd.dynamic_zone_id=p.dynamic_zone_id "
+				"JOIN dynamic_zone_members dm ON dm.dynamic_zone_id=sd.dynamic_zone_id AND dm.character_id={} "
+				"JOIN shared_tasks st ON st.id=p.shared_task_id AND st.task_id=920193 AND st.completion_time IS NULL AND st.expire_time>NOW() "
+				"JOIN shared_task_members sm ON sm.shared_task_id=st.id AND sm.character_id=dm.character_id "
+				"JOIN dynamic_zones dz ON dz.id=sd.dynamic_zone_id AND dz.instance_id=p.instance_id AND dz.type=4 "
+				"JOIN instance_list i ON i.id=dz.instance_id AND i.zone=457 AND i.version=2 "
+				"SET a.status=1,a.updated_at=UNIX_TIMESTAMP() "
+				"WHERE a.shared_task_id={} AND a.phase=0 AND a.action_id={} AND a.character_id={} AND a.item_id=38504 AND a.status=0 "
+				"AND p.task_id=920193 AND p.model_version={} AND p.ready=1 AND p.scene_state=1 AND p.instance_id={}",
+				client->CharacterID(),run,chest,client->CharacterID(),KithicorMission::Model,zone->GetInstanceID()));
+			if (!acknowledged.Success() || acknowledged.RowsAffected()!=1) continue;
+			item->SetTaskDeliveredCount(1);
+			is_updated=true;
+			auto total=database.QueryDatabase(fmt::format("SELECT COUNT(*) FROM kithicor_mission_actions WHERE shared_task_id={} AND phase=0 AND action_id BETWEEN 1 AND 6 AND item_id=38504 AND status=1",run));
+			if (total.Success() && total.RowCount()==1) {
+				const auto count=SharedTaskAdmission::Number(total.begin()[0]);
+				const auto current=m_active_shared_task.activity[10].done_count;
+				if (count && *count<=6 && *count>static_cast<uint64_t>(current)) client->UpdateTaskActivity(920193,10,static_cast<int>(*count)-current);
+			}
+			continue;
+		}
 		filter.item_id = item->GetID();
 
 		int count = item->IsStackable() ? item->GetCharges() : 1;
+		if (((m_active_shared_task.task_id == 920275 && item->GetID() == 85024) ||
+		     (m_active_shared_task.task_id == 920277 && item->GetID() >= 85026 && item->GetID() <= 85028)) &&
+		    (!zone->IsZone(358, 0) || zone->GetInstanceVersion() != 0 ||
+		     npc->GetNPCTypeID() != 358051 || npc->GetSpawnPointID() != 101854)) {
+			continue;
+		}
 		int updated_count = UpdateTasks(client, filter, count);
 		if (updated_count > 0)
 		{
@@ -1263,6 +1349,11 @@ int ClientTaskState::IncrementDoneCount(
 	// shared task shim
 	// intercept and pass to world first before processing normally
 	if (!client->m_shared_task_update && task_data->type == TaskType::Shared) {
+		// Only the World outbox submits these physically settled hand-ins.
+		if (EQEmu::SharedCore::DodhLongshadowCustody::FindRoute(info->task_id, activity_id) ||
+			EQEmu::SharedCore::DodhLongshadowCustody::FindSourceActivity(info->task_id, activity_id) ||
+			EQEmu::SharedCore::DodhLongshadowCustody::DeathActivity(info->task_id, activity_id) ||
+			DodhLongshadowTravel::OwnsActivity(info->task_id, activity_id)) return 0;
 		// Original door/owned helper providers submit their own real run-stamped native packet.
 		if(info->task_id==920170&&(activity_id==3||activity_id==7||activity_id==14||activity_id==16||activity_id==17||activity_id==18))return 0;
 		uint64_t fire_activity_run=0;
@@ -1650,6 +1741,23 @@ bool ClientTaskState::RewardTask(
 		}
 	}
 
+	// RoF2 has no task-choice page when no selectable rows remain. Deliver
+	// common-only reward sets (every SoD/Kithicor set) through the same owned,
+	// per-entry ledger instead of leaving an invisible pending reward.
+	if (
+		task_reward_session &&
+		EQ::RewardSelection::IsCommonOnly(task_reward_session->reward_set)
+	) {
+		if (!c->ClientDataLoaded()) {
+			return false;
+		}
+		const auto result = ClaimRewardSelection(
+			c, CommonTaskRewardClaim(*task_reward_session, c->GetClassesBits()));
+		if (result != RewardSelectionDeliveryResult::Delivered) {
+			return false; // Keep the completed task for the existing retry path.
+		}
+		task_reward_session.reset();
+	}
 	client_task.was_rewarded = true;
 	client_task.updated = true;
 
@@ -2082,6 +2190,21 @@ void ClientTaskState::RestorePendingRewardSelection(Client *client)
 				persisted.selected_option_id
 			);
 			if (session) {
+				if (EQ::RewardSelection::IsCommonOnly(session->reward_set)) {
+					if (!client->ClientDataLoaded()) {
+						continue;
+					}
+					const auto result = ClaimRewardSelection(
+						client,
+						CommonTaskRewardClaim(*session, client->GetClassesBits()));
+					if (result != RewardSelectionDeliveryResult::Delivered) {
+						LogError(
+							"Common-only pending task reward [{}] could not be delivered",
+							persisted.pending_reward_id
+						);
+					}
+					continue;
+				}
 				sessions.push_back(std::move(*session));
 				continue;
 			}
@@ -2307,6 +2430,44 @@ RewardSelectionDeliveryResult ClientTaskState::ClaimRewardSelection(
 				batch_result = RewardSelectionDeliveryResult::Ambiguous;
 				continue;
 			}
+		}
+
+		if (
+			SodRewardQuote::Range(persisted.task_id).maximum &&
+			reward.type == RewardSelectionRewardType::Faction
+		) {
+			const auto faction_result = client->GrantSodFaction(
+				persisted.pending_reward_id,
+				reward.entry_id,
+				reward.data_id,
+				static_cast<uint32>(reward.amount)
+			);
+			if (faction_result == 1) {
+				// Receipt was committed WITH the faction write; no second finalization.
+				continue;
+			}
+			if (faction_result < 0) {
+				batch_result = RewardSelectionDeliveryResult::Ambiguous;
+			}
+			else {
+				auto retry = database.QueryDatabase(fmt::format(
+					"UPDATE character_task_rewards "
+					"SET status = 2, last_error = 'atomic task reward not committed' "
+					"WHERE character_id = {} AND pending_reward_id = {} "
+					"AND reward_id = {} AND status = 0",
+					client->CharacterID(),
+					persisted.pending_reward_id,
+					reward.entry_id
+				));
+				if (!retry.Success() || retry.RowsAffected() != 1) {
+					batch_result = RewardSelectionDeliveryResult::Ambiguous;
+				}
+				else if (batch_result == RewardSelectionDeliveryResult::Delivered) {
+					batch_result =
+						RewardSelectionDeliveryResult::RetryableFailure;
+				}
+			}
+			continue;
 		}
 
 		const auto grant_result = ClientRewardSelection::GrantReward(
@@ -2940,6 +3101,8 @@ bool ClientTaskState::TaskOutOfTime(TaskType task_type, int index)
 
 void ClientTaskState::TaskPeriodicChecks(Client *client)
 {
+	if (m_active_shared_task.task_id == 920251) DodhLongshadowSource::RetryPendingNote(*client);
+	DodhLongshadowTravel::RecordArrival(*client);
 	RetryCompletedSelectableRewards(client);
 
 	// shared task expiration is handled by world
@@ -3457,8 +3620,13 @@ void ClientTaskState::AcceptNewTask(
 		FireSharedCorrelation::Trailer fire_origin;
 		if (!FirePersonalOccurrenceSource::SharedSuccessorNative::Stamp(*client,request,fire_origin)) return;
 		const bool correlated=fire_origin.source_occurrence!=0;
+		const auto sod=SodRewardQuote::Shared(task_id)?SodAdmission::Observe(*client,task_id):std::nullopt;
+		if(SodRewardQuote::Shared(task_id)&&!sod){
+			client->Message(Chat::Red,(task_id==920193||SodProgression::IsFieldOfScaleSharedTask(task_id))?"This task requires one to six eligible players and active mercenaries.":"This task requires three to six eligible players and active mercenaries.");
+			return;
+		}
 		// struct
-		auto pack = new ServerPacket(ServerOP_SharedTaskRequest, sizeof(ServerSharedTaskRequest_Struct)+(correlated?sizeof(fire_origin):0));
+		auto pack = new ServerPacket(ServerOP_SharedTaskRequest, sizeof(ServerSharedTaskRequest_Struct)+(correlated?sizeof(fire_origin):0)+(sod?sizeof(SodAdmission::Proof):0));
 		auto *r   = (ServerSharedTaskRequest_Struct *) pack->pBuffer;
 
 		// fill
@@ -3466,6 +3634,7 @@ void ClientTaskState::AcceptNewTask(
 		r->requested_task_id      = task_id;
 		r->requested_npc_entity_id  = npc_entity_id;
 		if(correlated) std::memcpy(pack->pBuffer+sizeof(ServerSharedTaskRequest_Struct),&fire_origin,sizeof(fire_origin));
+		if(sod) std::memcpy(pack->pBuffer+sizeof(ServerSharedTaskRequest_Struct)+(correlated?sizeof(fire_origin):0),&*sod,sizeof(*sod));
 
 		// send
 		worldserver.SendPacket(pack);
@@ -3631,6 +3800,17 @@ void ClientTaskState::AcceptNewTask(
 			);
 			return;
 		}
+		if (
+			SodRewardQuote::Range(task_id).maximum &&
+			task->type != TaskType::Shared &&
+			!SodRewardQuote::Freeze(
+				database, task_id, 0, *occurrence_id, reward_accepted_time)
+		) {
+			client->Message(
+				Chat::Red,
+				"Unable to prepare this task reward. Please try again later.");
+			return;
+		}
 		if(task_id==920141&&task->type==TaskType::Quest)fungal_actual_reserved_occurrence=*occurrence_id;
 		if(task->type==TaskType::Shared) FirePersonalOccurrenceSource::SharedSuccessorNative::ObserveReservation(
 			*client,task_id,reward_accepted_time,*occurrence_id);
@@ -3713,6 +3893,7 @@ void ClientTaskState::AcceptNewTask(
 			RecordPlayerEventLogWithClient(client, PlayerEvent::TASK_ACCEPT, e);
 		}
 
+		if (acceptance_saved) DodhLongshadowSource::Accepted(*client, *npc, task_id, uint32_t(active_slot->accepted_time));
 		if (parse->HasQuestSub(npc->GetNPCTypeID(), EVENT_TASK_ACCEPTED)) {
 			parse->EventNPC(EVENT_TASK_ACCEPTED, npc, client, std::to_string(task_id), 0);
 		}

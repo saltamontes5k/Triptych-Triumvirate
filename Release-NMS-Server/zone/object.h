@@ -152,6 +152,7 @@ public:
 	~Object();
 	bool Process();
 	bool IsGroundSpawn() { return m_ground_spawn; }
+	void SetGroundSpawnSource(uint32 id) { m_ground_spawn_source = id; }
 	// Event handlers
 	bool HandleClick(Client* sender, const ClickObject_Struct* click_object);
 	void Close();
@@ -242,6 +243,7 @@ protected:
 	float  m_max_y;
 	float  m_min_x;
 	float  m_min_y;
+	uint32 m_ground_spawn_source = 0;
 	bool   m_ground_spawn;
 	char   m_display_name[64];
 	bool   m_fix_z;

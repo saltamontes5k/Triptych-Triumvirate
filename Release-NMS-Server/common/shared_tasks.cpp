@@ -94,6 +94,7 @@ SharedTaskRequest SharedTask::GetRequestCharacters(Database &db, uint32_t reques
 	{
 		request.lowest_level  = std::min(request.lowest_level, character.level);
 		request.highest_level = std::max(request.highest_level, character.level);
+		request.level_total  += character.level;
 		request.character_ids.emplace_back(character.id); // convenience
 
 		SharedTaskMember member = {};

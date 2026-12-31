@@ -2337,6 +2337,12 @@ public:
 	inline void ClearDraggedCorpses() { DraggedCorpses.clear(); }
 	void ConsentCorpses(std::string consent_name, bool deny = false);
 	void SendAltCurrencies();
+	// Owned Kithicor/SoD task faction reward adapter. Verifies the owned
+	// selectable reward and frozen task quote before persisting the native
+	// faction hit and character_task_rewards receipt in one strict transaction.
+	// Returns 1=delivered, 0=retry, -1=ambiguous.
+	int GrantSodFaction(uint32 pending_reward_id, uint64 reward_entry_id, uint32 faction_id, uint32 amount);
+	bool PersistSodFaction(int32 faction_id, int32 value, uint8 temp);
 	bool SetAlternateCurrencyValue(uint32 currency_id, uint32 new_amount);
 	int AddAlternateCurrencyValue(uint32 currency_id, int amount, bool is_scripted = false);
 	int AddAlternateCurrencyValue(uint32 currency_id, int amount, bool is_scripted, bool *persistence_succeeded);
@@ -2925,8 +2931,13 @@ private:
 	void SendZoneCancel(ZoneChange_Struct *zc);
 	void SendZoneError(ZoneChange_Struct *zc, int8 err);
 	void DoZoneSuccess(ZoneChange_Struct *zc, uint16 zone_id, uint32 instance_id, float dest_x, float dest_y, float dest_z, float dest_h, int8 ignore_r);
-	void ZonePC(uint32 zoneID, uint32 instance_id, float x, float y, float z, float heading, uint8 ignorerestrictions, ZoneMode zm);
-	void ProcessMovePC(uint32 zoneID, uint32 instance_id, float x, float y, float z, float heading, uint8 ignorerestrictions = 0, ZoneMode zm = ZoneSolicited);
+	friend class Doors;
+
+	enum class DreadspireDoorAdmission : uint8 { None, HiveWeb, StonerootInvitation };
+	bool IsDreadspireDoorOrigin(DreadspireDoorAdmission admission) const;
+	void EnterDreadspireFromDoor(DreadspireDoorAdmission admission, const glm::vec4 &destination);
+	void ZonePC(uint32 zoneID, uint32 instance_id, float x, float y, float z, float heading, uint8 ignorerestrictions, ZoneMode zm, DreadspireDoorAdmission admission = DreadspireDoorAdmission::None);
+	void ProcessMovePC(uint32 zoneID, uint32 instance_id, float x, float y, float z, float heading, uint8 ignorerestrictions = 0, ZoneMode zm = ZoneSolicited, DreadspireDoorAdmission admission = DreadspireDoorAdmission::None);
 
 	void SendTopLevelInventory();
 
@@ -2934,6 +2945,7 @@ private:
 
 	glm::vec4 m_ZoneSummonLocation;
 	uint16 zonesummon_id;
+	DreadspireDoorAdmission m_dreadspire_door_pending = DreadspireDoorAdmission::None;
 	// NMS: the real instance id behind a decoy-zone reconnect (shroud reloads
 	// send a fake zone id to force the RoF2 client to do a real zone-in). The
 	// client does not reliably echo it back, so the zone-change handler uses
@@ -3013,6 +3025,10 @@ private:
 
 	void BulkSendInventoryItems();
 
+	uint32 m_sod_faction_pending = 0;
+	uint32 m_sod_faction_id = 0;
+	uint64 m_sod_faction_entry = 0;
+	bool m_sod_faction_committed = false;
 	faction_map factionvalues;
 
 	uint32 tribute_master_id;

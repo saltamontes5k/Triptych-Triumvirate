@@ -16,6 +16,8 @@
 	along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 #include "client.h"
+#include "dodh_exchange.h"
+#include "kithicor_poison_trade.h"
 #include "fire_run_terminal_scene.h"
 
 
@@ -832,6 +834,13 @@ void Client::FinishTrade(Mob* tradingWith, bool finalizer, void* event_entry, st
 		}
 	}
 	else if(tradingWith->IsNPC()) {
+		if(KithicorPoisonTrade::RejectUnissued(*this,*tradingWith->CastToNPC()))return;
+		if(DodhOriginalExchange::ClaimsOffer(*this,*tradingWith->CastToNPC()) ||
+			DodhOriginalExchange::ClaimsMonocleOffer(*this,*tradingWith->CastToNPC()) ||
+			DodhOriginalExchange::ClaimsPublicRoute(*this,*tradingWith->CastToNPC()) ||
+			DodhOriginalExchange::ClaimsGuardOffer(*this,*tradingWith->CastToNPC()) ||
+			DodhOriginalExchange::ClaimsOpenerOffer(*this,*tradingWith->CastToNPC()) ||
+		   DodhOriginalExchange::ClaimsLongshadowOffer(*this,*tradingWith->CastToNPC()))return;
 		if(FireRunActionSource::NativeRunTerminalSource::RejectUnissuedFinishTrade(*this,*tradingWith->CastToNPC()))return;
 		if (Housing::GuildPortalRuntime::HandIn(*this, tradingWith)) return;
 
@@ -5330,3 +5339,5 @@ std::pair<int16, std::tuple<uint32, int32, std::string>> Client::GetDataFromMerc
 
 	return std::make_pair(INVALID_INDEX, std::make_tuple(0, 0, "0000000000000000"));
 }
+
+#include "kithicor_poison_trade.inc"

@@ -416,6 +416,8 @@ bool Client::CanRequestSodTask(uint32 task_id, uint32 npc_type_id)
 
 
 void Client::Handle_OP_ZoneChange(const EQApplicationPacket *app) {
+	const auto dreadspire_door = m_dreadspire_door_pending;
+	m_dreadspire_door_pending = DreadspireDoorAdmission::None;
 	if (RuleB(Bots, Enabled)) {
 		Bot::ProcessClientZoneChange(this);
 	}
@@ -555,6 +557,23 @@ void Client::Handle_OP_ZoneChange(const EQApplicationPacket *app) {
 		}
 	}
 
+	// Only the verified original Hills -> Blackburrow zone point selects an
+	// admitted mission. Explicit/GM/bind/internal moves keep their destination.
+	if(SodProgression::AnyGroupSliceEnabled()&&zone_mode==ZoneUnsolicited&&zone_point&&
+	 zone->GetZoneID()==466&&zone->GetInstanceID()==0&&zone_point->number==30&&
+	 zone_point->target_zone_id==468&&zone_point->target_zone_instance==0&&target_zone_id==468&&target_instance_id==0&&GetTaskState()) {
+		const auto task=GetTaskState()->GetActiveSharedTask().task_id;
+		if(task==920180||task==920183) {
+			const int version=task==920183?1:2;uint32 matched=0;
+			for(auto* dz:GetDynamicZones(468,version)) {
+				if(!dz||dz->GetType()!=DynamicZoneType::Mission||!dz->IsValid()||dz->IsExpired()||!dz->HasZoneInLocation())continue;
+				if(!SodProgression::MissionEntry(database,content_db,CharacterID(),GetSharedTaskId(),468,version,dz->GetInstanceID(),false))continue;
+				if(matched){SendZoneCancel(zc);return;}matched=dz->GetInstanceID();
+			}
+			if(!matched){SendZoneCancel(zc);return;}target_instance_id=matched;
+		}
+	}
+
 	if (target_instance_id) {
 		LogZoning(
 			"Client [{}] attempting zone to instance_id [{}] zone [{}] ({})",
@@ -591,6 +610,18 @@ void Client::Handle_OP_ZoneChange(const EQApplicationPacket *app) {
 			SendZoneCancel(zc);
 			return;
 		}
+	}
+
+	// Only redirect a verified default return from outside the Void. Never
+	// rewrite internal Void self-zone points, explicit variants or instances.
+	if (SodProgression::AnyGroupSliceEnabled() && !GetGM() &&
+		zone_mode == ZoneUnsolicited && zone_point &&
+		SodProgression::IsDefaultVoidReturnPoint(zone->GetZoneID(), zone_point->number) &&
+		zone_point->target_zone_id == 459 && zone_point->target_zone_instance == 0 &&
+		target_zone_id == 459 && target_instance_id == 0) {
+		const auto resolved = GetSodVoidZone();
+		if (!resolved) { SendZoneCancel(zc); return; }
+		target_zone_id = resolved;
 	}
 
 	/* Check for Valid Zone */
@@ -757,6 +788,24 @@ void Client::Handle_OP_ZoneChange(const EQApplicationPacket *app) {
 	}
 
 	auto zoning_message = ZoningMessage::ZoneSuccess;
+
+	// Public Dreadspire accepts an ordinary transfer from an authenticated entrance door.
+	const bool entering_public_dreadspire = target_zone_id == 351 && target_instance_id == 0 &&
+		target_instance_version == 0 && (zone->GetZoneID() != 351 || zone->GetInstanceID() != 0);
+	const bool used_dreadspire_door = zone_mode == ZoneSolicited && zonesummon_id == 351 &&
+		IsDreadspireDoorOrigin(dreadspire_door);
+	if (entering_public_dreadspire && !used_dreadspire_door &&
+		Admin() < AccountStatus::QuestTroupe && zone_mode != GMSummon && zone_mode != GMHiddenSummon) {
+		zoning_message = ZoningMessage::ZoneNoExperience;
+	}
+
+	// Ordinary scripted ignore_restrictions is not progression proof. Native
+	// GM-directed summons retain their administrative override for any target.
+	if (SodProgression::AnyGroupSliceEnabled() && !GetGM() &&
+		zone_mode != GMSummon && zone_mode != GMHiddenSummon &&
+		SodProgression::IsSodZone(target_zone_id) && !CanEnterSodProgressionZone(target_zone_id, target_instance_version, target_instance_id, false)) {
+		zoning_message = ZoningMessage::ZoneNoExperience;
+	}
 
 	// Underfoot public-zone access: Tier 8 zones require all six earned Tier 6/7
 	// group missions; the earned Tier 9 zones and the private Arena assignment are
@@ -1150,8 +1199,21 @@ void Client::MoveZoneInstanceRaid(uint16 instance_id, const glm::vec4 &location)
 	}
 }
 
-void Client::ProcessMovePC(uint32 zoneID, uint32 instance_id, float x, float y, float z, float heading, uint8 ignorerestrictions, ZoneMode zm)
+bool Client::IsDreadspireDoorOrigin(DreadspireDoorAdmission admission) const
 {
+	return zone && zone->GetInstanceID() == 0 && zone->GetInstanceVersion() == 0 &&
+		((admission == DreadspireDoorAdmission::HiveWeb && zone->GetZoneID() == 354) ||
+		 (admission == DreadspireDoorAdmission::StonerootInvitation && zone->GetZoneID() == 358));
+}
+
+void Client::EnterDreadspireFromDoor(DreadspireDoorAdmission admission, const glm::vec4 &destination)
+{
+	ProcessMovePC(351, 0, destination.x, destination.y, destination.z, destination.w, 0, ZoneSolicited, admission);
+}
+
+void Client::ProcessMovePC(uint32 zoneID, uint32 instance_id, float x, float y, float z, float heading, uint8 ignorerestrictions, ZoneMode zm, DreadspireDoorAdmission admission)
+{
+	m_dreadspire_door_pending = DreadspireDoorAdmission::None;
 	// From what I have read, dragged corpses should stay with the player for Intra-zone summons etc, but we can
 	// implement that later.
 	ClearDraggedCorpses();
@@ -1205,7 +1267,7 @@ void Client::ProcessMovePC(uint32 zoneID, uint32 instance_id, float x, float y, 
 			ZonePC(zoneID, instance_id, x, y, z, heading, ignorerestrictions, zm);
 			break;
 		case ZoneSolicited:
-			ZonePC(zoneID, instance_id, x, y, z, heading, ignorerestrictions, zm);
+			ZonePC(zoneID, instance_id, x, y, z, heading, ignorerestrictions, zm, admission);
 			break;
 		case SummonPC:
 			MessageString(Chat::Yellow, PLAYER_SUMMONED);
@@ -1221,7 +1283,8 @@ void Client::ProcessMovePC(uint32 zoneID, uint32 instance_id, float x, float y, 
 	}
 }
 
-void Client::ZonePC(uint32 zoneID, uint32 instance_id, float x, float y, float z, float heading, uint8 ignorerestrictions, ZoneMode zm) {
+void Client::ZonePC(uint32 zoneID, uint32 instance_id, float x, float y, float z, float heading, uint8 ignorerestrictions, ZoneMode zm, DreadspireDoorAdmission admission) {
+	m_dreadspire_door_pending = DreadspireDoorAdmission::None;
 	bool ReadyToZone = true;
 	int iZoneNameLength = 0;
 	const char*	pShortZoneName = nullptr;
@@ -1448,6 +1511,9 @@ void Client::ZonePC(uint32 zoneID, uint32 instance_id, float x, float y, float z
 		}
 
 		zone_mode = zm;
+		if (zm == ZoneSolicited && zoneID == 351 && instance_id == 0 && IsDreadspireDoorOrigin(admission)) {
+			m_dreadspire_door_pending = admission;
+		}
 		if (zm == ZoneToBindPoint) {
 			auto outapp = new EQApplicationPacket(OP_ZonePlayerToBind,
 							      sizeof(ZonePlayerToBind_Struct) + iZoneNameLength);
@@ -1980,6 +2046,21 @@ bool Client::CanEnterZone(const std::string& zone_short_name, int16 instance_ver
 			z->max_level
 		);
 		return false;
+	}
+
+	if (SodProgression::AnyGroupSliceEnabled() && !GetGM() &&
+		SodProgression::IsSodZone(z->zoneidnumber)) {
+		// An empty destination is the current-zone arrival/login check, not
+		// destination preflight. Never borrow another matching instance's
+		// membership on saved, internal or GM-directed arrival.
+		const bool arrival = zone_short_name.empty();
+		const auto sod_version = arrival ? zone->GetInstanceVersion() :
+			(instance_version == -1 ? zone->GetInstanceVersion() : instance_version);
+		const uint32 sod_instance = arrival ? zone->GetInstanceID() : 0;
+		if (arrival && sod_instance &&
+			(!database.VerifyInstanceAlive(sod_instance, CharacterID()) ||
+			 !database.VerifyZoneInstance(z->zoneidnumber, sod_instance))) return false;
+		if (!CanEnterSodProgressionZone(z->zoneidnumber, sod_version, sod_instance, !arrival)) return false;
 	}
 
 	if (Admin() < z->min_status) {

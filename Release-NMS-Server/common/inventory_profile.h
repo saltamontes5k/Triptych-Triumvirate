@@ -81,6 +81,7 @@ protected:
 };
 
 namespace FungalInventory { class NativeCustody; }
+namespace KithicorPoisonTrade { class Writer; }
 
 // ########################################
 // Class: EQ::InventoryProfile
@@ -90,6 +91,7 @@ namespace EQ
 	class InventoryProfile
 	{
 		friend class ItemInstance;
+		friend class KithicorPoisonTrade::Writer;
 		friend class FirePersonalOccurrenceSource::NativeItemCustody;
 		friend class FungalInventory::NativeCustody;
 	public:

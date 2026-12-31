@@ -16,6 +16,9 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 */
 
 #include "../common/global_define.h"
+#include "dodh_exchange.h"
+#include "dodh_longshadow_source.h"
+#include "kithicor_poison_trade.h"
 #include <cmath>
 #include "vergalid_mission_lua.h"
 #include "fire_run_terminal_scene.h"
@@ -85,6 +88,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 #include "gm_commands/door_manipulation.h"
 #include "gm_commands/object_manipulation.h"
 #include "client.h"
+#include "dodh_backflag_loot.h"
 #include "inventory_session_owner.h"
 #include "underfoot_brell_raid.h"
 #include "../common/housing/admission_guard.h"
@@ -1130,6 +1134,8 @@ void Client::CompleteConnect()
 
 	TotalKarma = database.GetKarma(AccountID());
 	SendDisciplineTimers();
+	DodhBackflag::Reconcile(*this);
+	DodhLongshadowTravel::RecordArrival(*this);
 	if (RuleB(Custom, ServerAuthStats) && RuleB(Custom, MulticlassingEnabled)) {
 		// Multiclass per-skill timers: send initial remaining times on zone-in. Rule-off servers
 		// keep the old packet flow (no legacy OP_SkillTimers here).
@@ -5904,7 +5910,7 @@ void Client::Handle_OP_ClickDoor(const EQApplicationPacket *app)
 		}
 
 		if (quest_return == 0) {
-			currentdoor->HandleClick(this, 0);
+			currentdoor->HandleClick(this, 0, true);
 		}
 	}
 	else {
@@ -6408,6 +6414,7 @@ void Client::Handle_OP_ClientUpdate(const EQApplicationPacket *app) {
 	/* Update internal server position from what the client has sent */
 	glm::vec4 prevPosition = m_Position;
 	m_Position = glm::vec4(cx, cy, cz, new_heading);
+	DodhBellfastNeran::ObserveMovement(*this, on_boat);
 	GuildBanner::ProcessBasicPortalEntry(*this);
 	m_Delta = glm::vec4(ppu->delta_x, ppu->delta_y, ppu->delta_z, EQ10toFloat(ppu->delta_heading));
 	int32 prevAnimation = ppu->animation;
@@ -16948,6 +16955,14 @@ void Client::Handle_OP_TradeAcceptClick(const EQApplicationPacket *app)
 		}
 	};
 	if (with->IsNPC()) {
+		if (KithicorPoisonTrade::OriginalAccept(*this, *with->CastToNPC())) {
+			finish_custom_hook();
+			return;
+		}
+		if (DodhOriginalExchange::OriginalAccept(*this, *with->CastToNPC())) {
+			finish_custom_hook();
+			return;
+		}
 		if (DodhBrovilGate::HandleTradeAccept(*this, with)) {
 			finish_custom_hook();
 			return;

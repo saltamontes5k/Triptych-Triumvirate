@@ -2,6 +2,7 @@
 #define EQEMU_SHARED_TASK_MANAGER_H
 
 #include "../common/database.h"
+#include "../common/sod_admission.h"
 #include "../common/shared_tasks.h"
 #include "../common/dynamic_zone_lockout.h"
 #include "../common/timer.h"
@@ -42,7 +43,8 @@ public:
 
 	// client attempting to create a shared task
 	void AttemptSharedTaskCreation(uint32 requested_task_id, uint32 requested_character_id, uint32 npc_type_id,
-		const FireSharedCorrelation::Trailer *fire_origin = nullptr, const UnderfootProgression::RequestProof *underfoot_origin = nullptr);
+		const FireSharedCorrelation::Trailer *fire_origin = nullptr, const UnderfootProgression::RequestProof *underfoot_origin = nullptr,
+		const SodAdmission::Proof *sod_origin = nullptr);
 
 	// shared task activity update middleware
 	void SharedTaskActivityUpdate(
@@ -95,6 +97,7 @@ public:
 	// dz
 	void CreateDynamicZone(SharedTask *s, DynamicZone &dz_request,
 		const std::vector<DzLockout>* vergalid_inherited = nullptr);
+	void EnsureKithicorPhase(SharedTask *s, const DynamicZone &request);
 
 	void PurgeAllSharedTasks();
 
@@ -136,7 +139,7 @@ protected:
 
 	void AddReplayTimers(SharedTask *s);
 	bool CanAddPlayer(SharedTask *s, uint32_t character_id, std::string player_name, bool accepted);
-	bool CanRequestSharedTask(uint32_t task_id, const SharedTaskRequest& request);
+	bool CanRequestSharedTask(uint32_t task_id, const SharedTaskRequest& request, const SodAdmission::Proof* sod_origin=nullptr);
 	void ChooseNewLeader(SharedTask *s);
 	bool HandleCompletedActivities(SharedTask* s);
 	void HandleCompletedTask(SharedTask* s);

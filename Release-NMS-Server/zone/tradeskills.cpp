@@ -35,6 +35,7 @@
 #include "titles.h"
 #include "zonedb.h"
 #include "underfoot_brell_raid.h"
+#include "dodh_rakban_combine.h"
 #include <array>
 #include "worldserver.h"
 #include "../common/repositories/char_recipe_list_repository.h"
@@ -615,6 +616,15 @@ void Object::HandleCombine(Client* user, const NewCombine_Struct* in_combine, Ob
 		return;
 	}
 
+	const bool rakban = DodhRakbanCombine::Selected(spec.recipe_id);
+	const auto rakban_offer = rakban && DodhRakbanCombine::Enabled() && !worldcontainer
+		? DodhRakbanCombine::Capture(*user, in_combine->container_slot, *container) : std::nullopt;
+	if (rakban && !rakban_offer) {
+		EQApplicationPacket denied(OP_TradeSkillCombine, 0);
+		user->QueuePacket(&denied);
+		return;
+	}
+
 	// Character hasn't learnt the recipe yet.
 	// must_learn:
 	// bit 1 (0x01): recipe can't be experimented
@@ -716,6 +726,11 @@ void Object::HandleCombine(Client* user, const NewCombine_Struct* in_combine, Ob
 	user->QueuePacket(outapp);
 	safe_delete(outapp);
 
+	if (rakban) {
+		DodhRakbanCombine::Manual(*user, *rakban_offer, spec);
+		return;
+	}
+
 	//now clean out the containers.
 	if(worldcontainer){
 		container->Clear();
@@ -801,6 +816,11 @@ void Object::HandleAutoCombine(Client* user, const RecipeAutoCombine_Struct* rac
 	outp->unknown1 = rac->unknown1;
 	outp->recipe_id = rac->recipe_id;
 	outp->reply_code = 0xFFFFFFF5;	//default fail.
+	if (DodhRakbanCombine::Selected(rac->recipe_id)) {
+		user->QueuePacket(outapp);
+		safe_delete(outapp);
+		return;
+	}
 	if (IsCreationRecipe(rac->recipe_id)) {
 		user->Message(Chat::Red, "Use Experiment at the matching station inside the Trial of Creation.");
 		user->QueuePacket(outapp);
@@ -1204,6 +1224,7 @@ bool Client::TradeskillExecute(DBTradeskillRecipe_Struct *spec) {
 		return false;
 	}
 
+	if (DodhRakbanCombine::Selected(spec->recipe_id)) return false;
 	uint16 user_skill = GetSkill(spec->tradeskill);
 
 	if (RuleI(Skills, TradeSkillClamp) != 0 && user_skill > RuleI(Skills, TradeSkillClamp)) {

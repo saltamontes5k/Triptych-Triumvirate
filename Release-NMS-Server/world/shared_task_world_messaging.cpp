@@ -2,6 +2,8 @@
 #include "cliententry.h"
 #include "worlddb.h"
 #include "../common/shared_tasks.h"
+#include "../common/sod_shared_activity.h"
+#include "../common/sod_admission.h"
 #include "../common/eqemu_logsys.h"
 #include "../common/repositories/tasks_repository.h"
 #include "../common/tasks.h"
@@ -45,6 +47,26 @@ void SharedTaskWorldMessaging::HandleZoneMessage(ServerPacket *pack, ZoneServer 
 							request.requested_npc_entity_id)) {
 						SharedTaskManager::Instance()->AttemptSharedTaskCreation(request.requested_task_id,
 							request.requested_character_id, request.requested_npc_entity_id, nullptr, &proof);
+					}
+					break;
+				}
+			}
+			// Authenticated SoD shared-task request: the native proof trailer is built
+			// by Zone from its own group/merc state; World revalidates it against the
+			// committed task/run and the sender's zone and instance.
+			if (pack->size >= sizeof(ServerSharedTaskRequest_Struct)) {
+				ServerSharedTaskRequest_Struct request{};
+				std::memcpy(&request, pack->pBuffer, sizeof(request));
+				if (SodRewardQuote::Shared(request.requested_task_id)) {
+					if (pack->size != sizeof(request) + sizeof(SodAdmission::Proof)) break;
+					SodAdmission::Proof proof{};
+					std::memcpy(&proof, pack->pBuffer + sizeof(request), sizeof(proof));
+					if (proof.task == request.requested_task_id &&
+						proof.requester == request.requested_character_id &&
+						SodAdmission::Shape(proof)) {
+						SharedTaskManager::Instance()->AttemptSharedTaskCreation(
+							request.requested_task_id, request.requested_character_id,
+							request.requested_npc_entity_id, nullptr, nullptr, &proof);
 					}
 					break;
 				}
@@ -115,10 +137,15 @@ void SharedTaskWorldMessaging::HandleZoneMessage(ServerPacket *pack, ZoneServer 
 			auto *r = (ServerSharedTaskActivityUpdate_Struct *) pack->pBuffer;
 			FungalItemWorldSource::PacketScope fungal_packet(*pack);
 			uint64_t original_run=0;
-			if(!FungalItemWire::Correlated(r->task_id,r->activity_id)&&
+			if(SodRewardQuote::Shared(r->task_id)) {
+				if(!SodSharedActivity::Read(pack->pBuffer,pack->size,original_run))break;
+				auto* current=SharedTaskManager::Instance()->FindSharedTaskByTaskIdAndCharacterId(r->task_id,r->source_character_id);
+				if(!current||static_cast<uint64_t>(current->GetDbSharedTask().id)!=original_run)break;
+			} else if(!FungalItemWire::Correlated(r->task_id,r->activity_id)&&
 			 !FireSharedActivityOrigin::Read(pack->pBuffer,pack->size,r->task_id,original_run)) break;
 			if(r->task_id==FireSharedActivityOrigin::Task) {
-				auto* actual=SharedTaskManager::Instance()->FindSharedTaskByTaskIdAndCharacterId(r->task_id,r->source_character_id);
+				auto* actual=SharedTaskManager::Instance()->FindSharedTaskByTaskIdAndCharacterId(
+				 r->task_id,r->source_character_id);
 				if(!actual || static_cast<uint64_t>(actual->GetDbSharedTask().id)!=original_run) break;
 			}
 

@@ -395,6 +395,15 @@ public:
 	bool CanRequestSodVoidGRaid(uint32 template_id);
 	int GetSodGroupThemeState(int theme);
 	int GetSodJourneymanTierState(int tier);
+	// Kithicor progression + shared SoD scene bindings (5a9d8a0b3c / b827c9ac3d).
+	bool SodKithicorTravel(Lua_NPC giver, bool return_to_camp);
+	bool SodKithicorBook(uint32 door_id);
+	bool SodKithicorBurn(Lua_NPC target);
+	bool SodKithicorPoison(Lua_NPC giver);
+	int SodSceneState(uint32 task);
+	bool SodRestoreSceneVictory(uint32 task);
+	bool SodSceneTransition(uint32 task, int expected, int next);
+	int SodSceneDraw(uint32 task, uint32 index, uint32 range);
 	int GetUnderfootTier67Mask();
 	int GetUnderfootTier8Mask();
 	bool CanEnterUnderfootPublicZone(uint32 zone_id);

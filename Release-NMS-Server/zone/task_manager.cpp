@@ -10,6 +10,10 @@
 #include "fire_run_terminal_scene.h"
 #include "fire_construct_participants.h"
 #include "sod_progression.h"
+#include "../common/dodh_longshadow_admission.h"
+#include "../common/sod_reward_quote.h"
+#include "npc.h"
+#include "zone.h"
 #include "dynamic_zone.h"
 #include "string_ids.h"
 #include "task_manager.h"
@@ -565,6 +569,41 @@ bool TaskManager::SaveClientState(Client *client, ClientTaskState *cts)
 			continue;
 		}
 
+		if (SodProgression::IsBoundTask(task_id)) {
+			// Never delete earned prerequisites before the acknowledged atomic
+			// replacement. A failed first completion must not publish a -1 row.
+			if (!all_saved || !database.TransactionBeginStrict().Success()) {
+				all_saved = false;
+				continue;
+			}
+			bool saved = true;
+			if (RuleB(TaskSystem, KeepOneRecordPerCompletedTask)) {
+				saved = database.QueryDatabase(fmt::format(
+					"DELETE FROM completed_tasks WHERE charid={} AND taskid={}", character_id, task_id)).Success();
+			}
+			std::string values = fmt::format("({},{},{},-1)", character_id, t.completed_time, task_id);
+			if (RuleB(TaskSystem, RecordCompletedOptionalActivities)) {
+				for (int a = 0; a < task_data->activity_count; ++a) {
+					if (task_data->activity_information[a].optional && t.activity_done[a])
+						values += fmt::format(",({},{},{},{})", character_id, t.completed_time, task_id, a);
+				}
+			}
+			if (saved) saved = database.QueryDatabase(
+				"REPLACE INTO completed_tasks (charid,completedtime,taskid,activityid) VALUES " + values).Success();
+			if (saved && SodRewardQuote::Range(task_id).maximum) {
+				auto occurrence = database.QueryDatabase(fmt::format(
+					"SELECT occurrence_id FROM character_task_reward_instances WHERE character_id={} AND task_id={}", character_id, task_id));
+				const auto id = occurrence.Success() && occurrence.RowCount()==1
+					? SharedTaskAdmission::Number(occurrence.begin()[0]) : std::nullopt;
+				saved = id && SodRewardQuote::RecordCompletion(database, task_id, 0, *id, t.completed_time);
+			}
+			if (!saved || !database.TransactionCommitStrict().Success()) {
+				database.TransactionRollbackStrict();
+				all_saved = false;
+			}
+			continue;
+		}
+
 		// First we save a record with an activity_id of -1.
 		// This indicates this task was completed at the given time. We infer that all
 		// none optional activities were completed.
@@ -915,6 +954,10 @@ void TaskManager::SharedTaskSelector(Client* client, Mob* mob, const std::vector
 			if (
 				SupportsTaskRewardMethod(client, task_data) &&
 				CanOfferSharedTask(tasks[i], request) &&
+				(!DodhLongshadowAdmission::Managed(tasks[i]) ||
+				 (mob && mob->IsNPC() && zone &&
+				  DodhLongshadowAdmission::Requester(zone->GetZoneID(), zone->GetInstanceVersion(),
+				      zone->GetInstanceID(), mob->GetNPCTypeID(), mob->CastToNPC()->GetSpawnPointID()))) &&
 				(!SodProgression::RequiresActivationGate(tasks[i]) ||
 					(mob && mob->IsNPC() && client->CanRequestSodTask(tasks[i], mob->GetNPCTypeID())))
 			)
@@ -946,6 +989,12 @@ bool TaskManager::CanOfferSharedTask(int task_id, const SharedTaskRequest& reque
 	if (task->type != TaskType::Shared)
 	{
 		LogTasksDetail("task [{}] is not a shared task type", task_id);
+		return false;
+	}
+
+	if (DodhLongshadowAdmission::Managed(task_id) &&
+		(request.group_type != SharedTaskRequestGroupType::Group ||
+		 !DodhLongshadowAdmission::EarnedPrerequisites(database, task_id, request.leader_id))) {
 		return false;
 	}
 

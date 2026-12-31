@@ -3,6 +3,7 @@
 #ifdef LUA_EQEMU
 
 #include "lua_client.h"
+#include "lua_npc.h"
 #include "lua_ptr.h"
 #include "common.h"
 #include "zone.h"
@@ -109,6 +110,10 @@ public:
 	int GetTimeZone();
 	std::string GetZoneDescription();
 	uint32 GetZoneID();
+	// Kithicor/SoD scene + DoDH Deserting-the-Ranks zone bindings (5a9d8a0b3c / b827c9ac3d).
+	int KithicorEscortDeath(std::string identity, Lua_NPC actor);
+	bool FailSodScene(std::string identity);
+	bool RequestDodhDesertingEnd(std::string identity, uint32 dz_id);
 	uint8 GetZoneType();
 	float GetUnderworld();
 	int GetUnderworldTeleportIndex();

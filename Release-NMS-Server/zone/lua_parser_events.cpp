@@ -1,5 +1,6 @@
 #ifdef LUA_EQEMU
 #include <sstream>
+#include "dodh_cocoon_open_receipt.h"
 
 #include "lua.hpp"
 #include <luabind/luabind.hpp>
@@ -3040,6 +3041,12 @@ void handle_zone_death(
 		luabind::adl::object l_npc_o = luabind::adl::object(L, l_npc);
 		l_npc_o.push(L);
 		lua_setfield(L, -2, "killed");
+		if (extra_pointers->size() >= 3) {
+			const auto *target = std::any_cast<NPC*>(extra_pointers->at(1));
+			const auto *opener = std::any_cast<Mob*>(extra_pointers->at(2));
+			lua_pushboolean(L, DodhCocoonOpen::ScopedOpen::Matches(target, opener));
+			lua_setfield(L, -2, "dodh_cocoon_open");
+		}
 	}
 }
 

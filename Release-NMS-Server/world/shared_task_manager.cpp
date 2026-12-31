@@ -7,6 +7,7 @@
 #include "zonelist.h"
 #include "zoneserver.h"
 #include "shared_task_world_messaging.h"
+#include "dodh_longshadow_outbox.h"
 #include "../common/rulesys.h"
 #include "../common/repositories/character_data_repository.h"
 #include "../common/repositories/character_task_timers_repository.h"
@@ -18,6 +19,12 @@
 #include "../common/repositories/shared_task_dynamic_zones_repository.h"
 #include "../common/dodh_bellfast_admission.h"
 #include "../common/dodh_longshadow_admission.h"
+#include "../common/sod_admission.h"
+#include "../common/dodh_hard_variant.h"
+#include "../common/kithicor_mission.h"
+#include "../common/shared_task_admission.h"
+#include "../common/shared_task_average.h"
+#include "../common/sod_reward_quote.h"
 #include "../common/sod_task_activation.h"
 #include "../common/underfoot_progression.h"
 #include "../common/shared_task_completion.h"
@@ -26,7 +33,9 @@
 #include "fungal_item_world_source.h"
 #include <algorithm>
 #include <ctime>
+#include <map>
 #include <optional>
+#include <set>
 
 SharedTaskManager::SharedTaskManager()
 	: m_process_timer{ static_cast<uint32_t>(RuleI(TaskSystem, SharedTasksWorldProcessRate)) }
@@ -93,17 +102,82 @@ void SendFireMissionResult(Database& db,SharedTask& actual,uint32_t requester,ui
  }
  SendFireSharedResponse(requester,giver,accepted,t);
 }
+// Brovil's prerequisites apply to creating a mission. Joining a native
+// shared task keeps the ordinary join checks for that mission.
+bool MeetsBrovilPrerequisites(Database& db, uint32_t task_id, const SharedTaskRequest& request)
+{
+	const auto normal_task = DodhHardVariant::NormalTask(task_id);
+	switch (normal_task) {
+	case 920228: {
+		if (task_id == 920229 && request.level_total < 68 * request.character_ids.size()) {
+			return false;
+		}
+		if (request.group_type != SharedTaskRequestGroupType::Group) {
+			return false;
+		}
+		const auto receipt = db.QueryDatabase(fmt::format(
+			"SELECT character_id FROM kithicor_poison_custody "
+			"WHERE character_id IN ({}) AND recipe_kind = 4 AND recipe_context = X'444f44480103' "
+			"AND shared_task_id = 0 AND phase = 0 AND chest = 0 AND instance_id = 0 "
+			"AND npc_type_id = 365275 AND npc_spawn_id = 103414 "
+			"AND physical = 1 AND settled = 1 AND abort_only = 0 "
+			"GROUP BY character_id HAVING COUNT(*) = 1 LIMIT 1",
+			Strings::Join(request.character_ids, ",")));
+		return receipt.Success() && receipt.RowCount() == 1;
+	}
+	case 920230:
+	case 920232:
+	case 920234: {
+		auto archive = db.QueryDatabase(fmt::format(
+			"SELECT DISTINCT st.task_id FROM completed_shared_tasks st "
+			"JOIN completed_shared_task_members m ON m.shared_task_id = st.id "
+			"WHERE m.character_id = {} AND st.completion_time IS NOT NULL "
+			"AND st.task_id BETWEEN 920228 AND 920233",
+			request.leader_id));
+		if (!archive.Success()) {
+			return false;
+		}
+		std::set<uint32_t> completed;
+		for (auto row : archive) {
+			const auto archived_task = SharedTaskAdmission::Number(row[0]);
+			if (!archived_task || *archived_task < 920228 || *archived_task > 920233) {
+				return false;
+			}
+			completed.insert(DodhHardVariant::NormalTask(static_cast<uint32_t>(*archived_task)));
+		}
+		for (uint32_t prior = 920228; prior < normal_task; prior += 2) {
+			if (!completed.count(prior)) {
+				return false;
+			}
+		}
+		return true;
+	}
+	default:
+		return true;
+	}
+}
 } // namespace
 void SharedTaskManager::AttemptSharedTaskCreation(
 	uint32 requested_task_id,
 	uint32 requested_character_id,
 	uint32 npc_type_id,
 	const FireSharedCorrelation::Trailer* fire_origin,
-	const UnderfootProgression::RequestProof *underfoot_origin
+	const UnderfootProgression::RequestProof *underfoot_origin,
+	const SodAdmission::Proof* sod_origin
 )
 {
 	if(fire_origin && (requested_task_id!=920170 || !FireSharedCorrelation::RequestShape(*fire_origin) ||
 	 !FireSharedCorrelation::DeliveredSource(*m_database,requested_character_id,*fire_origin))) return;
+	// Proof is emitted by the trusted Zone native roster, never a client field.
+	if(SodRewardQuote::Shared(requested_task_id)) {
+		if(!sod_origin||sod_origin->task!=requested_task_id||sod_origin->requester!=requested_character_id||!SodAdmission::Shape(*sod_origin)||!SodAdmission::Fresh(*sod_origin))return;
+		static std::map<std::pair<uint32_t,uint64_t>,uint64_t> used;
+		const auto now=SodAdmission::Milliseconds();
+		for(auto i=used.begin();i!=used.end();)if(now-i->second>5000)i=used.erase(i);else ++i;
+		if(!used.emplace(std::make_pair(requested_character_id,sod_origin->nonce),now).second)return;
+		auto* cle=ClientList::Instance()->FindCLEByCharacterID(requested_character_id);
+		if(!cle||!cle->Server()||cle->Server()->GetZoneID()!=sod_origin->zone||cle->Server()->GetInstanceID()!=sod_origin->instance)return;
+	}
 	auto task = GetSharedTaskDataByTaskId(requested_task_id);
 	if (task.id != 0 && task.type == TASK_TYPE_SHARED) {
 		LogTasksDetail(
@@ -116,6 +190,12 @@ void SharedTaskManager::AttemptSharedTaskCreation(
 	// shared task validation
 	// todo: this should be online group/raid members only (avoid queries)
 	auto request = SharedTask::GetRequestCharacters(*m_database, requested_character_id);
+	if (DodhLongshadowAdmission::Managed(requested_task_id)) {
+		const auto* requester = ClientList::Instance()->FindCLEByCharacterID(requested_character_id);
+		if (!npc_type_id || requested_character_id != request.leader_id || !requester || !requester->Server() ||
+			requester->Server()->GetZoneID() != DodhLongshadowAdmission::Stoneroot ||
+			requester->Server()->GetInstanceID() != 0) return;
+	}
 	if (const auto *mission = UnderfootProgression::RequestRequiringProof(requested_task_id)) {
 		const auto *leader = ClientList::Instance()->FindCLEByCharacterID(requested_character_id);
 		const auto &templates = dynamic_zone_manager.GetTemplates();
@@ -143,7 +223,7 @@ void SharedTaskManager::AttemptSharedTaskCreation(
 			return;
 		}
 	}
-	if (!CanRequestSharedTask(task.id, request)) {
+	if (!CanRequestSharedTask(task.id, request, sod_origin)) {
 		LogTasksDetail("Shared task validation failed");
 		return;
 	}
@@ -194,6 +274,14 @@ void SharedTaskManager::AttemptSharedTaskCreation(
 	// new shared task instance
 	auto new_shared_task = SharedTask{};
 	auto activities      = TaskActivitiesRepository::GetWhere(*m_content_database, fmt::format("taskid = {}", task.id));
+	if (activities.empty()) {
+		LogError("Unable to load shared task [{}] activities for admission", task.id);
+		return;
+	}
+	if (!m_database->TransactionBeginStrict().Success()) {
+		LogError("Unable to begin shared task admission transaction");
+		return;
+	}
 
 	// new shared task db object
 	auto shared_task_entity = SharedTasksRepository::NewEntity();
@@ -202,6 +290,10 @@ void SharedTaskManager::AttemptSharedTaskCreation(
 	shared_task_entity.expire_time   = task.duration > 0 ? (std::time(nullptr) + task.duration) : 0;
 
 	auto created_db_shared_task = SharedTasksRepository::InsertOne(*m_database, shared_task_entity);
+	if (created_db_shared_task.id <= 0) {
+		m_database->TransactionRollbackStrict();
+		return;
+	}
 
 	// active record
 	new_shared_task.SetDbSharedTask(created_db_shared_task);
@@ -236,10 +328,16 @@ void SharedTaskManager::AttemptSharedTaskCreation(
 		}
 	}
 
-	SharedTaskMembersRepository::InsertMany(*m_database, shared_task_db_members);
+	if (SharedTaskMembersRepository::InsertMany(*m_database, shared_task_db_members) != shared_task_db_members.size()) {
+		m_database->TransactionRollbackStrict();
+		return;
+	}
 
 	if (!task_timers.empty()) {
-		CharacterTaskTimersRepository::InsertMany(*m_database, task_timers);
+		if (CharacterTaskTimersRepository::InsertMany(*m_database, task_timers) != task_timers.size()) {
+			m_database->TransactionRollbackStrict();
+			return;
+		}
 	}
 
 	// activity state (memory)
@@ -274,7 +372,28 @@ void SharedTaskManager::AttemptSharedTaskCreation(
 		shared_task_db_activities.emplace_back(e);
 	}
 
-	SharedTaskActivityStateRepository::InsertMany(*m_database, shared_task_db_activities);
+	if (SharedTaskActivityStateRepository::InsertMany(*m_database, shared_task_db_activities) != shared_task_db_activities.size()) {
+		m_database->TransactionRollbackStrict();
+		return;
+	}
+	if (!SodProgression::MayStartOrJoinTask(*m_content_database, requested_task_id, true)) {
+		m_database->TransactionRollbackStrict();
+		return;
+	}
+	if (SodRewardQuote::Shared(requested_task_id) && (!sod_origin || !SodAdmission::Fresh(*sod_origin))) {
+		m_database->TransactionRollbackStrict();
+		return;
+	}
+	if (!SodRewardQuote::Freeze(*m_database, requested_task_id, 1, created_db_shared_task.id,
+		static_cast<uint32_t>(shared_task_entity.accepted_time))) {
+		m_database->TransactionRollbackStrict();
+		return;
+	}
+	if (!m_database->TransactionCommitStrict().Success()) {
+		m_database->TransactionRollbackStrict();
+		LogError("Unable to commit shared task admission; no member acceptance sent");
+		return;
+	}
 
 	// state
 	new_shared_task.SetSharedTaskActivityState(shared_task_activity_state);
@@ -649,11 +768,39 @@ void SharedTaskManager::SharedTaskActivityUpdate(
 )
 {
 	auto shared_task = FindSharedTaskByTaskIdAndCharacterId(task_id, source_character_id);
+	const bool longshadow_trade = DodhLongshadowOutbox::Policy::FindRoute(task_id, activity_id);
+	const bool longshadow_source = DodhLongshadowOutbox::Policy::FindSourceActivity(task_id, activity_id) ||
+		DodhLongshadowOutbox::Policy::DeathActivity(task_id, activity_id) ||
+		DodhLongshadowTravel::OwnsActivity(task_id, activity_id);
+	if (longshadow_trade || longshadow_source) {
+		if (!shared_task) return;
+		const DodhLongshadowOutbox::Pending record{
+			uint64_t(shared_task->GetDbSharedTask().id), task_id, activity_id, source_character_id};
+		if (!(longshadow_trade ? DodhLongshadowOutbox::Permits(*m_database, record)
+		                       : DodhLongshadowOutbox::PermitsSource(*m_database, record))) return;
+		const auto& states = shared_task->m_shared_task_activity_state;
+		const auto active = Tasks::GetActiveElements(states, states, states.size());
+		// The native selector returns vector indices. Stored flags track completion
+		// in World but unfinished steps can still carry ActivityHidden.
+		const auto active_step = std::any_of(active.active.begin(), active.active.end(), [&](int index) {
+			const auto& state = states[index];
+			return state.activity_id == activity_id && state.max_done_count == 1;
+		});
+		if (!active_step) return;
+		done_count = 1;
+	}
 	if(shared_task&&!FungalInventory::WorldHold::Allows(shared_task->GetDbSharedTask().id))return;
 	FungalItemWorldSource::NativeStage fungal_stage(*m_database,shared_task,source_character_id,task_id,activity_id,done_count);
 	std::vector<SharedTaskActivityStateEntry> fungal_before;
 	if(fungal_stage.Selected()){if(!fungal_stage.Ready())return;fungal_before=shared_task->m_shared_task_activity_state;}
 	if (shared_task) {
+		if (task_id==920193 && activity_id==10) {
+			auto q=m_database->QueryDatabase(fmt::format("SELECT COUNT(*) FROM kithicor_mission_actions WHERE shared_task_id={} AND phase=0 AND action_id BETWEEN 1 AND 6 AND item_id=38504 AND status=1",shared_task->GetDbSharedTask().id));
+			if (!q.Success() || q.RowCount()!=1) return;
+			const auto count=SharedTaskAdmission::Number(q.begin()[0]);
+			if (!count || *count>6) return;
+			done_count=static_cast<uint32_t>(*count);
+		}
 		LogTasksDetail(
 			"shared_task_id [{}] character_id [{}] task_id [{}] activity_id [{}] done_count [{}]",
 			shared_task->GetDbSharedTask().id,
@@ -1339,6 +1486,10 @@ void SharedTaskManager::RemoveActiveInvitationByCharacterID(uint32_t character_i
 void SharedTaskManager::CreateDynamicZone(SharedTask *shared_task, DynamicZone &dz_request,
     const std::vector<DzLockout>* vergalid_inherited)
 {
+	if (shared_task && SodProgression::IsKithicorSharedTask(shared_task->GetTaskData().id)) {
+		EnsureKithicorPhase(shared_task, dz_request);
+		return;
+	}
 	const bool vergalid = shared_task && shared_task->GetTaskData().id == VergalidMission::End;
 	if (vergalid) {
 		if (!vergalid_inherited || !shared_task->dynamic_zone_ids.empty() ||
@@ -1368,6 +1519,119 @@ void SharedTaskManager::CreateDynamicZone(SharedTask *shared_task, DynamicZone &
 
 		shared_task->dynamic_zone_ids.emplace_back(new_dz->GetID());
 	}
+}
+
+// Kithicor alone needs two separately journaled phases of one shared task.
+// World processes these requests serially. An interrupted reservation is held
+// unless a real, unique native association can be reconciled; it is not replayed.
+void SharedTaskManager::EnsureKithicorPhase(SharedTask* shared, const DynamicZone& request)
+{
+	if (!shared || !RuleB(SodProgression, EnableKithicorSlice)) return;
+	const auto& task=shared->GetTaskData();
+	const auto& run=shared->GetDbSharedTask();
+	const auto* phase=KithicorMission::Find(task.id,request.GetZoneID(),request.GetZoneVersion());
+	const auto now=std::time(nullptr);
+	if (!phase || run.completion_time>0 || run.expire_time<=now ||
+		!KithicorMission::PriorSuccess(*m_database,run.id,*phase)) return;
+	if (phase->required_activity>=0) {
+		bool acknowledged=false;
+		for (const auto& activity:shared->GetActivityState()) {
+			if (activity.activity_id==static_cast<uint32_t>(phase->required_activity) &&
+				activity.done_count>=activity.max_done_count && activity.max_done_count>0 && activity.completed_time>0) acknowledged=true;
+		}
+		if (!acknowledged) return;
+		auto persisted=m_database->QueryDatabase(fmt::format(
+			"SELECT done_count FROM shared_task_activity_state WHERE shared_task_id={} AND activity_id={} "
+			"AND completed_time IS NOT NULL AND UNIX_TIMESTAMP(completed_time)>0",run.id,phase->required_activity));
+		if (!persisted.Success() || persisted.RowCount()!=1) return;
+		const auto count=SharedTaskAdmission::Number(persisted.begin()[0]);
+		if (!count || *count<1) return;
+	}
+	auto templ=dynamic_zone_manager.GetTemplates().find(phase->template_id);
+	if (templ==dynamic_zone_manager.GetTemplates().end() || templ->second.zone_id!=phase->zone ||
+		templ->second.zone_version!=phase->version) return;
+	std::vector<DynamicZoneMember> members;
+	std::vector<uint32_t> ids;
+	DynamicZone dz(DynamicZoneType::Mission);
+	dz.LoadTemplate(templ->second); // Serialized request coordinates are never trusted.
+	dz.SetMinPlayers(task.min_players);
+	dz.SetMaxPlayers(task.max_players);
+	for (const auto& member:shared->GetMembers()) {
+		members.emplace_back(member.character_id,member.character_name);
+		ids.push_back(member.character_id);
+		if (member.is_leader) dz.SetLeader({member.character_id,member.character_name});
+	}
+	if (ids.empty() || !dz.GetLeader().id) return;
+	std::sort(ids.begin(),ids.end());
+	if (std::adjacent_find(ids.begin(),ids.end())!=ids.end()) return;
+
+	// Scan actual persisted associations, not just a possibly stale cache/vector.
+	auto links=m_database->QueryDatabase(fmt::format(
+		"SELECT dz.id FROM shared_task_dynamic_zones sd JOIN dynamic_zones dz ON dz.id=sd.dynamic_zone_id "
+		"JOIN instance_list i ON i.id=dz.instance_id WHERE sd.shared_task_id={} AND dz.type=4 AND i.zone={} AND i.version={}",
+		run.id,phase->zone,phase->version));
+	if (!links.Success() || links.RowCount()>1) return;
+	DynamicZone* actual=nullptr;
+	if (links.RowCount()==1) {
+		const auto id=SharedTaskAdmission::Number(links.begin()[0]);
+		if (!id || *id>UINT32_MAX) return;
+		auto cached=dynamic_zone_manager.dynamic_zone_cache.find(static_cast<uint32_t>(*id));
+		if (cached==dynamic_zone_manager.dynamic_zone_cache.end() || !cached->second) return;
+		actual=cached->second.get();
+	}
+	auto claim=m_database->QueryDatabase(fmt::format(
+		"INSERT IGNORE INTO kithicor_mission_phases "
+		"(shared_task_id,phase,task_id,model_version,seed,updated_at) VALUES ({},{},{},{},SHA2(CONCAT({},':',{},':',{}),256),UNIX_TIMESTAMP())",
+		run.id,phase->phase,task.id,KithicorMission::Model,run.id,phase->phase,KithicorMission::Model));
+	if (!claim.Success()) return;
+	if (!actual) {
+		if (claim.RowsAffected()!=1) return; // Existing linkless intent cannot create again.
+		const auto remaining=run.expire_time-std::time(nullptr);
+		if (remaining<=1 || static_cast<uint64_t>(remaining)>UINT32_MAX) return;
+		dz.SetDuration(static_cast<uint32_t>(remaining-1)); // Never exceed the original absolute deadline.
+		actual=dynamic_zone_manager.TryCreate(dz,members);
+		if (!actual) return;
+		auto link=m_database->QueryDatabase(fmt::format(
+			"INSERT INTO shared_task_dynamic_zones(shared_task_id,dynamic_zone_id) VALUES ({},{})",run.id,actual->GetID()));
+		if (!link.Success() || link.RowsAffected()!=1) return;
+	}
+	if (!actual->IsValid() || actual->IsExpired() || actual->GetType()!=DynamicZoneType::Mission ||
+		actual->GetZoneID()!=phase->zone || actual->GetZoneVersion()!=phase->version || actual->GetExpireTime()>static_cast<uint64_t>(run.expire_time)) return;
+	const auto member_list=Strings::Join(ids,",");
+	auto cached_ids=actual->GetMemberIds();
+	std::sort(cached_ids.begin(),cached_ids.end());
+	if (cached_ids!=ids) return;
+	auto canonical_members=m_database->QueryDatabase(fmt::format("SELECT character_id FROM shared_task_members WHERE shared_task_id={} ORDER BY character_id",run.id));
+	if (!canonical_members.Success() || canonical_members.RowCount()!=ids.size()) return;
+	std::vector<uint32_t> persisted_ids;
+	for (auto row:canonical_members) {
+		const auto id=SharedTaskAdmission::Number(row[0]);
+		if (!id || !*id || *id>UINT32_MAX) return;
+		persisted_ids.push_back(static_cast<uint32_t>(*id));
+	}
+	if (persisted_ids!=ids) return;
+	auto checked=m_database->QueryDatabase(fmt::format(
+		"SELECT EXISTS(SELECT 1 FROM shared_task_dynamic_zones WHERE shared_task_id={} AND dynamic_zone_id={}),"
+		"(SELECT COUNT(*) FROM dynamic_zone_members WHERE dynamic_zone_id={}),"
+		"(SELECT COUNT(*) FROM dynamic_zone_members WHERE dynamic_zone_id={} AND character_id IN ({})),"
+		"(SELECT COUNT(*) FROM shared_task_members WHERE shared_task_id={} AND character_id IN ({}))",
+		run.id,actual->GetID(),actual->GetID(),actual->GetID(),member_list,run.id,member_list));
+	if (!checked.Success() || checked.RowCount()!=1) return;
+	auto row=checked.begin();
+	const auto link=SharedTaskAdmission::Number(row[0]), all=SharedTaskAdmission::Number(row[1]);
+	const auto matched=SharedTaskAdmission::Number(row[2]), canonical=SharedTaskAdmission::Number(row[3]);
+	if (!link || *link!=1 || !all || *all!=ids.size() || !matched || *matched!=ids.size() || !canonical || *canonical!=ids.size()) return;
+	auto ready=m_database->QueryDatabase(fmt::format(
+		"UPDATE kithicor_mission_phases SET ready=1,dynamic_zone_id={},instance_id={},updated_at=UNIX_TIMESTAMP() "
+		"WHERE shared_task_id={} AND phase={} AND task_id={} AND model_version={} AND scene_state<>3 "
+		"AND ((ready=0 AND dynamic_zone_id=0 AND instance_id=0) OR (ready=1 AND dynamic_zone_id={} AND instance_id={}))",
+		actual->GetID(),actual->GetInstanceID(),run.id,phase->phase,task.id,KithicorMission::Model,actual->GetID(),actual->GetInstanceID()));
+	if (!ready.Success() || !KithicorMission::Ready(*m_database,run.id,*phase,actual->GetID(),actual->GetInstanceID())) return;
+	if (std::find(shared->dynamic_zone_ids.begin(),shared->dynamic_zone_ids.end(),actual->GetID())==shared->dynamic_zone_ids.end())
+		shared->dynamic_zone_ids.push_back(actual->GetID());
+	// Generic creation broadcasts early; only this post-readback readiness is
+	// consumable by Kithicor Zone travel and arrival checks.
+	actual->SendCreationToZones();
 }
 
 void SharedTaskManager::LoadDynamicZoneTemplate(SharedTask* s, const std::vector<DzLockout>* vergalid_inherited)
@@ -1491,7 +1755,7 @@ std::vector<CharacterTaskTimersRepository::CharacterTaskTimers> SharedTaskManage
 	return task_timers;
 }
 
-bool SharedTaskManager::CanRequestSharedTask(uint32_t task_id, const SharedTaskRequest& request)
+bool SharedTaskManager::CanRequestSharedTask(uint32_t task_id, const SharedTaskRequest& request, const SodAdmission::Proof* sod_origin)
 {
 	auto task = GetSharedTaskDataByTaskId(task_id);
 	if (task.id == 0) {
@@ -1527,6 +1791,73 @@ bool SharedTaskManager::CanRequestSharedTask(uint32_t task_id, const SharedTaskR
 		return false;
 	}
 
+	if (!MeetsBrovilPrerequisites(*m_database, task.id, request)) {
+		ClientList::Instance()->SendCharacterMessage(
+			request.leader_id, Chat::Red, "This group or requester does not meet Brovil's mission prerequisites.");
+		return false;
+	}
+
+	if (task.id >= 920275 && task.id <= 920278) {
+		auto archive = m_database->QueryDatabase(fmt::format(
+			"SELECT COUNT(DISTINCT st.task_id) FROM completed_shared_tasks st "
+			"JOIN completed_shared_task_members m ON m.shared_task_id = st.id "
+			"WHERE m.character_id = {} AND st.completion_time IS NOT NULL "
+			"AND st.task_id >= 920275 AND st.task_id < {}", request.leader_id, task.id));
+		const auto completed = archive.Success() && archive.RowCount() == 1
+			? SharedTaskAdmission::Number(archive.begin()[0]) : std::nullopt;
+		if (request.group_type != SharedTaskRequestGroupType::Group ||
+			!completed || *completed != task.id - 920275) {
+			ClientList::Instance()->SendCharacterMessage(request.leader_id, Chat::Red,
+				"Widdlethorpe requires a group and the earlier completed missions.");
+			return false;
+		}
+	}
+
+	const auto dodh_normal = DodhHardVariant::NormalTask(task.id);
+	if (dodh_normal >= 920236 && dodh_normal <= 920245 &&
+		request.group_type != SharedTaskRequestGroupType::Group) {
+		ClientList::Instance()->SendCharacterMessage(
+			request.leader_id, Chat::Red, "This Darkhollow mission requires a group.");
+		return false;
+	}
+
+	if (dodh_normal > 920241 && dodh_normal <= 920245) {
+		auto archive = m_database->QueryDatabase(fmt::format(
+			"SELECT DISTINCT st.task_id FROM completed_shared_tasks st "
+			"JOIN completed_shared_task_members m ON m.shared_task_id=st.id "
+			"WHERE m.character_id={} AND st.completion_time IS NOT NULL "
+			"AND st.task_id IN (920241,920242,920243,920244,920259,920260,920261)",
+			request.leader_id));
+		std::set<uint32_t> completed;
+		if (archive.Success()) {
+			for (auto row : archive) {
+				const auto id = SharedTaskAdmission::Number(row[0]);
+				if (id) {
+					completed.insert(DodhHardVariant::NormalTask(static_cast<uint32_t>(*id)));
+				}
+			}
+		}
+		for (uint32_t prior = 920241; prior < dodh_normal; ++prior) {
+			if (!completed.count(prior)) {
+				ClientList::Instance()->SendCharacterMessage(
+					request.leader_id, Chat::Red, "You must complete Jarzarrad's earlier missions before requesting this one.");
+				return false;
+			}
+		}
+	}
+
+	// Both Flights tiers use the same public Undershore encounter lane.
+	// World serializes creation before handling the next request.
+	if (dodh_normal == 920244) {
+		auto active = m_database->QueryDatabase(
+			"SELECT COUNT(*) FROM shared_tasks WHERE task_id IN (920244,920261) AND completion_time IS NULL "
+			"AND (expire_time IS NULL OR expire_time>NOW())");
+		if (!active.Success() || active.RowCount() != 1 ||
+			SharedTaskAdmission::Number(active.begin()[0]) != std::optional<uint64_t>(0)) {
+			return false;
+		}
+	}
+
 	// this attempts to follow live validation order
 
 	// check if any party members are already in a shared task
@@ -1548,6 +1879,24 @@ bool SharedTaskManager::CanRequestSharedTask(uint32_t task_id, const SharedTaskR
 		return false;
 	}
 
+	const auto average = SharedTaskAdmission::ReadAveragePolicy(
+		*m_content_database, task.id);
+	if (!average.valid) {
+		ClientList::Instance()->SendCharacterMessage(request.leader_id, Chat::Red,
+			"Unable to verify shared task average-level policy. Please try again later.");
+		return false;
+	}
+	if (average.minimum > 0) {
+		const auto eligible = SharedTaskAdmission::CheckAverage(
+			*m_database, average.minimum, request.character_ids);
+		if (!eligible || !*eligible) {
+			ClientList::Instance()->SendCharacterMessage(request.leader_id, Chat::Red,
+				eligible ? "Your party's average level is too low for this task." :
+				"Unable to verify your party's levels. Please try again later.");
+			return false;
+		}
+	}
+
 	// check if any party member's minimum level is too low (pre-2014 this was average level)
 	if (task.min_level > 0 && request.lowest_level < task.min_level) {
 		ClientList::Instance()->SendCharacterMessage(request.leader_id, Chat::Red, TaskStr::Get(TaskStr::LVL_TOO_LOW));
@@ -1564,11 +1913,19 @@ bool SharedTaskManager::CanRequestSharedTask(uint32_t task_id, const SharedTaskR
 	auto requester = ClientList::Instance()->FindCLEByCharacterID(request.leader_id);
 	bool is_gm     = (requester && requester->GetGM());
 
+	if(SodRewardQuote::Shared(task_id)) {
+		if(!sod_origin||!SodAdmission::Matches(*sod_origin,request.character_ids))return false;
+		for(auto id:request.character_ids){auto* member=ClientList::Instance()->FindCLEByCharacterID(id);if(!member||!member->Server())return false;}
+		if(request.lowest_level<65||request.highest_level-request.lowest_level>15)return false;
+		if(!SodProgression::IsKithicorSharedTask(task_id)) {
+			const auto avg=SharedTaskAdmission::CheckAverage(*m_database,75,request.character_ids);if(!avg||!*avg)return false;
+		}
+	}
 	// check if party member count is below the minimum
 	// EQS low-population fork: the proof-gated Underfoot missions (Tier 6/7, Tier 8
 	// requests, Kill the Hatchlings and Fire) are solo-requestable even if a stale
 	// world task cache still carries the stock 3-player minimum.
-	if (!is_gm && task.min_players > 0 && request.members.size() < task.min_players &&
+	if (!is_gm && task.min_players > 0 && (SodRewardQuote::Shared(task_id) ? sod_origin->player_count+sod_origin->merc_count : request.members.size()) < task.min_players &&
 		!UnderfootProgression::IsProofMission(task_id)) {
 		ClientList::Instance()->SendCharacterMessageID(request.leader_id, Chat::Red, TaskStr::MIN_PLAYERS);
 		return false;
@@ -1580,7 +1937,7 @@ bool SharedTaskManager::CanRequestSharedTask(uint32_t task_id, const SharedTaskR
 
 	// check if party member count is above the maximum
 	// todo: live creates the shared task but truncates members if it exceeds max (sorted by leader and raid group numbers)
-	if (task.max_players > 0 && request.members.size() > task.max_players) {
+	if (task.max_players > 0 && (SodRewardQuote::Shared(task_id) ? sod_origin->player_count+sod_origin->merc_count : request.members.size()) > task.max_players) {
 		ClientList::Instance()->SendCharacterMessageID(request.leader_id, Chat::Red, TaskStr::MAX_PLAYERS);
 		return false;
 	}
@@ -1756,6 +2113,28 @@ bool SharedTaskManager::CanAddPlayer(SharedTask *s, uint32_t character_id, std::
 			auto max_spread = fmt::format_int(s->GetTaskData().level_spread).str();
 			SendLeaderMessageID(s, Chat::Red, TaskStr::CANT_ADD_LVL_SPREAD, {max_spread});
 			allow_invite = false;
+		}
+	}
+
+	const auto average = SharedTaskAdmission::ReadAveragePolicy(
+		*m_content_database, s->GetTaskData().id);
+	if (!average.valid) {
+		SendLeaderMessage(s, Chat::Red, "Unable to verify shared task average-level policy.");
+		return false;
+	}
+	if (average.minimum > 0 && !SodRewardQuote::Shared(s->GetTaskData().id)) {
+		std::vector<uint32_t> member_ids;
+		for (const auto &member : s->GetMembers()) {
+			member_ids.push_back(member.character_id);
+		}
+		member_ids.push_back(character_id);
+		const auto eligible = SharedTaskAdmission::CheckAverage(
+			*m_database, average.minimum, member_ids);
+		if (!eligible || !*eligible) {
+			SendLeaderMessage(s, Chat::Red, eligible ?
+				"That player would lower the party's average level below this task's requirement." :
+				"Unable to verify the party's levels. Please try again later.");
+			return false;
 		}
 	}
 
@@ -2115,6 +2494,34 @@ void SharedTaskManager::Process()
 		return;
 	}
 
+	// Replay durable receipts for authored Longshadow and Bellfast missions.
+	// Keep replay outside the active-run loop because completion can archive.
+	const bool receipt_mission_active = std::any_of(m_shared_tasks.begin(), m_shared_tasks.end(), [](const auto& task) {
+		return DodhLongshadowTravel::Find(task.GetTaskData().id) != nullptr;
+	});
+	if (receipt_mission_active) {
+		const auto replay = [&](const auto& record, bool trade) {
+			if (trade && DodhLongshadowOutbox::MarkObserved(*m_database, record)) return;
+			auto* task = FindSharedTaskByTaskIdAndCharacterId(record.task, record.character);
+			if (!task || uint64_t(task->GetDbSharedTask().id) != record.run ||
+				!(trade ? DodhLongshadowOutbox::Permits(*m_database, record)
+				        : DodhLongshadowOutbox::PermitsSource(*m_database, record))) return;
+			const auto& states = task->m_shared_task_activity_state;
+			const auto state = std::find_if(states.begin(), states.end(), [&](const auto& a) {
+				return a.activity_id == record.activity;
+			});
+			if (state != states.end() && state->done_count == 1 &&
+				state->activity_state == ActivityState::ActivityCompleted &&
+				!HandleCompletedActivities(task)) {
+				SaveSharedTaskActivityState(record.run, states);
+			} else {
+				SharedTaskActivityUpdate(record.character, record.task, record.activity, 1, false);
+			}
+			if (trade) DodhLongshadowOutbox::MarkObserved(*m_database, record);
+		};
+		for (const auto& record : DodhLongshadowOutbox::ReadPending(*m_database)) replay(record, true);
+		for (const auto& record : DodhLongshadowOutbox::ReadPendingSources(*m_database)) replay(record, false);
+	}
 	std::vector<int64_t> delete_tasks;
 	for (auto& shared_task : m_shared_tasks)
 	{

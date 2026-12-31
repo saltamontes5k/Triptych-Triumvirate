@@ -22,7 +22,10 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307 USA
 #include "../common/rulesys.h"
 #include "rof_tier_one_raid.h"
 #include "underfoot_brell_raid.h"
+#include "dodh_longshadow_source.h"
+#include "dodh_draygun_heal.h"
 #include "fire_run_terminal_scene.h"
+#include "death_experience.h"
 #include "fire_material_loot_source.h"
 #include "fire_construct_participants.h"
 #include "fire_gotonur_say_queue.h"
@@ -2184,13 +2187,7 @@ bool Client::Death(Mob* killer_mob, int64 damage, uint16 spell, EQ::skills::Skil
 	// unless they're a GM (or less than lvl 10
 	if (!GetGM()) {
 		if (exploss > 0) {
-			int32 newexp = GetEXP();
-			if (exploss > newexp) {
-				//lost more than we have... wtf..
-				newexp = 1;
-			} else {
-				newexp -= exploss;
-			}
+			const uint32 newexp = DeathExperience::Remaining(GetEXP(), static_cast<uint32>(exploss));
 			SetEXP(ExpSource::Death, newexp, GetAAXP());
 			//m_epp.perAA = 0;	//reset to no AA exp on death.
 		}
@@ -2736,6 +2733,18 @@ bool NPC::Death(Mob* killer_mob, int64 damage, uint16 spell, EQ::skills::SkillTy
 		return false;
 	}
 
+	if (!DodhLongshadowScene::RecordDeath(*this, killer_mob) ||
+		!DodhLongshadowTravel::PrepareOrbDeath(*this, killer_mob) ||
+		!DodhLongshadowTravel::PrepareFinaleDeath(*this, killer_mob) ||
+		!DodhHardNotebookChest::PrepareDeath(*this, killer_mob) ||
+		!DodhLongshadowTravel::AllowCavernsDeath(*this, killer_mob) ||
+		!DodhLongshadowTravel::PrepareBellfastLoot(*this, killer_mob) ||
+		!DodhBellfastHive::PrepareDeath(*this, killer_mob) ||
+		!DodhBellfastKorlach::PrepareDeath(*this, killer_mob)) {
+		if (GetHP() <= 0) SetHP(1);
+		return false;
+	}
+
 	// Hand-in items still held by a multi-quest NPC go back to the players who handed them in - NOT
 	// onto the corpse. The old corpse version handed one player's property to whoever won the kill,
 	// and dropped any NoDrop item entirely (nothing NoDrop can go on a corpse), destroying it.
@@ -3265,6 +3274,7 @@ bool NPC::Death(Mob* killer_mob, int64 damage, uint16 spell, EQ::skills::SkillTy
 
 		entity_list.LimitRemoveNPC(this);
 
+		DodhLongshadowSource::MarkNativeCorpse(*this, *corpse);
 		entity_list.AddCorpse(corpse, GetID());
 
 		// The client sees NPC corpses as name's_corpse.  The server uses
@@ -3481,6 +3491,7 @@ bool NPC::Death(Mob* killer_mob, int64 damage, uint16 spell, EQ::skills::SkillTy
 	fire_original_death.SealSuccess(*this, entity_id);
 	fire_mission_material_death.SealActualSuccess(*this, entity_id);
 	fire_terminal_death.SealActualSuccess(*this,entity_id);
+	DodhBellfastKorlach::RecordTrashDeath(*this, killer_mob);
 	return true;
 }
 
@@ -4757,6 +4768,10 @@ void Mob::CommonDamage(Mob* attacker, int64 &damage, const uint16 spell_id, cons
 			damage = 0;
 		}
 
+		if (IsNPC()) {
+			damage = DodhLongshadowScene::CapDamage(*CastToNPC(), attacker, damage);
+			damage = DodhLongshadowTravel::CapFinaleDamage(*CastToNPC(), attacker, damage);
+		}
 		SetHP(int64(GetHP() - damage));
 
 		if (HasDied()) {
@@ -5300,8 +5315,74 @@ void Mob::CommonDamage(Mob* attacker, int64 &damage, const uint16 spell_id, cons
 	}
 }
 
+bool DodhDraygunHeal::Allows(Mob& target, Mob* caster, std::int32_t spell_id)
+{
+	if (!caster || !target.IsNPC() || target.GetNPCTypeID() != 350051 ||
+		target.CastToNPC()->GetSpawnPointID() != 263273 || target.CastToNPC()->GetDepop() ||
+		target.GetHP() <= 0 || !zone || zone->GetZoneID() != 350 ||
+		zone->GetInstanceVersion() != 2 || !zone->GetInstanceID() || !IsValidSpell(spell_id) ||
+		!IsBeneficialSpell(spell_id)) {
+		return false;
+	}
+
+	const auto& spell = spells[spell_id];
+	if (spell.target_type != ST_Target || spell.buff_duration != 0) {
+		return false;
+	}
+	bool has_heal = false;
+	for (int index = 0; index < EFFECT_COUNT; ++index) {
+		if (IsBlankSpellEffect(spell_id, index)) {
+			continue;
+		}
+		switch (spell.effect_id[index]) {
+		case SE_CurrentHP:
+		case SE_CurrentHPOnce:
+		case SE_PercentalHeal:
+		case SE_CompleteHeal:
+			if (spell.base_value[index] > 0) {
+				has_heal = true;
+				break;
+			}
+			return false;
+		default:
+			return false;
+		}
+	}
+
+	auto* owner = caster->IsClient() ? caster : caster->GetOwner();
+	auto* expedition = zone->GetDynamicZone();
+	const auto window = target.GetEntityVariable("dodh_draygun:inverse");
+	if (!has_heal || !owner || !owner->IsClient() || !expedition || expedition->IsExpired() ||
+		expedition->GetType() != DynamicZoneType::Expedition ||
+		expedition->GetName() != "Blood Raid: Emperor Draygun" ||
+		expedition->GetInstanceID() != zone->GetInstanceID() || window.empty() ||
+		window != expedition->GetUUID() || !expedition->HasMember(owner->CastToClient()->CharacterID())) {
+		return false;
+	}
+
+	// The living image opens this window. The placed undead Emperor receives the spells.
+	const auto image_id = target.GetEntityVariable("dodh_draygun:living_image");
+	uint16 entity_id = 0;
+	const auto end = image_id.data() + image_id.size();
+	const auto parsed = std::from_chars(image_id.data(), end, entity_id);
+	if (parsed.ec != std::errc{} || parsed.ptr != end || !entity_id) {
+		return false;
+	}
+	auto* image = entity_list.GetNPCByID(entity_id);
+	return image && image->GetNPCTypeID() == 350921 && !image->GetSpawnPointID() &&
+		!image->GetDepop() && image->GetHP() > 0 &&
+		image->GetEntityVariable("dodh_draygun:inverse") == window;
+}
+
 void Mob::HealDamage(uint64 amount, Mob* caster, uint16 spell_id)
 {
+	if (amount && DodhDraygunHeal::Allows(*this, caster, spell_id)) {
+		// A heal cannot finalize the event during the living phase.
+		const auto inverse = std::min(amount, static_cast<uint64>(GetHP() - 1));
+		SetHP(GetHP() - static_cast<int64>(inverse));
+		SendHPUpdate();
+		return;
+	}
 #ifdef LUA_EQEMU
 	uint64 lua_ret = 0;
 	bool ignore_default = false;

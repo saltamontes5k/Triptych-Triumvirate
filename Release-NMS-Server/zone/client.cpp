@@ -18,6 +18,9 @@
 */
 #include "../common/global_define.h"
 #include "vergalid_mission_lua.h"
+#include "dodh_cocoon_open_receipt.h"
+#include "dodh_longshadow_source.h"
+#include "dodh_spell_hail.h"
 #include "housing_actor_publication.h"
 #include <iostream>
 #include <string.h>
@@ -124,6 +127,8 @@ extern volatile bool RunLoops;
 #include "../common/skill_caps.h"
 #include "client.h"
 #include "../common/shared_task_admission.h"
+#include "../common/sod_faction_reward.h"
+#include "../common/sod_reward_quote.h"
 #include "rof_tier_one_raid.h"
 #include "underfoot_brell_raid.h"
 #include "nms_vault.h"
@@ -2767,6 +2772,10 @@ void Client::ChannelMessageReceived(uint8 chan_num, uint8 language, uint8 lang_s
 			DistanceNoZ(m_Position, t->GetPosition()) <= RuleI(Range, Say)
 		) {
 			const bool is_engaged = t->IsEngaged();
+			if (!is_engaged && t->IsNPC() && DodhLongshadowSource::OnTargetedSay(*this, *t->CastToNPC(), message)) break;
+			if (!is_engaged && t->IsNPC() && DodhSpellHail::OnTargetedSay(*this, *t->CastToNPC(), message)) {
+				break;
+			}
 
 			if (is_engaged) {
 				parse->EventBotMercNPC(EVENT_AGGRO_SAY, t, this, [&]() { return message; }, language);
@@ -6299,7 +6308,9 @@ void Client::KeyRingLoad()
 	}
 
 	for (const auto& e : l) {
-		keyring.emplace_back(e.item_id);
+		if (!KeyRingCheck(e.item_id)) {
+			keyring.emplace_back(e.item_id);
+		}
 	}
 }
 
@@ -7357,6 +7368,51 @@ void Client::SendRespawnBinds()
 void Client::HandleLDoNOpen(NPC *target)
 {
 	if (target && VergalidMission::ReservedHazard(*target)) return;
+	const bool notebook_chest = target && DodhHardNotebookChest::IsActor(*target);
+	if (notebook_chest && !DodhHardNotebookChest::AllowOpen(*this, *target)) return;
+	const bool bellfast_hive = target && DodhBellfastHive::IsChest(*target);
+	if (bellfast_hive && !DodhBellfastHive::AllowOpen(*this, *target)) return;
+	const bool dodh_plea_chest = target && target->GetNPCTypeID() == 363035 &&
+		DodhLongshadowScene::ReplayOwned(*target);
+	const bool dodh_traitor_chest = target && DodhLongshadowTravel::IsTraitorChest(*target);
+	bool dodh_widdlethorpe_chest = false;
+	if (target && zone && zone->GetZoneID() == 361 && zone->GetInstanceID()) {
+		const auto version = zone->GetInstanceVersion();
+		const auto type = target->GetNPCTypeID();
+		const auto spawn = target->GetSpawnPointID();
+		if ((version == 6 && type == 361118 && spawn == 260590) ||
+			(version == 1 && type == 361031 && spawn == 260200) ||
+			(version == 4 && type == 361031 && spawn == 0 &&
+			 target->GetEntityVariable("dodh_widdlethorpe:role") == "power_chest")) {
+			auto* mission = zone->GetDynamicZone();
+			const auto run = GetSharedTaskId();
+			const auto mark = std::to_string(zone->GetInstanceID()) + ":" + std::to_string(run);
+			const auto ready = version == 1
+				? IsTaskActivityActive(920277, 4) || IsTaskActivityActive(920277, 5) || IsTaskActivityActive(920277, 6)
+				: IsTaskActivityActive(version == 6 ? 920275 : 920276, 4);
+			if (!ready || run <= 0 || !mission || mission->GetType() != DynamicZoneType::Mission ||
+				mission->IsExpired() || !mission->HasMember(CharacterID()) || !mission->HasDatabaseMember(CharacterID()) ||
+				(version == 4 ? target->GetEntityVariable("dodh_raid:occurrence")
+							  : target->GetEntityVariable("dodh_widdlethorpe:open")) != mark) {
+				return;
+			}
+			dodh_widdlethorpe_chest = true;
+		}
+	}
+	if (dodh_traitor_chest && !DodhLongshadowTravel::AllowTraitorOpen(*this, *target)) return;
+	if (dodh_plea_chest && !DodhLongshadowScene::AllowPleaOpen(*this, *target)) return;
+	bool dodh_demi_chest = false;
+	if (target && zone && zone->GetZoneID() == 351 && zone->GetInstanceVersion() == 1 &&
+		zone->GetInstanceID() && !target->GetEntityVariable("dodh_demi:locked_chest").empty()) {
+		auto* expedition = zone->GetDynamicZone();
+		if (!expedition || expedition->GetType() != DynamicZoneType::Expedition ||
+			expedition->GetName() != "Dreadspire Keep: Demi-Plane of Blood" || expedition->IsExpired() ||
+			expedition->GetInstanceID() != zone->GetInstanceID() || !expedition->HasMember(CharacterID()) ||
+			target->GetEntityVariable("dodh_demi:locked_chest") != expedition->GetUUID()) {
+			return;
+		}
+		dodh_demi_chest = true;
+	}
 	if(target&&!FireRunActionSource::NativeRunTerminalSource::AuthorizeActualChestOpen(*this,*target))return;
 
 	const auto *rof_raid_cache = target ? RofTierOneRaid::FindCache(target->GetNPCTypeID()) : nullptr;
@@ -7409,6 +7465,7 @@ void Client::HandleLDoNOpen(NPC *target)
 		}
 		else
 		{
+			if (DodhBellfastNeran::Open(*this, *target)) return;
 			DynamicZone *rof_raid_dz = nullptr;
 			uint16 rof_raid_cache_entity = 0;
 			if (rof_raid_cache) {
@@ -7465,6 +7522,18 @@ void Client::HandleLDoNOpen(NPC *target)
 				}
 			}
 			RofTierOneRaid::ScopedCacheOpen cache_open(rof_raid_cache != nullptr);
+			const bool dodh_cocoon = zone && zone->GetInstanceID() != 0 &&
+				((zone->GetZoneID() == 355 && zone->GetInstanceVersion() == 2 &&
+					target->GetNPCTypeID() == 355097) ||
+				 (zone->GetZoneID() == 356 && zone->GetInstanceVersion() == 1 &&
+					target->GetNPCTypeID() == 356901)) &&
+				!target->GetEntityVariable("rof2_dodh_scene_actor").empty();
+			const DodhCocoonOpen::ScopedOpen opened(
+				(dodh_cocoon || dodh_plea_chest || dodh_traitor_chest || notebook_chest || dodh_widdlethorpe_chest || bellfast_hive)
+					? target : nullptr, this);
+			if (dodh_demi_chest) {
+				target->SetEntityVariable("dodh_demi:opened", std::to_string(CharacterID()));
+			}
 			const bool cache_death = target->Death(this, 0, SPELL_UNKNOWN, EQ::skills::SkillHandtoHand);
 			if (rof_raid_dz) {
 				const auto *corpse = entity_list.GetCorpseByID(rof_raid_cache_entity);
@@ -10518,6 +10587,113 @@ void Client::SetFactionLevel(
 	}
 }
 
+int Client::GrantSodFaction(uint32 pending, uint64 entry, uint32 faction, uint32 amount)
+{
+	if (!pending || !entry || !faction || !amount || amount > INT32_MAX ||
+		m_sod_faction_pending || m_inventory_session_rejected) {
+		return 0;
+	}
+	auto owned = database.QueryDatabase(fmt::format(
+		"SELECT task_id FROM character_task_reward_selections "
+		"WHERE pending_reward_id={} AND character_id={} "
+		"AND selected_option_id>0 AND status=0",
+		pending, CharacterID()));
+	if (!owned.Success() || owned.RowCount() != 1) {
+		return 0;
+	}
+	auto task = SharedTaskAdmission::Number(owned.begin()[0]);
+	if (!task || *task > UINT32_MAX || !SodRewardQuote::Range(*task).maximum) {
+		return 0;
+	}
+	const uint32 expected = SodFactionReward::ExpectedBase(
+		static_cast<uint32_t>(*task), faction);
+	if (amount != expected) {
+		return 0;
+	}
+	FactionMods mods;
+	if (!content_db.GetFactionData(
+			&mods, GetClass(), GetFactionRace(), GetDeity(), faction)) {
+		return 0;
+	}
+	m_sod_faction_pending = pending;
+	m_sod_faction_entry = entry;
+	m_sod_faction_id = faction;
+	m_sod_faction_committed = false;
+	SetFactionLevel2(
+		CharacterID(), faction, GetBaseClass(), GetBaseRace(), GetDeity(),
+		SodFactionReward::NativeDelta(
+			static_cast<uint32>(*task), faction, amount),
+		0);
+	const bool committed = m_sod_faction_committed;
+	m_sod_faction_pending = 0;
+	m_sod_faction_entry = 0;
+	m_sod_faction_id = 0;
+	m_sod_faction_committed = false;
+	return committed ? 1 : (m_inventory_session_rejected ? -1 : 0);
+}
+
+bool Client::PersistSodFaction(int32 faction, int32 value, uint8 temp)
+{
+	if (!m_sod_faction_pending || m_sod_faction_id != faction ||
+		!database.TransactionBeginStrict().Success()) {
+		return false;
+	}
+	const auto fail = [&]() {
+		database.TransactionRollbackStrict();
+		return false;
+	};
+	auto entry = database.QueryDatabase(fmt::format(
+		"SELECT r.status FROM character_task_rewards r "
+		"JOIN character_task_reward_selections s "
+		"ON s.pending_reward_id=r.pending_reward_id "
+		"AND s.character_id=r.character_id "
+		"WHERE r.character_id={} AND r.pending_reward_id={} AND r.reward_id={} "
+		"AND s.status=0 AND s.selected_option_id>0 FOR UPDATE",
+		CharacterID(), m_sod_faction_pending, m_sod_faction_entry));
+	if (!entry.Success() || entry.RowCount() != 1) {
+		return fail();
+	}
+	auto status = SharedTaskAdmission::Number(entry.begin()[0]);
+	if (!status || *status != 0) {
+		return fail();
+	}
+	if (!database.QueryDatabase(fmt::format(
+			"INSERT INTO faction_values (char_id,faction_id,current_value,temp) "
+			"VALUES ({},{},0,0) ON DUPLICATE KEY UPDATE char_id=char_id",
+			CharacterID(), faction)).Success()) {
+		return fail();
+	}
+	auto before = database.QueryDatabase(fmt::format(
+		"SELECT current_value FROM faction_values "
+		"WHERE char_id={} AND faction_id={} FOR UPDATE",
+		CharacterID(), faction));
+	if (!before.Success() || before.RowCount() != 1 || !before.begin()[0] ||
+		Strings::ToInt(before.begin()[0]) != GetCharacterFactionLevel(faction)) {
+		return fail();
+	}
+	faction_map staged;
+	if (!database.SetCharacterFactionLevel(
+			CharacterID(), faction, value, temp, staged)) {
+		return fail();
+	}
+	auto receipt = database.QueryDatabase(fmt::format(
+		"UPDATE character_task_rewards SET status=1,granted_at=UNIX_TIMESTAMP(),"
+		"last_error='' WHERE character_id={} AND pending_reward_id={} "
+		"AND reward_id={} AND status=0",
+		CharacterID(), m_sod_faction_pending, m_sod_faction_entry));
+	if (!receipt.Success() || receipt.RowsAffected() != 1) {
+		return fail();
+	}
+	if (!database.TransactionCommitStrict().Success()) {
+		database.TransactionRollbackStrict();
+		m_inventory_session_rejected = true;
+		return false;
+	}
+	factionvalues[faction] = static_cast<int16>(value);
+	m_sod_faction_committed = true;
+	return true;
+}
+
 void Client::SetFactionLevel2(uint32 char_id, int32 faction_id, uint8 char_class, uint8 char_race, uint8 char_deity, int32 value, uint8 temp)
 {
 	int32 current_value;
@@ -10633,7 +10809,15 @@ void Client::UpdatePersonalFaction(int32 char_id, int32 npc_value, int32 faction
 		else if (*current_value < this_faction_min)
 			*current_value = this_faction_min;
 
-		database.SetCharacterFactionLevel(char_id, faction_id, *current_value, temp, factionvalues);
+		if (m_sod_faction_pending && m_sod_faction_id == static_cast<uint32>(faction_id)) {
+			PersistSodFaction(faction_id, *current_value, static_cast<uint8>(temp));
+		}
+		else {
+			database.SetCharacterFactionLevel(char_id, faction_id, *current_value, temp, factionvalues);
+		}
+	}
+	else if (m_sod_faction_pending && m_sod_faction_id == static_cast<uint32>(faction_id)) {
+		PersistSodFaction(faction_id, *current_value, static_cast<uint8>(temp));
 	}
 
 return;

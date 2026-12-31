@@ -79,6 +79,7 @@ fungal_native_inventory_custody.cpp
     loot.cpp
     main.cpp
     inventory_session_owner.cpp
+    kithicor_trade_stubs.cpp
     housing_recipe301.cpp
     client_housing_anchor.cpp
     client_housing_trophies.cpp
