@@ -58,6 +58,7 @@
 #include "fork_katta_ziggurat_manifestations_v639.inc"
 #include "fork_bazaar_merc_liaison_v640.inc"
 #include "fork_pet_values_v641.inc"
+#include "mistwalker_temp_pet_v642.inc"
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
 // Release-NMS-Quests/bazaar/Epic_Creature.pl.
@@ -77389,6 +77390,30 @@ SELECT 'v628_task_reward_startup' AS k,
 		.condition = "not_empty",
 		.match = "",
 		.sql = kForkPetValuesV641,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v642 (2026-12-31) -- Scimitar of the Mistwalker (56111) proc: restore
+	// its Mistwalker pet as a temporary swarm wolf. Spell 12857 named the
+	// undefined pet CLMMistwalker and used permanent effect 33 with no class
+	// levels; with a row it would stack permanent wolves to
+	// Custom:AbsolutePetLimit. Instead use the temporary-pet path already
+	// used by the older Scimitar's spell 759: effect 152 (SE_TemporaryPets),
+	// 10 seconds, targettype 5 (ST_Target), goodEffect 0, range 150; add a
+	// temp 'CLMMistwalker' pets row pointing at the modern Mistwalker wolf
+	// a_mistwalker_wolf (NPC 1520001692). Guards keep local edits.
+	// Twin: utils/sql/20261231_mistwalker_temp_pet_v642.sql (keep in sync).
+	// Compiled copy: common/database/mistwalker_temp_pet_v642.inc.
+	// Rollback: utils/sql/20261231_mistwalker_temp_pet_v642_rollback.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 642,
+		.description = "20261231_mistwalker_temp_pet_v642",
+		.check = "SELECT 1 AS pending FROM DUAL WHERE (SELECT COUNT(*) FROM `pets` WHERE `type` = 'CLMMistwalker' AND `petpower` = -1 AND `npcID` = 1520001692 AND `temp` = 1 AND `petcontrol` = 0 AND `petnaming` = 0 AND `monsterflag` = 0 AND `equipmentset` = -1) <> 1 OR (SELECT COUNT(*) FROM `spells_new` WHERE `id` = 12857 AND `teleport_zone` = 'CLMMistwalker' AND `effectid1` = 152 AND `effect_base_value1` = 1 AND `effect_limit_value1` = 0 AND `max1` = 10 AND `targettype` = 5 AND `goodEffect` = 0 AND `range` = 150) <> 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kMistwalkerTempPetV642,
 		.content_schema_update = false,
 	},
 
