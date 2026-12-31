@@ -646,3 +646,36 @@ SELECT 'v628 v559 Underfoot reward rows (expect 9)' AS what, COUNT(*) AS value
   FROM rewards WHERE reward_id IN (3839201371,3839201391,3839201401,3839201402,
                                   3839201403,3839201404,3839201405,3839201406,
                                   3839201407) AND enabled = 1;
+
+-- v646 DoDH level 68/69/70 claim tables and the five re-enabled TSS wing tasks.
+SELECT 'v646 DoDH claim tables (expect 3)' AS what, COUNT(*) AS value
+  FROM information_schema.tables WHERE table_schema = DATABASE() AND engine = 'InnoDB'
+    AND table_name IN ('dodh_level68_claims','dodh_level69_claims','dodh_level70_claims');
+SELECT 'v646 DoDH claim columns (expect 18)' AS what, COUNT(*) AS value
+  FROM information_schema.columns WHERE table_schema = DATABASE()
+    AND table_name IN ('dodh_level68_claims','dodh_level69_claims','dodh_level70_claims');
+SELECT 'v646 DoDH claim checks (expect 3)' AS what, COUNT(*) AS value
+  FROM information_schema.check_constraints WHERE constraint_schema = DATABASE()
+    AND constraint_name IN ('dodh_level68_claim_values','dodh_level69_claim_values','dodh_level70_claim_values');
+SELECT 'v646 TSS wing tasks enabled (expect 5)' AS what, COUNT(*) AS value
+  FROM tasks WHERE id IN (920362,920363,920368,920373,920374) AND enabled = 1;
+
+-- v647 PoR Tunare chain: owned shrine instances, tasks, catalog and retirement of the legacy chain.
+SELECT 'v647 Tunare DZ templates (expect 3)' AS what, COUNT(*) AS value
+  FROM dynamic_zone_templates WHERE id IN (920350,920351,920352) AND zone_id = 379;
+SELECT 'v647 Tunare tasks enabled (expect 4)' AS what, COUNT(*) AS value
+  FROM tasks WHERE id IN (920346,920347,920348,920349) AND enabled = 1;
+SELECT 'v647 Tunare task activities (expect 24)' AS what, COUNT(*) AS value
+  FROM task_activities WHERE taskid IN (920346,920347,920348,920349);
+SELECT 'v647 Tunare shrine zone rows (expect 3)' AS what, COUNT(*) AS value
+  FROM zone WHERE id IN (6311,6312,6313) AND zoneidnumber = 379;
+SELECT 'v647 Tunare shrine NPCs (expect 12)' AS what, COUNT(*) AS value
+  FROM npc_types WHERE id BETWEEN 379940 AND 379951;
+SELECT 'v647 Tunare shrine spawns (expect 153)' AS what, COUNT(*) AS value
+  FROM spawn2 WHERE zone = 'elddara' AND version IN (20,21,22) AND id BETWEEN 304090010 AND 304090213;
+SELECT 'v647 Tunare achievement criteria (expect 5)' AS what, COUNT(*) AS value
+  FROM achievement_criteria WHERE achievement_id = 500990210;
+SELECT 'v647 Tunare Takish door bound (expect 1)' AS what, COUNT(*) AS value
+  FROM doors WHERE id = 16846 AND dest_zone = 'elddara' AND dest_x = -174;
+SELECT 'v647 legacy Tunare tasks disabled (expect 4)' AS what, COUNT(*) AS value
+  FROM tasks WHERE id IN (3025,3026,3027,3398) AND enabled = 0;

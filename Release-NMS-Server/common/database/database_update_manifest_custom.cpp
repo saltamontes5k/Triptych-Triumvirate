@@ -62,6 +62,8 @@
 #include "pet_strength_floor_v643.inc"
 #include "kithicor_runtime_v644.inc"
 #include "sod_slices_v645.inc"
+#include "dodh_claims_tss_v646.inc"
+#include "tunare_chain_v647.inc"
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
 // Release-NMS-Quests/bazaar/Epic_Creature.pl.
@@ -77511,4 +77513,41 @@ SELECT 'v628_task_reward_startup' AS k,
 		.content_schema_update = false,
 	},
 
+	// ------------------------------------------------------------------
+	// v646 (2026-12-31) -- DoDH level 68/69/70 class-reward claim tables
+	// (dodh_level68_claims / dodh_level69_claims / dodh_level70_claims) plus
+	// enable the five disabled TSS Ashengate wing tasks (920362, 920363,
+	// 920368, 920373, 920374). Twin: utils/sql/20261231_dodh_claims_tss_v646.sql.
+	// Compiled copy: common/database/dodh_claims_tss_v646.inc. Rollback:
+	// utils/sql/20261231_dodh_claims_tss_v646_rollback.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 646,
+		.description = "20261231_dodh_claims_tss_v646",
+		.check = "SELECT 1 AS pending FROM DUAL WHERE (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND engine='InnoDB' AND table_name IN ('dodh_level68_claims','dodh_level69_claims','dodh_level70_claims')) <> 3 OR (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name IN ('dodh_level68_claims','dodh_level69_claims','dodh_level70_claims')) <> 18 OR (SELECT COUNT(*) FROM information_schema.check_constraints WHERE constraint_schema=DATABASE() AND table_name IN ('dodh_level68_claims','dodh_level69_claims','dodh_level70_claims') AND constraint_name IN ('dodh_level68_claim_values','dodh_level69_claim_values','dodh_level70_claim_values')) <> 3 OR (SELECT COUNT(*) FROM tasks WHERE id IN (920362,920363,920368,920373,920374) AND enabled=1) <> 5",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kDodhClaimsTssV646,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v647 (2026-12-31) -- Prophecy of Ro Tunare chain: 379 v20/v21/v22
+	// (elddara) zones with DZ templates 920350-920352, tasks 920346-920349 +
+	// 24 activities, the Tunare catalog (doors, 12 NPCs, 3 spawn sets, loot),
+	// recipe 304090000, achievement 500990210 criteria, the Takish ground
+	// door binding, and retirement of legacy tasks 3025/3026/3027/3398.
+	// Twin: utils/sql/20261231_por_tunare_v647.sql. Compiled copy:
+	// common/database/tunare_chain_v647.inc. Rollback:
+	// utils/sql/20261231_por_tunare_v647_rollback.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 647,
+		.description = "20261231_por_tunare_v647",
+		.check = "SELECT 1 AS pending FROM DUAL WHERE NOT ((SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('por_tunare_chalice_sources','por_tunare_exchange_receipts','por_tunare_orgaf','por_tunare_reward_chests')) = 4) OR NOT ((SELECT COUNT(*) FROM dynamic_zone_templates WHERE (id=920350 AND zone_id=379 AND zone_version=20) OR (id=920351 AND zone_id=379 AND zone_version=21) OR (id=920352 AND zone_id=379 AND zone_version=22)) = 3) OR NOT ((SELECT COUNT(*) FROM tasks WHERE id IN (920346,920347,920348,920349) AND enabled=1 AND type=1) = 4) OR NOT ((SELECT COUNT(*) FROM tasks WHERE (id=920346 AND dz_template_id=920350 AND min_players=3 AND max_players=6) OR (id=920347 AND dz_template_id=920351 AND min_players=3 AND max_players=6) OR (id=920348 AND dz_template_id=0 AND min_players=3 AND max_players=6) OR (id=920349 AND dz_template_id=920352 AND min_players=6 AND max_players=36)) = 4) OR NOT ((SELECT COUNT(*) FROM task_activities WHERE taskid IN (920346,920347,920348,920349)) = 24) OR NOT ((SELECT COUNT(*) FROM tradeskill_recipe WHERE id=304090000 AND enabled=1 AND tradeskill=75) = 1) OR NOT ((SELECT COUNT(*) FROM tradeskill_recipe_entries WHERE recipe_id=304090000) = 3) OR NOT ((SELECT COUNT(*) FROM achievement_criteria WHERE achievement_id=500990210) = 5) OR NOT ((SELECT COUNT(*) FROM zone WHERE (id=6311 AND zoneidnumber=379 AND version=20) OR (id=6312 AND zoneidnumber=379 AND version=21) OR (id=6313 AND zoneidnumber=379 AND version=22)) = 3) OR NOT ((SELECT COUNT(*) FROM zone WHERE id IN (6311,6312,6313) AND short_name='elddara') = 3) OR NOT ((SELECT COUNT(*) FROM doors WHERE id BETWEEN 304090400 AND 304090405 AND zone='elddara' AND version IN (20,21,22)) = 6) OR NOT ((SELECT COUNT(*) FROM doors WHERE id=304090405 AND zone='elddara' AND version=22 AND doorid=2 AND name='OBJ_RAMPDOOR' AND keyitem=85079 AND nokeyring=0) = 1) OR NOT ((SELECT COUNT(*) FROM npc_types WHERE id BETWEEN 379940 AND 379951) = 12) OR NOT ((SELECT COUNT(*) FROM npc_types WHERE (id=379940 AND name='Elder_Priest_Nalderin' AND level=73 AND hp=320000 AND loottable_id=304090410) OR (id=379941 AND name='Brazlin_the_High_Priest_of_Ro' AND level=80 AND hp=100000 AND loottable_id=0) OR (id=379942 AND name='Guardian_of_the_High_Priest' AND level=80 AND hp=1600000 AND loottable_id=304090411) OR (id=379943 AND name='an_earthcore_golem' AND level=70 AND hp=70000 AND loottable_id=0) OR (id=379944 AND name='a_firecore_golem' AND level=70 AND hp=70000 AND loottable_id=0) OR (id=379945 AND name='an_icecore_golem' AND level=70 AND hp=70000 AND loottable_id=0) OR (id=379946 AND name='Drekish_the_Enforcer_of_Ro' AND level=75 AND hp=100000 AND loottable_id=0) OR (id=379947 AND name='an_old_chest' AND hp=2000 AND loottable_id=304090412) OR (id=379948 AND name='a_mystical_chest' AND hp=2000 AND loottable_id=304090413) OR (id=379949 AND name='an_old_chest' AND hp=2000 AND loottable_id=304090414) OR (id=379950 AND name='a_scorned_protector' AND level=70 AND hp=45000 AND loottable_id=0) OR (id=379951 AND name='a_priest_of_Ro' AND hp=72000 AND loottable_id=92152)) = 12) OR NOT ((SELECT COUNT(*) FROM spawngroup WHERE id BETWEEN 304090200 AND 304090382) = 153) OR NOT ((SELECT COUNT(*) FROM spawn2 WHERE zone='elddara' AND version=20 AND id BETWEEN 304090010 AND 304090213 AND respawntime=86400 AND variance=0) = 51) OR NOT ((SELECT COUNT(*) FROM spawn2 WHERE zone='elddara' AND version=21 AND id BETWEEN 304090010 AND 304090213 AND respawntime=86400 AND variance=0) = 46) OR NOT ((SELECT COUNT(*) FROM spawn2 WHERE zone='elddara' AND version=22 AND id BETWEEN 304090010 AND 304090213 AND respawntime=86400 AND variance=0) = 56) OR NOT ((SELECT COUNT(*) FROM spawnentry e JOIN spawn2 s ON s.spawngroupID=e.spawngroupID WHERE s.zone='elddara' AND s.version IN (20,21,22) AND s.id BETWEEN 304090010 AND 304090213) = 153) OR NOT ((SELECT COUNT(*) FROM spawn2 s JOIN spawnentry e ON e.spawngroupID=s.spawngroupID WHERE s.zone='elddara' AND s.version=20 AND s.id BETWEEN 304090066 AND 304090070 AND e.npcID=379951) = 5) OR NOT ((SELECT COUNT(*) FROM spawn2 s JOIN spawnentry e ON e.spawngroupID=s.spawngroupID WHERE s.zone='elddara' AND s.version=21 AND s.id=304090127 AND e.npcID=379940) = 1) OR NOT ((SELECT COUNT(*) FROM spawn2 s JOIN spawnentry e ON e.spawngroupID=s.spawngroupID WHERE s.zone='elddara' AND s.version=22 AND s.id=304090188 AND e.npcID=379941) = 1) OR NOT ((SELECT COUNT(*) FROM loottable WHERE id BETWEEN 304090410 AND 304090415) = 6) OR NOT ((SELECT COUNT(*) FROM lootdrop WHERE id BETWEEN 304090422 AND 304090429) = 8) OR NOT ((SELECT COUNT(*) FROM loottable_entries WHERE loottable_id BETWEEN 304090410 AND 304090415) = 8) OR NOT ((SELECT COUNT(*) FROM lootdrop_entries WHERE lootdrop_id BETWEEN 304090422 AND 304090429) = 18) OR NOT ((SELECT COUNT(*) FROM lootdrop_entries WHERE (lootdrop_id=108794 AND item_id=85081 AND chance=100) OR (lootdrop_id=108840 AND item_id=85082 AND chance=100) OR (lootdrop_id=108855 AND item_id=85083 AND chance=100)) = 3) OR NOT ((SELECT COUNT(*) FROM npc_types WHERE id=378208 AND loottable_id=304090415) = 1) OR NOT ((SELECT COUNT(*) FROM loottable_entries WHERE loottable_id=92140 AND lootdrop_id=108852) = 0) OR NOT ((SELECT COUNT(*) FROM doors WHERE id=16846 AND zone='takishruins' AND version=0 AND doorid=3 AND name='OBJ_STAGE_TELEPORT' AND opentype=57 AND dest_zone='elddara' AND dest_instance=0 AND dest_x=-174 AND dest_y=200 AND dest_z=88 AND dest_heading=22) = 1) OR NOT ((SELECT COUNT(*) FROM tasks WHERE id IN (3025,3026,3027,3398) AND enabled=0) = 4)",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kTunareChainV647,
+		.content_schema_update = false,
+	},
 };
