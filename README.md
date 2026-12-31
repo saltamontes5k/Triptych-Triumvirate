@@ -23,6 +23,15 @@ LAN-oriented community server. Everything in this repo is tuned for play on a lo
 > **LAN only.** This release is intended for private/local-network play, of course it can be tweaked for network at discretion.
 
 ---
+### This update's changes (12/31)
+
+**Mid-fix-wave release** — a big batch of fork ports and quest/server repairs landed since 12/27, and lots more fixes are still in progress (and on the future-plans list). Expect follow-ups.
+
+- **PETS ARE BACK IN THE DATABASE TABLES!** The 12/27 snapshot accidentally shipped `pets` and `pets_beastlord_data` empty — this dump restores all **939** pet definitions and **16** beastlord warder rows, plus the new swarm-pet additions from the 12/30 fork pass (v637/v641/v642: 228 swarm definitions, pet row alignment, the Mistwalker proc swarm pet). Same for the other content the 12/27 dump had blanked: `blocked_spells` (473), `progression_flags` (12), the static `instance_list` global and the 80 `nms_plot` rows.
+- **Fork fix wave (still in progress):** GoD/TSS/PoR/SoD/OoW/TBS/Planes of Power quest fixes; BiC hand-ins and dialogue (Abena fruit, Taminoa, Kod'Taz attunement, Breakdown in Communication); Tipt key-room fixes; Hemfar's Charm of Lore; 80–85 armour, Katta portal keys and the Bazaar liaison; bot tables + persistence parity; durable data-bucket writes; BattleClicky targeting; Craft Hoard paging; a portable Windows build.
+- **Sanitized DB cleanup:** this dump no longer ships saved spawn / old-instance state, world-container items, donation totals/world buffs, login-server last-login data, or the unlocked Plane of Time sundial flag — see `Release-NMS-Deploy/release-notes-2026-12-31.md`.
+- **Housing** unchanged from 12/27: the upstream RoF2 housing stack (nightstalker6669 credit below); old NMS housing is still not migrated.
+
 ### This update's changes (12/27)
 
 - **⚠ BREAKING HOUSING CHANGE — READ `Release-NMS-Server/docs/housing-upgrade.md` BEFORE UPDATING.** Housing has been replaced by the upstream RoF2 housing stack — nightstalker6669's EQEmu housing work (see Credits). Old NMS housing is not migrated — houses, plots, free-realtor homes, deeds/keys, placed furniture, services, pets, trophies and vault/crate data are left behind. The old tables remain only as an archive. Back up the database and quests, stop world and all zones, then follow `housing-upgrade.md`.
@@ -30,10 +39,13 @@ LAN-oriented community server. Everything in this repo is tuned for play on a lo
 - **Underfoot is now the live frontier.** All 11 Tier 6–9 group missions are in, including Fire in the Hole and Kill the Hatchlings, with group missions requestable solo. The Brell raid chain is also enabled — Coin, Emblem and Amulet through Audience and Convorteum — with 1–54 player admission. Caveat: full Tier 8/9 and Brell clears, cache opening and key redemption still have open QA items, so don't treat them as end-to-end verified.
 - **RoF2 Collections are playable.** 45 collection achievements across the nine RoF2 zones, with ground-spawn and corpse-loot pieces, completion rewards, and credit for pieces claimed through `/nmsloot`.
 - **Epics opened up.** Class restrictions are removed from Epic 1.0/1.5/2.0 turn-ins, 49 base epic ornaments are all-class/no-drop, and the new An Epic Request questline adds 16 class trials from Lady Carolline in Northern Felwithe. The Bazaar's Epic Creature guide covers 1.0–3.0.
-- **Loot system upgrade.** Modes 3–4 now offer through `/nmsloot` when the client has the loot window, fishing/forage/disarm gains go through the window too, offers show their source, and claimed offers now credit Loot tasks and achievements.
+- **Loot system upgrade.** Modes 3–5 now offer through `/nmsloot` when the client has the loot window, fishing/forage/disarm gains go through the window too, offers show their source, and claimed offers now credit Loot tasks and achievements.
 - **Class and combat QoL.** Class changes are free again through the Class tab, which now credits the tutorial; removing the last class is refused. Multiclass melee skills get independent timers, Slam is separate from Bash, the Actions picker shows racial Slam, and cooldown bars stop resetting on sync. The latter needs the rebuilt `dinput8.dll` and updated ClientFiles.
 - **Bazaar/economy changes.** Rotating stock for Heroic Armory, Wardrobe, Weapon Rack and weekly Relics plus LoN packs; Caerulea's Waystone group-summon clicky for 50 Triune; offline traders got visibility, reclaim and last-sale durability fixes.
 - **Progression and quest repairs.** SoD Kithicor→Void F/G is reachable again via the EQS chain, Lord Brekt/Korafax are in, and GoD/TSS/PoR/SoD quest and raid scripts got a large repair pass. Blessing Rank III+ now costs 100,000 platinum or 20 Triune of Fate per rank; the sixth OMM monster mission, Old Man McKenzie's Brains!, is in.
+- Robes now visible on the 8 non-robed races at char select
+- Custom Slot machine in at Crow's in Qeynos, this has a 1hr per 24 timer like the Emu back in the day that had custom slots
+- Various quest fixes
 
 **Housing credit — nightstalker6669.** The RoF2 housing stack this release switches to is nightstalker6669's EQEmu housing work: https://github.com/nightstalker6669/EQEmu (the rof2-integration line). The 127-table housing schema, the 89-migration seed/content family, the installer manifest and the housing runtime/content-install code are that project's work; EQS ports it with the adaptations listed in the integration plan. Huge thanks to nightstalker6669 — this release's housing is built on it.
 
@@ -446,6 +458,8 @@ sudo apt install build-essential cmake ninja-build git \
 
 Honest state of the world, so you know what you are getting into:
 
+> **Work in progress (12/31):** a large fork-fix wave just landed and a lot more fixes are in the pipeline — some systems are still rough while the port finishes. Expect follow-up releases.
+
 - **Expansion content depth varies a lot.** The OoW-UF ranges are scaffold-level — playable in spots, thin almost everywhere else.
 - **Factions are incomplete and sometimes flat-out wrong.** Missing or erroneous faction
   hooks are one of the biggest gaps in the content along with bad hps.
@@ -548,6 +562,7 @@ On the Bazaar's upper terrace, beside Epic Creature, the **Blessed Creature** ("
 On the Bazaar's upper terrace, the **Spoiled Creature** ("Keeper of the Lost Ages", an Aviak, DB 10,-679,25 = client /loc -679, 10, 25) is a read-only progression guide for the four ages before the planes. Hail it for **Classic** (Nagafen/Vox routes and prep, the Ruins of Kunark unlock), **Kunark** (the Sebilis, Howling Stone and Veeshan's Peak keys, hunting), **Velious** (Sleeper's Key, the dragon-vs-giant faction war, giant/dragon/Dain gear) and **Luclin** (the Scepter of Shadows chain, the Arx/Seru key, the Ssra keys). **Keys at a glance** lists every gate and **my path** reads your account's era-stage marks and your key ring. It never assigns tasks or hands out items; the Librarian of Lost Ages continues the same road from the Planes of Power onward. The **Blessed Creature** now stands beside it at -653, 29, 25.
 
 ## Future Plans
+- continuing the fork port / bug-fix wave (lots more server, quest and content fixes are planned)
 - More modernization to match more current versions of EQEMU
 - Various changes that catch eye
 - more scaffolding, hope to have progression up to uf, then after that start filling with custom
@@ -559,7 +574,7 @@ On the Bazaar's upper terrace, the **Spoiled Creature** ("Keeper of the Lost Age
 - more 'monster' quests to grind tradeskills, also kill select raidbosses to raise skills ala the old non-graphical MUDs that inspired EQ
 - nimbus and more illusion prizes
 - unique utility spells/aas
-- custom slot machine arcade game for crow's in qeynos, shadow haven, highpass hold and atiiki basement casinos
+- custom slot machine arcade game for shadow haven, highpass hold and atiiki basement casinos
 - add ability to change religion at religious quest npc by giving them water of their religion
 - server rule opt in land rent and escrow with possible events like Georgist monopoly game 
 - way to attain trophies outside of gm summoning items
