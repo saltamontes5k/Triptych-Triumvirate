@@ -57,6 +57,7 @@
 #include "fork_swarm_pet_definitions_v637.inc"
 #include "fork_katta_ziggurat_manifestations_v639.inc"
 #include "fork_bazaar_merc_liaison_v640.inc"
+#include "fork_pet_values_v641.inc"
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
 // Release-NMS-Quests/bazaar/Epic_Creature.pl.
@@ -77365,6 +77366,29 @@ SELECT 'v628_task_reward_startup' AS k,
 		.condition = "not_empty",
 		.match = "",
 		.sql = kForkBazaarMercLiaisonV640,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v641 (2026-12-30) -- Pet row values aligned with fork F138, keeping
+	// the higher-rank wizard swords temporary. bstSwarm1..7 get equipmentset 0
+	// (were -1); the 16 wizard-sword rows from wizard_sword_74_ through
+	// WizSwarmSword99Rk3 get petcontrol 5 (were 0) while temp stays 1.
+	// wizard_sword_67_ already has petcontrol 5, temp 0 and is left alone.
+	// Both updates are guarded on the old values. The check requires all 7
+	// bstSwarm rows at equipmentset 0 and all 16 wizard-sword rows at
+	// temp 1, petcontrol 5; it returns one pending row until both hold.
+	// Twin: utils/sql/20261230_fork_pet_values_v641.sql (keep in sync).
+	// Compiled copy: common/database/fork_pet_values_v641.inc.
+	// Rollback: utils/sql/20261230_fork_pet_values_v641_rollback.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 641,
+		.description = "20261230_fork_pet_values_v641",
+		.check = "SELECT 1 AS pending FROM DUAL WHERE (SELECT COUNT(*) FROM pets WHERE type IN ('bstSwarm1','bstSwarm2','bstSwarm3','bstSwarm4','bstSwarm5','bstSwarm6','bstSwarm7') AND equipmentset = 0) <> 7 OR (SELECT COUNT(*) FROM pets WHERE type IN ('wizard_sword_74_','wizard_sword_79_Rk1','wizard_sword_79_Rk2','wizard_sword_79_Rk3','wizard_sword_84_Rk1','wizard_sword_84_Rk2','wizard_sword_84_Rk3','WizSwarmSword89Rk1','WizSwarmSword89Rk2','WizSwarmSword89Rk3','WizSwarmSword94Rk1','WizSwarmSword94Rk2','WizSwarmSword94Rk3','WizSwarmSword99Rk1','WizSwarmSword99Rk2','WizSwarmSword99Rk3') AND temp = 1 AND petcontrol = 5) <> 16",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kForkPetValuesV641,
 		.content_schema_update = false,
 	},
 
