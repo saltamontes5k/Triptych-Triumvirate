@@ -210,12 +210,6 @@ int64 Mob::GetActSpellDamage(uint16 spell_id, int64 value, Mob* target) {
 
 	chance += GetSharedCriticalSpellChance();
 
-	if ((IsClient() || (GetOwner() && GetOwner()->IsClient()))) {
-		if (GetEntityVariable("ProcHint") == "true") {
-			chance += itembonuses.CriticalProcChance + spellbonuses.CriticalProcChance + aabonuses.CriticalProcChance;
-		}
-	}
-
 	if (IsPet()) {
 		chance = std::min(chance, RuleI(Custom, PetMaximumSpellCritChance));
 	}
@@ -249,14 +243,6 @@ int64 Mob::GetActSpellDamage(uint16 spell_id, int64 value, Mob* target) {
 		if (Critical) {
 			ratio += GetSharedSpellCritDmgIncrease();
 			ratio += GetSharedSpellCritDmgIncNoStack();
-
-			if ((IsClient() || (GetOwner() && GetOwner()->IsClient())) && GetEntityVariable("ProcHint") == "true") {
-				if (GetEntityVariable("ProcHint") != "true") {
-					ratio *= RuleR(Custom, CastedSpellCritBonusRatio);
-				} else {
-					ratio *= RuleR(Custom, ProcSpellCritBonusRatio);
-				}
-			}
 		}
 
 		if (IsOfClientBot() && (HasClass(Class::Wizard))) {

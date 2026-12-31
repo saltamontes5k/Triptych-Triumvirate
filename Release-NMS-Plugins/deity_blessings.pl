@@ -331,6 +331,7 @@ sub BlessingBuyRank {
     $c->SetBucket('bless-deity', $c->GetDeity());
     $c->SetBucket('bless-rank', $r);
     $c->SetBucket('bless-pts', BlessingPoints($c) + 1);
+    BlessingSyncState($c);
     $c->Message(15, "You have awakened Rank $r of " . BlessingDevotionNoun($c) . ". (1 blessing point)");
     return 1;
 }
@@ -463,11 +464,13 @@ sub BlessingSetCause {
         $c->DeleteBucket('bless-cause');
         for my $i (0 .. 15) { $c->DeleteBucket("bless-r2done-$i"); }
         _BlessingClearGave($c);
+        BlessingSyncState($c);
         $c->Message(15, "Your change of cause has severed your devotion. Your devotion must be earned anew.");
         return 0;
     }
     $c->SetBucket('bless-deity', $deity);
     $c->SetBucket('bless-cause', $cause);
+    BlessingSyncState($c);
     $c->Message(15, "Your devotion is bound: " . BlessingDevotionTitle($c) . ".");
     return 1;
 }
@@ -503,6 +506,50 @@ sub BlessingCheckDeity {
 }
 
 # ---------------------------------------------------------------------------
+# Zone-memory cache (UltimateEQ talent pattern)
+#
+# Resolve the expensive bucket state once at load (zone-in/connect/respawn) and
+# at every state write, then let the hot event handlers read only these client
+# entity variables. No periodic timer: this is the load + assignment model.
+#   bless-cache-raw-deity  int(GetDeity()) the cache was built from
+#   bless-cache-rank       bless-rank 0..10
+#   bless-cache-tree       effective tree exactly as BlessingEffectiveDeity
+# ---------------------------------------------------------------------------
+sub _BlessingCacheWrite {
+    my ($c, $deity, $rank, $tree) = @_;
+    $c->SetEntityVariable('bless-cache-raw-deity', int($deity));
+    $c->SetEntityVariable('bless-cache-rank', int($rank));
+    $c->SetEntityVariable('bless-cache-tree', int($tree));
+}
+
+sub BlessingSyncState {
+    my $c = shift;
+    return 0 unless $c;
+    my $deity = BlessingCheckDeity($c);
+    my $rank  = BlessingRank($c);
+    my $tree  = int(BlessingEffectiveDeity($c) || 0);
+    _BlessingCacheWrite($c, $deity, $rank, $tree);
+    return 1;
+}
+
+sub _BlessingCachedRank { my $c = shift; return int($c->GetEntityVariable('bless-cache-rank') || 0); }
+sub _BlessingCachedTree { my $c = shift; return int($c->GetEntityVariable('bless-cache-tree') || 0); }
+
+# Cheap in-memory guard: first event before a load sync, or an in-zone SetDeity
+# that did not go through a writer. Never touches the bucket cache in steady
+# state.
+sub _BlessingEnsureCache {
+    my $c = shift;
+    return 0 unless $c;
+    my $raw = int($c->GetDeity());
+    if ($c->GetEntityVariable('bless-cache-rank') eq ''
+        || int($c->GetEntityVariable('bless-cache-raw-deity') || -1) != $raw) {
+        BlessingSyncState($c);
+    }
+    return 1;
+}
+
+# ---------------------------------------------------------------------------
 # Rank-1 quest wiring
 # ---------------------------------------------------------------------------
 sub BlessingAssignRank1 {
@@ -526,6 +573,7 @@ sub BlessingGrantRank1 {
     $c->SetBucket('bless-deity', $deity);
     $c->SetBucket('bless-rank', 1);
     $c->SetBucket('bless-pts', BlessingPoints($c) + 1);
+    BlessingSyncState($c);
     $c->Message(15, "You have awakened Rank I of " . BlessingDevotionNoun($c) . ". (1 blessing point)");
     return 1;
 }
@@ -573,6 +621,7 @@ sub BlessingGrantRank {
     $c->SetBucket('bless-deity', $deity);
     $c->SetBucket('bless-rank', $r);
     $c->SetBucket('bless-pts', BlessingPoints($c) + 1);
+    BlessingSyncState($c);
     $c->Message(15, "You have awakened Rank $r of " . BlessingDevotionNoun($c) . ". (1 blessing point)");
     _BlessingGrantRewards($c, $deity, $r);
     return 1;
@@ -611,6 +660,7 @@ sub _BlessingGrantRank2Agnostic {
             $c->SetBucket('bless-deity', $c->GetDeity());
             $c->SetBucket('bless-rank', 2);
             $c->SetBucket('bless-pts', BlessingPoints($c) + 1);
+            BlessingSyncState($c);
             $c->SummonItem($R2_POTION);
             $c->Message(15, "All sixteen favors are yours. You have awakened Rank II of your devotion. (1 blessing point)");
         } else {
@@ -736,7 +786,7 @@ sub _BlessingIllusion {
     my ($c, $opp) = @_;
     return unless $opp;
     # Take on the victim's form (race, gender, texture, face, hair, ...).
-    $c->CopyAppearance($opp);
+    $c->CloneAppearance($opp);
 }
 
 # Offensive direct-damage spell sets by resist type (2 = fire, 3 = cold),
@@ -766,7 +816,7 @@ sub _BlessingInResistSet {
 sub _BlessingMimicry {
     my ($c, $opp, $trigger, $spell_id) = @_;
     $trigger = 'melee' unless $trigger;
-    my $self_eff = BlessingEffectiveDeity($c);   # hoisted: don't recompute per key
+    my $self_eff = _BlessingCachedTree($c) || BlessingEffectiveDeity($c);   # hoisted; cached tree on hot procs
     my $mimic_ok = sub {
         my $d = shift;
         return 0 if $d == $self_eff;
@@ -874,16 +924,17 @@ sub _BlessingRunActions {
 
 # Single roll -> single blessing. Shared cooldown.
 sub _BlessingTryList {
-    my ($c, $opp, $actions, $need_combat, $spell_id, $trigger) = @_;
+    my ($c, $opp, $actions, $need_combat, $spell_id, $trigger, $rank) = @_;
     return unless $actions && @$actions;
-    return unless BlessingRank($c) >= 1;
+    $rank = BlessingRank($c) unless defined $rank;
+    return unless $rank >= 1;
     # DEBUG (re-enable): my $debug = _BlessingDebug($c); and use $debug in the gates below.
     # return if $need_combat && $debug < 2 && !_BlessingInCombat($c);
     # return unless $debug >= 2 || _BlessingProcOffCooldown($c);
     # return unless $debug >= 1 || int(rand(100)) < BlessingProcChance(BlessingRank($c));
     return if $need_combat && !_BlessingInCombat($c);
     return unless _BlessingProcOffCooldown($c);
-    return unless int(rand(100)) < BlessingProcChance(BlessingRank($c));
+    return unless int(rand(100)) < BlessingProcChance($rank);
     _BlessingMarkProc($c);
     # _BlessingDebugMsg($c, $debug,
     #     "FIRED | deity=" . BlessingDeityName($c->GetDeity()) .
@@ -900,34 +951,40 @@ sub BlessingOnDamageGiven {
     return unless $c && $damage && $damage > 0;
     # Shrouded monster-mission forms do not carry deity blessings.
     return if $c->IsShrouded();
-    BlessingCheckDeity($c);
+    _BlessingEnsureCache($c);
+    my $rank = _BlessingCachedRank($c);
+    my $tree = _BlessingCachedTree($c);
+    return unless $rank >= 1 && $tree;
     return if $spell_id && $spell_id != $SPELL_UNKNOWN;   # 0/65535 = melee/ranged; skip real spells
     return if $is_ds || $is_tic;
     # DEBUG (re-enable): my $dbg = _BlessingDebug($c); and the _BlessingDebugMsg lines.
     return unless _BlessingInCombat($c);
+    my $eff = $BLESS_PROC{$tree};
+    return unless $eff && $eff->{melee};
     my $el  = plugin::val('$entity_list');
     my $tgt = $el ? $el->GetMobByID($entity_id) : undef;
     return unless $tgt && $tgt->IsNPC() && !$tgt->GetOwnerID();
-    my $eff = $BLESS_PROC{ BlessingEffectiveDeity($c) };
-    return unless $eff && $eff->{melee};
-    _BlessingTryList($c, $tgt, $eff->{melee}, 1, undef, 'melee');
+    _BlessingTryList($c, $tgt, $eff->{melee}, 1, undef, 'melee', $rank);
 }
 
 sub BlessingOnDamageTaken {
     my ($c, $entity_id, $damage, $spell_id, $is_ds, $is_tic) = @_;
     return 0 unless $c && $damage && $damage > 0;
     return 0 if $c->IsShrouded();
-    BlessingCheckDeity($c);
+    _BlessingEnsureCache($c);
+    my $rank = _BlessingCachedRank($c);
+    my $tree = _BlessingCachedTree($c);
+    return 0 unless $rank >= 1 && $tree;
     return 0 if $spell_id && $spell_id != $SPELL_UNKNOWN;   # 0/65535 = melee/ranged; skip real spells
     return 0 if $is_ds || $is_tic;
     # DEBUG (re-enable): my $dbg = _BlessingDebug($c);
     return 0 unless _BlessingInCombat($c);
-    my $eff = $BLESS_PROC{ BlessingEffectiveDeity($c) };
+    my $eff = $BLESS_PROC{$tree};
     return 0 unless $eff && $eff->{taken};
     my $el  = plugin::val('$entity_list');
     my $atk = $el ? $el->GetMobByID($entity_id) : undef;
     return 0 unless $atk && $atk->IsNPC() && !$atk->GetOwnerID();
-    _BlessingTryList($c, $atk, $eff->{taken}, 1, undef, 'taken');
+    _BlessingTryList($c, $atk, $eff->{taken}, 1, undef, 'taken', $rank);
     return 0;
 }
 
@@ -935,14 +992,17 @@ sub BlessingOnCast {
     my ($c, $spell_id, $target_id, $target, $spell) = @_;
     return unless $c && $spell;
     return if $c->IsShrouded();
-    BlessingCheckDeity($c);
-    my $eff = $BLESS_PROC{ BlessingEffectiveDeity($c) };
+    _BlessingEnsureCache($c);
+    my $rank = _BlessingCachedRank($c);
+    my $tree = _BlessingCachedTree($c);
+    return unless $rank >= 1 && $tree;
+    my $eff = $BLESS_PROC{$tree};
     return unless $eff;
 
     # Beneficial casts (buffs/heals): heal procs only, no combat requirement.
     # Pass the cast target so the mimic-tree mischief illusion can copy it.
     if ($spell->GetGoodEffect() || _BlessingIsHealSpell($spell)) {
-        _BlessingTryList($c, $target, _BlessingHealBundle($eff), 0, $spell_id, 'cast_heal');
+        _BlessingTryList($c, $target, _BlessingHealBundle($eff), 0, $spell_id, 'cast_heal', $rank);
         return;
     }
 
@@ -965,25 +1025,27 @@ sub BlessingOnCast {
                     push @union, $a unless $seen{join(',', %$a)};
                 }
             }
-            _BlessingTryList($c, ($hostile ? $target : undef), \@union, 1, $spell_id, 'cast') if @union;
+            _BlessingTryList($c, ($hostile ? $target : undef), \@union, 1, $spell_id, 'cast', $rank) if @union;
         } else {
             # out of combat: heals still allowed
-            _BlessingTryList($c, undef, _BlessingHealBundle($eff), 0, $spell_id, 'cast_heal');
+            _BlessingTryList($c, undef, _BlessingHealBundle($eff), 0, $spell_id, 'cast_heal', $rank);
         }
         return;
     }
 
     # Non-damaging utility (slow/tash/cures/etc.): a heal may still trip.
-    _BlessingTryList($c, undef, _BlessingHealBundle($eff), 0, $spell_id, 'cast_heal');
+    _BlessingTryList($c, undef, _BlessingHealBundle($eff), 0, $spell_id, 'cast_heal', $rank);
 }
 
 sub BlessingOnEnterZone {
     my $c = shift;
     return unless $c;
     return if $c->IsShrouded();
-    BlessingCheckDeity($c);
-    my $eff = $BLESS_PROC{ BlessingEffectiveDeity($c) };
-    return unless $eff && $eff->{passive} && BlessingRank($c) >= 1;
+    BlessingSyncState($c);
+    my $rank = _BlessingCachedRank($c);
+    my $tree = _BlessingCachedTree($c);
+    my $eff  = $tree ? $BLESS_PROC{$tree} : undef;
+    return unless $eff && $eff->{passive} && $rank >= 1;
     _BlessingRunActions($c, undef, $eff->{passive}, undef, 'passive');
 }
 

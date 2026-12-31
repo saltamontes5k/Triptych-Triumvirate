@@ -35,6 +35,7 @@ SET(zone_sources
     corpse.cpp
     ../common/data_bucket.cpp
     ../common/data_bucket.cpp
+    deity_blessings.cpp
     doors.cpp
     dialogue_window.cpp
     dynamic_zone.cpp

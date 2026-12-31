@@ -245,6 +245,9 @@ sub EVENT_CONNECT {
     plugin::CommonCharacterUpdate($client);
     plugin::OnLoginUpdate($client);
 
+    # Deity blessing cache (zone memory; load-time sync only, no per-hit bucket reads).
+    plugin::BlessingSyncState($client);
+
     # Delayed philanthropist platinum grants (Ben Affactor / ascendant_philanthropist.pl).
     eval { plugin::Philanthropist_PickupGrants($client); };
 

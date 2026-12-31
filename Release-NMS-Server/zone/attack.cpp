@@ -5902,25 +5902,6 @@ void Mob::TryWeaponProc(const EQ::ItemInstance *inst, const EQ::ItemData *weapon
 	return;
 }
 
-void Mob::DoWeaponProc(Mob *on, uint16 hand)
-{
-	if (!on || !on->IsNPC() || on->GetOwnerID()) {
-		return;
-	}
-
-	const EQ::ItemInstance *inst = GetInv().GetItem(hand);
-	if (!inst) {
-		return;
-	}
-
-	const EQ::ItemData *weapon = inst->GetItem();
-	if (!weapon) {
-		return;
-	}
-
-	TryWeaponProc(inst, weapon, on, hand);
-}
-
 void Mob::TrySpellProc(const EQ::ItemInstance *inst, const EQ::ItemData *weapon, Mob *on, uint16 hand)
 {
 	if (!on) {
