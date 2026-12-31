@@ -1424,7 +1424,24 @@ void Client::SendAlternateAdvancementRank(int aa_id, int level, const SpiritShro
 	}
 
 	for(auto &prereq : rank->prereqs) {
-		outapp->WriteSInt32(prereq.first);
+		int prereq_aa_id = prereq.first;
+
+		// If the character owns the mapped counterpart instead of the direct
+		// prerequisite, advertise that AA so the client enables the rank.
+		auto alt_it = rank->prereq_alternates.find(prereq.first);
+		if (alt_it != rank->prereq_alternates.end()) {
+			AA::Ability *direct_ability = zone->GetAlternateAdvancementAbility(prereq.first);
+			bool has_direct = direct_ability && GetAA(direct_ability->first_rank_id) >= prereq.second;
+
+			if (!has_direct) {
+				AA::Ability *alt_ability = zone->GetAlternateAdvancementAbility(alt_it->second);
+				if (alt_ability && GetAA(alt_ability->first_rank_id) >= prereq.second) {
+					prereq_aa_id = alt_it->second;
+				}
+			}
+		}
+
+		outapp->WriteSInt32(prereq_aa_id);
 		outapp->WriteSInt32(prereq.second);
 	}
 
@@ -2591,6 +2608,16 @@ bool Mob::CanPurchaseAlternateAdvancementRank(AA::Rank *rank, bool check_price, 
 
 		if (prereq_ability) {
 			auto ranks = GetAA(prereq_ability->first_rank_id);
+
+			// Check mapped original/universal counterpart if the direct prereq is not met.
+			auto alt_it = rank->prereq_alternates.find(prereq.first);
+			if (alt_it != rank->prereq_alternates.end()) {
+				AA::Ability *alt_ability = zone->GetAlternateAdvancementAbility(alt_it->second);
+				if (alt_ability) {
+					ranks = std::max(ranks, GetAA(alt_ability->first_rank_id));
+				}
+			}
+
 			if (ranks < prereq.second) {
 				return false;
 			}
@@ -2670,6 +2697,13 @@ void Zone::LoadAlternateAdvancement() {
 						//they already have it too!
 						auto points = std::max(iter->second, prev_prereq.second);
 						current->prereqs[iter->first] = points;
+					}
+
+					// The inherited prereq needs its tome counterpart too (the loader
+					// only saw prerequisites present in this rank's own DB row).
+					auto alt_it = current->prev->prereq_alternates.find(prev_prereq.first);
+					if (alt_it != current->prev->prereq_alternates.end()) {
+						current->prereq_alternates[prev_prereq.first] = alt_it->second;
 					}
 				}
 			}
@@ -2843,6 +2877,46 @@ bool ZoneDatabase::LoadAlternateAdvancementAbilities(
 		Strings::Commify(aa_rank_prereqs.size()),
 		aa_rank_prereqs.size() != 1 ? "s" : ""
 	);
+
+	// Tome prerequisite alternates. An aa_custom_mapping row links an original AA
+	// and its universal tome copy; a rank prerequisite naming either one is also
+	// satisfied by the other. Populated before the per-chain prerequisite merge
+	// below; that merge copies these entries along with the inherited prereqs.
+	{
+		std::map<int, int> alternate_aa_by_aa;
+		auto mapping_results = QueryDatabase("SELECT original_aa_id, universal_aa_id FROM aa_custom_mapping");
+		if (mapping_results.Success()) {
+			for (auto row = mapping_results.begin(); row != mapping_results.end(); ++row) {
+				const int original_aa_id = Strings::ToInt(row[0]);
+				const int universal_aa_id = Strings::ToInt(row[1]);
+
+				if (original_aa_id > 0 && universal_aa_id > 0) {
+					alternate_aa_by_aa[original_aa_id] = universal_aa_id;
+					alternate_aa_by_aa[universal_aa_id] = original_aa_id;
+				}
+			}
+		}
+
+		int alternate_count = 0;
+		if (!alternate_aa_by_aa.empty()) {
+			for (auto &rp : ranks) {
+				AA::Rank *rank = rp.second.get();
+				for (auto &prereq : rank->prereqs) {
+					auto it = alternate_aa_by_aa.find(prereq.first);
+					if (it != alternate_aa_by_aa.end()) {
+						rank->prereq_alternates[prereq.first] = it->second;
+						alternate_count++;
+					}
+				}
+			}
+		}
+
+		LogInfo(
+			"Loaded [{}] AA prereq alternate mapping{}.",
+			alternate_count,
+			alternate_count != 1 ? "s" : ""
+		);
+	}
 
 	return true;
 }

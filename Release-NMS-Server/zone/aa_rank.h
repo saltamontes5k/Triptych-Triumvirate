@@ -49,6 +49,9 @@ public:
 	Ability *base_ability;
 	std::vector<RankEffect> effects;
 	std::map<int, int> prereqs;
+	// Tome purchases: an aa_custom_mapping counterpart (original <-> universal)
+	// satisfies a prerequisite AA in either direction.
+	std::map<int, int> prereq_alternates;
 };
 
 }
