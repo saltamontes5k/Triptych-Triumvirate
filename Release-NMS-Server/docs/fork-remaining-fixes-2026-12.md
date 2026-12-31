@@ -214,3 +214,12 @@ container entries; 27 Katta ziggurat spawns; 10 Katta manifestation NPCs; 1 Baza
 These fixes were written by Russianranger and the Triptych-Triumvirate fork:
 https://github.com/Russianranger/Triptych-Triumvirate. EQS's changes are per-file rebases that
 preserve the local Underfoot, housing, epic, multiclass and quest customizations.
+
+## Kithicor / DoDH server pieces (2026-12-31)
+
+The FORK_FIXES "DoDH scene modules" gap (`kithicor_poison_custody` table and `Zone:RequestDodhDesertingEnd` plus the
+Kithicor progression and DoDH server runtime) is ported from nightstalker6669/EQEmu `b827c9ac3d`: v644 creates the runtime
+tables and moves the native Kithicor tasks 920191–920196 to canonical; the trade writer, Lua bindings, task/reward hooks,
+DoDH server hooks, 30 Kithicor/DoDH quest files and the `NMS_sod_utils.pl` native mappings are in the tree. See
+[kithicor-dodh-port-2026-12.md](kithicor-dodh-port-2026-12.md) for decisions, verification and the owed deployment
+(v644 pending live, rebuilt binaries not yet deployed, runtime quests not yet synced, live probe not run).
