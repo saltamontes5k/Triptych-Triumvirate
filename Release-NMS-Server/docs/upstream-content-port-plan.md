@@ -144,6 +144,13 @@ titles are staged `enabled=0` and flagged do-not-enable until the live Lua flows
 raid-credit ledger, Tunare custody), Deathknell tower scripting, and multiclass validation of the
 class-masked reward branches.
 
+**2026-12-31 update:** the Tunare chain is now live. v647 adds the shrine catalog and instances
+(379 v20-22), tasks 920346-920349, DZ 920350-920352, the Tunare custody/exchange runtime and the
+Tunare Lua modules + zone scripts; legacy 3025/3026/3027/3398 are disabled. v646 created the DoDH
+level 68/69/70 claim tables and re-enabled the five Ashengate wing tasks. Group theater,
+Deathknell/Tower and the remaining legacy task reconciliation are still owed; see
+`docs/dodh-tss-por-parity-plan-2026-12.md`.
+
 Task shells already exist here (Skylance 3010-3012, Saga Skins, Become the Vessel, Samples
 of Corruption, Chalice of Life, Tunare's four chain tasks). What is absent is the
 owned-scene/custody schema and the new `920300-920337` tasks.
