@@ -119,6 +119,7 @@ namespace DatabaseSchema {
 			"account",
 			"account_ip",
 			"account_flags",
+			"account_soulmarks",
 			"account_rewards",
 			"account_kill_counts",
 			"account_alt_currency",

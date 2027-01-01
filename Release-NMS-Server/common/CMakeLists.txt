@@ -195,6 +195,7 @@ SET(repositories
     repositories/base/base_account_flags_repository.h
     repositories/base/base_account_ip_repository.h
     repositories/base/base_account_rewards_repository.h
+    repositories/base/base_account_soulmarks_repository.h
     repositories/base/base_adventure_details_repository.h
     repositories/base/base_adventure_members_repository.h
     repositories/base/base_adventure_stats_repository.h
@@ -420,6 +421,7 @@ SET(repositories
     repositories/blocked_spells_repository.h
     repositories/books_repository.h
     repositories/bugs_repository.h
+    repositories/account_soulmarks_repository.h
     repositories/bug_reports_repository.h
     repositories/buyer_buy_lines_repository.h
     repositories/buyer_trade_items_repository.h

@@ -64,6 +64,8 @@
 #include "sod_slices_v645.inc"
 #include "dodh_claims_tss_v646.inc"
 #include "tunare_chain_v647.inc"
+#include "soulmarks_v648.inc"
+#include "petition_zone_normalize_v649.inc"
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
 // Release-NMS-Quests/bazaar/Epic_Creature.pl.
@@ -77548,6 +77550,50 @@ SELECT 'v628_task_reward_startup' AS k,
 		.condition = "not_empty",
 		.match = "",
 		.sql = kTunareChainV647,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v648 (2026-12-31) -- Account soulmarks: upstream EQEmu stock 9329
+	// table ported to the custom manifest (the stock 9329 rung can never
+	// run above this tree's 9332 gate), plus the one-time import of legacy
+	// data_buckets '<account_id>-CheaterFlag' rows as native type-2
+	// (warning) records: character = the account's lowest-id non-deleted
+	// character, author 'Legacy CheaterFlag'. Buckets are consumed only
+	// after the guarded copy; the check verifies schema only, so buckets
+	// left by a pre-port binary do not re-arm it. Backs the native
+	// soulmark protocol and the merged #soulmark command.
+	// Twin: utils/sql/20261231_soulmarks_v648.sql (keep in sync).
+	// Compiled copy: common/database/soulmarks_v648.inc. Rollback:
+	// utils/sql/20261231_soulmarks_v648_rollback.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 648,
+		.description = "20261231_soulmarks_v648",
+		.check = "SELECT 1 AS pending FROM DUAL WHERE NOT ((SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND engine='InnoDB' AND table_name='account_soulmarks') = 1) OR NOT ((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='account_soulmarks') = 13) OR NOT ((SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='account_soulmarks' AND index_name IN ('PRIMARY','idx_account_active','idx_character_id')) = 3) OR NOT ((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='account_soulmarks' AND index_name IN ('PRIMARY','idx_account_active','idx_character_id')) = 5)",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kSoulmarksV648,
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v649 (2026-12-31) -- Petition queue zone normalization: legacy rows
+	// store zone short names where the native guide-tool packets carry
+	// numeric zone ids; rewrites only non-numeric values matching a known
+	// zone.short_name (MIN(zoneidnumber) per name). Numeric values and
+	// unknown names are untouched; a remaining unknown keeps this pending.
+	// Twin: utils/sql/20261231_petition_zone_normalize_v649.sql (keep in
+	// sync). Compiled copy:
+	// common/database/petition_zone_normalize_v649.inc. Rollback:
+	// utils/sql/20261231_petition_zone_normalize_v649_rollback.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 649,
+		.description = "20261231_petition_zone_normalize_v649",
+		.check = "SELECT 1 AS pending FROM DUAL WHERE EXISTS (SELECT 1 FROM petitions p JOIN (SELECT z.short_name AS sn, MIN(z.zoneidnumber) AS zid FROM zone z GROUP BY z.short_name) zz ON zz.sn = p.zone WHERE p.zone NOT REGEXP '^[0-9]+$')",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kPetitionZoneNormalizeV649,
 		.content_schema_update = false,
 	},
 };
