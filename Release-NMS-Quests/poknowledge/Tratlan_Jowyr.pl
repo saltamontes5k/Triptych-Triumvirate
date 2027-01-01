@@ -31,8 +31,5 @@ sub EVENT_ITEM {
 }
 
 
-sub EVENT_ENTER
-{
-	quest::signal(202273,5); #Qadar
-}#END of FILE Zone:poknowledge  ID:202061 -- Tratlan_Jowyr 
+#END of FILE Zone:poknowledge  ID:202061 -- Tratlan_Jowyr
 

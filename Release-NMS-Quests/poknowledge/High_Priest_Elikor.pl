@@ -31,7 +31,4 @@ sub EVENT_SPAWN
 	quest::set_proximity($x - 90, $x + 90, $y - 90, $y + 90);
 }
 
-sub EVENT_ENTER
-{
-	quest::signal(202273,5); #Qadar
-}#END of FILE Zone:poknowledge  ID:202254 -- High_Priest_Elikor 
+#END of FILE Zone:poknowledge  ID:202254 -- High_Priest_Elikor
