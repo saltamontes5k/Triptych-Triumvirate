@@ -2764,6 +2764,12 @@ std::string Lua_Client::GetAccountFlag(const std::string& flag) {
 	return self->GetAccountFlag(flag);
 }
 
+std::string Lua_Client::GetSoulmarkWarning() {
+	Lua_Safe_Call_String();
+	return self->GetSoulmarkWarning();
+}
+
+
 luabind::object Lua_Client::GetAccountFlags(lua_State* L) {
 	auto t = luabind::newtable(L);
 	if (d_) {
@@ -5165,6 +5171,7 @@ luabind::scope lua_register_client() {
 	.def("GetAFK", (int(Lua_Client::*)(void))&Lua_Client::GetAFK)
 	.def("GetAccountAge", (int(Lua_Client::*)(void))&Lua_Client::GetAccountAge)
 	.def("GetAccountFlag", (std::string(Lua_Client::*)(const std::string&))&Lua_Client::GetAccountFlag)
+	.def("GetSoulmarkWarning", (std::string(Lua_Client::*)(void))&Lua_Client::GetSoulmarkWarning)
 	.def("GetAccountFlags", (luabind::object(Lua_Client::*)(lua_State*))&Lua_Client::GetAccountFlags)
 	.def("GetAchievementProgress", (int64(Lua_Client::*)(uint32,uint32,uint32))&Lua_Client::GetAchievementProgress)
 	.def("GetAchievementStatus", (int(Lua_Client::*)(uint32))&Lua_Client::GetAchievementStatus)

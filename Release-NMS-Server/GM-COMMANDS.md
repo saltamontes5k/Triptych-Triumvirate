@@ -305,7 +305,7 @@ A per-character storage tab of the Nautilus Vault window for the **droppable tom
 The hoard is storage only; withdraw delivers the stack to your inventory. The eligible-id count is logged once per zone process (`NmsTomeHoard: N droppable tome id(s) eligible for tiers [...]`) — expect 48 on healthy stock content; a zero means the item names or `Custom:TomeHoardTiers` do not match and every deposit will be refused.
 
 ### #soulmark — GMAdmin
-Add/remove the account CheaterFlag with a reason (#soulmark Add/Remove [Character] [Reason]).
+Add/remove the account soulmark warning (native `account_soulmarks`, type 2) with a reason (#soulmark Add/Remove [Character] [Reason]). Add validates the reason (1-250 characters, no markup or control characters), records a SOULMARK_CHANGE audit event and keeps the admin-channel Discord notice; Remove soft-deletes every active warning for the account. The newest active warning drives the login warning and warp enforcement through `Client::GetSoulmarkWarning` (`plugin::GetSoulmark`) — the old `<account_id>-CheaterFlag` DataBucket path is retired (v648 imported any legacy buckets once).
 
 ### #tim — Player
 Toggle Improved Models (legacy alias kept for the RoF2 client).

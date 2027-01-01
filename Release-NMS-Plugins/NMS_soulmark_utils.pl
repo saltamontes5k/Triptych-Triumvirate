@@ -1,22 +1,21 @@
 # NMS_soulmark_utils.pl
-# Contains utilities for handling the Soulmark (CheaterFlag) system.
+# Utilities for the native account soulmark system (account_soulmarks table;
+# v648 imported the legacy <account_id>-CheaterFlag data buckets once, and
+# #soulmark / the native guide tools now write warning records directly).
 
 sub GetSoulmark {
     my $client = shift;
-    
+
     if (!$client) {
         return undef;
     }
 
-    my $account_id = $client->AccountID();
-    my $key = $account_id . "-CheaterFlag";
-    
-    my $reason = quest::get_data($key);
-    
+    my $reason = $client->GetSoulmarkWarning();
+
     if (defined $reason && $reason ne "") {
         return $reason;
     }
-    
+
     return undef;
 }
 

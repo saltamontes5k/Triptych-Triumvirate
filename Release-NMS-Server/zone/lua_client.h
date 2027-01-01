@@ -508,6 +508,7 @@ public:
 	void ClearAccountFlag(const std::string& flag);
 	void SetAccountFlag(const std::string& flag, const std::string& value);
 	std::string GetAccountFlag(const std::string& flag);
+	std::string GetSoulmarkWarning();
 	luabind::object GetAccountFlags(lua_State* L);
 	int GetAccountAge();
 	Lua_Group GetGroup();

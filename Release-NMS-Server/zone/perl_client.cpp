@@ -1999,6 +1999,12 @@ std::string Perl_Client_GetAccountFlag(Client* self, std::string flag) // @categ
 	return self->GetAccountFlag(flag);
 }
 
+std::string Perl_Client_GetSoulmarkWarning(Client* self) // @categories Account and Character
+{
+	return self->GetSoulmarkWarning();
+}
+
+
 perl::array Perl_Client_GetAccountFlags(Client* self)
 {
 	perl::array result;
@@ -3932,6 +3938,7 @@ void perl_register_client()
 	package.add_base_class("Mob");
 	package.add("CheckTitle", (bool(*)(Client*, int))&Perl_Client_CheckTitle);
 	package.add("AccountID", &Perl_Client_AccountID);
+	package.add("GetSoulmarkWarning", &Perl_Client_GetSoulmarkWarning);
 	package.add("AccountName", &Perl_Client_AccountName);
 	package.add("AddAAPoints", &Perl_Client_AddAAPoints);
 	package.add("AddAlternateCurrencyValue", &Perl_Client_AddAlternateCurrencyValue);

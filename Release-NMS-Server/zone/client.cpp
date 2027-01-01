@@ -4709,6 +4709,27 @@ void Client::Kick(const std::string &reason) {
 	LogClientLogin("Client [{}] kicked, reason [{}]", GetCleanName(), reason.c_str());
 }
 
+std::string Client::GetSoulmarkWarning()
+{
+	if (AccountID() == 0) {
+		return {};
+	}
+
+	auto results = database.QueryDatabase(fmt::format(
+		"SELECT `text` FROM `account_soulmarks` "
+		"WHERE `account_id` = {} AND `type` = 2 AND `deleted_at` IS NULL "
+		"ORDER BY `created_at` DESC, `id` DESC LIMIT 1",
+		AccountID()
+	));
+
+	if (!results.Success() || results.RowCount() == 0) {
+		return {};
+	}
+
+	auto row = results.begin();
+	return row[0] ? std::string(row[0]) : std::string();
+}
+
 void Client::WorldKick() {
 	auto outapp = new EQApplicationPacket(OP_GMKick, sizeof(GMKick_Struct));
 	GMKick_Struct* gmk = (GMKick_Struct *)outapp->pBuffer;

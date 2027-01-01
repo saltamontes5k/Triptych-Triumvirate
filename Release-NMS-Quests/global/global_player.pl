@@ -379,7 +379,7 @@ sub EVENT_WARP {
     my $current_z = $client->GetZ();
     my $distance = sqrt(($current_x - $from_x) ** 2 + ($current_y - $from_y) ** 2 + ($current_z - $from_z) ** 2);
     my $account_key = $client->AccountID() . "-WarpCount";
-    my $soulmark = quest::get_data($client->AccountID() . "-CheaterFlag");
+    my $soulmark = plugin::GetSoulmark($client);
 
     my @warp_events = plugin::DeserializeList(quest::get_data($account_key));
 
