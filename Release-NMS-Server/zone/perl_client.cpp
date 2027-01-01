@@ -3787,6 +3787,26 @@ std::string Perl_Client_GetAccountBucketRemaining(Client* self, std::string buck
 	return self->GetAccountBucketRemaining(bucket_name);
 }
 
+void Perl_Client_SetBucket(Client* self, std::string bucket_name, std::string bucket_value)
+{
+	self->SetBucket(bucket_name, bucket_value);
+}
+
+void Perl_Client_SetBucket(Client* self, std::string bucket_name, std::string bucket_value, std::string expiration)
+{
+	self->SetBucket(bucket_name, bucket_value, expiration);
+}
+
+void Perl_Client_DeleteBucket(Client* self, std::string bucket_name)
+{
+	self->DeleteBucket(bucket_name);
+}
+
+std::string Perl_Client_GetBucket(Client* self, std::string bucket_name)
+{
+	return self->GetBucket(bucket_name);
+}
+
 void Perl_Client_GrantNameChange(Client* self)
 {
 	self->GrantNameChange();
@@ -4008,6 +4028,7 @@ void perl_register_client()
 	package.add("DecreaseByID", &Perl_Client_DecreaseByID);
 	package.add("DescribeSpecialAbilities", &Perl_Client_DescribeSpecialAbilities);
 	package.add("DeleteAccountBucket", &Perl_Client_DeleteAccountBucket);
+	package.add("DeleteBucket", &Perl_Client_DeleteBucket);
 	package.add("DeleteItemInInventory", (void(*)(Client*, int16))&Perl_Client_DeleteItemInInventory);
 	package.add("DeleteItemInInventory", (void(*)(Client*, int16, int16))&Perl_Client_DeleteItemInInventory);
 	package.add("DeleteItemInInventory", (void(*)(Client*, int16, int16, bool))&Perl_Client_DeleteItemInInventory);
@@ -4055,6 +4076,8 @@ void perl_register_client()
 	package.add("GetAggroCount", &Perl_Client_GetAggroCount);
 	package.add("GetAllMoney", &Perl_Client_GetAllMoney);
 	package.add("GetAlternateCurrencyValue", &Perl_Client_GetAlternateCurrencyValue);
+	package.add("GetBucket", &Perl_Client_GetBucket);
+	package.add("GetMercenaryCapacity", &Perl_Client_GetMercenaryCapacity);
 	package.add("GetMercenaryCapacity", &Perl_Client_GetMercenaryCapacity);
 	package.add("GetAnon", &Perl_Client_GetAnon);
 	package.add("GetAugmentAt", &Perl_Client_GetAugmentAt);
@@ -4391,6 +4414,8 @@ void perl_register_client()
 	package.add("SetAccountFlag", &Perl_Client_SetAccountFlag);
 	package.add("SetAccountBucket", (void(*)(Client*, std::string, std::string))&Perl_Client_SetAccountBucket);
 	package.add("SetAccountBucket", (void(*)(Client*, std::string, std::string, std::string))&Perl_Client_SetAccountBucket);
+	package.add("SetBucket", (void(*)(Client*, std::string, std::string))&Perl_Client_SetBucket);
+	package.add("SetBucket", (void(*)(Client*, std::string, std::string, std::string))&Perl_Client_SetBucket);
 	package.add("SetAlternateCurrencyValue", &Perl_Client_SetAlternateCurrencyValue);
 	package.add("SetAchievementProgress", (bool(*)(Client*, uint32, uint32, uint32, uint32))&Perl_Client_SetAchievementProgress);
 	package.add("SetAchievementProgress", (bool(*)(Client*, uint32, uint32, uint32, uint32, bool))&Perl_Client_SetAchievementProgress);
