@@ -77577,11 +77577,13 @@ SELECT 'v628_task_reward_startup' AS k,
 	},
 
 	// ------------------------------------------------------------------
-	// v649 (2026-12-31) -- Petition queue zone normalization: legacy rows
-	// store zone short names where the native guide-tool packets carry
-	// numeric zone ids; rewrites only non-numeric values matching a known
-	// zone.short_name (MIN(zoneidnumber) per name). Numeric values and
-	// unknown names are untouched; a remaining unknown keeps this pending.
+	// v649 (2026-12-31) -- Petition queue cleanup: pulls the two legacy joke
+	// petitions (Drazhek/Zexxus, tester accounts) per maintainer ruling and
+	// normalizes remaining legacy rows that store zone short names where
+	// the native guide-tool packets carry numeric zone ids (only
+	// non-numeric values matching a known zone.short_name, MIN(zoneidnumber)
+	// per name). Numeric values and unknown names are untouched; the pulled
+	// rows or a remaining unknown keep this pending.
 	// Twin: utils/sql/20261231_petition_zone_normalize_v649.sql (keep in
 	// sync). Compiled copy:
 	// common/database/petition_zone_normalize_v649.inc. Rollback:
@@ -77590,7 +77592,7 @@ SELECT 'v628_task_reward_startup' AS k,
 	ManifestEntry{
 		.version = 649,
 		.description = "20261231_petition_zone_normalize_v649",
-		.check = "SELECT 1 AS pending FROM DUAL WHERE EXISTS (SELECT 1 FROM petitions p JOIN (SELECT z.short_name AS sn, MIN(z.zoneidnumber) AS zid FROM zone z GROUP BY z.short_name) zz ON zz.sn = p.zone WHERE p.zone NOT REGEXP '^[0-9]+$')",
+		.check = "SELECT 1 AS pending FROM DUAL WHERE EXISTS (SELECT 1 FROM petitions WHERE petid IN (28,29) AND charname IN ('Drazhek','Zexxus')) OR EXISTS (SELECT 1 FROM petitions p JOIN (SELECT z.short_name AS sn, MIN(z.zoneidnumber) AS zid FROM zone z GROUP BY z.short_name) zz ON zz.sn = p.zone WHERE p.zone NOT REGEXP '^[0-9]+$')",
 		.condition = "not_empty",
 		.match = "",
 		.sql = kPetitionZoneNormalizeV649,
