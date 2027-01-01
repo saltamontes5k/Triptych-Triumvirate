@@ -1068,6 +1068,12 @@ bool Client::Process() {
 
 /* Just a set of actions preformed all over in Client::Process */
 void Client::OnDisconnect(bool hard_disconnect) {
+	if (Admin() >= AccountStatus::QuestTroupe) {
+		PetitionList::Instance()->ReleaseCheckouts(
+			GetName()
+		);
+	}
+
 	if (m_inventory_session_rejected ||
 		(RuleB(Housing, EnablePlayerHousing) && (!ClientDataLoaded() || !HasInventorySessionReservation()))) {
 		// No empty-profile saves, real-actor trade resets, quest callbacks or

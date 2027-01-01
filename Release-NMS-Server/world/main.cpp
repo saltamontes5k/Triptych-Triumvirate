@@ -44,14 +44,19 @@
 #include "../common/crash.h"
 #include "../common/misc.h"
 #include "client.h"
+#include "cliententry.h"
 #include "worlddb.h"
 #include "wguild_mgr.h"
 #include "achievement_state_update_manager.h"
 #include "../common/evolving_items.h"
+#include "../common/repositories/petitions_repository.h"
 #include "../common/housing/persistence_service.h"
 #include "../common/housing/upkeep_cycle_db.h"
 #include "../common/housing/offline_return_batch_db.h"
 #include <ctime>
+
+#include <set>
+#include <tuple>
 
 #ifdef _WINDOWS
 #include <process.h>
@@ -107,6 +112,113 @@ uint32              numzones   = 0;
 const WorldConfig   *Config;
 
 void CatchSignal(int sig_num);
+
+// Recover only checkouts whose owners are absent from
+// the World client list on two consecutive passes.
+// This also gives zones time to reconnect after a
+// World restart without discarding active checkouts.
+static void RecoverAbandonedPetitionCheckouts()
+{
+    using Checkout = std::tuple<
+        uint32_t,
+        uint32_t,
+        std::string,
+        int32_t,
+        int64_t
+    >;
+
+    static std::set<Checkout> previous_candidates;
+    std::set<Checkout> current_candidates;
+
+    bool changed = false;
+
+    const auto petitions = PetitionsRepository::GetWhere(
+        database, "ischeckedout = 1"
+    );
+
+    for (const auto& petition : petitions) {
+        auto* guide = petition.lastgm.empty()
+            ? nullptr
+            : ClientList::Instance()->FindCharacter(
+                petition.lastgm.c_str()
+            );
+
+        // Preserve connected guides and guides in transit
+        // between zones.
+        if (guide &&
+            guide->Online() >= CLE_Status::Zoning &&
+            guide->Admin() >= AccountStatus::QuestTroupe) {
+            continue;
+        }
+
+        const Checkout candidate = std::make_tuple(
+            petition.dib,
+            petition.petid,
+            petition.lastgm,
+            petition.checkouts,
+            petition.senttime
+        );
+
+        current_candidates.insert(candidate);
+
+        if (!previous_candidates.count(candidate)) {
+            continue;
+        }
+
+        // Do not release a newer checkout created since
+        // the previous observation.
+        auto result = database.QueryDatabase(
+            fmt::format(
+                "UPDATE petitions SET ischeckedout = 0 "
+                "WHERE dib = {} AND petid = {} "
+                "AND ischeckedout = 1 "
+                "AND BINARY lastgm = BINARY '{}' "
+                "AND checkouts = {} AND senttime = {}",
+                petition.dib,
+                petition.petid,
+                database.Escape(petition.lastgm),
+                petition.checkouts,
+                petition.senttime
+            )
+        );
+
+        if (!result.Success()) {
+            LogError(
+                "Failed to recover petition [{}]",
+                petition.petid
+            );
+            continue;
+        }
+
+        if (result.RowsAffected() == 1) {
+            changed = true;
+
+            LogInfo(
+                "Recovered abandoned petition checkout [{}]",
+                petition.petid
+            );
+        }
+    }
+
+    previous_candidates.swap(current_candidates);
+
+    if (changed) {
+        ServerPacket packet(
+            ServerOP_Petition,
+            sizeof(ServerPetitionUpdate_Struct)
+        );
+
+        auto* update =
+            reinterpret_cast<ServerPetitionUpdate_Struct*>(
+                packet.pBuffer
+            );
+
+        *update = {};
+        update->status = 0;
+
+        ZSList::Instance()->SendPacket(&packet);
+    }
+}
 
 inline void UpdateWindowTitle(std::string new_title)
 {
@@ -246,6 +358,7 @@ int main(int argc, char **argv)
 	server_opts.port        = Config->WorldTCPPort;
 	server_opts.ipv6        = false;
 	server_opts.credentials = Config->SharedKey;
+
 	server_connection->Listen(server_opts);
 	LogInfo("Server (TCP) listener started on port [{}]", Config->WorldTCPPort);
 
@@ -427,6 +540,8 @@ int main(int argc, char **argv)
 		PlayerEventLogs::Instance()->Init();
 	}
 
+	Timer petition_recovery_timer(60000);
+
 	auto loop_fn = [&](EQ::Timer* t) {
 		Timer::SetCurrentTime();
         if(housing_upkeep_database&&housing_upkeep_timer.Check()){
@@ -495,6 +610,11 @@ int main(int argc, char **argv)
 		WorldEventScheduler::Instance()->Process(ZSList::Instance());
 
 		ClientList::Instance()->Process();
+
+		if (petition_recovery_timer.Check()) {
+			RecoverAbandonedPetitionCheckouts();
+		}
+
 		guild_mgr.Process();
 
 		if (parcel_prune_timer.Check()) {
