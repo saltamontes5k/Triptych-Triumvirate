@@ -66,6 +66,7 @@
 #include "tunare_chain_v647.inc"
 #include "soulmarks_v648.inc"
 #include "petition_zone_normalize_v649.inc"
+#include "petition_jokes_pulled_v652.inc"
 #include "acrylia_burrower_v651.inc"
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
@@ -77642,6 +77643,27 @@ SELECT 'v628_task_reward_startup' AS k,
 		.condition = "not_empty",
 		.match = "",
 		.sql = kAcryliaBurrowerV651,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v652 (2027-01-01) -- Petition queue: pull the two legacy joke petitions
+	// (Drazhek/Zexxus, tester accounts) per the 12-31 maintainer ruling. The
+	// v649 delete was lost when a concurrent build compiled the
+	// pre-amendment manifest during that night's bounce, so v649 normalized
+	// the rows without removing them; this deletes them with the same
+	// guards (idempotent). Full-row restores live in the v649 rollback twin.
+	// Twin: utils/sql/20270101_petition_jokes_pulled_v652.sql (keep in
+	// sync). Compiled copy:
+	// common/database/petition_jokes_pulled_v652.inc. Rollback:
+	// utils/sql/20270101_petition_jokes_pulled_v652_rollback.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 652,
+		.description = "20270101_petition_jokes_pulled_v652",
+		.check = "SELECT 1 AS pending FROM DUAL WHERE EXISTS (SELECT 1 FROM petitions WHERE petid IN (28,29) AND charname IN ('Drazhek','Zexxus'))",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kPetitionJokesPulledV652,
 		.content_schema_update = false,
 	},
 };
