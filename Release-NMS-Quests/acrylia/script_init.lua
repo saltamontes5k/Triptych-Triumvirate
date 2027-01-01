@@ -5,3 +5,4 @@ eq.load_encounter("high_priest");
 eq.load_encounter("archmage");
 eq.load_encounter("foreman");
 eq.load_encounter("witchdoctor");
+eq.load_encounter("burrower");
