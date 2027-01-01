@@ -66,6 +66,7 @@
 #include "tunare_chain_v647.inc"
 #include "soulmarks_v648.inc"
 #include "petition_zone_normalize_v649.inc"
+#include "acrylia_burrower_v651.inc"
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
 // Release-NMS-Quests/bazaar/Epic_Creature.pl.
@@ -77618,6 +77619,29 @@ SELECT 'v628_task_reward_startup' AS k,
 		.condition = "not_empty",
 		.match = "",
 		.sql = "UPDATE tasks SET enabled = 1 WHERE id = 5725 AND enabled = 0",
+		.content_schema_update = false,
+	},
+
+	// ------------------------------------------------------------------
+	// v651 (2026-12-31) -- Acrylia burrower cycle: adds the missing sixth
+	// stage NPC (#a_restless_burrower 154559, chassis cloned from the
+	// evolved burrower) and retires the evolved burrower's 36h static
+	// spawn (spawn2 36747 / spawngroup 17406) so it becomes the cycle's
+	// final Escaped-stage boss, driven by acrylia/encounters/burrower.lua
+	// (wired in the same change set). The seven EQMacEmu stage ids
+	// 154011-154017 are live grimling/skeleton NPCs here and stay
+	// untouched.
+	// Twin: utils/sql/20261231_acrylia_burrower_v651.sql (keep in sync).
+	// Compiled copy: common/database/acrylia_burrower_v651.inc. Rollback:
+	// utils/sql/20261231_acrylia_burrower_v651_rollback.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 651,
+		.description = "20261231_acrylia_burrower_v651",
+		.check = "SELECT 1 AS pending FROM DUAL WHERE NOT ((SELECT COUNT(*) FROM npc_types WHERE id=154559 AND name='#a_restless_burrower' AND level=62 AND hp=150000 AND loottable_id=0 AND race=199 AND class=1 AND npc_faction_id=623) = 1) OR NOT ((SELECT COUNT(*) FROM spawn2 WHERE id=36747 AND zone='acrylia' AND spawngroupID=17406) = 0) OR NOT ((SELECT COUNT(*) FROM spawngroup WHERE id=17406) = 0) OR NOT ((SELECT COUNT(*) FROM spawnentry WHERE spawngroupID=17406 AND npcID=154142) = 0)",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kAcryliaBurrowerV651,
 		.content_schema_update = false,
 	},
 };
