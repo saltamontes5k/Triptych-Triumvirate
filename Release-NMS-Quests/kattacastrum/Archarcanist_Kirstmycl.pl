@@ -3,9 +3,11 @@
 # Fork fix (FORK_FIXES.md F73). This NPC had quest globals switched off in the
 # release database (npc_types.qglobal = 0), so %qglobals was empty in its events;
 # the fork SQL for F123 switches them on.
-# - The portal stage stays server-wide, as before, but lives in a global data
-#   bucket. A stage left in the old portal_task global is still honoured where
-#   quest globals are switched on.
+# - The portal stage is a per-character data bucket ($client->SetBucket /
+#   GetBucket, keyed by character id), so finishing a set moves only that
+#   character forward; later characters are no longer told "You already walk
+#   that path". The old server-wide stage bucket and the portal_task quest
+#   global are no longer read.
 # - Key progress is the portal task's own: each key is a Deliver step. Only
 #   keys the task credits in a trade are taken; any other item (a key already
 #   delivered, another set's key) goes back through the server's hand-in
@@ -16,8 +18,7 @@
 #   only when every key step is done, the Shissar kill goal is met where the
 #   task has one, and the return step is active (fork fix F73, second pass). A
 #   stage that an earlier version advanced too early is left as it is: the
-#   world is not reset, and the character finishes the task by bringing the
-#   rest of the keys.
+#   character finishes the task by bringing the rest of the keys.
 #
 # v639 key source (fork F73 follow-up): custom migration v639 spawns ten
 # no-loot #Chaotic_Manifestation copies (npc 416900-416909, spawngroup 416900,
@@ -38,9 +39,14 @@ my $PORTAL_STAGE = "kattacastrum_portal_stage";
 my $PORTAL_WAND  = 32895;
 
 sub portal_stage {
-    my $stage = quest::get_data($PORTAL_STAGE);
-    $stage = $qglobals{portal_task} if $stage eq "" && defined $qglobals{portal_task};
-    return int($stage || 0);
+    my $stage = int($client->GetBucket($PORTAL_STAGE) || 0);
+    # A character who finished sets while the stage was still server-wide
+    # keeps their place: their own completed tasks carry them forward.
+    while ($stage < 3 && quest::istaskcompleted($PORTAL_TASK{$stage})) {
+        $stage++;
+        $client->SetBucket($PORTAL_STAGE, $stage);
+    }
+    return $stage;
 }
 
 sub portal_open_message {
@@ -81,21 +87,15 @@ sub portal_task_ready {
     return quest::istaskactivityactive($task, $PORTAL_FINAL{$set}) ? 1 : 0;
 }
 
-# Completes the portal task the player has finished. Opens the next set of
-# portals when that task is the server's current stage. Returns 1 if a task
-# was completed.
+# Completes the portal task the player has finished and advances that
+# player's own stage. Returns 1 if a task was completed.
 sub finish_portal_task {
-    my $stage = portal_stage();
     foreach my $set (0 .. 2) {
         my $task = $PORTAL_TASK{$set};
         next unless portal_task_ready($set);
         quest::updatetaskactivity($task, $PORTAL_FINAL{$set}, 1);
-        if ($stage == $set) {
-            quest::set_data($PORTAL_STAGE, $set + 1);
-            portal_open_message($set);
-        } else {
-            quest::say("Your work is done, traveler. Those portals were already opened by another.");
-        }
+        $client->SetBucket($PORTAL_STAGE, $set + 1);
+        portal_open_message($set);
         return 1;
     }
     return 0;
