@@ -77598,4 +77598,26 @@ SELECT 'v628_task_reward_startup' AS k,
 		.sql = kPetitionZoneNormalizeV649,
 		.content_schema_update = false,
 	},
+
+	// ------------------------------------------------------------------
+	// v650 (2026-12-31) -- Enable task 5725 (Tomes of Knowledge,
+	// Beastlord). The row shipped disabled with no owning migration, so
+	// Vivian the True's Beastlord branch (poknowledge/Vivian_the_True.lua,
+	// repointed to the PEQ-current task ids) never offered; her other
+	// three tasks all ship enabled. One-statement flip, kept idempotent
+	// by the guarded WHERE; the check stays pending only while 5725 is
+	// not enabled, so the boot path is a no-op once applied.
+	// Twin: utils/sql/20261231_vivian_beastlord_tomes_enable_v650.sql
+	// (keep in sync). Rollback:
+	// utils/sql/20261231_vivian_beastlord_tomes_enable_v650_rollback.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 650,
+		.description = "20261231_vivian_beastlord_tomes_enable_v650",
+		.check = "SELECT 1 AS pending FROM DUAL WHERE (SELECT COUNT(*) FROM tasks WHERE id = 5725 AND enabled = 1) <> 1",
+		.condition = "not_empty",
+		.match = "",
+		.sql = "UPDATE tasks SET enabled = 1 WHERE id = 5725 AND enabled = 0",
+		.content_schema_update = false,
+	},
 };
