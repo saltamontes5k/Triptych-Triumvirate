@@ -40,6 +40,11 @@
 extern WorldServer worldserver;
 extern QueryServ  *QServ;
 
+namespace {
+	// Defined below; the drop paths need it before its definition.
+	void CollectContainedEvolveRowIDs(const EQ::ItemInstance *inst, std::vector<uint64> &rows);
+}
+
 void Client::ValidateAugments(EQ::ItemInstance* item) {
     if (!item) {
         return;
@@ -878,6 +883,32 @@ bool Client::SummonItem(uint32 item_id, int16 charges, uint32 aug1, uint32 aug2,
 	return true;
 }
 
+namespace {
+	// A dropped item leaves the character for good. Retire its evolving identity rows
+	// (the root plus socketed/contained evolving items) and their inventory locators;
+	// otherwise alive identity rows outnumber the remaining physical copies and the
+	// checked zone-in load fails closed back to character select. A ground item gets
+	// a fresh identity if it is picked up again (EvolvingItemsManager::DoLootChecks).
+	void RetireEvolvingRowsForDroppedInstance(Database &db, const EQ::ItemInstance *inst)
+	{
+		if (!inst) {
+			return;
+		}
+
+		EvolvingItemsManager::Instance()->UnregisterEvolveRowOwners(*inst);
+
+		if (inst->GetEvolveUniqueID()) {
+			CharacterEvolvingItemsRepository::SoftDelete(db, inst->GetEvolveUniqueID());
+		}
+
+		std::vector<uint64> contained_evolve_ids;
+		CollectContainedEvolveRowIDs(inst, contained_evolve_ids);
+		for (uint64 contained_id : contained_evolve_ids) {
+			CharacterEvolvingItemsRepository::SoftDelete(db, contained_id);
+		}
+	}
+}
+
 // Drop item from inventory to ground (generally only dropped from SLOT_CURSOR)
 void Client::DropItem(int16 slot_id, bool recurse)
 {
@@ -929,6 +960,9 @@ void Client::DropItem(int16 slot_id, bool recurse)
 			invalid_drop->GetItem()->ID
 		);
 
+		// The hack-protection deletion also removes the item from the character; retire
+		// any evolving identities it owned so the alive rows still match the copies kept.
+		RetireEvolvingRowsForDroppedInstance(database, invalid_drop);
 		invalid_drop = nullptr;
 		RecordPlayerEventLog(PlayerEvent::POSSIBLE_HACK, PlayerEvent::PossibleHackEvent{.message = message});
 		GetInv().DeleteItem(slot_id);
@@ -939,6 +973,8 @@ void Client::DropItem(int16 slot_id, bool recurse)
 	auto* inst = m_inv.PopItem(slot_id);
 	const auto achievement_item_id = inst ? inst->GetID() : 0;
 	if (inst) {
+		// The item has left the character; retire any evolving identities it owned.
+		RetireEvolvingRowsForDroppedInstance(database, inst);
 		if (EQEmuLogSys::Instance()->log_settings[Logs::Inventory].is_category_enabled) {
 			LogInventory("DropItem() Processing - full item parse:");
 			LogInventory(
@@ -1074,6 +1110,11 @@ void Client::DropInst(const EQ::ItemInstance* inst)
 		Message(Chat::Red, "This item is NODROP. Deleting.");
 		return;
 	}
+
+	// The dropped instance is leaving the character (ResetTrade overflow when the
+	// inventory is full). Retire its evolving identities so the alive-row count
+	// still matches the copies the character keeps.
+	RetireEvolvingRowsForDroppedInstance(database, inst);
 
 	// Package as zone object
 	auto object = new Object(this, inst);
@@ -3464,6 +3505,7 @@ void Client::RemoveNoRent(bool client_update)
 			if (inst == nullptr) { continue; }
 			if (!inst->GetItem()->NoRent && !CanSummonItem(inst->GetItem()->ID)) {
 				LogInventory("NoRent Timer Lapse: Deleting [{}] from `Limbo`", inst->GetItem()->Name);
+				RetireEvolvingRowsForDroppedInstance(database, inst);
 			}
 			else {
 				m_inv.PushCursor(*inst);
@@ -3514,9 +3556,11 @@ void Client::RemoveDuplicateLore()
 				slot_id,
 				GetCleanName()
 			);
+			RetireEvolvingRowsForDroppedInstance(database, inst);
 			database.SaveInventory(character_id, nullptr, slot_id);
 			UpdateAchievementForOwnItem(0);
 			safe_delete(inst);
+			continue;
 		}
 
 		// if no lore conflict, put the item back in the slot
@@ -3546,6 +3590,7 @@ void Client::RemoveDuplicateLore()
 					inst->GetItem()->ID,
 					GetCleanName()
 				);
+				RetireEvolvingRowsForDroppedInstance(database, inst);
 				safe_delete(inst);
 			}
 			else {
@@ -3573,6 +3618,7 @@ void Client::RemoveDuplicateLore()
 					inst->GetItem()->ID,
 					GetCleanName()
 				);
+				RetireEvolvingRowsForDroppedInstance(database, inst);
 			}
 			safe_delete(inst);
 		}

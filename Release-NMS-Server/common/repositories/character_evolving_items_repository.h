@@ -85,7 +85,24 @@ public:
 		}
 
 		e.deleted_at = time(nullptr);
-		UpdateOne(db, e);
+		if (UpdateOne(db, e) > 0) {
+			// A retired identity must not keep its inventory locator: a later copy of the
+			// same template in that slot would resolve to the dead row through
+			// EvolvingItemCustody::InventoryIdentity and fail the checked zone-in load.
+			// Custody-held rows (kind 2) are protected by UpdateOne's guard above and keep
+			// their locator; only stale inventory bindings are removed here.
+			auto schema = db.QueryDatabase(
+				"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='housing_evolving_item_locations'"
+			);
+			if (schema.Success() && schema.RowCount() == 1 && schema.begin()[0] && std::string(schema.begin()[0]) != "0") {
+				db.QueryDatabase(
+					fmt::format(
+						"DELETE FROM housing_evolving_item_locations WHERE evolving_id = {} AND location_kind <> 2",
+						id
+					)
+				);
+			}
+		}
 		return e;
 	}
 
