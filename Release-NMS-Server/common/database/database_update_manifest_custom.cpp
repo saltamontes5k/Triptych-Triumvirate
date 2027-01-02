@@ -68,6 +68,8 @@
 #include "petition_zone_normalize_v649.inc"
 #include "petition_jokes_pulled_v652.inc"
 #include "acrylia_burrower_v651.inc"
+#include "barindu_chiaka_spawn_v653.inc"
+#include "kodtaz_ground_spawn_dedupe_v654.inc"
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
 // Release-NMS-Quests/bazaar/Epic_Creature.pl.
@@ -77664,6 +77666,48 @@ SELECT 'v628_task_reward_startup' AS k,
 		.condition = "not_empty",
 		.match = "",
 		.sql = kPetitionJokesPulledV652,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v653 (2027-01-01) -- Barindu: drop the three stale #Chiaka_Lerato
+	// spawn entries (283078/283122/283134) from laborer spawngroup 38305
+	// (barindu2830133). Chiaka already has her own 100%-spawn group 287831
+	// (barindu_287831, spawn2 264334); keeping the old entries let up to
+	// three extra Chiakas spawn at the house's three laborer points.
+	// Twin: utils/sql/20270101_barindu_chiaka_spawn_v653.sql (keep in
+	// sync). Compiled copy:
+	// common/database/barindu_chiaka_spawn_v653.inc. Rollback:
+	// utils/sql/20270101_barindu_chiaka_spawn_v653_rollback.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 653,
+		.description = "20270101_barindu_chiaka_spawn_v653",
+		.check = "SELECT 1 AS pending FROM DUAL WHERE EXISTS (SELECT 1 FROM spawnentry WHERE spawngroupID = 38305 AND npcID IN (283078, 283122, 283134))",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBarinduChiakaSpawnV653,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v654 (2027-01-01) -- Kod'taz: v493 put every ground spawn at version -1,
+	// which made the old version-100 duplicate set (rows 2464-2477, identical
+	// to the canonical 717-730 set) spawn alongside it in every instance.
+	// Result: 28 rows instead of 14, so the four Frayed Flesh Scraps (60162-
+	// 60165), the Martyrs Passage relics (60141-60144) and the trial-temple
+	// clues (60167-60169) each doubled up on the ground. Keep 717-730 at
+	// version -1 and drop the duplicate set.
+	// Twin: utils/sql/20270101_kodtaz_ground_spawn_dedupe_v654.sql (keep in
+	// sync). Compiled copy:
+	// common/database/kodtaz_ground_spawn_dedupe_v654.inc. Rollback:
+	// utils/sql/20270101_kodtaz_ground_spawn_dedupe_v654_rollback.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 654,
+		.description = "20270101_kodtaz_ground_spawn_dedupe_v654",
+		.check = "SELECT 1 AS pending FROM DUAL WHERE EXISTS (SELECT 1 FROM ground_spawns WHERE id BETWEEN 2464 AND 2477)",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kKodtazGroundSpawnDedupeV654,
 		.content_schema_update = false,
 	},
 };
