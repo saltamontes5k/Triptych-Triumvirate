@@ -38,6 +38,17 @@ uint32_t g_cauth_bitmask = 0;
 bool            g_cauth_sent    = false;
 static volatile DWORD *g_zone_udp_con = nullptr; // real UdpConnection* captured from Send hook
 
+// Drop the cached zone connection. Must be called whenever the client leaves a
+// zone or changes game state: the old UdpConnection is freed during zoning and
+// sending on the stale pointer faults inside UdpConnection::Send's critical
+// section (observed on 2027-01-02 during an inter-zone transition).
+void NMS_InvalidateZoneUdpConnection() {
+    g_zone_udp_con = nullptr;
+}
+
+// Deferred CAuth handshake (defined below; invoked from the live UdpSend hook).
+void FireCAuthHandshake();
+
 
 
 extern "C" {
@@ -2581,6 +2592,9 @@ unsigned char __fastcall HandleWorldMessage_Detour(DWORD *con, DWORD edx,
                                                    unsigned __int32 unk,
                                                    unsigned __int16 opcode,
                                                    char *buf, size_t size) {
+  if (opcode == 0x2d18) { // OP_ZoneChange (S->C): old zone connection is being torn down
+    NMS_InvalidateZoneUdpConnection();
+  }
 #if NMS_PS_DIAG
   // RoF2 OP_ItemPacket: log the orb's item serialization (and any slot-21 item)
   if (opcode == 0x368e) {
@@ -2733,6 +2747,10 @@ unsigned char __fastcall WorldRoutePacket_Detour(void *thisPtr, void *edx,
 
   unsigned __int16 opcode = *(unsigned __int16 *)buf;
 
+  if (opcode == 0x4c44) { // OP_ZoneServerInfo: new zone connection about to be established
+    NMS_InvalidateZoneUdpConnection();
+  }
+
   if (opcode == 0x1340) {
     if (size >= 2 + sizeof(uint32_t)) {
       // Skip the 2-byte opcode at the start of the buffer
@@ -2836,7 +2854,14 @@ bool __fastcall UdpSend_Detour(DWORD *con, DWORD edx, DWORD arg1, const char *bu
         return true;
     }
     // Capture once we're in zone (bitmask received = we're past world auth)
-    if (con && g_cauth_bitmask) g_zone_udp_con = con;
+    if (con && g_cauth_bitmask) {
+        g_zone_udp_con = con;
+        // Safe point for deferred packets: con is the connection the game is
+        // sending on right now. Never use a cached pointer from Render/Heartbeat
+        // for these because zoning frees the old UdpConnection.
+        FireCAuthHandshake();
+        NMSWin::Manager::Get().FlushPendingHelloOnLiveConnection();
+    }
     // NMS: Slam (UseSkill 111) runs through Bash (skill 10) inside DoAttack and
     // the stock send path labels the packet skill 10. While a Slam attack is on
     // the stack, retag the outgoing OP_CombatAbility as skill 111 so the server
@@ -2857,7 +2882,7 @@ bool __fastcall UdpSend_Detour(DWORD *con, DWORD edx, DWORD arg1, const char *bu
 }
 
 
-// Called from Heartbeat — main game thread, safe to send here
+// Called from UdpSend_Detour while con is the connection the game is using now.
 void FireCAuthHandshake()
 {
     // DISABLED — g_cauth_send_con was CEverQuest*, not UdpConnection*. Now using g_zone_udp_con.
@@ -2895,9 +2920,6 @@ void FireCAuthHandshake()
     UdpSend_Trampoline((DWORD*)g_zone_udp_con, 0, 0, pkt, sizeof(pkt));
     g_cauth_sent = true;
 
-    // Announce window support to the server right after the auth handshake
-    // (the server gates real windows on this hello; old DLLs get chat fallback)
-    NMSWin::Manager::Get().SendHello();
 }
 
 

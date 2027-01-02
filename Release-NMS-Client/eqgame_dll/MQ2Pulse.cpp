@@ -350,7 +350,8 @@ void Heartbeat()
         }
     }
 
-    FireCAuthHandshake(); // Deferred CAuth — main thread, safe to send
+    // CAuth and the NMS capability HELLO are sent from UdpSend_Detour on the
+    // live zone connection; do not send them from here on a cached pointer.
 
 
     // NMS: keep discipline timer-bands applied (native client re-wraps CARecastTimerID
@@ -942,6 +943,7 @@ public:
     VOID EnterZone_Detour(PVOID pVoid)
     {
         EnterZone_Trampoline(pVoid);
+        NMS_InvalidateZoneUdpConnection();
         gZoning = TRUE;
         WereWeZoning = TRUE;
         g_cauth_sent = false; // re-arm auth for new zone
@@ -952,6 +954,7 @@ public:
     {
 //        DebugSpew("SetGameState_Detour(%d)",GameState);
 
+        NMS_InvalidateZoneUdpConnection();
 		SetMapGameState(GameState);
         if (MultiPet* mp = MultiPet::GetInstance())
             mp->OnSetGameState((int)GameState);

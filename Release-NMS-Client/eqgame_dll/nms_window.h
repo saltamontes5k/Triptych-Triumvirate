@@ -20,6 +20,10 @@
 #include <string>
 #include <vector>
 
+// Defined in eqgame.cpp: clears the cached zone UdpConnection on any zone/game-state
+// transition so nothing sends on a freed connection left over from the previous zone.
+void NMS_InvalidateZoneUdpConnection();
+
 #define NMSW_OP_DATA  0x140A
 #define NMSW_OP_EVENT 0x140B
 
@@ -163,6 +167,7 @@ public:
 
 	void OnPacket(void* buf, size_t size);        // 0x140A from the world stream
 	void SendHello();                             // capability HELLO (idempotent, re-sent)
+	void FlushPendingHelloOnLiveConnection();     // send queued HELLO on a live game send
 	void SendEvent(uint32_t id, uint8_t kind, uint16_t action, uint32_t value, const std::string& text);
 	void Render();                                // EndScene hook
 	void OnGameState(DWORD state);                // zoning: drop everything silently
@@ -207,6 +212,7 @@ private:
 	std::list<ArcadeWindow> m_wins;
 	uint32_t m_next_id = 1;
 	bool m_hello_sent = false;      // capability chat announced
+	bool m_hello_pending = false;   // HELLO due; flushed only on a live zone send
 	DWORD m_next_hello = 0;         // capability heartbeat (see SendHello)
 	bool m_lbutton_down = false;    // physical LMB edge detect for the click poll
 	bool m_press_logged = false;    // one-shot proof the poll is running

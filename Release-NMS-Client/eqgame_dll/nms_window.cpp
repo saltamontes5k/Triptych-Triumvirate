@@ -588,6 +588,22 @@ void Manager::SendHello()
 	}
 }
 
+void Manager::FlushPendingHelloOnLiveConnection()
+{
+	if (!m_hello_pending) {
+		return;
+	}
+	if (GetGameState() != GAMESTATE_INGAME) {
+		return;
+	}
+	// Called from UdpSend_Detour with g_zone_udp_con already updated to the
+	// connection the game is sending on right now. Never send HELLO on a cached
+	// pointer from inside Render: during zoning that pointer belongs to the old
+	// zone's freed UdpConnection and SendEQMessage faults in its critical section.
+	m_hello_pending = false;
+	SendHello();
+}
+
 void Manager::OnGameState(DWORD state)
 {
 	if (state != GAMESTATE_INGAME) {
@@ -595,13 +611,16 @@ void Manager::OnGameState(DWORD state)
 			DestroyShell(e);
 		}
 		m_wins.clear();
+		m_hello_pending = false;
 		return;
 	}
 
 	// each zone process tracks window capability independently (WindowManager
 	// lives in the zone), so re-announce on every zone-in -- and keep at it in
-	// Render, because this state change can precede the zone connection
-	SendHello();
+	// Render, because this state change can precede the zone connection.
+	// Do not send here: the old zone's connection may already be gone; Render
+	// queues the HELLO and UdpSend_Detour flushes it on the first live send.
+	m_hello_pending = true;
 	m_next_hello = GetTickCount() + HELLO_INTERVAL_MS;
 }
 
@@ -1479,7 +1498,9 @@ void Manager::Render()
 	if (GetGameState() == GAMESTATE_INGAME &&
 		static_cast<int32_t>(GetTickCount() - m_next_hello) >= 0) {
 		m_next_hello = GetTickCount() + HELLO_INTERVAL_MS;
-		SendHello();
+		// Queue only: FlushPendingHelloOnLiveConnection sends this from
+		// UdpSend_Detour on a connection the game is using right now.
+		m_hello_pending = true;
 	}
 
 	if (m_wins.empty()) {
