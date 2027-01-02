@@ -1,6 +1,6 @@
 // Generated 2026-12-31 from utils/sql/20261231_petition_zone_normalize_v649.sql (keep in sync).
-// v649 petition queue cleanup: pulls the two legacy joke petitions (Drazhek/Zexxus,
-// tester accounts) per maintainer ruling, then normalizes remaining legacy short
+// v649 petition queue cleanup: pulls the two legacy joke petitions (tester accounts;
+// name guard hashed) per maintainer ruling, then normalizes remaining legacy short
 // names to numeric zone ids for the native guide-tool packets; the manifest check
 // is kept in database_update_manifest_custom.cpp.
 
@@ -14,7 +14,7 @@ R"PETITIONZONEV649(-- v649 (2026-12-31) -- Petition queue cleanup: remove the tw
 -- unknown keeps this migration pending, by design).
 DELETE FROM petitions
 WHERE petid IN (28, 29)
-  AND charname IN ('Drazhek', 'Zexxus');
+  AND SHA2(LOWER(charname), 256) IN ('7f7e22dbd801bc211fe19717b614ed438cc3978f5c2e19952d65e6deffe1b873', '47f32be25346c6a1fb748b212845001a590e09617c7f02587aeb52e3f6ae8894');
 
 UPDATE petitions p
 JOIN (

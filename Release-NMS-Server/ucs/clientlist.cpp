@@ -655,7 +655,7 @@ void Clientlist::Process()
 		// Keep this chat session alive from the same loop that processes its packets. A
 		// separate 15s timer was observed to stop firing after a few minutes, and the client
 		// then drops ~40s later with nothing logged anywhere (10-24: last ping 13:57:01,
-		// Judy unavailable 13:57:45, no closed connection, no resend timeout).
+		// the owner unavailable 13:57:45, no closed connection, no resend timeout).
 		const auto keepalive_now = Timer::GetCurrentTime();
 		if (keepalive_now - (*it)->LastKeepAlive >= 15000) {
 			(*it)->SendKeepAlive();

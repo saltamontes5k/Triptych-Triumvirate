@@ -32,7 +32,7 @@ Server side (all live since the 2026-11-01 15:06 restart, committed `2af892d6`):
 - `#housing areas 3` keys its 200-unit player box under `PlotRegionId` (900000+door) —
   the only key the resolver accepts (`def[+28] == area_id`).
 
-Client side (verified live by the dinput8 probe, plot 19, Judy):
+Client side (verified live by the dinput8 probe, plot 19, the owner):
 
 - RealEstate state manager: +140=19, +144=5, +148=19, **+152=19** (the eqstr-727 /
   Manage-refresh gate), +156=-1, +160=-1; plot map (mgr+4/+8) holds key 19;
@@ -373,7 +373,7 @@ resolved that session.
 1. **Kill the tips popup first** — it masks the real window. The per-page flag is
    `byte_B503FC[88*76]`; it is seeded from the UI ini "Tips" section (see
    `sub_5435E0(value, "Tips", name)` calls around `sub_776FF0` / `sub_775FD0`). Find the
-   key in `<client-root>\client\UI_Judy_Triptych.ini` / `defaults.ini` ("Tips" section,
+   key in `<client-root>\client\UI_Triptych.ini` / `defaults.ini` ("Tips" section,
    the manage-page entry — likely `ShowTips` style flags per context id), set it off,
    restart the client, press Manage, and look at what remains.
 2. **Dump the window while YOU open it** — the probe should also log plotwnd/mngwnd
@@ -745,12 +745,12 @@ With the popup working, two follow-ups shipped in the 13:49 boot:
 
 **Move-out undo.** The operator clicked Move Out on plot 19 from the live popup — no purchase
 path exists yet to buy it back. Recovered the exact prior row from the 2026-11-01 release dump
-(`nms_plot` row 19: owner_char_id 3 = Judy, house 2, `phinterior1a1`, item 61874, purchased
+(`nms_plot` row 19: owner_char_id 3 = the owner, house 2, `phinterior1a1`, item 61874, purchased
 2026-10-17, upkeep until 2026-11-16). Restored by: house_item_id SQL first (the lot draws the
 building from this field alone — the item was consumed at placement), then `#housing claim 19`
 (re-claim through the game's own flow, since the claim refuses owned lots and the deleted house
 row's dynamic instance no longer existed — binlog off, no instance rows for zone 9043), then SQL
-reconcile of the original timestamps. Plot 19 is Judy's again under house #3 with a fresh live
+reconcile of the original timestamps. Plot 19 is the owner's again under house #3 with a fresh live
 instance. The old house row 2 is gone; nothing pointed at it but the deleted row.
 
 **Guild estates from the map.** `maps/neighborhood_1.txt` carries exactly four `(Guild)` labels:
@@ -856,7 +856,7 @@ about its own lot:
 
 | sender | symptom | state |
 |---|---|---|
-| `SendRealEstateExteriors` | other players could not see the house | fixed, live (Zexxus confirmed) |
+| `SendRealEstateExteriors` | other players could not see the house | fixed, live (the tester confirmed) |
 | `SendRealEstatePlotObjects` | Manage could not open on a neighbour's plot | fixed, waiting on restart |
 | `SendRealEstateAreaManifest` | "you must be inside a plot or house" on a neighbour's plot | fixed, waiting on restart |
 

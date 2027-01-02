@@ -14,7 +14,7 @@ also retires matching `housing_live_placement_reservations` previews (`state=0 -
 If the writers are force-killed without that release, the rows stay active. The next
 login then waits on world's durable inventory-writer teardown (the world log shows
 `Character [3] waiting for durable inventory writer teardown`), so the client appears
-to sit silently at login. Judy (character 3) and Betty (character 39) hit this after
+to sit silently at login. the owner (character 3) and the tester (character 39) hit this after
 forced restarts; the old `restart-zones.bat` in particular killed `zone.exe` while
 `world.exe` stayed up.
 

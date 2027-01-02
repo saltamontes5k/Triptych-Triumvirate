@@ -26,7 +26,7 @@
   its owner to their placed house interior and names the plot address. The old NMS lot deed
   (`9015400`) is retired and no longer does anything.
 - Old NMS plots/houses/items are not recreated as upstream estates. The only live legacy estate
-  (plot 19, Judy) was deliberately reset to scratch: it was not carried over.
+  (plot 19, the owner) was deliberately reset to scratch: it was not carried over.
 
 ## What to do before upgrading
 

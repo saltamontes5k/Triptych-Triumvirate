@@ -447,7 +447,7 @@ Two real bugs showed up and are fixed in the same build:
 
 1. **The form kept the real multiclass class list.** The zone-in profile carried
    `class_ = <form class>` but `classes = <real multiclass mask>`, and the client renders its
-   class lines from the bitmask — so a cake-shaped Judy read BRD/ROG/BER, and multiclass
+   class lines from the bitmask — so a cake-shaped the owner read BRD/ROG/BER, and multiclass
    spell/AA gates followed those classes into the form. Fix: while shrouded the bitmask is the
    form's single class (`GetPlayerClassBit(m_pp.class_)`), otherwise the `GestaltClasses` bucket.
 2. **The keeper select hung on "Please wait while your transformation is completed."** The client

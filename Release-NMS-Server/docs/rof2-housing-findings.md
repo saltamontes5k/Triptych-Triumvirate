@@ -287,7 +287,7 @@ eqstr 8078. `RealEstateErrors.txt` should stay absent.
 ## 10. Post-verify (2026-10-25): gate 8078 is dead; the second gate (eqstr 727) is decoded
 
 **Verified in game:** after the §9 fix the client accepts the neighborhood — the Plot Search
-window renders owned plots ("Type Player / Owner Judy") and the previously ubiquitous
+window renders owned plots ("Type Player / Owner the owner") and the previously ubiquitous
 "You must be in a neighborhood" spam is gone. Plot recognition works.
 
 ### The second gate: eqstr 727 — "You must be inside a plot or house to use that."
@@ -1004,7 +1004,7 @@ Christine (NPC 712000) used to grant a free house **per character** and kept no 
 could claim again and a lost deed had nothing to reissue against.
 
 - `nms_housing_realtor` (account_id PK, char_id, door_id, granted_at) records the one grant. The
-  migration backfills it from existing `house` rows, so accounts that already took a house (Judy,
+  migration backfills it from existing `house` rows, so accounts that already took a house (the owner,
   account 3, door 19) count as used rather than getting a second one.
 - `eq.house_realtor_claim(char_id, account_id, zone)` assigns the first vacant personal plot
   (10-year upkeep), writes the ledger row and returns the door id; `eq.house_realtor_door(account_id)`

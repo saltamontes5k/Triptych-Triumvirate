@@ -57,7 +57,7 @@ used: it would also bring the fork's own rules defaults and a TRASC content migr
 
 ## Live charm check (December 26, after the 22:42 deploy)
 
-The deployed build (zone.exe 22:37, schema 9332/620) was checked as Betty (status-250 tester) in the
+The deployed build (zone.exe 22:37, schema 9332/620) was checked as the tester (status-250 tester) in the
 Bazaar with `#show stats`, `#summonitem 100085` (Tinmyn's Oil Can, charm file CHRMWealth3Squared with
 no script) and a move into charm slot 0:
 
@@ -75,5 +75,5 @@ comparisons in `LegacyScaling` and `InventoryProjection` that the pre-fix zero e
 initialised 10000 until the next save rewrites the state. Reloading with a synthetic legacy-zero
 state then gave HP 4,457 / AC 48, and the zone-in save wrote experience 10000.
 
-The test items were removed (`#nukeitem 100085`, `#save`); Betty's inventory was back to its two
+The test items were removed (`#nukeitem 100085`, `#save`); the tester's inventory was back to its two
 original items and no permanent database change was left.

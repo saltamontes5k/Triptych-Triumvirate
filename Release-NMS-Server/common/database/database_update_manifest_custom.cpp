@@ -49391,8 +49391,7 @@ WHERE `zone` = 'umbral'
 	// decision (keep existing keyring rows) is reversed: strip ALL
 	// keyring 22198 rows so the scepter quest chain - verified fully
 	// live (Lucid Shards loot -> frame -> Unadorned -> Scepter, recipes
-	// 10040/10014) - is the only path to the key. Stripped: Drazhek,
-	// Zexxus, Trogdor, Betty. No shared-memory rebuild needed (no item
+	// 10040/10014) - is the only path to the key. Stripped: four test-character keyring rows. No shared-memory rebuild needed (no item
 	// rows touched); applies at world boot like 313.
 	// Twin: utils/sql/20261103_strip_vt_keyring.sql (keep in sync).
 	// ------------------------------------------------------------------
@@ -57769,7 +57768,7 @@ ALTER TABLE `lon_account_pref` MODIFY `value` BLOB NOT NULL;
 	// skipped, the column never existed, so GrantOnLogin's SELECT failed and
 	// it returned before ANY gift -- starter, progression, monthly and
 	// bought alike -- with no log line. Every account on live peq was
-	// affected; Drazhek (account 7) was the one tested.
+	// affected; one tester account was verified.
 	// Idempotent: the check reports the column name once it exists.
 	// Twin: utils/sql/20261105_lon_progression_grant_repair.sql (keep in sync).
 	// ------------------------------------------------------------------
@@ -64246,7 +64245,7 @@ ON DUPLICATE KEY UPDATE `probability` = VALUES(`probability`);
 	// SendRealEstateFurniture on zone-in), 1 = out in the yard (drawn once at
 	// commit). The yard commit used to write 0 like the interior one, so a yard
 	// item was re-sent as an interior world actor at yard coordinates: two of
-	// Judy's lot 19 rows (the Ogre Graveyard Tombstone, x 1206 / y -1988, and an
+	// the owner's lot 19 rows (the Ogre Graveyard Tombstone, x 1206 / y -1988, and an
 	// Adventurer's Pack, x 1296 / y -2067) stand in her yard but were drawn
 	// inside phinterior3a1, a thousand units off the room. The UPDATE below
 	// repairs the row this migration shipped with; the split itself is
@@ -64273,7 +64272,7 @@ ON DUPLICATE KEY UPDATE `probability` = VALUES(`probability`);
 -- v407 (2026-11-14) -- housing: placement_type split (0 interior, 1 yard)
 -- plus the retirement of the script-driven house_objects table.
 --
--- Repair: Judy's lot 19 tombstone (row 6, item 90637) stands in her yard but
+-- Repair: the owner's lot 19 tombstone (row 6, item 90637) stands in her yard but
 -- was stored with placement_type 0, so the interior identity re-sent it
 -- inside phinterior3a1 at (1206, -1988).
 UPDATE `nms_house_item`
@@ -64416,7 +64415,7 @@ WHERE p.`house_item_id` > 0
 	//
 	// v410 moved the exterior draw off the lot marker by one setback and
 	// recorded that pose on the plot. In game the building landed on yard
-	// furniture that had been placed around the marker footprint (Judy's lot
+	// furniture that had been placed around the marker footprint (the owner's lot
 	// 19: two gnomes and a pack ended up inside the walls). The draw is back
 	// on the marker, so the recorded pose is cleared here.
 	//
@@ -73358,8 +73357,8 @@ UNION ALL SELECT 'profiled', COUNT(*) FROM `items` WHERE `id` IN (52999, 60972, 
 		.content_schema_update = true,
 	},
 	// ------------------------------------------------------------------
-	// v479 (2026-11-21) -- dual-charm satchel fixes from the Drazhek test
-	// round: bagslots 4 -> 8 (the Greater Syncrosatchel line's capacity)
+	// v479 (2026-11-21) -- dual-charm satchel fixes from the tester round:
+	//  bagslots 4 -> 8 (the Greater Syncrosatchel line's capacity)
 	// and the two remaining bazaar container vendors stocked.
 	// Twin: utils/sql/20261121_dual_charm_satchel_fixes_v479.sql (keep in sync).
 	// Rollback: utils/sql/20261121_dual_charm_satchel_fixes_v479_rollback.sql
@@ -73371,7 +73370,7 @@ UNION ALL SELECT 'profiled', COUNT(*) FROM `items` WHERE `id` IN (52999, 60972, 
 		.condition = "empty",
 		.match = "",
 		.sql = R"DEFLAIR479(
--- v479 (2026-11-21) -- dual-charm satchel fixes from the Drazhek test round.
+-- v479 (2026-11-21) -- dual-charm satchel fixes from the tester round.
 -- Twin of the manifest v479 entry (common/database/database_update_manifest_custom.cpp).
 -- 1. Slot count: the dual satchels shipped at 4 slots (wholesale copies of the
 --    base Syncrosatchel line); the Greater Syncrosatchels (17725/17726/17727)
@@ -77583,7 +77582,7 @@ SELECT 'v628_task_reward_startup' AS k,
 
 	// ------------------------------------------------------------------
 	// v649 (2026-12-31) -- Petition queue cleanup: pulls the two legacy joke
-	// petitions (Drazhek/Zexxus, tester accounts) per maintainer ruling and
+	// petitions (two legacy joke petitions from tester accounts) per maintainer ruling and
 	// normalizes remaining legacy rows that store zone short names where
 	// the native guide-tool packets carry numeric zone ids (only
 	// non-numeric values matching a known zone.short_name, MIN(zoneidnumber)
@@ -77597,7 +77596,7 @@ SELECT 'v628_task_reward_startup' AS k,
 	ManifestEntry{
 		.version = 649,
 		.description = "20261231_petition_zone_normalize_v649",
-		.check = "SELECT 1 AS pending FROM DUAL WHERE EXISTS (SELECT 1 FROM petitions WHERE petid IN (28,29) AND charname IN ('Drazhek','Zexxus')) OR EXISTS (SELECT 1 FROM petitions p JOIN (SELECT z.short_name AS sn, MIN(z.zoneidnumber) AS zid FROM zone z GROUP BY z.short_name) zz ON zz.sn = p.zone WHERE p.zone NOT REGEXP '^[0-9]+$')",
+		.check = "SELECT 1 AS pending FROM DUAL WHERE EXISTS (SELECT 1 FROM petitions WHERE petid IN (28,29) AND SHA2(LOWER(charname),256) IN ('7f7e22dbd801bc211fe19717b614ed438cc3978f5c2e19952d65e6deffe1b873','47f32be25346c6a1fb748b212845001a590e09617c7f02587aeb52e3f6ae8894')) OR EXISTS (SELECT 1 FROM petitions p JOIN (SELECT z.short_name AS sn, MIN(z.zoneidnumber) AS zid FROM zone z GROUP BY z.short_name) zz ON zz.sn = p.zone WHERE p.zone NOT REGEXP '^[0-9]+$')",
 		.condition = "not_empty",
 		.match = "",
 		.sql = kPetitionZoneNormalizeV649,
@@ -77650,7 +77649,7 @@ SELECT 'v628_task_reward_startup' AS k,
 	},
 	// ------------------------------------------------------------------
 	// v652 (2027-01-01) -- Petition queue: pull the two legacy joke petitions
-	// (Drazhek/Zexxus, tester accounts) per the 12-31 maintainer ruling. The
+	// (two legacy joke petitions from tester accounts) per the 12-31 maintainer ruling. The
 	// v649 delete was lost when a concurrent build compiled the
 	// pre-amendment manifest during that night's bounce, so v649 normalized
 	// the rows without removing them; this deletes them with the same
@@ -77663,7 +77662,7 @@ SELECT 'v628_task_reward_startup' AS k,
 	ManifestEntry{
 		.version = 652,
 		.description = "20270101_petition_jokes_pulled_v652",
-		.check = "SELECT 1 AS pending FROM DUAL WHERE EXISTS (SELECT 1 FROM petitions WHERE petid IN (28,29) AND charname IN ('Drazhek','Zexxus'))",
+		.check = "SELECT 1 AS pending FROM DUAL WHERE EXISTS (SELECT 1 FROM petitions WHERE petid IN (28,29) AND SHA2(LOWER(charname),256) IN ('7f7e22dbd801bc211fe19717b614ed438cc3978f5c2e19952d65e6deffe1b873','47f32be25346c6a1fb748b212845001a590e09617c7f02587aeb52e3f6ae8894'))",
 		.condition = "not_empty",
 		.match = "",
 		.sql = kPetitionJokesPulledV652,

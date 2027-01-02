@@ -20,7 +20,7 @@ Changes in that 593->600 window (12-22 23:02 -> 12-23 02:30):
 - `merc_stats`: -14,880 rows, including ALL proficiency 3/4 (Master/Legendary)
   stats and Journeyman III-V stats; 168 of 529 `merc_npc_types` had no stats.
 - `merc_templates`: -486 (all ids >= 821, incl. 366 from v419 and the owned
-  template 871 used by Zexxus's `mercs` row).
+  template 871 used by the tester's `mercs` row).
 - `merc_npc_types`: -120 (ids 216-275 and 396-455), 69 of which left orphan
   stats rows behind.
 - `merc_spell_list_entries`: -60, `merc_armorinfo`: -1.
@@ -75,22 +75,22 @@ Rollback: restore `.tmp-merc-compare/pre_repair_merc_tables.sql` (plus the four
 ## Post-restart verification (2026-12-25 ~21:40 ET)
 
 - 35 zones up; 612 gate compiled into world/zone; world boot clean.
-- Live RoF2 probe on the offline tester character `Wildpath` (level 6, account
+- Live RoF2 probe on the offline tester character `the tester` (level 6, account
   status 250, `#gm on` -> `#gm off`): anchored `Guardian_Norerd` (merchant
   entity 239, template 811 = Master Healer - Tier II), sent OP_MercenaryDataRequest
-  then OP_MercenaryHire. Server log: `CheckCanHireMerc True for Wildpath`,
-  `LoadMerc Successful for Bomico000 (Wildpath)`, `Spawn Mercenary Bomico000`,
-  `SpawnMerc Success for Wildpath`. DB: `mercs` row 13, owner 64, slot 0,
+  then OP_MercenaryHire. Server log: `CheckCanHireMerc True for the tester`,
+  `LoadMerc Successful for Bomico000 (the tester)`, `Spawn Mercenary Bomico000`,
+  `SpawnMerc Success for the tester`. DB: `mercs` row 13, owner 64, slot 0,
   template 811, HP 526 / Mana 457 / Endurance 121. That is a Master
   (proficiency 3) hire succeeding on a GM flag through the existing `GetGM()`
-  SoD-tier bypass. Template 903/904 (the 20:39 Judy failures) now have level-85
+  SoD-tier bypass. Template 903/904 (the 20:39 the owner failures) now have level-85
   stats as well.
 - Test cleaned up: deleted `mercs` row 13 and its `merc_buffs` row, restored
-  Wildpath's original zone/position (qeynos2 -142,-161,4) and gm=0. No test merc
+  the tester's original zone/position (qeynos2 -142,-161,4) and gm=0. No test merc
   or state remains.
-- Judy: there was no owned-merc row to restore. The 12-22 and 12-23 backups both
+- the owner: there was no owned-merc row to restore. The 12-22 and 12-23 backups both
   have only mercs 5/10/11 (owners 28/29); logs show `No merc info in database for
-  Judy` since 12-19. Her one successful 20:35:47 hire (template 393, 'Kedrazzov000')
+  the owner` since 12-19. Her one successful 20:35:47 hire (template 393, 'Kedrazzov000')
   was dismissed four seconds later at 20:35:51; the 20:39 903/904 attempts are the
   ones that hit the missing-stats LoadMercenary failure. After the restart she
   re-logged at 21:29 but had not opened a liaison window; 903/904 are now hireable.
@@ -107,7 +107,7 @@ Rollback: restore `.tmp-merc-compare/pre_repair_merc_tables.sql` (plus the four
   melee 6 (1 buff, 1 escape, 4 in-combat buff); caster 6 (4 nuke, 1 root, 1 escape).
   At level 85 the healer Master/Legendary entries went 20/21 -> 22/22 after v612;
   wizard stayed 6/6. (The 60 spell-list rows lost on 12-23 were restored by v612.)
-- Live probe on Wildpath: a freshly hired Master Healer (template 811) immediately
+- Live probe on the tester: a freshly hired Master Healer (template 811) immediately
   applied Courage (spell 202) to its owner - buff event caster='Anaphetro', proving
   the merc spell loop and buffs work again after the restore.
 - Could NOT get an offensive combat-cast observation from the headless probe:

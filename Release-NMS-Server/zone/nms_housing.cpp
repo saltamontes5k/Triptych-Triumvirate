@@ -5607,7 +5607,7 @@ void HousingLeave(Client *c, bool notify)
 
 	// The exterior is drawn at the marker pose, so standing on the marker is standing inside
 	// the house. Exit a stride out along the marker heading instead; 45 clears every footprint
-	// this server renders today and Judy confirmed it lands outside the walls.
+	// this server renders today and the owner confirmed it lands outside the walls.
 	constexpr float kLeaveClearance = 45.0f;
 
 	if (door_x != 0.0f || door_y != 0.0f) {

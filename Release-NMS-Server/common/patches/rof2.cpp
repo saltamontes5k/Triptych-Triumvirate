@@ -5426,7 +5426,7 @@ namespace RoF2
 		ShroudWrite<float>(buf,  0x0380, 3.0f);
 		ShroudWrite<float>(buf,  0x0384, 2.5f);
 		ShroudWrite<float>(buf,  0x0388, 5.5f);
-		// Golden-block alignment (judy_golden_block.bin): 0x390 = practice
+		// Golden-block alignment (golden_block.bin): 0x390 = practice
 		// points, 0x394/0x398 = mana (the client keeps both), 0x39C = hp.
 		ShroudWrite<uint32>(buf, 0x0390, pp.points);
 		ShroudWrite<uint32>(buf, 0x0394, pp.mana);
