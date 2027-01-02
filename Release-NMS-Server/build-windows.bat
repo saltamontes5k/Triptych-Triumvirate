@@ -252,9 +252,11 @@ exit /b 0
 
 rem ---- copy the runtime patch config as a fallback for up-to-date builds ----
 :copy_runtime
-if not exist "utils\patches\patch_RoF2.conf" exit /b 0
 if not exist "Build\bin\Release" mkdir "Build\bin\Release"
-copy /Y "utils\patches\patch_RoF2.conf" "Build\bin\Release\patch_RoF2.conf" >nul
+if exist "utils\patches\patch_RoF2.conf" copy /Y "utils\patches\patch_RoF2.conf" "Build\bin\Release\patch_RoF2.conf" >nul
+rem plugin.pl is the empty stock stub loaded from the server root; without it every
+rem zone boot prints "Unable to read perl file 'plugin.pl'".
+if exist "utils\defaults\plugin.pl" copy /Y "utils\defaults\plugin.pl" "Build\bin\Release\plugin.pl" >nul
 exit /b 0
 
 rem ---- helper: normalise one generator entry from "cmake --help" into %2 ------
