@@ -70,6 +70,7 @@
 #include "acrylia_burrower_v651.inc"
 #include "barindu_chiaka_spawn_v653.inc"
 #include "kodtaz_ground_spawn_dedupe_v654.inc"
+#include "barindu_spawn_overlap_v655.inc"
 // v541 (2026-12-10) -- the Bazaar's Epic Creature: a static Aviak loremaster
 // (npc 12000212) on the south terrace, spawned by the name-keyed quest script
 // Release-NMS-Quests/bazaar/Epic_Creature.pl.
@@ -77708,6 +77709,28 @@ SELECT 'v628_task_reward_startup' AS k,
 		.condition = "not_empty",
 		.match = "",
 		.sql = kKodtazGroundSpawnDedupeV654,
+		.content_schema_update = false,
+	},
+	// ------------------------------------------------------------------
+	// v655 (2027-01-01) -- Barindu: separate two spawn points that share
+	// identical x/y with a newer batch row: spawn2 50484 (spawngroup 38305,
+	// barindu2830133) sits on 264332 at (-616.875,249,-117.375); spawn2
+	// 50489 (spawngroup 38310, barindu2830138) sits on 264336 at (55,303).
+	// Move 50484 to (-627.737854,264.736145,-118.122948) and 50489 to
+	// (67.915466,303.780762,-116.872940), the distinct positions upstream
+	// PEQ uses, so two a_yunjo_laborer NPCs no longer stack on one spot.
+	// Twin: utils/sql/20270101_barindu_spawn_overlap_v655.sql (keep in
+	// sync). Compiled copy:
+	// common/database/barindu_spawn_overlap_v655.inc. Rollback:
+	// utils/sql/20270101_barindu_spawn_overlap_v655_rollback.sql.
+	// ------------------------------------------------------------------
+	ManifestEntry{
+		.version = 655,
+		.description = "20270101_barindu_spawn_overlap_v655",
+		.check = "SELECT 1 AS pending FROM DUAL WHERE EXISTS (SELECT 1 FROM spawn2 WHERE id=50484 AND spawngroupID=38305 AND zone='barindu' AND ABS(x - (-616.875)) < 0.01 AND ABS(y - 249.0) < 0.01) OR EXISTS (SELECT 1 FROM spawn2 WHERE id=50489 AND spawngroupID=38310 AND zone='barindu' AND ABS(x - 55.0) < 0.01 AND ABS(y - 303.0) < 0.01)",
+		.condition = "not_empty",
+		.match = "",
+		.sql = kBarinduSpawnOverlapV655,
 		.content_schema_update = false,
 	},
 };
