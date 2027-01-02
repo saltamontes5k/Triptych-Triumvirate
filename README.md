@@ -23,6 +23,16 @@ LAN-oriented community server. Everything in this repo is tuned for play on a lo
 > **LAN only.** This release is intended for private/local-network play, of course it can be tweaked for network at discretion.
 
 ---
+### This update's changes (1/2)
+
+- More fixes: small boost to pet power, more evolve-item bugs squashed, more god/BiC progression issues fixed, zone hardening
+- MacroQuest zone hello crash fixed
+- Double merchant inventory bug fixed
+- Blessings of the God moved into the zone module
+- Door lookup spam addressed
+- Bots expanded
+- Trade exploit/loss hardening
+- `/petition` is in (instead of `#petition`)
 ### This update's changes (12/31)
 
 **Mid-fix-wave release** — a big batch of fork ports and quest/server repairs landed since 12/27, and lots more fixes are still in progress (and on the future-plans list). Expect follow-ups.
