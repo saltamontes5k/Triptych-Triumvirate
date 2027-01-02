@@ -743,6 +743,14 @@ void Zone::LoadMerchants()
 		return;
 	}
 
+	// This loader is authoritative for the zone's merchant lists: a zone-state
+	// resume can spawn NPCs (and run their EVENT_SPAWN scripts, e.g. Ponyboy's
+	// vendor stock roll calling quest::ReloadMerchants) before we get here.
+	// Those scripts may already have populated merchanttable via
+	// LoadNewMerchantData, so rebuild from scratch instead of appending a
+	// second copy on top of them.
+	merchanttable.clear();
+
 	std::map<uint32, std::list<MerchantList>>::iterator ml;
 	uint32 npc_id = 0;
 
@@ -760,7 +768,7 @@ void Zone::LoadMerchants()
 
 		bool found = false;
 		for (const auto &m : ml->second) {
-			if (m.item == e.merchantid) {
+			if (m.item == e.item) {
 				found = true;
 				break;
 			}
