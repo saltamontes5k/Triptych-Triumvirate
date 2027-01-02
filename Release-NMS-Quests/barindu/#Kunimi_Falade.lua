@@ -1,4 +1,13 @@
 task_ids = require('task_ids')
+
+local BARINDU_TASK = task_ids.bic_barindu
+
+local function credit_if_active(client, activity_id)
+  if client:IsTaskActivityActive(BARINDU_TASK, activity_id) then
+    client:UpdateTaskActivity(BARINDU_TASK, activity_id, 1)
+  end
+end
+
 function event_say(e)
   local rep = e.other:GetFaction(e.self)
 
@@ -27,11 +36,21 @@ function event_trade(e)
   else
     if item_lib.check_turn_in(e.trade, {item1 = 64001}) then
       e.other:Message(MT.NPCQuestSay, "Kunimi Falade takes the ring and studies it for a moment. 'So the time has finally come. Unfortunately, I have had little success. Our traditional poisons have absolutely no effect on these invaders. They don't even seem to notice the poison. But, there is some hope. I believe I can distill a poison that will affect them if I had the right [" .. eq.say_link("ingredients") .. "].'")
+      -- Activity 3 lists base/Enchanted/Legendary ring ids comma-separated;
+      -- credit it here so the turn-in works regardless of how the task
+      -- matcher parses that list. No-op once the server has already done it.
+      credit_if_active(e.other, 3)
     end
     if item_lib.check_turn_in(e.trade, {item1 = 64002, item2 = 64003, item3 = 64004, item4 = 64005}) then --Black Hynid Bile
       e.other:Message(MT.NPCQuestSay, "Kunimi Falade takes the ingredients and gets to work. Within a few minutes, she produces a viscous green liquid. Plucking a bunch of fruit from the nearby plant, she coats the fruit in the poison.")
       e.other:Message(MT.NPCQuestSay, "Kunimi Falade says 'That should do it. I can't be positive that this will do more than give Ixvet an upset stomach, but we can hope. Please take this to Proteri Amari.'")
       e.other:SummonItem(64006)
+      -- If ring and ingredients arrive in one trade, the server has not
+      -- unlocked 4-7 yet when it processes the ingredients. Credit whichever
+      -- of those activities is active now.
+      for activity_id = 4, 7 do
+        credit_if_active(e.other, activity_id)
+      end
     end
   end
   item_lib.return_items(e.self, e.other, e.trade)

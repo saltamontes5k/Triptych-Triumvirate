@@ -25,6 +25,11 @@ function event_trade(e)
   if item_lib.check_turn_in(e.trade, {item1 = 64008}) then --tattered shawl
     e.self:Say("How did you. . . Never mind. I'd know this shawl anywhere and it can only mean one thing. Mother needs me. I haven't heard from my brother or mother since they escaped and I thought they might be dead. I should have left with them when I had the chance. Fortunately, Hamisi told me of his plans. I should be able to use the same route he did to escape. Here, take this. I won't need it any more.");
     e.other:QuestReward(e.self,0,0,0,0,64009,10000); --Item: serving tray
+    if e.other:IsTaskActivityActive(task_ids.bic_barindu, 12) then
+      -- Activity 12 stores 64008/1064008/2064008 comma-separated, which
+      -- the task matcher does not split; make the shawl turn-in advance it.
+      e.other:UpdateTaskActivity(task_ids.bic_barindu, 12, 1)
+    end
     eq.start(56);
 	end
 	item_lib.return_items(e.self, e.other, e.trade)
