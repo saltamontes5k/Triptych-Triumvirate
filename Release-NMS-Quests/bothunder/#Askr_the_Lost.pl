@@ -1,4 +1,3 @@
-$instanceid = quest::GetInstanceID();
 
 
 sub EVENT_SPAWN {
