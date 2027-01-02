@@ -233,7 +233,16 @@ function event_say(e)
     if e.message:findi("hail") then
       e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'Welcome back, " .. e.other:GetCleanName() .. ". Have you recovered anything from the Pit of the Lost?'")
     end
-  elseif e.other:IsTaskActive(task_ids.tublik_task) then
+  elseif e.other:IsTaskActive(task_ids.tublik_task) or (e.other:IsTaskCompleted(task_ids.kevren_task) and not e.other:IsTaskCompleted(task_ids.tublik_task)) then
+    -- Kevren's hand-in only says "speak with Tublik"; players who come straight
+    -- here (as the GoD guide directs) must receive the task from Tublik. Also
+    -- credit the opening Speak With step so the task advances immediately.
+    if not e.other:IsTaskActive(task_ids.tublik_task) then
+      e.other:AssignTask(task_ids.tublik_task)
+      if e.other:IsTaskActivityActive(task_ids.tublik_task, 0) then
+        e.other:UpdateTaskActivity(task_ids.tublik_task, 0, 1)
+      end
+    end
     if e.message:findi("hail") then
       e.other:Message(MT.NPCQuestSay, "Tublik Narwethar glances at you suspiciously. 'Can I help you with something? Did Kevren send you about the [" .. eq.say_link("Pit of the Lost") .. "]? Speak up!'")
     end
@@ -300,7 +309,7 @@ function event_trade(e)
   end
 
   if trade_item_delivered(e.trade, 60160) then
-    e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'You're done already? I wasn't expecting such a prompt response, but nicely done " .. e.other:GetCleanName() .. "! Give me a while to examine these artifacts. I should have some additional information for you once you return.'")
+    e.other:Message(MT.NPCQuestSay, "Tublik Narwethar says 'You're done already? I wasn't expecting such a prompt response, but nicely done " .. e.other:GetCleanName() .. "! The energy coming from the Pit of the Lost has grown stronger since you removed these relics. Whatever was watching them has noticed they are gone. You must return to the Pit and [" .. eq.say_link("I'll stop it") .. "] before it has a chance!'")
   end
 
   if trade_item_delivered(e.trade, 60161) then
