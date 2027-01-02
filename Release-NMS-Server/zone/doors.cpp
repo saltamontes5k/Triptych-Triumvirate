@@ -322,18 +322,20 @@ void Doors::HandleClick(Client *sender, uint8 trigger, bool direct_client_click)
 	}
 
 	// enforce flags before they hit zoning process
-	auto z = GetZone(m_destination_zone_name, 0);
-	if (z && !z->flag_needed.empty() && Strings::IsNumber(z->flag_needed) && Strings::ToInt(z->flag_needed) == 1) {
-		if (!sender->HasZoneFlag(z->zoneidnumber)) {
-			if (!sender->GetGM()) {
-				LogInfo(
-					"Character [{}] does not have the flag to be in this zone [{}]!",
-					sender->GetCleanName(),
-					z->flag_needed
-				);
-				sender->MessageString(Chat::LightBlue, DOORS_LOCKED);
-			} else {
-				sender->Message(Chat::White, "Your GM flag allows you to use this door.");
+	if (HasDestinationZone()) {
+		auto z = GetZone(m_destination_zone_name, 0);
+		if (z && !z->flag_needed.empty() && Strings::IsNumber(z->flag_needed) && Strings::ToInt(z->flag_needed) == 1) {
+			if (!sender->HasZoneFlag(z->zoneidnumber)) {
+				if (!sender->GetGM()) {
+					LogInfo(
+						"Character [{}] does not have the flag to be in this zone [{}]!",
+						sender->GetCleanName(),
+						z->flag_needed
+					);
+					sender->MessageString(Chat::LightBlue, DOORS_LOCKED);
+				} else {
+					sender->Message(Chat::White, "Your GM flag allows you to use this door.");
+				}
 			}
 		}
 	}

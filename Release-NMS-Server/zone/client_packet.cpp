@@ -1397,7 +1397,7 @@ void Client::CompleteConnect()
 		ShowDevToolsMenu();
 	}
 
-	auto z = GetZone(GetZoneID(), GetInstanceVersion());
+	auto z = GetZoneVersionWithFallback(GetZoneID(), GetInstanceVersion());
 	if (z && (z->shard_at_player_count > 0 || IsHubZone(GetZoneID())) && !RuleB(Zone, ZoneShardQuestMenuOnly)) {
 		ShowZoneShardMenu();
 	}
